@@ -35,6 +35,7 @@ import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
 import PositionDependentBadge from './PositionDependentBadge';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
+import ReferencesList from './ReferencesList';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -49,7 +50,7 @@ import {
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
 import {
-  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, strategyLabel, axisUsage, newAxis,
+  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings,
@@ -75,23 +76,6 @@ function ErrorWithHint({ text, reason = null, testId }) {
       {text}
       {hint && <div className="mt-1 text-xs font-normal" data-testid="constructed-error-hint">{hint}</div>}
     </div>
-  );
-}
-
-/** References of a strategy as list items (cases, watches, parameter profiles). */
-function ReferencesList({ references }) {
-  return (
-    <ul className="mt-1 list-disc pl-5 text-sm">
-      {references.cases.map((c) => (
-        <li key={`c${c.id}`}>case «{c.name || `#${c.id}`}»{c.version != null ? ` (v${c.version})` : ''}</li>
-      ))}
-      {references.watches.map((w) => (
-        <li key={`w${w.id}`}>watch «{w.name || `#${w.id}`}»{w.status ? ` · ${w.status}` : ''}</li>
-      ))}
-      {references.profiles.map((p, i) => (
-        <li key={`p${i}`}>parameter profile {p.ticker} {p.timeframe}{p.strategyKey ? ` · ${String(p.strategyKey).split('+').map((x) => strategyLabel(x)).join(' + ')}` : ''}</li>
-      ))}
-    </ul>
   );
 }
 
