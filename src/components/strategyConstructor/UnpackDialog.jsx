@@ -35,6 +35,7 @@ const PREFIX_REASONS = new Set(['UNPACK_PREFIX', 'UNPACK_AXIS_NAME']);
 const DEBOUNCE_MS = 300;
 const AXES_COLLAPSE_AT = 8;
 const EMPTY = Object.freeze([]);
+const LINK_BTN = 'ml-2 border-0 p-0 bg-transparent hover:bg-transparent text-xs text-blue-700 underline';
 
 const TIP = Object.freeze({
   open: 'Copy the rules and parameters of another strategy (or of a saved optimization case) into this one. '
@@ -266,7 +267,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   };
 
-  const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 text-white border-blue-600' : 'text-gray-700 hover:bg-gray-100'}`;
+  const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' : 'bg-white hover:bg-gray-100 text-gray-700'}`;
 
   return (
     <div className="watch-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -402,7 +403,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
           <div className="mt-3 p-3 rounded bg-amber-50 border border-amber-300 text-amber-900 text-sm" data-testid="unpack-where">
             <div className="font-medium">
               v{saved?.version ?? draft.version} of this strategy is used by {refSummary(references)}.
-              <button type="button" className="ml-2 text-xs text-blue-700 underline" onClick={() => setShowRefs((x) => !x)}
+              <button type="button" className={LINK_BTN} onClick={() => setShowRefs((x) => !x)}
                 data-testid="unpack-refs-toggle">{showRefs ? 'hide' : 'show which'}</button>
             </div>
             <p className="mt-1">
@@ -438,7 +439,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
             {targetRuleCount > 0 && (
               <div className="text-sm text-gray-500" data-testid="unpack-target-rules">
                 {targetRuleRange(mergedRules.slice(0, targetRuleCount))} of «{targetName}»: unchanged
-                <button type="button" className="ml-2 text-xs text-blue-700 underline" onClick={() => setShowTargetRules((x) => !x)}>
+                <button type="button" className={LINK_BTN} onClick={() => setShowTargetRules((x) => !x)}>
                   {showTargetRules ? 'hide' : 'show'}
                 </button>
                 {showTargetRules && (
@@ -490,14 +491,14 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
                         <td className="p-1 font-mono">{a.source}</td>
                         <td className="p-1 text-gray-500">→</td>
                         <td className="p-1 font-mono">{a.folded ? axisValueText({ value: a.value }) : a.name}</td>
-                        <td className="p-1">{axisValueText(a)}</td>
+                        <td className="p-1">{a.folded ? (caseSource ? 'fixed (best)' : 'fixed') : axisValueText(a)}</td>
                         <td className="p-1 text-gray-600">{axisRowWhat(a, { caseSource, caseRanges })}</td>
                       </tr>
                     ))}
                     {axisRowsShown.length < axisRows.length && (
                       <tr><td colSpan={5} className="p-1 text-xs text-gray-500">
                         … {axisRows.length - axisRowsShown.length} more
-                        <button type="button" className="ml-2 text-blue-700 underline" onClick={() => setShowAllAxes(true)}>show all</button>
+                        <button type="button" className={LINK_BTN} onClick={() => setShowAllAxes(true)}>show all</button>
                       </td></tr>
                     )}
                     {result.constraints.map((c) => (
@@ -543,7 +544,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
               </div>
             )}
             {otherProblem.network && (
-              <button type="button" className="mt-1 text-xs font-normal underline" onClick={() => setRetry((x) => x + 1)}>Try again</button>
+              <button type="button" className={`mt-1 ${LINK_BTN} text-red-700`} onClick={() => setRetry((x) => x + 1)}>Try again</button>
             )}
           </div>
         )}
