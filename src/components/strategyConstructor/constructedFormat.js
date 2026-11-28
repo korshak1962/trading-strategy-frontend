@@ -1618,9 +1618,9 @@ const HINT = Object.freeze({
 });
 
 /** Stage 4c-2a: the hints of the unpack reasons (architect §1.4); reasons only, no message regex. */
+// UNPACK_AXES_LIMIT has none: the backend message carries the counts and the advice, and the dialog
+// adds the counters line and, with folding off, the total with “Turn fixed parameters…” ticked.
 export const UNPACK_HINTS = Object.freeze({
-  axesLimit: 'Tick “Turn fixed parameters into plain numbers”, unpack a case at its best values, '
-    + 'or remove a parameter of this strategy first.',
   axisName: 'Copied parameters are named $<prefix>_<name>: shorten the prefix, or pick one this strategy does not use yet.',
   target: 'This strategy itself has a problem: close this dialog, fix it in the editor (Save shows where), then unpack again.',
 });
@@ -1677,10 +1677,11 @@ export const REASON_ADVICE = Object.freeze({
   FILTER_INVALID: null,
   // the "same kind" case gets HINT.linkKind in constructedErrorHint; other link problems say it all
   LINK_INVALID: null,
-  // stage 4c-2a unpack (architect §1.4): the source / prefix messages say it all
+  // stage 4c-2a unpack (architect §1.4): the source (a class key: with the template to create from),
+  // prefix and axes-limit (counts + advice) messages say it all
   UNPACK_SOURCE: null,
   UNPACK_PREFIX: null,
-  UNPACK_AXES_LIMIT: UNPACK_HINTS.axesLimit,
+  UNPACK_AXES_LIMIT: null,
   UNPACK_AXIS_NAME: UNPACK_HINTS.axisName,
   UNPACK_TARGET: UNPACK_HINTS.target,
 });

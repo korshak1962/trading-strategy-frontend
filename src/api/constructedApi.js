@@ -1276,7 +1276,7 @@ export const normalizeUnpack = (d) => {
   const c = d.counts && typeof d.counts === 'object' ? d.counts : {};
   const src = d.source && typeof d.source === 'object' ? d.source : {};
   const counts = Object.fromEntries(['targetAxes', 'sourceAxes', 'foldedAxes', 'addedAxes', 'totalAxes', 'maxAxes',
-    'rules', 'maxRules', 'constraints', 'maxConstraints', 'gridPoints', 'sweptAxes', 'tradesPerSweptAxis', 'levelsSpecs']
+    'totalAxesWithoutFold', 'rules', 'maxRules', 'constraints', 'maxConstraints', 'gridPoints', 'sweptAxes', 'tradesPerSweptAxis', 'levelsSpecs']
     .map((k) => [k, numOrNull(c[k])]));
   if (counts.maxAxes == null) counts.maxAxes = MAX_AXES;
   if (counts.maxRules == null) counts.maxRules = MAX_RULES;
@@ -1319,7 +1319,7 @@ export const normalizeUnpack = (d) => {
       swept: a.swept === true,
     })),
     constraints: (Array.isArray(d.constraints) ? d.constraints : []).filter(Boolean)
-      .map((x) => ({ source: strOr(x.source, ''), label: strOr(x.label, '') })),
+      .map((x) => ({ source: strOr(x.source, ''), label: strOr(x.label, ''), folded: x.folded === true })),
     counts,
     runTimeFrames: { target: tfList(d.runTimeFrames?.target), result: tfList(d.runTimeFrames?.result) },
     positionDependent: d.positionDependent === true,

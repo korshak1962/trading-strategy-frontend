@@ -206,18 +206,67 @@ export const axisRowWhat = (row, { caseSource = false, caseRanges = false } = {}
   return parts.join(', ');
 };
 
-/** `Parameters 2 + 3 = 5 of 16 (1 turned into a number) · Optimize grid 6,600 points · Rules 6 of 20`. */
+/**
+ * `Parameters 2 + 3 = 5 of 16 (1 turned into a number) · Optimize grid 6,600 points · Rules 6 of 20`.
+ * When folding is what keeps the result under the limit (`totalAxesWithoutFold` > `maxAxes`), the
+ * parenthesis says so: `(12 turned into numbers; 26 without that, over the limit)`.
+ */
 export const countsLine = (c) => {
   if (!c) return '';
   const parts = [];
   if (c.targetAxes != null && c.addedAxes != null && c.totalAxes != null) {
     let s = `Parameters ${c.targetAxes} + ${c.addedAxes} = ${c.totalAxes} of ${c.maxAxes}`;
-    if (c.foldedAxes) s += ` (${c.foldedAxes} turned into ${c.foldedAxes === 1 ? 'a number' : 'numbers'})`;
+    if (c.foldedAxes) {
+      const over = c.totalAxesWithoutFold != null && c.maxAxes != null && c.totalAxesWithoutFold > c.maxAxes
+        ? `; ${c.totalAxesWithoutFold} without that, over the limit` : '';
+      s += ` (${c.foldedAxes} turned into ${c.foldedAxes === 1 ? 'a number' : 'numbers'}${over})`;
+    }
     parts.push(s);
   }
   if (c.gridPoints != null) parts.push(`Optimize grid ${fmtNum(c.gridPoints)} point${c.gridPoints === 1 ? '' : 's'}`);
   if (c.rules != null) parts.push(`Rules ${c.rules} of ${c.maxRules}`);
   return parts.join(' · ');
+};
+
+/**
+ * The counters of a 400 `UNPACK_AXES_LIMIT` (the body has no counts; its message is
+ * `The target has 14 axes and unpacking adds 3 (1 more folded): 14 + 3 = 17 > 16. …`, backend
+ * ConstructedUnpacker). → `{targetAxes, addedAxes, totalAxes, maxAxes, over}` or null.
+ */
+export const axesLimitOf = (message) => {
+  const m = /(\d+) \+ (\d+) = (\d+) > (\d+)/.exec(typeof message === 'string' ? message : '');
+  if (!m) return null;
+  const [targetAxes, addedAxes, totalAxes, maxAxes] = m.slice(1).map(Number);
+  return { targetAxes, addedAxes, totalAxes, maxAxes, over: totalAxes - maxAxes };
+};
+
+/** `Parameters 14 + 12 = 26 of 16 · 10 over` (designer §2.4), or null. */
+export const axesLimitLine = (limit) => (limit
+  ? `Parameters ${limit.targetAxes} + ${limit.addedAxes} = ${limit.totalAxes} of ${limit.maxAxes} · ${limit.over} over`
+  : null);
+
+/**
+ * The server warnings the dialog lists as they come, without the ones it shows in its own words:
+ * `UNPACK_LEVELS_L1_ONLY` (the Levels note), `UNPACK_CASE_RANGES` while the D1 warning is shown
+ * (it carries the same Pardo sentence), `UNPACK_POSITION_DEPENDENT` (the client PD line is dropped
+ * instead when it comes - see `showsPdWarning`).
+ */
+export const listedUnpackWarnings = (items, { d1 = false } = {}) => (items || [])
+  .filter((w) => w && w.code !== 'UNPACK_LEVELS_L1_ONLY' && !(d1 && w.code === 'UNPACK_CASE_RANGES'));
+
+/** true when the server sent its own position-dependent / TF-narrowed warning (the client line is then not shown). */
+export const hasWarningCode = (items, code) => (items || []).some((w) => w?.code === code);
+
+/**
+ * The note the backend appends to every unpacked rule (ConstructedUnpacker): `from «S» v1`, or
+ * `from case #321 «name» (S v1)`.
+ */
+export const unpackedFromText = (src) => {
+  if (!src) return '';
+  const sv = `${src.name}${src.version != null ? ` v${src.version}` : ''}`;
+  return src.kind === 'CASE'
+    ? `from case #${src.caseId}${src.caseName ? ` «${src.caseName}»` : ''} (${sv})`
+    : `from «${src.name}»${src.version != null ? ` v${src.version}` : ''}`;
 };
 
 /**
@@ -273,7 +322,7 @@ export const applyUnpack = ({ draft, saved, dto, mode, name = null, dirty = fals
   const src = dto.source.kind === 'CASE'
     ? `case #${dto.source.caseId}${dto.source.name ? ` («${dto.source.name}» v${dto.source.version})` : ''}`
     : `«${dto.source.name}»${dto.source.version != null ? ` v${dto.source.version}` : ''}`;
-  const what = `Unpacked ${plural(added, 'rule')} from ${src}.`;
+  const what = `Unpacked ${plural(dto.rules?.length || added, 'rule')} from ${src}.`;
   const parts = { rules: def.rules, axes: def.axes, constraints: def.constraints };
   if (mode === UNPACK_MODE.NEW_VERSION && draft.id != null) {
     return {

@@ -1,6 +1,7 @@
 // Stage 4c-2a unpack (screener logs/agents/architect.md §1 / §2.4 / §7, designer.md §3-§5):
 // the axis-name rule with "_", the API request / normalizer / error fields, the reason hints and
 // the pure parts of UnpackDialog (sources, defaults, prefix check, D1 warning, hand-over, latest-wins).
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AXIS_NAME_RE, isAxisName, constructedErrorHint, REASON_ADVICE, UNPACK_HINTS, validateDraft, newDraft,
@@ -12,8 +13,14 @@ import {
 import {
   strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts, defaultUnpackMode, showWhereToSave,
   prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine, tradesPerAxisWarning, narrowedTfText, addedRulesOf,
-  applyUnpack, createRequestSequence, UNPACK_SOURCE_KIND,
+  applyUnpack, createRequestSequence, UNPACK_SOURCE_KIND, axesLimitOf, axesLimitLine, listedUnpackWarnings, hasWarningCode,
+  unpackedFromText,
 } from '../../components/strategyConstructor/unpackFormat';
+
+// a real UnpackDTO shape (#36 draft + #38 v1, backend ConstructedUnpackControllerWebMvcTest.ok)
+const REAL = JSON.parse(readFileSync(new URL('../fixtures/unpack/unpack_36_plus_38.json', import.meta.url), 'utf8'));
+// the backend's UNPACK_AXES_LIMIT message (ConstructedUnpacker, A23: #57 into #55 with fold off)
+const LIMIT_MSG = 'The target has 14 axes and unpacking adds 12: 14 + 12 = 26 > 16. Fold the fixed axes, unpack from a case at its best values, or remove axes.';
 
 const rule = (id, signalType = 'LongOpen', axis = null) => ({
   id, signalType, note: '',
@@ -48,13 +55,13 @@ const DTO = {
     { source: '$Len', name: '$Chh_Len', folded: false, value: 20, min: 10, max: 30, step: 10, swept: true },
     { source: '$StopPos', name: null, folded: true, value: -0.25 },
   ],
-  constraints: [{ source: '$BuyLow < $BuyHigh', label: '$Chh_BuyLow < $Chh_BuyHigh' }],
-  counts: { targetAxes: 1, sourceAxes: 2, foldedAxes: 1, addedAxes: 1, totalAxes: 2, maxAxes: 16, rules: 3, maxRules: 20, gridPoints: 30, sweptAxes: 2, tradesPerSweptAxis: null, levelsSpecs: 1 },
+  constraints: [{ source: '$BuyLow < $BuyHigh', label: '$Chh_BuyLow < $Chh_BuyHigh', folded: false }],
+  counts: { targetAxes: 1, sourceAxes: 2, foldedAxes: 1, addedAxes: 1, totalAxes: 2, maxAxes: 16, totalAxesWithoutFold: 3, rules: 3, maxRules: 20, constraints: 1, maxConstraints: 5, gridPoints: 30, sweptAxes: 2, levelsSpecs: 1 },
   runTimeFrames: { target: ['DAY', 'WEEK', 'HOUR'], result: ['DAY', 'WEEK'] },
   positionDependent: false,
   targetReferences: { cases: [{ id: 1, name: 'c', version: 1 }], watches: [], profiles: [] },
-  warnings: ['UNPACK_TF_NARROWED: x'],
-  warningItems: [{ code: 'UNPACK_TF_NARROWED', message: 'Runs on Day and Week only.' }],
+  warnings: ['UNPACK_TF_NARROWED: After unpacking the strategy no longer runs on Hour: the unpacked rules need Day or Week.'],
+  warningItems: [{ code: 'UNPACK_TF_NARROWED', message: 'After unpacking the strategy no longer runs on Hour: the unpacked rules need Day or Week.' }],
 };
 
 describe('axis names with "_" (architect §2.4)', () => {
@@ -85,10 +92,10 @@ describe('axis names with "_" (architect §2.4)', () => {
 
 describe('unpack reasons → hints', () => {
   it('maps the five UNPACK_* reasons (null = the message says it all)', () => {
-    expect(constructedErrorHint('…', 'UNPACK_AXES_LIMIT')).toBe(UNPACK_HINTS.axesLimit);
+    expect(constructedErrorHint('The target has 14 axes and unpacking adds 3: 14 + 3 = 17 > 16. Unpack from a case at its best values, fix and fold source axes, or remove axes from the target.', 'UNPACK_AXES_LIMIT')).toBeNull();
     expect(constructedErrorHint('…', 'UNPACK_AXIS_NAME')).toBe(UNPACK_HINTS.axisName);
     expect(constructedErrorHint('…', 'UNPACK_TARGET')).toBe(UNPACK_HINTS.target);
-    expect(constructedErrorHint('Only constructed strategies can be unpacked.', 'UNPACK_SOURCE')).toBeNull();
+    expect(constructedErrorHint('Only constructed strategies can be unpacked. \'TiltStrategy\' is a class strategy. Create a strategy from the template «SMA tilt» first, then unpack it.', 'UNPACK_SOURCE')).toBeNull();
     expect(constructedErrorHint('The prefix is a letter, then up to 12 letters or digits.', 'UNPACK_PREFIX')).toBeNull();
     ['UNPACK_SOURCE', 'UNPACK_PREFIX', 'UNPACK_AXES_LIMIT', 'UNPACK_AXIS_NAME', 'UNPACK_TARGET']
       .forEach((r) => expect(Object.prototype.hasOwnProperty.call(REASON_ADVICE, r)).toBe(true));
@@ -138,7 +145,9 @@ describe('normalizeUnpack', () => {
     expect(u.axes[1]).toMatchObject({ folded: true, name: null, value: -0.25, min: null });
     expect(u.counts).toMatchObject({ totalAxes: 2, maxAxes: 16, tradesPerSweptAxis: null, levelsSpecs: 1 });
     expect(u.targetReferences.cases).toHaveLength(1);
-    expect(u.warningItems).toEqual([{ text: 'UNPACK_TF_NARROWED: x', message: 'Runs on Day and Week only.', code: 'UNPACK_TF_NARROWED' }]);
+    expect(u.warningItems).toEqual([{ text: DTO.warnings[0], message: DTO.warningItems[0].message, code: 'UNPACK_TF_NARROWED' }]);
+    expect(u.counts.totalAxesWithoutFold).toBe(3);
+    expect(u.constraints[0].folded).toBe(false);
     expect(u.source.kind).toBe('STRATEGY');
   });
 
@@ -167,11 +176,27 @@ describe('unpackConstructed', () => {
 
   it('a 400 carries path / reason / code', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      error: 'INVALID_CONSTRUCTED_STRATEGY', message: '14 + 3 = 17 > 16', path: 'axes', reason: 'UNPACK_AXES_LIMIT',
+      error: 'INVALID_CONSTRUCTED_STRATEGY', code: 'INVALID_CONSTRUCTED_STRATEGY', message: LIMIT_MSG, path: 'axes', reason: 'UNPACK_AXES_LIMIT',
     }), { status: 400 })));
     await expect(unpackConstructed({})).rejects.toMatchObject({
-      status: 400, code: 'INVALID_CONSTRUCTED_STRATEGY', path: 'axes', reason: 'UNPACK_AXES_LIMIT', message: '14 + 3 = 17 > 16',
+      status: 400, code: 'INVALID_CONSTRUCTED_STRATEGY', path: 'axes', reason: 'UNPACK_AXES_LIMIT', message: LIMIT_MSG,
     });
+  });
+});
+
+describe('unpackConstructed error bodies of the backend', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const reply = (status, body) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status })));
+
+  it('a class source: UNPACK_SOURCE at `source`, the template named in the message', async () => {
+    const message = "Only constructed strategies can be unpacked. 'TiltStrategy' is a class strategy. Create a strategy from the template «SMA tilt» first, then unpack it.";
+    reply(400, { error: 'INVALID_CONSTRUCTED_STRATEGY', code: 'INVALID_CONSTRUCTED_STRATEGY', message, path: 'source', reason: 'UNPACK_SOURCE' });
+    await expect(unpackConstructed({})).rejects.toMatchObject({ status: 400, path: 'source', reason: 'UNPACK_SOURCE', message });
+  });
+
+  it('an unreadable version: 409 with the code', async () => {
+    reply(409, { error: 'CONSTRUCTED_VERSION_UNREADABLE', code: 'CONSTRUCTED_VERSION_UNREADABLE', message: 'x', path: 'source' });
+    await expect(unpackConstructed({})).rejects.toMatchObject({ status: 409, code: 'CONSTRUCTED_VERSION_UNREADABLE' });
   });
 });
 
@@ -293,6 +318,68 @@ describe('UnpackDialog pure parts', () => {
       expect(applyUnpack({ draft: { ...fresh, name: 'Mine' }, saved: null, dto: u, mode: UNPACK_MODE.NEW_STRATEGY }).draft.name).toBe('Mine');
       // NEW_VERSION without an id falls back to a new strategy
       expect(applyUnpack({ draft: fresh, saved: null, dto: u, mode: UNPACK_MODE.NEW_VERSION }).draft.id).toBeNull();
+    });
+  });
+
+  it('the over-limit counters from the 400 message (the body has no counts)', () => {
+    const l = axesLimitOf(LIMIT_MSG);
+    expect(l).toEqual({ targetAxes: 14, addedAxes: 12, totalAxes: 26, maxAxes: 16, over: 10 });
+    expect(axesLimitLine(l)).toBe('Parameters 14 + 12 = 26 of 16 · 10 over');
+    expect(axesLimitOf('The target has 14 axes and unpacking adds 3 (1 more folded): 14 + 3 = 17 > 16. …'))
+      .toMatchObject({ addedAxes: 3, over: 1 });
+    expect(axesLimitOf('something else')).toBeNull();
+    expect(axesLimitLine(null)).toBeNull();
+  });
+
+  it('counters name the limit folding avoids (totalAxesWithoutFold)', () => {
+    const c = { targetAxes: 14, addedAxes: 0, totalAxes: 14, maxAxes: 16, foldedAxes: 12, totalAxesWithoutFold: 26, gridPoints: 1, rules: 9, maxRules: 20 };
+    expect(countsLine(c)).toBe('Parameters 14 + 0 = 14 of 16 (12 turned into numbers; 26 without that, over the limit) · Optimize grid 1 point · Rules 9 of 20');
+    expect(countsLine({ ...c, totalAxesWithoutFold: 16 })).toMatch(/\(12 turned into numbers\)/);
+  });
+
+  it('server warnings: the ones the dialog words itself are not listed twice', () => {
+    const items = [
+      { code: 'UNPACK_LEVELS_L1_ONLY', message: 'a' }, { code: 'UNPACK_CASE_RANGES', message: 'b' },
+      { code: 'UNPACK_THRESHOLD_FIXED', message: 'c' }, { code: 'UNPACK_POSITION_DEPENDENT', message: 'd' },
+    ];
+    expect(listedUnpackWarnings(items).map((w) => w.code)).toEqual(['UNPACK_CASE_RANGES', 'UNPACK_THRESHOLD_FIXED', 'UNPACK_POSITION_DEPENDENT']);
+    expect(listedUnpackWarnings(items, { d1: true }).map((w) => w.code)).toEqual(['UNPACK_THRESHOLD_FIXED', 'UNPACK_POSITION_DEPENDENT']);
+    expect(hasWarningCode(items, 'UNPACK_POSITION_DEPENDENT')).toBe(true);
+    expect(hasWarningCode(null, 'UNPACK_TF_NARROWED')).toBe(false);
+  });
+
+  it('the rule note of the backend', () => {
+    expect(unpackedFromText({ kind: 'STRATEGY', name: 'Channel + higher high', version: 1 })).toBe('from «Channel + higher high» v1');
+    expect(unpackedFromText({ kind: 'CASE', caseId: 321, caseName: 'QQQ best', name: 'Lbb', version: 1 })).toBe('from case #321 «QQQ best» (Lbb v1)');
+  });
+
+  describe('the real UnpackDTO shape (#36 draft + #38 v1)', () => {
+    const u = normalizeUnpack(REAL);
+    const target = { ...newDraft(), name: 'Higher prev high', rules: u.definition.rules.slice(0, 2) };
+
+    it('definition, mapping rows and counts as the backend sends them', () => {
+      expect(u.definition.name).toBe('Higher prev high + Channel + higher high');
+      expect(u.definition.rules.map((r) => r.id)).toEqual([1, 2, null, null, null, null]);
+      expect(u.definition.axes.map((a) => a.name)).toEqual(['$Chh_BuyLow', '$Chh_BuyHigh', '$Chh_SellLow']);
+      expect(u.definition.constraints).toEqual([{ left: '$Chh_BuyLow', op: 'LT', right: '$Chh_BuyHigh' }]);
+      expect(u.definition.rules[2].conditions[1].links).toEqual({
+        max: [{ sign: 1, axis: '$Chh_BuyHigh' }], min: [{ sign: 1, axis: '$Chh_BuyLow' }],
+      });
+      expect(u.definition.rules[4].conditions[0].links).toEqual({}); // $StopPos folded: the literal −0.25 stays
+      expect(u.rules.map((r) => r.newRuleId)).toEqual([3, 4, 5, 6]);
+      expect(u.axes[3]).toMatchObject({ source: '$StopPos', name: null, folded: true, value: -0.25, swept: false });
+      expect(u.counts).toMatchObject({ targetAxes: 0, sourceAxes: 4, foldedAxes: 1, addedAxes: 3, totalAxes: 3, totalAxesWithoutFold: 4, gridPoints: 60, tradesPerSweptAxis: null });
+      expect(u.targetReferences).toBeNull();
+      expect(u.warningItems).toEqual([]);
+      expect(countsLine(u.counts)).toBe('Parameters 0 + 3 = 3 of 16 (1 turned into a number) · Optimize grid 60 points · Rules 6 of 20');
+    });
+
+    it('added rules carry the ids the save assigns; the hand-over keeps the typed name', () => {
+      expect(addedRulesOf(u, 2).map((r) => r.id)).toEqual([3, 4, 5, 6]);
+      const r = applyUnpack({ draft: target, saved: null, dto: u, mode: UNPACK_MODE.NEW_STRATEGY });
+      expect(r.draft).toMatchObject({ id: null, name: 'Higher prev high' });
+      expect(r.draft.rules.map((x) => x.id)).toEqual([1, 2, null, null, null, null]);
+      expect(r.notice).toBe('Unpacked 4 rules from «Channel + higher high» v1. Review them, then Save (creates the new strategy).');
     });
   });
 

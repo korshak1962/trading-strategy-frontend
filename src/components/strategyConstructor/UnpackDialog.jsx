@@ -26,7 +26,8 @@ import ReferencesList from './ReferencesList';
 import {
   UNPACK_SOURCE_KIND, strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts,
   defaultUnpackMode, showWhereToSave, prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine,
-  tradesPerAxisWarning, narrowedTfText, addedRulesOf, createRequestSequence,
+  tradesPerAxisWarning, narrowedTfText, addedRulesOf, createRequestSequence, axesLimitOf, axesLimitLine,
+  listedUnpackWarnings, hasWarningCode, unpackedFromText,
 } from './unpackFormat';
 
 const sel = 'p-2 border rounded text-sm bg-white';
@@ -220,6 +221,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const fresh = !!result && resultSig === requestSig && !busy;
   const prefixServerProblem = problem && PREFIX_REASONS.has(problem.reason) ? problem : null;
   const otherProblem = problem && !prefixServerProblem ? problem : null;
+  const limitCounts = otherProblem?.reason === 'UNPACK_AXES_LIMIT' ? axesLimitOf(otherProblem.text) : null;
   const shownPrefix = prefixInput ?? result?.prefix ?? '';
 
   // ---- derived views of the answer ----
@@ -234,11 +236,11 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const sourceTfs = sourceDef ? runTfsOf(sourceDef.rules) : null;
   const caseSource = result?.source?.kind === 'CASE' || isCase;
   const d1 = tradesPerAxisWarning(result?.counts, { caseSource, caseRanges, caseTrades: result?.source?.caseTrades ?? caseRow?.trades ?? null });
-  const warnings = (result?.warningItems || []).filter((w) => w.code !== 'UNPACK_LEVELS_L1_ONLY');
-  const hasTfWarning = warnings.some((w) => w.code === 'UNPACK_TF_NARROWED');
+  const warnings = listedUnpackWarnings(result?.warningItems, { d1: !!d1 });
+  const hasTfWarning = hasWarningCode(warnings, 'UNPACK_TF_NARROWED');
   const tfText = !hasTfWarning ? narrowedTfText(result?.runTimeFrames) : null;
   const addsShort = added.some((r) => /^Short/.test(r.signalType || ''));
-  const becomesPd = !!result?.positionDependent && !usesPosition(draft.rules);
+  const becomesPd = !!result?.positionDependent && !usesPosition(draft.rules) && !hasWarningCode(warnings, 'UNPACK_POSITION_DEPENDENT');
   const levelsTwo = (result?.counts?.levelsSpecs ?? 0) >= 2;
   const axisRows = result?.axes || [];
   const axisRowsShown = showAllAxes || axisRows.length <= AXES_COLLAPSE_AT ? axisRows : axisRows.slice(0, AXES_COLLAPSE_AT - 2);
@@ -463,7 +465,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
             </ul>
             {added.length > 0 && (
               <div className="text-xs text-gray-500">
-                “+” rules are noted “unpacked from {result.source.kind === 'CASE' ? `case #${result.source.caseId}` : `${result.source.name} v${result.source.version}`}”.
+                “+” rules get the note “{unpackedFromText(result.source)}”.
               </div>
             )}
             {levelsTwo && (
@@ -504,7 +506,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
                     {result.constraints.map((c) => (
                       <tr key={c.source}>
                         <td className="p-1 text-gray-600" colSpan={2}>Constraint {c.source}</td>
-                        <td className="p-1 font-mono" colSpan={3}>→ {c.label}</td>
+                        <td className={c.folded ? 'p-1 text-gray-600' : 'p-1 font-mono'} colSpan={3}>
+                          {c.folded ? '→ dropped: both of its parameters are numbers now' : `→ ${c.label}`}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -537,6 +541,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
               <div className="mt-1 text-xs font-normal" data-testid="unpack-error-hint">
                 {constructedErrorHint(otherProblem.text, otherProblem.reason)}
               </div>
+            )}
+            {otherProblem.reason === 'UNPACK_AXES_LIMIT' && limitCounts && (
+              <div className="mt-1 text-xs font-normal" data-testid="unpack-limit-counts">{axesLimitLine(limitCounts)}</div>
             )}
             {otherProblem.reason === 'UNPACK_AXES_LIMIT' && probeTotal && probeTotal.totalAxes != null && probeTotal.totalAxes <= probeTotal.maxAxes && (
               <div className="mt-1 text-xs font-normal" data-testid="unpack-fold-fix">

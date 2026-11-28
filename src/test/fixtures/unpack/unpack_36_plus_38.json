@@ -1,0 +1,56 @@
+{
+  "_comment": "POST /api/strategy/constructed/unpack: target = #36 'Higher prev high' v1 as an unsaved draft (no target.id), source {key: Constructed:38@1}, fold on, default prefix. Shape of screener-dev UnpackDTO (feature/constructor-stage4c2a 0c19149); the values follow ConstructedUnpackControllerWebMvcTest.ok and the stored definitions constructed_36_v1 / constructed_38_v1 (backend test fixtures).",
+  "definition": {
+    "name": "Higher prev high + Channel + higher high",
+    "rules": [
+      {"id": 1, "signalType": "LongOpen", "note": "High above the previous high", "conditions": [
+        {"id": 1, "condition": {"type": "COMPARE", "left": {"kind": "HIGH", "n": null, "offset": 0, "tf": "RUN", "value": null}, "op": "GT", "right": {"kind": "HIGH", "n": null, "offset": -1, "tf": "RUN", "value": null}, "tolerancePct": 0.0}}
+      ]},
+      {"id": 2, "signalType": "ShortOpen", "note": "Low below the previous low", "conditions": [
+        {"id": 1, "condition": {"type": "COMPARE", "left": {"kind": "LOW", "n": null, "offset": 0, "tf": "RUN", "value": null}, "op": "LT", "right": {"kind": "LOW", "n": null, "offset": -1, "tf": "RUN", "value": null}, "tolerancePct": 0.0}}
+      ]},
+      {"signalType": "LongOpen", "note": "Higher high in the buy zone of the current channel · from «Channel + higher high» v1", "conditions": [
+        {"id": 1, "condition": {"type": "COMPARE", "left": {"kind": "HIGH", "n": null, "offset": 0, "tf": "RUN", "value": null}, "op": "GT", "right": {"kind": "HIGH", "n": null, "offset": -1, "tf": "RUN", "value": null}, "tolerancePct": 0.0}},
+        {"id": 2, "condition": {"type": "CHANNEL_METRIC", "tf": "RUN", "level": 0, "metric": "POSITION", "min": -0.1, "max": 0.2, "channel": {"coveragePct": 0.95, "minAgeBars": 0, "minBars": 5, "minWidthPct": 0.05}},
+          "links": {"max": {"terms": [{"axis": "$Chh_BuyHigh", "sign": 1}]}, "min": {"terms": [{"axis": "$Chh_BuyLow", "sign": 1}]}}}
+      ]},
+      {"signalType": "ShortOpen", "note": "Lower low in the sell zone of the current channel · from «Channel + higher high» v1", "conditions": [
+        {"id": 1, "condition": {"type": "COMPARE", "left": {"kind": "LOW", "n": null, "offset": 0, "tf": "RUN", "value": null}, "op": "LT", "right": {"kind": "LOW", "n": null, "offset": -1, "tf": "RUN", "value": null}, "tolerancePct": 0.0}},
+        {"id": 2, "condition": {"type": "CHANNEL_METRIC", "tf": "RUN", "level": 0, "metric": "POSITION", "min": 0.75, "max": null, "channel": {"coveragePct": 0.95, "minAgeBars": 0, "minBars": 5, "minWidthPct": 0.05}},
+          "links": {"min": {"terms": [{"axis": "$Chh_SellLow", "sign": 1}]}}}
+      ]},
+      {"signalType": "LongClose", "note": "Close below the channel: protective exit · from «Channel + higher high» v1", "conditions": [
+        {"id": 1, "condition": {"type": "CHANNEL_METRIC", "tf": "RUN", "level": 0, "metric": "POSITION", "min": null, "max": -0.25, "channel": {"coveragePct": 0.95, "minAgeBars": 0, "minBars": 5, "minWidthPct": 0.05}}, "links": {}}
+      ]},
+      {"signalType": "LongClose", "note": "No current channel: exit (owner 2026-11-12) · from «Channel + higher high» v1", "conditions": [
+        {"id": 1, "condition": {"type": "CHANNEL_METRIC", "tf": "RUN", "level": 0, "metric": "EXISTS", "min": 0.0, "max": 0.0, "channel": {"coveragePct": 0.95, "minAgeBars": 0, "minBars": 5, "minWidthPct": 0.05}}, "links": {}}
+      ]}
+    ],
+    "axes": [
+      {"name": "$Chh_BuyLow", "kind": "CONST", "value": -0.1, "min": -0.2, "max": 0.0, "step": 0.1, "note": "Lower bound of the buy zone (channel POSITION: 0 = lower line, 1 = upper line)"},
+      {"name": "$Chh_BuyHigh", "kind": "CONST", "value": 0.2, "min": 0.1, "max": 0.4, "step": 0.1, "note": "Upper bound of the buy zone (channel POSITION); must be > $BuyLow"},
+      {"name": "$Chh_SellLow", "kind": "CONST", "value": 0.75, "min": 0.5, "max": 0.9, "step": 0.1, "note": "Sell zone: a lower low with channel POSITION >= this shorts / exits"}
+    ],
+    "constraints": [{"left": "$Chh_BuyLow", "op": "LT", "right": "$Chh_BuyHigh"}]
+  },
+  "source": {"kind": "STRATEGY", "key": "Constructed:38@1", "name": "Channel + higher high", "version": 1, "deleted": false},
+  "prefix": "Chh",
+  "rules": [
+    {"sourceRule": "R1", "newRule": "R3", "signalType": "LongOpen"},
+    {"sourceRule": "R2", "newRule": "R4", "signalType": "ShortOpen"},
+    {"sourceRule": "R3", "newRule": "R5", "signalType": "LongClose"},
+    {"sourceRule": "R4", "newRule": "R6", "signalType": "LongClose"}
+  ],
+  "axes": [
+    {"source": "$BuyLow", "name": "$Chh_BuyLow", "folded": false, "value": -0.1, "min": -0.2, "max": 0.0, "step": 0.1, "swept": true},
+    {"source": "$BuyHigh", "name": "$Chh_BuyHigh", "folded": false, "value": 0.2, "min": 0.1, "max": 0.4, "step": 0.1, "swept": true},
+    {"source": "$SellLow", "name": "$Chh_SellLow", "folded": false, "value": 0.75, "min": 0.5, "max": 0.9, "step": 0.1, "swept": true},
+    {"source": "$StopPos", "folded": true, "value": -0.25}
+  ],
+  "constraints": [{"source": "$BuyLow < $BuyHigh", "label": "$Chh_BuyLow < $Chh_BuyHigh", "folded": false}],
+  "counts": {"targetAxes": 0, "sourceAxes": 4, "foldedAxes": 1, "addedAxes": 3, "totalAxes": 3, "maxAxes": 16, "totalAxesWithoutFold": 4, "rules": 6, "maxRules": 20, "constraints": 1, "maxConstraints": 5, "gridPoints": 60, "sweptAxes": 3, "levelsSpecs": 0},
+  "runTimeFrames": {"target": ["DAY", "WEEK"], "result": ["DAY", "WEEK"]},
+  "positionDependent": false,
+  "warnings": [],
+  "warningItems": []
+}
