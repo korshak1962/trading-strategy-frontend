@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AXIS_NAME_RE, isAxisName, constructedErrorHint, REASON_ADVICE, UNPACK_HINTS, validateDraft, newDraft,
+  AXIS_NAME_RE, isAxisName, constructedErrorHint, REASON_ADVICE, UNPACK_HINTS, validateDraft, newDraft, newRule, runTfsOf, runTfsHint,
 } from '../../components/strategyConstructor/constructedFormat';
 import { getParamDescription } from '../../utils/paramDescriptions';
 import {
@@ -14,7 +14,7 @@ import {
   strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts, defaultUnpackMode, showWhereToSave,
   prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine, tradesPerAxisWarning, narrowedTfText, addedRulesOf,
   applyUnpack, createRequestSequence, UNPACK_SOURCE_KIND, axesLimitOf, axesLimitLine, listedUnpackWarnings, hasWarningCode,
-  unpackedFromText, isStarterRule, unpackTargetOf, templateNameOf, classCaseTitle, caseOptimizedCount, suggestedNewName,
+  unpackedFromText, templateNameOf, classCaseTitle, caseOptimizedCount, suggestedNewName,
 } from '../../components/strategyConstructor/unpackFormat';
 
 // a real UnpackDTO shape (#36 draft + #38 v1, backend ConstructedUnpackControllerWebMvcTest.ok)
@@ -417,37 +417,39 @@ describe('UnpackDialog pure parts', () => {
     });
   });
 
-  describe('F6: a new strategy with the untouched starter rule unpacks as empty (BA A-U0)', () => {
+  describe('F8: a new strategy starts with no rules (owner 2026-11-28; replaces F6 starter-rule drop)', () => {
     const src = { key: 'Constructed:38@1' };
 
-    it('untouched starter → rules: []', () => {
+    it('newDraft() has no rules; + Rule adds the starter rule', () => {
       const fresh = newDraft();
-      expect(isStarterRule(fresh.rules[0])).toBe(true);
-      expect(unpackTargetOf(fresh).rules).toEqual([]);
-      expect(unpackRequestOf({ draft: unpackTargetOf(fresh), source: src }).target.rules).toEqual([]);
-      expect(unpackTargetOf({ ...fresh, name: 'Typed name' }).rules).toEqual([]); // the name is not the rule
+      expect(fresh.rules).toEqual([]);
+      expect(fresh.id).toBeNull();
+      const added = { ...fresh, rules: [...fresh.rules, newRule()] };
+      expect(added.rules).toHaveLength(1);
+      expect(added.rules[0].signalType).toBe('LongOpen');
+      expect(added.rules[0].conditions).toHaveLength(1);
     });
 
-    it('an edited starter, a second rule or a stored strategy → kept', () => {
-      const fresh = newDraft();
-      const r = fresh.rules[0];
-      const edits = [
-        { ...r, signalType: 'LongClose' },
-        { ...r, note: 'mine' },
-        { ...r, conditions: [{ ...r.conditions[0], condition: { ...r.conditions[0].condition, op: 'LT' } }] },
-        { ...r, conditions: [{ ...r.conditions[0], condition: { ...r.conditions[0].condition, right: { ...r.conditions[0].condition.right, n: 20 } } }] },
-      ];
-      edits.forEach((e) => expect(unpackTargetOf({ ...fresh, rules: [e] }).rules).toEqual([e]));
-      expect(unpackTargetOf({ ...fresh, rules: [r, newDraft().rules[0]] }).rules).toHaveLength(2);
-      expect(unpackTargetOf({ ...fresh, id: 7 }).rules).toHaveLength(1);
-    });
-
-    it('the hand-over holds exactly the source rules', () => {
+    it('unpack into a new strategy sends target.rules = [] and holds exactly the source rules', () => {
+      expect(unpackRequestOf({ draft: newDraft(), source: src }).target.rules).toEqual([]);
       const u = normalizeUnpack({ ...REAL, definition: { ...REAL.definition, rules: REAL.definition.rules.slice(2) } });
       const r = applyUnpack({ draft: newDraft(), saved: null, dto: u, mode: UNPACK_MODE.NEW_STRATEGY });
       expect(r.draft.rules).toHaveLength(4);
       expect(r.notice).toMatch(/^Unpacked 4 rules from/);
-      expect(addedRulesOf(u, unpackTargetOf(newDraft()).rules.length)).toHaveLength(4);
+      expect(addedRulesOf(u, newDraft().rules.length)).toHaveLength(4);
+    });
+
+    it("a rule added with + Rule is the user's own: it stays in the target", () => {
+      const withRule = { ...newDraft(), rules: [newRule()] };
+      expect(unpackRequestOf({ draft: withRule, source: src }).target.rules).toHaveLength(1);
+    });
+
+    it('zero rules: validation asks for a rule, the run-TF line does not crash', () => {
+      const v = validateDraft({ ...newDraft(), name: 'x' });
+      expect(v.general).toContain('Add at least one rule');
+      const tfs = runTfsOf([]);
+      expect(tfs.length).toBeGreaterThan(0);
+      expect(runTfsHint(tfs, [])).toBe('(no rules yet: the rules decide)');
     });
   });
 

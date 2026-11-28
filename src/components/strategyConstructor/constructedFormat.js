@@ -998,6 +998,7 @@ export const runTfsOf = (rules) => runTfsByOperandsOf(rules).filter((tf) => kind
 
 /** "(it has DAY conditions)" etc. - why the strategy runs on these TFs. */
 export const runTfsHint = (runTfs, rules = null) => {
+  if (Array.isArray(rules) && rules.length === 0) return '(no rules yet: the rules decide)';
   if (runTfs.length === 1 && rules && usesPosition(rules)) return `(a position operand reads X on the run TF: X is ${runTfs[0]})`;
   if (runTfs.length === 1) return '(it has DAY conditions)';
   if (runTfs.length === 2 && rules && usesPosition(rules)) return '(position operands run on DAY / WEEK)';
@@ -1771,7 +1772,8 @@ export const newRuleCondition = () => ({ id: null, condition: newCompareConditio
 
 export const newRule = (signalType = 'LongOpen') => ({ id: null, signalType, note: '', conditions: [newRuleCondition()] });
 
-export const newDraft = () => ({ id: null, name: '', note: '', version: null, key: null, rules: [newRule()], axes: [], constraints: [] });
+// F8 (owner 2026-11-28): a new strategy starts with no rules; "+ Rule" adds the starter rule (newRule()).
+export const newDraft = () => ({ id: null, name: '', note: '', version: null, key: null, rules: [], axes: [], constraints: [] });
 
 /**
  * Comparable form of the definition (rule ids, types, conditions, links; axes when given) - equal

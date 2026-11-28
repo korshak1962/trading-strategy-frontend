@@ -27,7 +27,7 @@ import {
   UNPACK_SOURCE_KIND, strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts,
   defaultUnpackMode, showWhereToSave, prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine,
   tradesPerAxisWarning, narrowedTfText, addedRulesOf, createRequestSequence, axesLimitOf, axesLimitLine,
-  listedUnpackWarnings, hasWarningCode, unpackedFromText, unpackTargetOf, caseOptimizedCount, suggestedNewName,
+  listedUnpackWarnings, hasWarningCode, unpackedFromText, caseOptimizedCount, suggestedNewName,
 } from './unpackFormat';
 
 const sel = 'p-2 border rounded text-sm bg-white';
@@ -69,9 +69,7 @@ const TIP = Object.freeze({
  * @param {(result: {dto: Object, mode: string, name: string|null}) => void} props.onUnpack
  * @param {() => void} props.onClose
  */
-export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf = 'DAY', onUnpack, onClose }) {
-  // F6 (BA A-U0): a new strategy with only the untouched starter rule unpacks as an empty one
-  const draft = useMemo(() => unpackTargetOf(editorDraft), [editorDraft]);
+export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnpack, onClose }) {
   const boxRef = useRef(null);
   const firstRef = useRef(null);
   const targetId = draft.id ?? null;

@@ -42,7 +42,7 @@ import PositionDependentBadge from './PositionDependentBadge';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
 import ReferencesList from './ReferencesList';
 import UnpackDialog from './UnpackDialog';
-import { applyUnpack, unpackTargetOf } from './unpackFormat';
+import { applyUnpack } from './unpackFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -65,6 +65,9 @@ import {
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
+// F8: "+ Rule" / "Import…" / "Unpack…" - full-width row, the Save button's size; select-none keeps a
+// double click from painting the browser's selection highlight behind the label.
+const RULE_ACTION_BTN = 'w-full py-2 px-4 border rounded text-gray-700 hover:bg-gray-100 font-medium select-none disabled:text-gray-400';
 const fmtWhen = (v) => (v ? fmtExchangeIntl(v, {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }, 'en-CA') : '—');
@@ -401,7 +404,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   // ---- unpack (stage 4c-2a) ----
   const handleUnpack = ({ dto, mode, name }) => {
-    const firstNew = (unpackTargetOf(draft).rules || []).length; // F6: an untouched starter rule is dropped
+    const firstNew = (draft.rules || []).length; // F8: a new strategy has no rules until + Rule
     const next = applyUnpack({ draft, saved, dto, mode, name, dirty: askOnLeave });
     setUnpackOpen(false);
     if (draft.id != null && next.draft.id == null) {
@@ -720,7 +723,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 highlight={!!unpackFlash && i >= unpackFlash.from && i < unpackFlash.to}
               />
             ))}
-            {draft.rules.length === 0 && <p className="text-sm text-gray-500">No rules yet.</p>}
+            {draft.rules.length === 0 && (
+              <p className="text-sm text-gray-500" data-testid="constructed-no-rules">
+                No rules yet — add one with + Rule, import a screener filter or unpack a strategy or case.
+              </p>
+            )}
           </div>
           {levelsLegend.length > 0 && (
             <div className="mt-3 text-xs text-gray-600" data-testid="constructed-levels-legend"
@@ -753,27 +760,28 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               {channelWarnings.map((w) => <div key={w}>{w}</div>)}
             </div>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          {/* F8 (owner 2026-11-28): the three ways to add rules share the full row, primary-button size */}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="constructed-rule-actions">
             <button type="button" onClick={addRule} disabled={saving || draft.rules.length >= meta.maxRules}
-              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="constructed-add-rule">
+              className={RULE_ACTION_BTN} data-testid="constructed-add-rule">
               + Rule
             </button>
             <button type="button" onClick={() => setImportOpen(true)} disabled={saving}
-              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="constructed-import">
+              className={RULE_ACTION_BTN} data-testid="constructed-import">
               Import from a screener filter…
             </button>
             <button type="button" onClick={() => setUnpackOpen(true)} disabled={saving || draft.rules.length >= meta.maxRules}
-              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="constructed-unpack"
+              className={RULE_ACTION_BTN} data-testid="constructed-unpack"
               title={draft.rules.length >= meta.maxRules
                 ? `This strategy already has ${meta.maxRules} rules, the most allowed`
                 : 'Copy the rules and parameters of another strategy (or of a saved optimization case) into this one. The source is not changed; nothing is saved until you press Save.'}>
               Unpack a strategy or case…
             </button>
-            <span className="text-xs text-gray-500 self-center">
-              Thresholds (tolerance %, SMA lengths, constants, channel min / max) become parameters fixed at these values; set a range in Optimize to sweep one.
-              “link” makes several thresholds one parameter (an axis below). TF “RUN” = the TF the strategy runs on.
-            </span>
           </div>
+          <p className="mt-2 mb-0 text-xs text-gray-500">
+            Thresholds (tolerance %, SMA lengths, constants, channel min / max) become parameters fixed at these values; set a range in Optimize to sweep one.
+            “link” makes several thresholds one parameter (an axis below). TF “RUN” = the TF the strategy runs on.
+          </p>
 
           {unpackMessage && (
             <div className="mt-2 text-sm text-green-700 flex justify-between gap-2" role="status" data-testid="constructed-unpack-message">
