@@ -1,0 +1,25 @@
+{
+  "_note": "ConstructedStrategyDTO with a linked rule (architect §1.1 example) and filterLinkStatus (§2.2); R2 links a deleted filter.",
+  "id": 60, "name": "Linked channel buy", "note": "", "version": 1, "key": "Constructed:60@1",
+  "rules": [
+    { "id": 1, "signalType": "LongOpen", "nextConditionId": 7,
+      "filterLinks": [{ "filterId": 2, "version": 2, "name": "Rising channel, lower quarter" }],
+      "conditions": [
+        { "id": 1, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "WIDTH_PCT", "min": 10.0, "max": 100.0, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
+        { "id": 2, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "POSITION", "min": -0.1, "max": 0.2, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
+        { "id": 3, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "SLOPE_PCT_YEAR", "min": 10.0, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
+        { "id": 4, "fromFilter": 2, "condition": { "type": "COMPARE", "left": { "kind": "HIGH", "offset": 0, "tf": "WEEK" }, "op": "GT", "right": { "kind": "HIGH", "offset": -1, "tf": "WEEK" }, "tolerancePct": 0.5 } },
+        { "id": 5, "fromFilter": 2, "condition": { "type": "COMPARE", "left": { "kind": "LOW", "offset": 0, "tf": "WEEK" }, "op": "GT", "right": { "kind": "LOW", "offset": -1, "tf": "WEEK" }, "tolerancePct": 0.1 } },
+        { "id": 6, "condition": { "type": "COMPARE", "left": { "kind": "CLOSE", "offset": 0, "tf": "RUN" }, "op": "GT", "right": { "kind": "SMA", "n": 50, "offset": 0, "tf": "RUN" }, "tolerancePct": 0 } }
+      ] },
+    { "id": 2, "signalType": "LongClose", "nextConditionId": 2,
+      "filterLinks": [{ "filterId": 9, "version": 1, "name": "Old breakdown" }],
+      "conditions": [
+        { "id": 1, "fromFilter": 9, "condition": { "type": "COMPARE", "left": { "kind": "CLOSE", "offset": 0, "tf": "DAY" }, "op": "LT", "right": { "kind": "SMA", "n": 50, "offset": 0, "tf": "DAY" }, "tolerancePct": 0 } }
+      ] }
+  ],
+  "filterLinkStatus": [
+    { "rule": "R1", "filterId": 2, "version": 2, "name": "Rising channel, lower quarter", "currentName": "Rising channel, lower quarter", "currentVersion": 3, "active": true, "deleted": false, "status": "NEWER" },
+    { "rule": "R2", "filterId": 9, "version": 1, "name": "Old breakdown", "currentName": "Old breakdown", "currentVersion": 1, "active": true, "deleted": true, "status": "DELETED" }
+  ]
+}

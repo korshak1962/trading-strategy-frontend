@@ -1,0 +1,22 @@
+{
+  "_note": "FilterConditionsDTO of COPY of an H2-style filter 'Steep channels' v1 (minAnnualYieldPct 0.10, a TOUCHES_LOWER condition at index 1), architect §2.1 / §3.2 (A28b).",
+  "mode": "COPY",
+  "filter": { "id": 7, "name": "Steep channels", "version": 1, "currentVersion": 1, "active": false, "deleted": false },
+  "conditions": [
+    { "id": null, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "POSITION", "min": 0, "max": 0.25, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
+    { "id": null, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "SLOPE_PCT_YEAR", "min": 10.0, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } }
+  ],
+  "displayLabels": [
+    "day current channel: position in channel is between 0 and 0.25",
+    "day current channel: slope (% per year) is at least 10"
+  ],
+  "skipped": [{ "index": 1, "label": "day current channel: touches of the lower line is at least 2", "reason": "CHANNEL_METRIC_B" }],
+  "converted": [{ "from": "detectorParams.minAnnualYieldPct", "value": 0.10, "index": 1, "label": "day current channel: slope (% per year) is at least 10" }],
+  "runTimeFrames": ["DAY", "WEEK"],
+  "noteSuggestion": "copied from filter “Steep channels” v1",
+  "warnings": ["FILTER_COPY_YIELD_AS_SLOPE: ...", "FILTER_COPY_TOUCHES_SKIPPED: ..."],
+  "warningItems": [
+    { "code": "FILTER_COPY_YIELD_AS_SLOPE", "message": "The channel's annual-yield limit (at least 10 %) became the condition “channel (day) slope is at least 10 % per year”. Results may differ slightly." },
+    { "code": "FILTER_COPY_TOUCHES_SKIPPED", "message": "1 of 3 conditions skipped: touches of the channel lines are not available in strategies." }
+  ]
+}
