@@ -23,6 +23,11 @@
 // in the in-app "Unsaved changes" dialog (no window.confirm; editorLeave.js). Escape goes through
 // the escape stack (innermost first: that dialog, the template / import dialogs, an open link
 // editor, then the editor; the first Escape in a text field only blurs it).
+// Stage 4c-2a (architect §7, designer §1 / §2.5): "Unpack a strategy or case…" beside the filter
+// import opens UnpackDialog; its merged definition replaces the draft's rules / axes / constraints
+// (a new version of this strategy), or - "save as a new strategy" (Q-U4, D3) - the editor switches
+// at once to an unsaved New strategy holding it, the original untouched. The added rules are
+// scrolled to and outlined for 2 s; nothing is saved until Save.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem } from '../../utils/problemPath';
@@ -36,6 +41,8 @@ import TemplatePickerDialog from './TemplatePickerDialog';
 import PositionDependentBadge from './PositionDependentBadge';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
 import ReferencesList from './ReferencesList';
+import UnpackDialog from './UnpackDialog';
+import { applyUnpack } from './unpackFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -106,6 +113,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [saveMessage, setSaveMessage] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [unpackOpen, setUnpackOpen] = useState(false);
+  const [unpackMessage, setUnpackMessage] = useState(null);
+  const [unpackFlash, setUnpackFlash] = useState(null); // {from, to}: rule indexes just unpacked
 
   const [previewForm, setPreviewForm] = useState(defaultPreviewForm);
   const [preview, setPreview] = useState(null);
@@ -144,6 +154,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   const resetEditorState = () => {
     setShowErrors(false);
+    setUnpackMessage(null);
+    setUnpackFlash(null);
     setSaveError(null);
     setSaveMessage(null);
     setPreview(null);
@@ -387,6 +399,34 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setImportOpen(false);
   };
 
+  // ---- unpack (stage 4c-2a) ----
+  const handleUnpack = ({ dto, mode, name }) => {
+    const firstNew = (draft.rules || []).length;
+    const next = applyUnpack({ draft, saved, dto, mode, name, dirty: askOnLeave });
+    setUnpackOpen(false);
+    if (draft.id != null && next.draft.id == null) {
+      // D3: a new unsaved strategy from now on; the stored one stays as saved
+      loadSeq.current += 1;
+      setSaved(null);
+      setDraft(next.draft);
+      resetEditorState();
+      if (routeId != null) onRouteChange(null);
+    } else {
+      setDraft(next.draft);
+      setSaveError(null);
+      setSaveMessage(null);
+    }
+    setUnpackMessage(next.notice);
+    setUnpackFlash({ from: firstNew, to: next.draft.rules.length });
+  };
+  useEffect(() => {
+    if (!unpackFlash) return undefined;
+    const el = editorRef.current?.querySelectorAll('[data-testid="constructor-rule"]')?.[unpackFlash.from];
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const t = setTimeout(() => setUnpackFlash(null), 2000);
+    return () => clearTimeout(t);
+  }, [unpackFlash]);
+
   // ---- save ----
   /** Save; resolves the saved DTO, or null (validation error / server error shown in the editor). */
   const handleSave = async ({ thenClose = false } = {}) => {
@@ -402,6 +442,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setSaved(dto);
       setDraft(dto);
       setShowErrors(false);
+      setUnpackMessage(null);
       if (isNew) setSaveMessage(`Saved as v${dto.version}.`);
       else if (dto.versionChanged === false) setSaveMessage(`Saved. The rules did not change: still v${dto.version}.`);
       else setSaveMessage(`Saved as v${dto.version}. The backtester, cases and watches keep the version they use.`);
@@ -676,6 +717,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 levelsTemplate={levelsTemplate}
                 positionMeta={meta.position}
                 onApplyLevelsToAll={(ci, prefix) => applyLevelsEverywhere(i, ci, prefix)}
+                highlight={!!unpackFlash && i >= unpackFlash.from && i < unpackFlash.to}
               />
             ))}
             {draft.rules.length === 0 && <p className="text-sm text-gray-500">No rules yet.</p>}
@@ -720,11 +762,25 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="constructed-import">
               Import from a screener filter…
             </button>
+            <button type="button" onClick={() => setUnpackOpen(true)} disabled={saving || draft.rules.length >= meta.maxRules}
+              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="constructed-unpack"
+              title={draft.rules.length >= meta.maxRules
+                ? `This strategy already has ${meta.maxRules} rules, the most allowed`
+                : 'Copy the rules and parameters of another strategy (or of a saved optimization case) into this one. The source is not changed; nothing is saved until you press Save.'}>
+              Unpack a strategy or case…
+            </button>
             <span className="text-xs text-gray-500 self-center">
               Thresholds (tolerance %, SMA lengths, constants, channel min / max) become parameters fixed at these values; set a range in Optimize to sweep one.
               “link” makes several thresholds one parameter (an axis below). TF “RUN” = the TF the strategy runs on.
             </span>
           </div>
+
+          {unpackMessage && (
+            <div className="mt-2 text-sm text-green-700 flex justify-between gap-2" role="status" data-testid="constructed-unpack-message">
+              <span>{unpackMessage}</span>
+              <button type="button" onClick={() => setUnpackMessage(null)} aria-label="Dismiss" className="text-gray-500">✕</button>
+            </div>
+          )}
 
           <AxesEditor
             axes={draft.axes || []}
@@ -792,6 +848,17 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
       {templateOpen && (
         <TemplatePickerDialog onCreated={handleTemplateCreated} onClose={() => setTemplateOpen(false)} />
+      )}
+
+      {unpackOpen && draft && (
+        <UnpackDialog
+          draft={draft}
+          saved={saved}
+          meta={meta}
+          evalTf={evalTf}
+          onUnpack={handleUnpack}
+          onClose={() => setUnpackOpen(false)}
+        />
       )}
 
       {importOpen && draft && (
