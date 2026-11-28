@@ -39,6 +39,7 @@ import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from
 import { lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
+import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
 
 // ---- request key ----
 
@@ -1508,7 +1509,9 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     if (!allowedTypes.includes(r.signalType)) g.push(`Signal type ${r.signalType} is not available`);
     const conds = r.conditions || [];
     if (conds.length === 0) g.push('A rule needs at least one condition');
-    if (conds.length > maxConditions) g.push(`At most ${maxConditions} conditions in a rule`);
+    // stage 4c-2b: linked filters count by their conditions (Q-L2); the structure of the links (architect §1.2)
+    if (conds.length > maxConditions) g.push(tooManyConditionsText(r, maxConditions) || `At most ${maxConditions} conditions in a rule`);
+    g.push(...filterLinkErrors(r));
     // stage 4c-1 (owner 2026-11-14, ShortClose = A): position operands read a LONG position
     const refused = positionMeta?.refusedInRules || DEFAULT_POSITION_META.refusedInRules;
     if (refused.includes(r.signalType) && ruleUsesPosition(r)) g.push(shortCloseMessage(`R${r.id ?? '(new)'}`));
@@ -1621,6 +1624,13 @@ const HINT = Object.freeze({
 /** Stage 4c-2a: the hints of the unpack reasons (architect §1.4); reasons only, no message regex. */
 // UNPACK_AXES_LIMIT has none: the backend message carries the counts and the advice, and the dialog
 // adds the counters line and, with folding off, the total with “Turn fixed parameters…” ticked.
+/** Stage 4c-2b: the advice under a filter-link 400 (the message names the place and the problem). */
+export const FILTER_LINK_HINTS = Object.freeze({
+  axis: 'Thresholds of a linked filter are not parameters: turn the link into editable conditions (⋯ on the filter block) to link them to axes.',
+  snapshot: 'Remove the link and link the filter again, or turn it into editable conditions (⋯ on the filter block).',
+  yieldLimit: 'Copy the filter instead: the yield limit becomes a slope condition on the same channel.',
+});
+
 export const UNPACK_HINTS = Object.freeze({
   axisName: 'Copied parameters are named $<prefix>_<name>: shorten the prefix, or pick one this strategy does not use yet.',
   target: 'This strategy itself has a problem: close this dialog, fix it in the editor (Save shows where), then unpack again.',
@@ -1685,6 +1695,13 @@ export const REASON_ADVICE = Object.freeze({
   UNPACK_AXES_LIMIT: null,
   UNPACK_AXIS_NAME: UNPACK_HINTS.axisName,
   UNPACK_TARGET: UNPACK_HINTS.target,
+  // stage 4c-2b filter links (architect §1.2 / §2.1 / §4.4)
+  FILTER_LINK_INVALID: null,
+  FILTER_LINK_DUPLICATE: null,
+  FILTER_LINK_SOURCE: null,
+  FILTER_LINK_AXIS: FILTER_LINK_HINTS.axis,
+  FILTER_LINK_SNAPSHOT: FILTER_LINK_HINTS.snapshot,
+  FILTER_LINK_YIELD_LIMIT: FILTER_LINK_HINTS.yieldLimit,
 });
 
 /** The hint texts, for the test proving each one is still reachable through a reason. */

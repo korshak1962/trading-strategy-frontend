@@ -43,6 +43,7 @@ import UnsavedChangesDialog from './UnsavedChangesDialog';
 import ReferencesList from './ReferencesList';
 import UnpackDialog from './UnpackDialog';
 import { applyUnpack } from './unpackFormat';
+import { applyFilterImport } from './filterLinkFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -391,15 +392,16 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     if (dto.id != null) onRouteChange(dto.id);
   };
 
-  const handleImport = ({ ruleIndex, signalType }, conditions, source) => {
-    const rows = conditions.map((condition) => ({ id: null, condition, links: {} }));
-    setDraft((d) => {
-      if (ruleIndex == null) {
-        return { ...d, rules: [...d.rules, { id: null, signalType, note: `copied from filter ${source}`, conditions: rows }] };
-      }
-      return { ...d, rules: d.rules.map((r, j) => (j === ruleIndex ? { ...r, conditions: [...r.conditions, ...rows] } : r)) };
-    });
+  // Stage 4c-2b: Link (a snapshot + the link entry) or Copy (plain conditions + the note), both from the
+  // server converter; the rule goes into the draft, outlined for 2 s, and Save writes it.
+  const handleImport = (target, dto) => {
+    const next = applyFilterImport(draft, target, dto);
+    setDraft(next.draft);
     setImportOpen(false);
+    setSaveError(null);
+    setSaveMessage(null);
+    setUnpackMessage({ text: next.message, tone: next.tone });
+    setUnpackFlash({ from: next.ruleIndex, to: next.ruleIndex + 1 });
   };
 
   // ---- unpack (stage 4c-2a) ----
@@ -767,7 +769,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               + Rule
             </button>
             <button type="button" onClick={() => setImportOpen(true)} disabled={saving}
-              className={RULE_ACTION_BTN} data-testid="constructed-import">
+              className={RULE_ACTION_BTN} data-testid="constructed-import"
+              title="Use the conditions of a saved screener filter in a rule: link them (they follow the filter's versions) or copy them (you can edit them).">
               Import from a screener filter…
             </button>
             <button type="button" onClick={() => setUnpackOpen(true)} disabled={saving || draft.rules.length >= meta.maxRules}
@@ -784,8 +787,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           </p>
 
           {unpackMessage && (
-            <div className="mt-2 text-sm text-green-700 flex justify-between gap-2" role="status" data-testid="constructed-unpack-message">
-              <span>{unpackMessage}</span>
+            // the unpack / filter import / link update line: green, amber when something was converted or skipped
+            <div className={`mt-2 text-sm flex justify-between gap-2 ${unpackMessage.tone === 'warn' ? 'text-amber-700' : 'text-green-700'}`}
+              role="status" data-testid="constructed-unpack-message" data-tone={unpackMessage.tone || 'ok'}>
+              <span>{typeof unpackMessage === 'string' ? unpackMessage : unpackMessage.text}</span>
               <button type="button" onClick={() => setUnpackMessage(null)} aria-label="Dismiss" className="text-gray-500">✕</button>
             </div>
           )}
@@ -874,6 +879,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           rules={draft.rules}
           signalTypes={meta.signalTypes}
           maxConditions={meta.maxConditions}
+          currentRunTfs={runTfs}
+          evalTf={evalTf}
           onImport={handleImport}
           onClose={() => setImportOpen(false)}
         />
