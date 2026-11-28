@@ -1783,7 +1783,11 @@ export const rulesSignature = (rules, axes = [], constraints = []) => JSON.strin
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,
-    c: (r.conditions || []).map((c) => [c.id ?? null, c.condition, pruneLinks(c.condition, c.links)]),
+    // stage 4c-2b: a linked condition adds its filter id; a rule with links adds them (absent = as before)
+    c: (r.conditions || []).map((c) => (c.fromFilter != null
+      ? [c.id ?? null, c.condition, {}, c.fromFilter]
+      : [c.id ?? null, c.condition, pruneLinks(c.condition, c.links)])),
+    ...((r.filterLinks || []).length ? { l: r.filterLinks.map((l) => [l.filterId, l.version, l.name || '']) } : {}),
   })),
   a: (axes || []).map((a) => [a.name, a.kind, String(a.value), String(a.min), String(a.max), String(a.step),
     String(a.lo ?? ''), String(a.hi ?? ''), a.note || '']),
