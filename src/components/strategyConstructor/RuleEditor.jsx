@@ -70,6 +70,7 @@ const iconBtn = 'px-1.5 text-gray-500 hover:text-gray-800 disabled:text-gray-300
  * @param {{condIndex: number|null, rest: string}|null} [props.problem] the last server error's `path`
  *   inside this rule (editor UX Stage B3, utils/problemPath.js): the rule (condIndex null) or that
  *   condition is outlined, the Levels / channel block it names opens with the field outlined
+ * @param {boolean} [props.highlight] stage 4c-2a: the rule was just unpacked (a short green outline)
  * Operand kinds, lengths and units come from the indicator descriptors (indicatorCatalog.js); a
  * kind that does not run on `evalTf` (the preview's run TF, e.g. ATR on MIN5) is disabled.
  */
@@ -77,7 +78,7 @@ export default function RuleEditor({
   rule, index, count, onChange, onRemove, onMove, signalTypes, maxConditions, evalTf, errors, stats, disabled,
   axes = [], onCreateAxis = null, channelMeta = DEFAULT_CHANNEL_META, allRules = null,
   levelsMeta = DEFAULT_LEVELS_META, bricksMeta = DEFAULT_BRICKS_META, levelsTemplate = null, onApplyLevelsToAll = null,
-  positionMeta = DEFAULT_POSITION_META, problem = null,
+  positionMeta = DEFAULT_POSITION_META, problem = null, highlight = false,
 }) {
   const set = (patch) => onChange({ ...rule, ...patch });
   // Short labels (re-arm round): a Levels caption carries no spec, `@L2` when the strategy has several specs
@@ -141,8 +142,8 @@ export default function RuleEditor({
   const ruleProblem = !!problem && problem.condIndex == null;
 
   return (
-    <div className={`border rounded-lg p-3 bg-white ${ruleProblem ? 'border-red-500 ring-1 ring-red-400' : ''}`}
-      data-testid="constructor-rule" data-server-error={ruleProblem ? 'true' : undefined}>
+    <div className={`border rounded-lg p-3 bg-white ${ruleProblem ? 'border-red-500 ring-1 ring-red-400' : highlight ? 'border-green-500 ring-2 ring-green-400' : ''}`}
+      data-testid="constructor-rule" data-server-error={ruleProblem ? 'true' : undefined} data-unpacked={highlight ? 'true' : undefined}>
       <div className="flex flex-wrap items-end gap-2">
         <span className="text-sm font-semibold text-gray-700 w-16 pb-1" title="Permanent rule id: threshold names R<id>.C<id>.* use it">
           {rule.id != null ? `R${rule.id}` : 'new rule'}

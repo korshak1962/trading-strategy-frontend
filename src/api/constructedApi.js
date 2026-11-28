@@ -1219,3 +1219,122 @@ export const createFromTemplate = async (templateId, name = null, options = null
     { method: 'POST', ...jsonBody(body) }, 'Creating the strategy from the template failed');
   return fromConstructedDTO(await readJson(res));
 };
+
+// ---- unpack (stage 4c-2a, screener logs/agents/architect.md §1) ----
+//
+// `POST /unpack` copies a source (a constructed strategy `Constructed:<id>@<v>`, or an OPTIMIZATION
+// case's constructed strategy at its found point) into the editor's draft: pin, fold the fixed axes,
+// rename the rest `$<Prefix>_<Axis>`, append the source rules. It never writes: the returned
+// `definition` goes into the draft, and the editor's Save stores it (`POST /` for a new strategy,
+// `PUT /{id}` for a new version of the target). 400 `INVALID_CONSTRUCTED_STRATEGY` + `path` / `reason`
+// (`UNPACK_SOURCE`, `UNPACK_AXES_LIMIT`, `UNPACK_PREFIX`, `UNPACK_AXIS_NAME`, `UNPACK_TARGET`,
+// `LIMITS`, validator reasons), 400 `CONSTRUCTED_STRATEGY_MISSING`, 404, 409 UNREADABLE_CODE.
+
+export const UNPACK_MODE = Object.freeze({ NEW_STRATEGY: 'NEW_STRATEGY', NEW_VERSION: 'NEW_VERSION' });
+
+/** The prefix the backend accepts (architect §2.4): a letter, then up to 12 letters or digits. */
+export const UNPACK_PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,12}$/;
+
+/**
+ * The UnpackRequest of the editor draft (unsaved edits included) and the dialog's options.
+ * @param {Object} o
+ * @param {Object} o.draft the editor draft (`id` null for an unsaved strategy)
+ * @param {Object|null} o.saved the stored version open in the editor (PUT semantics of constraints)
+ * @param {{key: string}|{caseId: number, strategyKey?: string}} o.source
+ * @param {'NEW_STRATEGY'|'NEW_VERSION'} o.mode
+ * @param {string|null} o.prefix null = the backend's default (initials of the source name)
+ * @param {boolean} o.foldFixedAxes Q-U2 (default true)
+ * @param {boolean} o.caseRanges Q-U1 (default false; sent only with a case source)
+ */
+export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MODE.NEW_STRATEGY, prefix = null,
+  foldFixedAxes = true, caseRanges = false }) => {
+  const target = toConstructedRequest(draft, saved);
+  if (draft?.id != null) target.id = draft.id;
+  const src = source?.caseId != null
+    ? { caseId: Number(source.caseId), ...(source.strategyKey ? { strategyKey: source.strategyKey } : {}) }
+    : { key: source?.key };
+  const body = { target, source: src, mode, foldFixedAxes: foldFixedAxes !== false };
+  if (typeof prefix === 'string' && prefix.trim()) body.prefix = prefix.trim();
+  if (src.caseId != null) body.caseRanges = caseRanges === true;
+  return body;
+};
+
+const strOr = (v, d = null) => (typeof v === 'string' && v ? v : d);
+const numOrNull = (v) => (isNum(v) ? v : null);
+const RULE_ID_RE = /^R(\d+)$/;
+const tfList = (v) => (Array.isArray(v) ? v.filter((t) => typeof t === 'string' && t) : []);
+
+/**
+ * UnpackDTO (architect §1.3) → the dialog's shape: `definition` in editor shapes (rules / axes /
+ * constraints as fromConstructedDTO gives them), the mapping rows, `counts` (numbers or null),
+ * `runTimeFrames`, `targetReferences` (normalized, or null without a stored target) and the
+ * warnings as entries `[{text, message, code}]`.
+ */
+export const normalizeUnpack = (d) => {
+  if (!d || typeof d !== 'object') return null;
+  const def = d.definition && typeof d.definition === 'object' ? d.definition : {};
+  const c = d.counts && typeof d.counts === 'object' ? d.counts : {};
+  const src = d.source && typeof d.source === 'object' ? d.source : {};
+  const counts = Object.fromEntries(['targetAxes', 'sourceAxes', 'foldedAxes', 'addedAxes', 'totalAxes', 'maxAxes',
+    'totalAxesWithoutFold', 'rules', 'maxRules', 'constraints', 'maxConstraints', 'gridPoints', 'sweptAxes', 'tradesPerSweptAxis', 'levelsSpecs']
+    .map((k) => [k, numOrNull(c[k])]));
+  if (counts.maxAxes == null) counts.maxAxes = MAX_AXES;
+  if (counts.maxRules == null) counts.maxRules = MAX_RULES;
+  return {
+    definition: {
+      name: def.name || '',
+      note: def.note || '',
+      rules: rulesOf(def).map(fromRuleDTO),
+      axes: axesOf(def),
+      constraints: constraintsOf(def),
+    },
+    source: {
+      kind: src.kind === 'CASE' ? 'CASE' : 'STRATEGY',
+      key: strOr(src.key),
+      name: src.name || '',
+      version: numOrNull(src.version),
+      deleted: src.deleted === true,
+      caseId: src.caseId ?? null,
+      caseName: strOr(src.caseName),
+      caseTrades: numOrNull(src.caseTrades),
+    },
+    prefix: strOr(d.prefix, ''),
+    rules: (Array.isArray(d.rules) ? d.rules : []).filter(Boolean).map((r) => {
+      const m = RULE_ID_RE.exec(String(r.newRule ?? ''));
+      return {
+        sourceRule: strOr(r.sourceRule, ''),
+        newRule: strOr(r.newRule, ''),
+        newRuleId: m ? Number(m[1]) : (isNum(r.newRule) ? r.newRule : null),
+        signalType: strOr(r.signalType),
+      };
+    }),
+    axes: (Array.isArray(d.axes) ? d.axes : []).filter(Boolean).map((a) => ({
+      source: strOr(a.source, ''),
+      name: strOr(a.name),
+      folded: a.folded === true,
+      value: numOrNull(a.value),
+      min: numOrNull(a.min),
+      max: numOrNull(a.max),
+      step: numOrNull(a.step),
+      swept: a.swept === true,
+    })),
+    constraints: (Array.isArray(d.constraints) ? d.constraints : []).filter(Boolean)
+      .map((x) => ({ source: strOr(x.source, ''), label: strOr(x.label, ''), folded: x.folded === true })),
+    counts,
+    runTimeFrames: { target: tfList(d.runTimeFrames?.target), result: tfList(d.runTimeFrames?.result) },
+    positionDependent: d.positionDependent === true,
+    targetReferences: d.targetReferences && typeof d.targetReferences === 'object' ? normalizeReferences(d.targetReferences) : null,
+    warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
+    warningItems: warningEntries(d.warnings, d.warningItems),
+  };
+};
+
+/**
+ * POST /unpack (pure, never writes) → normalized UnpackDTO. Errors are thrown with `status`, `code`,
+ * `path`, `reason` (httpClient.js). `signal` aborts a superseded request (the dialog's debounce).
+ */
+export const unpackConstructed = async (request, { signal } = {}) => {
+  const res = await apiRequest(`${API_BASE_URL}/unpack`, { method: 'POST', ...jsonBody(request), signal },
+    'Unpacking failed');
+  return normalizeUnpack(await readJson(res));
+};

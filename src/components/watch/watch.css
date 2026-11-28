@@ -114,3 +114,5 @@
   width: min(560px, 100%);
   padding: 20px;
 }
+/* stage 4c-2a: the unpack dialog's tables need ~760 px; they scroll inside on narrow screens */
+.watch-modal.watch-modal--wide { width: min(820px, 100%); }

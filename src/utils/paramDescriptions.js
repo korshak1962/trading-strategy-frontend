@@ -48,7 +48,8 @@ const CONSTRUCTED_THRESHOLD_DESCRIPTIONS = {
 const CONSTRUCTED_THRESHOLD_RE = /^R\d+\.C\d+\.(tolerancePct|left\.n|right\.n|right\.const)$/;
 
 // An axis of a constructed strategy ($Name, stage 3a): one parameter shared by its linked thresholds.
-const AXIS_RE = /^\$[A-Za-z][A-Za-z0-9]{0,31}$/;
+// stage 4c-2a: "_" between parts (`$Chh_BuyLow`), the constructor's AXIS_NAME_RE
+const AXIS_RE = /^(?=.{2,33}$)\$[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;
 const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it takes its value ($A, −$A or $A ± $B), so the optimizer sweeps it as ONE parameter. Its range here is the sweep in Optimize.';
 
 /**

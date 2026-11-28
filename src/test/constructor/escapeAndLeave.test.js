@@ -5,7 +5,7 @@ import { createEscapeStack, ESCAPE_LEVEL } from '../../utils/escapeStack';
 import {
   LEAVE_CHOICE, afterSaveAndClose, editorEscapeAction, isPristineNewDraft, isTextField, leaveDirty, requestLeave, resolveLeave,
 } from '../../components/strategyConstructor/editorLeave';
-import { newDraft } from '../../components/strategyConstructor/constructedFormat';
+import { newDraft, newRule } from '../../components/strategyConstructor/constructedFormat';
 import { rowClickIntent, rowKeyIntent, strategyEditorUrl } from '../../components/strategyConstructor/listRowIntent';
 
 const esc = (extra = {}) => ({ key: 'Escape', defaultPrevented: false, isComposing: false, preventDefault: vi.fn(), ...extra });
@@ -114,7 +114,7 @@ describe('editorLeave', () => {
     expect(isPristineNewDraft(d, null)).toBe(true);
     expect(leaveDirty({ draft: d, saved: null, dirty: true })).toBe(false);
     expect(leaveDirty({ draft: { ...d, name: 'x' }, saved: null, dirty: true })).toBe(true);
-    expect(leaveDirty({ draft: { ...d, rules: [] }, saved: null, dirty: true })).toBe(true);
+    expect(leaveDirty({ draft: { ...d, rules: [newRule()] }, saved: null, dirty: true })).toBe(true); // F8: + Rule is an edit
     const stored = { ...d, id: 3, name: 'S' };
     expect(isPristineNewDraft(stored, stored)).toBe(false);
     expect(leaveDirty({ draft: stored, saved: stored, dirty: false })).toBe(false);

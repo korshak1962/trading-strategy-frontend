@@ -23,6 +23,11 @@
 // in the in-app "Unsaved changes" dialog (no window.confirm; editorLeave.js). Escape goes through
 // the escape stack (innermost first: that dialog, the template / import dialogs, an open link
 // editor, then the editor; the first Escape in a text field only blurs it).
+// Stage 4c-2a (architect §7, designer §1 / §2.5): "Unpack a strategy or case…" beside the filter
+// import opens UnpackDialog; its merged definition replaces the draft's rules / axes / constraints
+// (a new version of this strategy), or - "save as a new strategy" (Q-U4, D3) - the editor switches
+// at once to an unsaved New strategy holding it, the original untouched. The added rules are
+// scrolled to and outlined for 2 s; nothing is saved until Save.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem } from '../../utils/problemPath';
@@ -35,6 +40,9 @@ import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
 import PositionDependentBadge from './PositionDependentBadge';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
+import ReferencesList from './ReferencesList';
+import UnpackDialog from './UnpackDialog';
+import { applyUnpack } from './unpackFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -49,7 +57,7 @@ import {
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
 import {
-  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, strategyLabel, axisUsage, newAxis,
+  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings,
@@ -57,6 +65,9 @@ import {
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
+// F8: "+ Rule" / "Import…" / "Unpack…" - full-width row, the Save button's size; select-none keeps a
+// double click from painting the browser's selection highlight behind the label.
+const RULE_ACTION_BTN = 'w-full py-2 px-4 border rounded text-gray-700 hover:bg-gray-100 font-medium select-none disabled:text-gray-400';
 const fmtWhen = (v) => (v ? fmtExchangeIntl(v, {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }, 'en-CA') : '—');
@@ -75,23 +86,6 @@ function ErrorWithHint({ text, reason = null, testId }) {
       {text}
       {hint && <div className="mt-1 text-xs font-normal" data-testid="constructed-error-hint">{hint}</div>}
     </div>
-  );
-}
-
-/** References of a strategy as list items (cases, watches, parameter profiles). */
-function ReferencesList({ references }) {
-  return (
-    <ul className="mt-1 list-disc pl-5 text-sm">
-      {references.cases.map((c) => (
-        <li key={`c${c.id}`}>case «{c.name || `#${c.id}`}»{c.version != null ? ` (v${c.version})` : ''}</li>
-      ))}
-      {references.watches.map((w) => (
-        <li key={`w${w.id}`}>watch «{w.name || `#${w.id}`}»{w.status ? ` · ${w.status}` : ''}</li>
-      ))}
-      {references.profiles.map((p, i) => (
-        <li key={`p${i}`}>parameter profile {p.ticker} {p.timeframe}{p.strategyKey ? ` · ${String(p.strategyKey).split('+').map((x) => strategyLabel(x)).join(' + ')}` : ''}</li>
-      ))}
-    </ul>
   );
 }
 
@@ -122,6 +116,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [saveMessage, setSaveMessage] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [unpackOpen, setUnpackOpen] = useState(false);
+  const [unpackMessage, setUnpackMessage] = useState(null);
+  const [unpackFlash, setUnpackFlash] = useState(null); // {from, to}: rule indexes just unpacked
 
   const [previewForm, setPreviewForm] = useState(defaultPreviewForm);
   const [preview, setPreview] = useState(null);
@@ -160,6 +157,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   const resetEditorState = () => {
     setShowErrors(false);
+    setUnpackMessage(null);
+    setUnpackFlash(null);
     setSaveError(null);
     setSaveMessage(null);
     setPreview(null);
@@ -403,6 +402,34 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setImportOpen(false);
   };
 
+  // ---- unpack (stage 4c-2a) ----
+  const handleUnpack = ({ dto, mode, name }) => {
+    const firstNew = (draft.rules || []).length; // F8: a new strategy has no rules until + Rule
+    const next = applyUnpack({ draft, saved, dto, mode, name, dirty: askOnLeave });
+    setUnpackOpen(false);
+    if (draft.id != null && next.draft.id == null) {
+      // D3: a new unsaved strategy from now on; the stored one stays as saved
+      loadSeq.current += 1;
+      setSaved(null);
+      setDraft(next.draft);
+      resetEditorState();
+      if (routeId != null) onRouteChange(null);
+    } else {
+      setDraft(next.draft);
+      setSaveError(null);
+      setSaveMessage(null);
+    }
+    setUnpackMessage(next.notice);
+    setUnpackFlash({ from: firstNew, to: next.draft.rules.length });
+  };
+  useEffect(() => {
+    if (!unpackFlash) return undefined;
+    const el = editorRef.current?.querySelectorAll('[data-testid="constructor-rule"]')?.[unpackFlash.from];
+    el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    const t = setTimeout(() => setUnpackFlash(null), 2000);
+    return () => clearTimeout(t);
+  }, [unpackFlash]);
+
   // ---- save ----
   /** Save; resolves the saved DTO, or null (validation error / server error shown in the editor). */
   const handleSave = async ({ thenClose = false } = {}) => {
@@ -418,6 +445,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setSaved(dto);
       setDraft(dto);
       setShowErrors(false);
+      setUnpackMessage(null);
       if (isNew) setSaveMessage(`Saved as v${dto.version}.`);
       else if (dto.versionChanged === false) setSaveMessage(`Saved. The rules did not change: still v${dto.version}.`);
       else setSaveMessage(`Saved as v${dto.version}. The backtester, cases and watches keep the version they use.`);
@@ -692,9 +720,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 levelsTemplate={levelsTemplate}
                 positionMeta={meta.position}
                 onApplyLevelsToAll={(ci, prefix) => applyLevelsEverywhere(i, ci, prefix)}
+                highlight={!!unpackFlash && i >= unpackFlash.from && i < unpackFlash.to}
               />
             ))}
-            {draft.rules.length === 0 && <p className="text-sm text-gray-500">No rules yet.</p>}
+            {draft.rules.length === 0 && (
+              <p className="text-sm text-gray-500" data-testid="constructed-no-rules">
+                No rules yet — add one with + Rule, import a screener filter or unpack a strategy or case.
+              </p>
+            )}
           </div>
           {levelsLegend.length > 0 && (
             <div className="mt-3 text-xs text-gray-600" data-testid="constructed-levels-legend"
@@ -727,20 +760,35 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               {channelWarnings.map((w) => <div key={w}>{w}</div>)}
             </div>
           )}
-          <div className="mt-3 flex flex-wrap gap-2">
+          {/* F8 (owner 2026-11-28): the three ways to add rules share the full row, primary-button size */}
+          <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2" data-testid="constructed-rule-actions">
             <button type="button" onClick={addRule} disabled={saving || draft.rules.length >= meta.maxRules}
-              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="constructed-add-rule">
+              className={RULE_ACTION_BTN} data-testid="constructed-add-rule">
               + Rule
             </button>
             <button type="button" onClick={() => setImportOpen(true)} disabled={saving}
-              className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="constructed-import">
+              className={RULE_ACTION_BTN} data-testid="constructed-import">
               Import from a screener filter…
             </button>
-            <span className="text-xs text-gray-500 self-center">
-              Thresholds (tolerance %, SMA lengths, constants, channel min / max) become parameters fixed at these values; set a range in Optimize to sweep one.
-              “link” makes several thresholds one parameter (an axis below). TF “RUN” = the TF the strategy runs on.
-            </span>
+            <button type="button" onClick={() => setUnpackOpen(true)} disabled={saving || draft.rules.length >= meta.maxRules}
+              className={RULE_ACTION_BTN} data-testid="constructed-unpack"
+              title={draft.rules.length >= meta.maxRules
+                ? `This strategy already has ${meta.maxRules} rules, the most allowed`
+                : 'Copy the rules and parameters of another strategy (or of a saved optimization case) into this one. The source is not changed; nothing is saved until you press Save.'}>
+              Unpack a strategy or case…
+            </button>
           </div>
+          <p className="mt-2 mb-0 text-xs text-gray-500">
+            Thresholds (tolerance %, SMA lengths, constants, channel min / max) become parameters fixed at these values; set a range in Optimize to sweep one.
+            “link” makes several thresholds one parameter (an axis below). TF “RUN” = the TF the strategy runs on.
+          </p>
+
+          {unpackMessage && (
+            <div className="mt-2 text-sm text-green-700 flex justify-between gap-2" role="status" data-testid="constructed-unpack-message">
+              <span>{unpackMessage}</span>
+              <button type="button" onClick={() => setUnpackMessage(null)} aria-label="Dismiss" className="text-gray-500">✕</button>
+            </div>
+          )}
 
           <AxesEditor
             axes={draft.axes || []}
@@ -808,6 +856,17 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
       {templateOpen && (
         <TemplatePickerDialog onCreated={handleTemplateCreated} onClose={() => setTemplateOpen(false)} />
+      )}
+
+      {unpackOpen && draft && (
+        <UnpackDialog
+          draft={draft}
+          saved={saved}
+          meta={meta}
+          evalTf={evalTf}
+          onUnpack={handleUnpack}
+          onClose={() => setUnpackOpen(false)}
+        />
       )}
 
       {importOpen && draft && (
