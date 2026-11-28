@@ -6,7 +6,7 @@
 // hand-over of the unpacked definition to the editor draft (Q-U4, D3). The backend does the merge
 // (pin, fold, rename, limits): nothing here recomputes it, the dialog only shows the server's answer.
 import { UNPACK_MODE, UNPACK_PREFIX_RE, referenceCount } from '../../api/constructedApi';
-import { isConstructedKey, parseConstructedKey } from './constructedFormat';
+import { isConstructedKey, parseConstructedKey, newRule } from './constructedFormat';
 
 /** Axis names are at most 32 characters after `$` (architect §2.4). */
 export const AXIS_NAME_MAX = 32;
@@ -28,6 +28,30 @@ const fmtPlain = (v) => {
   return String(Number(x.toFixed(6))).replace('-', '−');
 };
 const plural = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+
+// ---- the target ----
+
+const sameValue = (a, b) => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => Object.prototype.hasOwnProperty.call(b, k) && sameValue(a[k], b[k]));
+};
+
+/** true for the editor's untouched starter rule (`newRule()` as created, no edit at all). */
+export const isStarterRule = (rule) => sameValue(rule, newRule());
+
+/**
+ * The draft the unpack works on (owner 2026-11-28, BA A-U0): a never-saved strategy whose only
+ * rule is the untouched starter rule unpacks as an empty strategy (`rules: []`), so the result
+ * holds exactly the source's rules. An edited starter rule, or a stored strategy, is kept as is.
+ */
+export const unpackTargetOf = (draft) => {
+  if (!draft || draft.id != null) return draft;
+  const rules = draft.rules || [];
+  return rules.length === 1 && isStarterRule(rules[0]) ? { ...draft, rules: [] } : draft;
+};
 
 // ---- sources ----
 
@@ -316,7 +340,8 @@ export const addedRulesOf = (dto, targetRuleCount) => {
  *   name and note stay the draft's. Save then creates the next version.
  * `dirty` = the stored draft had unsaved edits (they travel into the new strategy; the notice says so).
  */
-export const applyUnpack = ({ draft, saved, dto, mode, name = null, dirty = false }) => {
+export const applyUnpack = ({ draft: editorDraft, saved, dto, mode, name = null, dirty = false }) => {
+  const draft = unpackTargetOf(editorDraft);
   const def = dto.definition;
   const added = Math.max(0, def.rules.length - (draft.rules || []).length);
   const src = dto.source.kind === 'CASE'

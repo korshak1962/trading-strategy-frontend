@@ -42,7 +42,7 @@ import PositionDependentBadge from './PositionDependentBadge';
 import UnsavedChangesDialog from './UnsavedChangesDialog';
 import ReferencesList from './ReferencesList';
 import UnpackDialog from './UnpackDialog';
-import { applyUnpack } from './unpackFormat';
+import { applyUnpack, unpackTargetOf } from './unpackFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -401,7 +401,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   // ---- unpack (stage 4c-2a) ----
   const handleUnpack = ({ dto, mode, name }) => {
-    const firstNew = (draft.rules || []).length;
+    const firstNew = (unpackTargetOf(draft).rules || []).length; // F6: an untouched starter rule is dropped
     const next = applyUnpack({ draft, saved, dto, mode, name, dirty: askOnLeave });
     setUnpackOpen(false);
     if (draft.id != null && next.draft.id == null) {

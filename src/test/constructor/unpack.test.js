@@ -14,7 +14,7 @@ import {
   strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts, defaultUnpackMode, showWhereToSave,
   prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine, tradesPerAxisWarning, narrowedTfText, addedRulesOf,
   applyUnpack, createRequestSequence, UNPACK_SOURCE_KIND, axesLimitOf, axesLimitLine, listedUnpackWarnings, hasWarningCode,
-  unpackedFromText,
+  unpackedFromText, isStarterRule, unpackTargetOf,
 } from '../../components/strategyConstructor/unpackFormat';
 
 // a real UnpackDTO shape (#36 draft + #38 v1, backend ConstructedUnpackControllerWebMvcTest.ok)
@@ -380,6 +380,40 @@ describe('UnpackDialog pure parts', () => {
       expect(r.draft).toMatchObject({ id: null, name: 'Higher prev high' });
       expect(r.draft.rules.map((x) => x.id)).toEqual([1, 2, null, null, null, null]);
       expect(r.notice).toBe('Unpacked 4 rules from «Channel + higher high» v1. Review them, then Save (creates the new strategy).');
+    });
+  });
+
+  describe('F6: a new strategy with the untouched starter rule unpacks as empty (BA A-U0)', () => {
+    const src = { key: 'Constructed:38@1' };
+
+    it('untouched starter → rules: []', () => {
+      const fresh = newDraft();
+      expect(isStarterRule(fresh.rules[0])).toBe(true);
+      expect(unpackTargetOf(fresh).rules).toEqual([]);
+      expect(unpackRequestOf({ draft: unpackTargetOf(fresh), source: src }).target.rules).toEqual([]);
+      expect(unpackTargetOf({ ...fresh, name: 'Typed name' }).rules).toEqual([]); // the name is not the rule
+    });
+
+    it('an edited starter, a second rule or a stored strategy → kept', () => {
+      const fresh = newDraft();
+      const r = fresh.rules[0];
+      const edits = [
+        { ...r, signalType: 'LongClose' },
+        { ...r, note: 'mine' },
+        { ...r, conditions: [{ ...r.conditions[0], condition: { ...r.conditions[0].condition, op: 'LT' } }] },
+        { ...r, conditions: [{ ...r.conditions[0], condition: { ...r.conditions[0].condition, right: { ...r.conditions[0].condition.right, n: 20 } } }] },
+      ];
+      edits.forEach((e) => expect(unpackTargetOf({ ...fresh, rules: [e] }).rules).toEqual([e]));
+      expect(unpackTargetOf({ ...fresh, rules: [r, newDraft().rules[0]] }).rules).toHaveLength(2);
+      expect(unpackTargetOf({ ...fresh, id: 7 }).rules).toHaveLength(1);
+    });
+
+    it('the hand-over holds exactly the source rules', () => {
+      const u = normalizeUnpack({ ...REAL, definition: { ...REAL.definition, rules: REAL.definition.rules.slice(2) } });
+      const r = applyUnpack({ draft: newDraft(), saved: null, dto: u, mode: UNPACK_MODE.NEW_STRATEGY });
+      expect(r.draft.rules).toHaveLength(4);
+      expect(r.notice).toMatch(/^Unpacked 4 rules from/);
+      expect(addedRulesOf(u, unpackTargetOf(newDraft()).rules.length)).toHaveLength(4);
     });
   });
 
