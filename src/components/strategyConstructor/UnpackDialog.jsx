@@ -16,7 +16,7 @@ import {
   listConstructed, getConstructedVersionCached, getConstructedReferences, unpackConstructed, unpackRequestOf,
   referenceCount, UNPACK_MODE, UNREADABLE_CODE,
 } from '../../api/constructedApi';
-import { listCases } from '../../api/strategyApi';
+import { listCases, getCase } from '../../api/strategyApi';
 import { constructedErrorHint, runTfsOf, usesPosition, ruleCaption, levelsCaptionOpts } from './constructedFormat';
 import { displayOpts, ruleBodyText, ruleHead, EDITOR_MODE } from '../../utils/displayLabels';
 import InfoTooltip from '../common/InfoTooltip';
@@ -27,7 +27,7 @@ import {
   UNPACK_SOURCE_KIND, strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts,
   defaultUnpackMode, showWhereToSave, prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine,
   tradesPerAxisWarning, narrowedTfText, addedRulesOf, createRequestSequence, axesLimitOf, axesLimitLine,
-  listedUnpackWarnings, hasWarningCode, unpackedFromText, unpackTargetOf,
+  listedUnpackWarnings, hasWarningCode, unpackedFromText, unpackTargetOf, caseOptimizedCount, suggestedNewName,
 } from './unpackFormat';
 
 const sel = 'p-2 border rounded text-sm bg-white';
@@ -164,6 +164,19 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
     return () => { alive = false; };
   }, [chosenStrategy, version]);
 
+  // the case itself (its search ranges): "N were optimized" must not follow the ranges option
+  const [caseDetail, setCaseDetail] = useState(null);
+  const chosenCaseId = isCase ? caseOption?.caseId ?? null : null;
+  useEffect(() => {
+    setCaseDetail(null);
+    if (chosenCaseId == null) return undefined;
+    let alive = true;
+    getCase(chosenCaseId)
+      .then((d) => { if (alive) setCaseDetail(d); })
+      .catch(() => {}); // the count is then left out
+    return () => { alive = false; };
+  }, [chosenCaseId]);
+
   const chooseStrategy = (id) => {
     setStrategyId(id);
     const s = strategyOptions.find((x) => String(x.id) === String(id));
@@ -207,6 +220,8 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
       })
       .catch((err) => {
         if (!seq.current.isCurrent(token)) return;
+        // F7: the previous answer belongs to another request - only the error is shown
+        setResult(null);
         setResultSig(null);
         setProblem({ text: problemText(err, { chosenStrategy, version, caseOption }), reason: err.reason || null,
           path: err.path || null, status: err.status, network: err.status === undefined });
@@ -247,7 +262,10 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
   const axisRows = result?.axes || [];
   const axisRowsShown = showAllAxes || axisRows.length <= AXES_COLLAPSE_AT ? axisRows : axisRows.slice(0, AXES_COLLAPSE_AT - 2);
   const refCount = referenceCount(references);
-  const nameValue = newName ?? result?.definition?.name ?? '';
+  const nameValue = newName ?? (result
+    ? suggestedNewName(result, targetId != null ? saved?.name || draft.name : draft.name, targetRuleCount) : '');
+  const caseOptimized = result && isCase
+    ? caseOptimizedCount(caseDetail, caseOption?.strategyKey, result.axes.map((a) => a.source)) : null;
   const nameMissing = mode === UNPACK_MODE.NEW_STRATEGY && whereToSave && !nameValue.trim();
   const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing;
   const primaryLabel = mode === UNPACK_MODE.NEW_STRATEGY && targetId != null
@@ -256,7 +274,8 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
 
   const doUnpack = () => {
     if (!canUnpack) return;
-    onUnpack({ dto: result, mode, name: mode === UNPACK_MODE.NEW_STRATEGY ? nameValue.trim() || null : null });
+    // the name field exists only in "Where to save"; otherwise applyUnpack picks the name
+    onUnpack({ dto: result, mode, name: mode === UNPACK_MODE.NEW_STRATEGY && whereToSave ? nameValue.trim() || null : null });
   };
 
   // Focus trap: Tab / Shift+Tab wrap inside the dialog; Enter in a text field never submits
@@ -360,7 +379,8 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
             {caseOption && (
               <div className="mt-1 text-xs text-gray-600" data-testid="unpack-case-summary">
                 The case&apos;s best values become the defaults.
-                {result && ` ${result.axes.length} parameter${result.axes.length === 1 ? '' : 's'}, ${result.axes.filter((a) => a.swept).length} optimized in the case.`}
+                {result && ` ${result.axes.length} parameter${result.axes.length === 1 ? '' : 's'}`}
+                {result && (caseOptimized != null ? `, ${caseOptimized} ${caseOptimized === 1 ? 'was' : 'were'} optimized.` : '.')}
               </div>
             )}
           </div>
@@ -520,7 +540,8 @@ export default function UnpackDialog({ draft: editorDraft, saved, meta, evalTf =
 
             <div className="mt-2 text-sm text-gray-700" data-testid="unpack-counts">
               {countsLine({ ...result.counts, maxAxes: result.counts.maxAxes ?? meta?.maxAxes, maxRules: result.counts.maxRules ?? meta?.maxRules })}
-              <InfoTooltip text={TIP.counts} editor align="left" />
+              {/* F7: "right" (the bubble opens leftwards) - the line ends near the box edge; "left" overflowed it by 60-90 px at 900 px */}
+              <InfoTooltip text={TIP.counts} editor align="right" />
             </div>
 
             {(d1 || tfText || addsShort || becomesPd || warnings.length > 0) && (

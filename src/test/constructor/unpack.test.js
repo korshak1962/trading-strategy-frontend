@@ -14,7 +14,7 @@ import {
   strategySourceOptions, versionOptions, caseSourceGroups, unpackSourceOf, sourceFacts, defaultUnpackMode, showWhereToSave,
   prefixProblem, prefixNote, axisValueText, axisRowWhat, countsLine, tradesPerAxisWarning, narrowedTfText, addedRulesOf,
   applyUnpack, createRequestSequence, UNPACK_SOURCE_KIND, axesLimitOf, axesLimitLine, listedUnpackWarnings, hasWarningCode,
-  unpackedFromText, isStarterRule, unpackTargetOf,
+  unpackedFromText, isStarterRule, unpackTargetOf, templateNameOf, classCaseTitle, caseOptimizedCount, suggestedNewName,
 } from '../../components/strategyConstructor/unpackFormat';
 
 // a real UnpackDTO shape (#36 draft + #38 v1, backend ConstructedUnpackControllerWebMvcTest.ok)
@@ -309,7 +309,8 @@ describe('UnpackDialog pure parts', () => {
       expect(r.saved).toBeNull();
       expect(r.notice).toMatch(/«Price vs MA» itself is unchanged/);
       expect(r.notice).toMatch(/unsaved changes of «Price vs MA» went into the new strategy/);
-      expect(applyUnpack({ draft, saved, dto: u, mode: UNPACK_MODE.NEW_STRATEGY }).draft.name).toBe(DTO.definition.name);
+      // designer §2.5: `<target name> + <Prefix>` by default
+      expect(applyUnpack({ draft, saved, dto: u, mode: UNPACK_MODE.NEW_STRATEGY }).draft.name).toBe('Price vs MA + Chh');
     });
 
     it('an unsaved target keeps its typed name, else takes the suggestion', () => {
@@ -380,6 +381,39 @@ describe('UnpackDialog pure parts', () => {
       expect(r.draft).toMatchObject({ id: null, name: 'Higher prev high' });
       expect(r.draft.rules.map((x) => x.id)).toEqual([1, 2, null, null, null, null]);
       expect(r.notice).toBe('Unpacked 4 rules from «Channel + higher high» v1. Review them, then Save (creates the new strategy).');
+    });
+  });
+
+  describe('F7: tester findings', () => {
+    it('a class case names its template from the row\'s blockedReason, else the generic advice', () => {
+      const why = "Strategy class 'TiltStrategy' was removed; create it from the template 'SMA tilt' (tilt -> $Tilt); the case cannot run";
+      expect(templateNameOf(why)).toBe('SMA tilt');
+      expect(templateNameOf('… Create a strategy from the template «Price vs MA» first, then unpack it.')).toBe('Price vs MA');
+      expect(templateNameOf('no template here')).toBeNull();
+      const g = caseSourceGroups([{ id: 200, source: 'OPTIMIZATION', strategyKeys: ['TiltStrategy'], blockedReason: why },
+        { id: 201, source: 'OPTIMIZATION', strategyKeys: ['OldThing'] }]);
+      const opts = g.flatMap((x) => x.options);
+      expect(opts.find((o) => o.caseId === 200).title).toBe(classCaseTitle('SMA tilt'));
+      expect(opts.find((o) => o.caseId === 200).title).toMatch(/the template «SMA tilt» first/);
+      expect(opts.find((o) => o.caseId === 201).title).toMatch(/from its template first/);
+    });
+
+    it('"N were optimized" comes from the case\'s own ranges, not from the ranges option', () => {
+      const caseDto = { config: { strategyNameToParams: { 'Constructed:54@1': {
+        $A: { value: 1, min: 1, max: 5, step: 1 }, $B: { value: 2, min: 2, max: 2, step: 1 },
+        $C: { value: 0.5, min: 0.1, max: 0.9, step: 0.1 }, $D: { value: 3, min: 1, max: 5, step: 0 },
+      } } } };
+      // with "use the case's search ranges" off every row is pinned (swept false), the count stays 2
+      expect(caseOptimizedCount(caseDto, 'Constructed:54@1', ['$A', '$B', '$C', '$D', '$E'])).toBe(2);
+      expect(caseOptimizedCount(caseDto, 'Constructed:1@1', ['$A'])).toBeNull();
+      expect(caseOptimizedCount(null, 'Constructed:54@1', ['$A'])).toBeNull();
+    });
+
+    it('the default new-strategy name is "<target> + <Prefix>" (designer §2.5)', () => {
+      const u = normalizeUnpack(REAL);
+      expect(suggestedNewName(u, 'Higher prev high', 2)).toBe('Higher prev high + Chh');
+      expect(suggestedNewName(u, '', 2)).toBe(u.definition.name); // no name: the server's suggestion
+      expect(suggestedNewName(u, 'X', 0)).toBe(u.definition.name); // empty target: «<source> (unpacked)»
     });
   });
 

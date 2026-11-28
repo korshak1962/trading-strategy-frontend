@@ -109,7 +109,7 @@ export const caseSourceGroups = (cases, strategies = []) => {
       add('Class strategies (cannot be unpacked)', {
         value: `case:${c.id}`, caseId: c.id, strategyKey: null, disabled: true,
         label: `${head}${stats ? ` · ${stats}` : ''} — class strategies can't be unpacked`,
-        title: 'Only constructed strategies can be unpacked. Create a strategy from its template first, then unpack it.',
+        title: classCaseTitle(templateNameOf(c.blockedReason)),
       });
       return;
     }
@@ -128,6 +128,47 @@ export const caseSourceGroups = (cases, strategies = []) => {
   return [...groups.entries()]
     .sort(([a], [b]) => (a.startsWith('Class ') - b.startsWith('Class ')) || a.localeCompare(b))
     .map(([label, options]) => ({ label, options }));
+};
+
+/**
+ * The template a class case should be rebuilt from, read from the case row's `blockedReason`
+ * (backend RemovedStrategies hint: `… create it from the template 'Higher prev high' …`) or a 400
+ * message (`… from the template «SMA tilt» first …`); null when neither names one.
+ */
+export const templateNameOf = (text) => {
+  if (typeof text !== 'string') return null;
+  const m = /the template [«'"]([^»'"]+)[»'"]/.exec(text);
+  return m ? m[1] : null;
+};
+
+/** The class-case option title: the named template when known, else the generic advice. */
+export const classCaseTitle = (templateName) => (templateName
+  ? `Only constructed strategies can be unpacked. Create a strategy from the template «${templateName}» first, then unpack it.`
+  : 'Only constructed strategies can be unpacked. Create a strategy from its template first, then unpack it.');
+
+/**
+ * How many of the source's parameters the case optimized (designer §3 "13 parameters, 5 were
+ * optimized"), from the case itself (`GET /cases/{id}`: `config.strategyNameToParams[key]`, a
+ * ParamVO is swept when `step > 0` and `max > min`, backend ParamVO.isTunable) - so it does not
+ * change with the "search ranges" option. null when the case or its params are not known.
+ */
+export const caseOptimizedCount = (caseDto, strategyKey, axisNames) => {
+  const params = caseDto?.config?.strategyNameToParams?.[strategyKey];
+  if (!params || typeof params !== 'object' || !Array.isArray(axisNames)) return null;
+  return axisNames.filter((name) => {
+    const p = params[name];
+    return p && Number(p.step) > 0 && Number(p.max) - Number(p.min) > 1e-9;
+  }).length;
+};
+
+/**
+ * The prefilled name of the new strategy (designer §2.5): `<target name> + <Prefix>` for a target
+ * with a name and rules, else the server's suggestion (`<source> (unpacked)`).
+ */
+export const suggestedNewName = (dto, targetName, targetRuleCount) => {
+  const t = typeof targetName === 'string' ? targetName.trim() : '';
+  if (t && targetRuleCount > 0 && dto?.prefix) return `${t} + ${dto.prefix}`;
+  return dto?.definition?.name || '';
 };
 
 /** The request `source` of the dialog's selection, or null while nothing is chosen. */
@@ -358,7 +399,8 @@ export const applyUnpack = ({ draft: editorDraft, saved, dto, mode, name = null,
   }
   const wasStored = draft.id != null;
   const dirtyOriginal = wasStored && dirty === true;
-  const newName = (name && name.trim()) || (!wasStored && draft.name?.trim()) || def.name || '';
+  const newName = (name && name.trim()) || (!wasStored && draft.name?.trim())
+    || suggestedNewName(dto, saved?.name || draft.name, (draft.rules || []).length);
   const next = {
     id: null, name: newName, note: draft.note || def.note || '',
     ...parts,
