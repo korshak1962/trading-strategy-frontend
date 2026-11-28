@@ -257,7 +257,10 @@ export const sweepThresholdCount = (strategyNameToParams) => {
 
 // ---- axes (stage 3a, architect §3.1): parameters `$Name` shared by linked thresholds ----
 
-export const AXIS_NAME_RE = /^\$[A-Za-z][A-Za-z0-9]{0,31}$/;
+// Stage 4c-2a (architect §2.4): "_" separates parts (`$Chh_BuyLow`, nested `$X_Chh_BuyLow`), never
+// leading, trailing or doubled; at most 32 characters after `$` (the backend's AXIS_NAME).
+export const AXIS_NAME_RE = /^(?=.{2,33}$)\$[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$/;
+export const AXIS_NAME_RULE_TEXT = 'Name: $ then a letter, then letters / digits with “_” only between parts, up to 32 characters (e.g. $Gap, $Chh_BuyLow)';
 
 /** `$Gap` → true: an axis (linked parameter) of a constructed strategy. */
 export const isAxisName = (name) => typeof name === 'string' && AXIS_NAME_RE.test(name);
@@ -1119,7 +1122,7 @@ const validateAxes = (axes, usage, maxAxes = MAX_AXES) => {
   axes.forEach((a) => seen.set(a.name, (seen.get(a.name) || 0) + 1));
   const errors = axes.map((a) => {
     const e = [];
-    if (!AXIS_NAME_RE.test(a.name || '')) e.push('Name: $ then a letter, then up to 31 letters / digits (e.g. $Gap)');
+    if (!AXIS_NAME_RE.test(a.name || '')) e.push(AXIS_NAME_RULE_TEXT);
     else if (seen.get(a.name) > 1) e.push(`${a.name} is defined twice`);
     if (!AXIS_KINDS.includes(a.kind)) e.push('Unknown kind');
     if (!isNumber(a.value)) e.push('Value must be a number');
@@ -1614,6 +1617,14 @@ const HINT = Object.freeze({
   linkKind: 'A link must use an axis of the same kind: a length with a length axis, a tolerance with a tolerance axis.',
 });
 
+/** Stage 4c-2a: the hints of the unpack reasons (architect §1.4); reasons only, no message regex. */
+export const UNPACK_HINTS = Object.freeze({
+  axesLimit: 'Tick “Turn fixed parameters into plain numbers”, unpack a case at its best values, '
+    + 'or remove a parameter of this strategy first.',
+  axisName: 'Copied parameters are named $<prefix>_<name>: shorten the prefix, or pick one this strategy does not use yet.',
+  target: 'This strategy itself has a problem: close this dialog, fix it in the editor (Save shows where), then unpack again.',
+});
+
 /**
  * The extra hint of each backend `reason` (ProblemReason, editor UX Stage B3, screener
  * logs/agents/architect.md §6.2), only where the advice adds something to the (now plain) message:
@@ -1666,6 +1677,12 @@ export const REASON_ADVICE = Object.freeze({
   FILTER_INVALID: null,
   // the "same kind" case gets HINT.linkKind in constructedErrorHint; other link problems say it all
   LINK_INVALID: null,
+  // stage 4c-2a unpack (architect §1.4): the source / prefix messages say it all
+  UNPACK_SOURCE: null,
+  UNPACK_PREFIX: null,
+  UNPACK_AXES_LIMIT: UNPACK_HINTS.axesLimit,
+  UNPACK_AXIS_NAME: UNPACK_HINTS.axisName,
+  UNPACK_TARGET: UNPACK_HINTS.target,
 });
 
 /** The hint texts, for the test proving each one is still reachable through a reason. */
@@ -1674,7 +1691,7 @@ export const CONSTRUCTED_HINTS = HINT;
 // Reasons of a value that can come from an axis link: with "$Axis=v" in the message the value is
 // linked, and the advice is the linked-threshold one (as the regexes gave it on an old backend).
 const LINKABLE_VALUE_REASONS = new Set(['LENGTH_RANGE', 'TOLERANCE_RANGE', 'CONST_NOT_FINITE']);
-const LINKED_VALUE_RE = /\$[A-Za-z][A-Za-z0-9]*\s*=/;
+const LINKED_VALUE_RE = /\$[A-Za-z][A-Za-z0-9_]*\s*=/;
 
 /** The constraint text of a "violated (axis constraint $A <= $B)" message, else null. */
 const violatedConstraintOf = (m) => /violated \(axis constraint ([^)]+)\)/.exec(m)?.[1]
@@ -1735,11 +1752,11 @@ export const constructedErrorHint = (message, reason = null) => {
   if (/on MIN5 is not supported yet|TIMEFRAME_NOT_SUPPORTED/i.test(m)) return HINT.indicatorTf;
   if (/RUN is for constructed strategies/i.test(m)) return HINT.runTfScreener;
   // "R1.C1.n ($MaLength = 205): must be an integer SMA length in [5, 200], got 205" (#45: any kind, "… ATR length …")
-  if (/\$[A-Za-z][A-Za-z0-9]*\s*=/.test(m) && /not stored|is not a length|outside|must be an integer \w+ length/i.test(m)) {
+  if (/\$[A-Za-z][A-Za-z0-9_]*\s*=/.test(m) && /not stored|is not a length|outside|must be an integer \w+ length/i.test(m)) {
     return HINT.linkedInvalid;
   }
   // "$Gap must be >= 0, got -1" / "... must be <= 50, got 60" / "... must be finite" / "... integer, got"
-  if (/\$[A-Za-z][A-Za-z0-9]*\s+must be\b/.test(m)) return HINT.axisOutOfRange;
+  if (/\$[A-Za-z][A-Za-z0-9_]*\s+must be\b/.test(m)) return HINT.axisOutOfRange;
   if (/must be an integer \w+ length|\.n must be in \[/i.test(m)) return HINT.lengthRange;
   // SMA_NOT_AVAILABLE: "... 205 (not stored)" - the length has no stored SMA for this ticker / TF
   if (/SMA_NOT_AVAILABLE|\(not stored\)|\(stale: stored to/i.test(m)) return HINT.smaNotStored;
