@@ -500,3 +500,6 @@ export const groupErrorOpen = (group, problem, condErrors = []) => {
   }
   return group.condIndexes.some((i) => (condErrors[i] || []).length > 0);
 };
+
+/** The list pill's title (D-L3): only links with a newer readable version count. */
+export const filterUpdatePillTitle = (n) => `${n === 1 ? 'A linked filter has' : `${n} linked filters have`} a newer version. Open the strategy to update (the update goes into the editor; Save creates the next version).`;

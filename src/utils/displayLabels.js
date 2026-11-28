@@ -418,9 +418,37 @@ const otherNotes = (rc, axes) => {
 /** The sentence of one rule condition `{condition, links}` at the axes' values (no link notes). */
 export const ruleConditionText = (rc, axes, opts, first = true) => conditionText(appliedOf(rc, axes), opts, first);
 
+/** The display name of a linked filter: `filter “Rising channel, lower quarter” v2` (architect §6). */
+export const linkedFilterName = (link) => `filter “${link?.name || 'filter'}”${link?.version != null ? ` v${link.version}` : ''}`;
+
+/**
+ * Stage 4c-2b: the clauses of a rule in order, a linked filter's conditions as ONE clause
+ * `filter “X” v2 (c1 and c2 …)` at its first condition (the preview rule text in full, owner Q3);
+ * own conditions as `own(rc, i, first)` gives them. A rule without links → its plain clauses.
+ */
+const clausesOf = (rule, axes, opts, own) => {
+  const links = rule?.filterLinks || [];
+  const conds = rule?.conditions || [];
+  const done = new Set();
+  const out = [];
+  conds.forEach((rc, i) => {
+    const link = rc?.fromFilter != null ? links.find((l) => l.filterId === rc.fromFilter) : null;
+    if (!link) {
+      out.push(own(rc, i, out.length === 0));
+      return;
+    }
+    if (done.has(link.filterId)) return;
+    done.add(link.filterId);
+    const inner = conds.filter((x) => x?.fromFilter === link.filterId)
+      .map((x, j) => ruleConditionText(x, axes, opts, j === 0)).join(' and ');
+    out.push(`${linkedFilterName(link)} (${inner})`);
+  });
+  return out;
+};
+
 /** `c1 and c2` (no head, no links). */
-const sentences = (rule, axes, opts) => (rule?.conditions || [])
-  .map((rc, i) => ruleConditionText(rc, axes, opts, i === 0)).join(' and ');
+const sentences = (rule, axes, opts) => clausesOf(rule, axes, opts,
+  (rc, i, first) => ruleConditionText(rc, axes, opts, first)).join(' and ');
 
 /** `R2 Sell: close is below the entry's stop` (no link notes). */
 export const ruleSentence = (rule, axes, opts) => {
@@ -434,8 +462,8 @@ export const ruleSentence = (rule, axes, opts) => {
  */
 export const ruleBodyText = (rule, axes, opts) => {
   const seen = new Set();
-  return (rule?.conditions || []).map((rc, i) => {
-    const s = ruleConditionText(rc, axes, opts, i === 0);
+  return clausesOf(rule, axes, opts, (rc, i, first) => {
+    const s = ruleConditionText(rc, axes, opts, first);
     const parts = otherNotes(rc, axes).filter((p) => p && !seen.has(p) && seen.add(p));
     return parts.length ? `${s} (${parts.join(', ')})` : s;
   }).join(' and ');

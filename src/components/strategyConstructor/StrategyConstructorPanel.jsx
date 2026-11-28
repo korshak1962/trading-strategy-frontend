@@ -28,6 +28,11 @@
 // (a new version of this strategy), or - "save as a new strategy" (Q-U4, D3) - the editor switches
 // at once to an unsaved New strategy holding it, the original untouched. The added rules are
 // scrolled to and outlined for 2 s; nothing is saved until Save.
+// Stage 4c-2b (architect_constructor_stage4c2b_v1.md §4.2, designer §2-§4, owner 2026-11-28): the
+// filter import links (default) or copies a screener filter through the server converter; a linked
+// rule shows the filter as one read-only block with its status (the stored version's
+// `filterLinkStatus`). Update, "Turn into editable conditions" and "Remove link" change the draft only;
+// Save writes the next version, as for Import and Unpack.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem } from '../../utils/problemPath';
@@ -43,7 +48,9 @@ import UnsavedChangesDialog from './UnsavedChangesDialog';
 import ReferencesList from './ReferencesList';
 import UnpackDialog from './UnpackDialog';
 import { applyUnpack } from './unpackFormat';
-import { applyFilterImport } from './filterLinkFormat';
+import {
+  applyFilterImport, applyLinkUpdate, convertLinkToCopy, removeLink, linkUpdatedText, filterLabel,
+} from './filterLinkFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
 import { levelsLegendText } from '../../utils/displayLabels';
@@ -404,6 +411,31 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setUnpackFlash({ from: next.ruleIndex, to: next.ruleIndex + 1 });
   };
 
+  // ---- filter links (stage 4c-2b): every action changes the draft only, Save writes (owner 2026-11-28) ----
+  const linkNotice = (i, text) => {
+    setSaveError(null);
+    setSaveMessage(null);
+    setUnpackMessage({ text, tone: 'ok' });
+    setUnpackFlash({ from: i, to: i + 1 });
+  };
+  const handleLinkUpdate = (i, filterId, dto) => {
+    const rule = draft.rules[i];
+    setRule(i, applyLinkUpdate(rule, filterId, dto));
+    linkNotice(i, linkUpdatedText(rule, dto, saved));
+  };
+  const handleConvertLink = (i, filterId) => {
+    const rule = draft.rules[i];
+    const link = (rule.filterLinks || []).find((l) => l.filterId === filterId);
+    setRule(i, convertLinkToCopy(rule, filterId));
+    linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.`);
+  };
+  const handleRemoveLink = (i, filterId) => {
+    const rule = draft.rules[i];
+    const link = (rule.filterLinks || []).find((l) => l.filterId === filterId);
+    setRule(i, removeLink(rule, filterId));
+    linkNotice(i, `Removed the link to ${filterLabel(link?.name, link?.version)}. Save to keep it.`);
+  };
+
   // ---- unpack (stage 4c-2a) ----
   const handleUnpack = ({ dto, mode, name }) => {
     const firstNew = (draft.rules || []).length; // F8: a new strategy has no rules until + Rule
@@ -723,6 +755,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 positionMeta={meta.position}
                 onApplyLevelsToAll={(ci, prefix) => applyLevelsEverywhere(i, ci, prefix)}
                 highlight={!!unpackFlash && i >= unpackFlash.from && i < unpackFlash.to}
+                linkStatus={saved?.filterLinkStatus || []}
+                onLinkUpdate={(filterId, dto) => handleLinkUpdate(i, filterId, dto)}
+                onConvertLink={(filterId) => handleConvertLink(i, filterId)}
+                onRemoveLink={(filterId) => handleRemoveLink(i, filterId)}
               />
             ))}
             {draft.rules.length === 0 && (

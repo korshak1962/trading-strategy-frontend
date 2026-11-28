@@ -1000,6 +1000,14 @@ export const runTfsOf = (rules) => runTfsByOperandsOf(rules).filter((tf) => kind
 /** "(it has DAY conditions)" etc. - why the strategy runs on these TFs. */
 export const runTfsHint = (runTfs, rules = null) => {
   if (Array.isArray(rules) && rules.length === 0) return '(no rules yet: the rules decide)';
+  // stage 4c-2b: a linked filter's fixed timeframes are the usual cause (designer §5)
+  const linked = Array.isArray(rules) && runTfs.length <= 2
+    ? rules.find((r) => (r.filterLinks || []).length && runTfsOf([{ conditions: (r.conditions || []).filter((c) => c.fromFilter != null) }]).length <= runTfs.length)
+    : null;
+  if (linked) {
+    const l = linked.filterLinks[0];
+    return `(rule ${linked.id != null ? `R${linked.id}` : '(new)'}'s linked filter «${l.name || `#${l.filterId}`}» uses fixed timeframes)`;
+  }
   if (runTfs.length === 1 && rules && usesPosition(rules)) return `(a position operand reads X on the run TF: X is ${runTfs[0]})`;
   if (runTfs.length === 1) return '(it has DAY conditions)';
   if (runTfs.length === 2 && rules && usesPosition(rules)) return '(position operands run on DAY / WEEK)';
