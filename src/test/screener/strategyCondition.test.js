@@ -62,6 +62,13 @@ describe('wire adapters', () => {
     expect(toConditionDTO(strat({ state: 'RULE', rule: 'R2' })).strategy.rule).toBe('R2');
   });
 
+  it('a case source keeps its trade start (backend CaseSourceDTO.tradeStart, NON_NULL)', () => {
+    const src = { caseId: 313, caseName: 'FIVN', ticker: 'FIVN', startDate: '2020-01-01', endDate: '2026-11-02', tradeStart: '2026-01-01' };
+    const ed = fromConditionDTO({ type: 'STRATEGY', tf: 'DAY', strategy: { key: 'Constructed:54@1', name: 'L', values: {}, state: 'ENTRY', anchor: '2020-01-01', source: src } });
+    expect(ed.strategy.source.tradeStart).toBe('2026-01-01');
+    expect(toConditionDTO(ed).strategy.source).toEqual(src);
+  });
+
   it('an absent anchor stays absent (follows the filter start, D-S2)', () => {
     const req = toFilterRequest(filterDraft([strat()]));
     expect(req.conditions[0].strategy).not.toHaveProperty('anchor');

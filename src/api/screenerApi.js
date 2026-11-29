@@ -128,16 +128,22 @@ export const strategyKeyOf = (id, version) => (id != null && version != null ? `
 const dayOf = (v) => (typeof v === 'string' && v.length >= 10 ? v.substring(0, 10) : null);
 const strOrNull = (v) => (typeof v === 'string' && v ? v : null);
 
-/** CaseSourceDTO `{caseId, caseName, ticker, startDate, endDate}` (display only, frozen at save) → the same, or null. */
+/**
+ * CaseSourceDTO `{caseId, caseName, ticker, startDate, endDate, tradeStart?}` (display only, frozen at
+ * save) → the same, or null. `tradeStart` is kept only when set (NON_NULL on the wire), so a save sends
+ * the source back as it came.
+ */
 const fromCaseSource = (s) => {
   if (!s || typeof s !== 'object' || s.caseId == null) return null;
-  return {
+  const out = {
     caseId: s.caseId,
     caseName: strOrNull(s.caseName),
     ticker: strOrNull(s.ticker),
     startDate: dayOf(s.startDate),
     endDate: dayOf(s.endDate),
   };
+  if (dayOf(s.tradeStart)) out.tradeStart = dayOf(s.tradeStart);
+  return out;
 };
 
 /** `{name: number}` with finite values only, key-sorted (the canonical order of the server). */

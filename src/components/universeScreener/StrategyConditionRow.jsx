@@ -219,6 +219,7 @@ export default function StrategyConditionRow({
           anchor: got.anchor || d?.source?.startDate || s.anchor,
           source: got.source || (d?.source ? {
             caseId: d.source.caseId, caseName: d.source.caseName, ticker: d.source.ticker, startDate: d.source.startDate, endDate: d.source.endDate,
+            ...(d.source.tradeStart ? { tradeStart: d.source.tradeStart } : {}),
           } : null),
           rule: s.rule && ruleLabels.length && !ruleLabels.includes(s.rule) ? null : s.rule,
         },
