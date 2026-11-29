@@ -1,23 +1,155 @@
 {
-  "_note": "FilterConditionsDTO of LINK #2 v2 as architect_constructor_stage4c2b_v1.md §2.1 specifies it (conditions from alpha screen_filter_version 2@2, channel = detector + minAgeBars 0). Replace with the backend's FilterConditionsControllerWebMvcTest body once L4 lands.",
+  "_note": "Backend FilterConditionsDTO shape (screener-dev 1cf1d29 FilterLinkServiceImpl.conditions, FilterSnapshots.build); conditions = the canonical snapshot as in display_labels.json filter-link-group; labels / warnings as pins/stage4c2/filter_link_validation.txt.",
   "mode": "LINK",
-  "filter": { "id": 2, "name": "Rising channel, lower quarter", "version": 2, "currentVersion": 2, "active": true, "deleted": false },
-  "link": { "filterId": 2, "version": 2, "name": "Rising channel, lower quarter" },
+  "filter": {
+    "id": 2,
+    "name": "Rising channel, lower quarter",
+    "version": 2,
+    "currentVersion": 2,
+    "active": true,
+    "deleted": false
+  },
+  "link": {
+    "filterId": 2,
+    "version": 2,
+    "name": "Rising channel, lower quarter"
+  },
   "conditions": [
-    { "id": null, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "WIDTH_PCT", "min": 10.0, "max": 100.0, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
-    { "id": null, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "POSITION", "min": -0.1, "max": 0.2, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
-    { "id": null, "fromFilter": 2, "condition": { "type": "CHANNEL_METRIC", "tf": "DAY", "level": 0, "metric": "SLOPE_PCT_YEAR", "min": 10.0, "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 } } },
-    { "id": null, "fromFilter": 2, "condition": { "type": "COMPARE", "left": { "kind": "HIGH", "offset": 0, "tf": "WEEK" }, "op": "GT", "right": { "kind": "HIGH", "offset": -1, "tf": "WEEK" }, "tolerancePct": 0.5 } },
-    { "id": null, "fromFilter": 2, "condition": { "type": "COMPARE", "left": { "kind": "LOW", "offset": 0, "tf": "WEEK" }, "op": "GT", "right": { "kind": "LOW", "offset": -1, "tf": "WEEK" }, "tolerancePct": 0.1 } }
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": 100,
+        "metric": "WIDTH_PCT",
+        "min": 10,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      },
+      "fromFilter": 2
+    },
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": 0.2,
+        "metric": "POSITION",
+        "min": -0.1,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      },
+      "fromFilter": 2
+    },
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": null,
+        "metric": "SLOPE_PCT_YEAR",
+        "min": 10,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      },
+      "fromFilter": 2
+    },
+    {
+      "condition": {
+        "left": {
+          "kind": "HIGH",
+          "n": null,
+          "offset": 0,
+          "tf": "WEEK",
+          "value": null
+        },
+        "level": null,
+        "max": null,
+        "metric": null,
+        "min": null,
+        "op": "GT",
+        "right": {
+          "kind": "HIGH",
+          "n": null,
+          "offset": -1,
+          "tf": "WEEK",
+          "value": null
+        },
+        "tf": null,
+        "tolerancePct": 0.5,
+        "type": "COMPARE"
+      },
+      "fromFilter": 2
+    },
+    {
+      "condition": {
+        "left": {
+          "kind": "LOW",
+          "n": null,
+          "offset": 0,
+          "tf": "WEEK",
+          "value": null
+        },
+        "level": null,
+        "max": null,
+        "metric": null,
+        "min": null,
+        "op": "GT",
+        "right": {
+          "kind": "LOW",
+          "n": null,
+          "offset": -1,
+          "tf": "WEEK",
+          "value": null
+        },
+        "tf": null,
+        "tolerancePct": 0.1,
+        "type": "COMPARE"
+      },
+      "fromFilter": 2
+    }
   ],
   "displayLabels": [
     "day current channel: width (% of price) is between 10 and 100",
     "day current channel: position in channel is between −0.1 and 0.2",
     "day current channel: slope (% per year) is at least 10",
-    "high (week) is above the previous high (week) by 0.5 %",
-    "low (week) is above the previous low (week) by 0.1 %"
+    "high (week) is above 100.5 % of the previous high (week)",
+    "low (week) is above 100.1 % of the previous low (week)"
   ],
-  "runTimeFrames": ["DAY"],
-  "warnings": ["FILTER_CHANNEL_SEMANTICS_B: 3 channel conditions are evaluated in semantics B"],
-  "warningItems": [{ "code": "FILTER_CHANNEL_SEMANTICS_B", "message": "3 channel conditions: in a strategy they are worked out from past bars only." }]
+  "runTimeFrames": [
+    "DAY"
+  ],
+  "warnings": [
+    "FILTER_CHANNEL_SEMANTICS_B: In a strategy the filter's channel conditions are worked out from past bars only (the channel tree after the previous bar, from the ticker's first bar). The screener shows today's channel, so “the filter passed the ticker today” and “the rule passed today” can differ."
+  ],
+  "warningItems": [
+    {
+      "code": "FILTER_CHANNEL_SEMANTICS_B",
+      "message": "In a strategy the filter's channel conditions are worked out from past bars only (the channel tree after the previous bar, from the ticker's first bar). The screener shows today's channel, so “the filter passed the ticker today” and “the rule passed today” can differ."
+    }
+  ]
 }

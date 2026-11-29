@@ -418,15 +418,27 @@ const otherNotes = (rc, axes) => {
 /** The sentence of one rule condition `{condition, links}` at the axes' values (no link notes). */
 export const ruleConditionText = (rc, axes, opts, first = true) => conditionText(appliedOf(rc, axes), opts, first);
 
-/** The display name of a linked filter: `filter “Rising channel, lower quarter” v2` (architect §6). */
-export const linkedFilterName = (link) => `filter “${link?.name || 'filter'}”${link?.version != null ? ` v${link.version}` : ''}`;
+/** The display name of a linked filter: `filter «Rising channel, lower quarter» v2` (backend FilterLink.label). */
+export const linkedFilterName = (link) => `filter «${link?.name || 'filter'}»${link?.version != null ? ` v${link.version}` : ''}`;
+
+/** Mirror of the backend's signal display comment: a linked group collapsed to `filter «X» v2 passed` (owner Q3). */
+export const linkedPassedText = (link) => `${linkedFilterName(link)} passed`;
+
+/** Mirror of the backend's next-bar suffix: ` (filter «X» v2)` after a linked condition's text, '' for an own one. */
+export const linkedSuffixText = (rule, index) => {
+  const c = rule?.conditions?.[index];
+  const l = c?.fromFilter != null ? (rule.filterLinks || []).find((x) => x.filterId === c.fromFilter) : null;
+  return l ? ` (${linkedFilterName(l)})` : '';
+};
 
 /**
  * Stage 4c-2b: the clauses of a rule in order, a linked filter's conditions as ONE clause
- * `filter “X” v2 (c1 and c2 …)` at its first condition (the preview rule text in full, owner Q3);
+ * `filter «X» v2 (c1 and c2 …)` at its first condition (the preview rule text in full, owner Q3);
  * own conditions as `own(rc, i, first)` gives them. A rule without links → its plain clauses.
+ * As the backend's DisplayLabels.clauses: an own condition is `first` only at index 0, a group's
+ * inner sentences never are.
  */
-const clausesOf = (rule, axes, opts, own) => {
+const clausesOf = (rule, axes, opts, own, collapse = false) => {
   const links = rule?.filterLinks || [];
   const conds = rule?.conditions || [];
   const done = new Set();
@@ -434,17 +446,24 @@ const clausesOf = (rule, axes, opts, own) => {
   conds.forEach((rc, i) => {
     const link = rc?.fromFilter != null ? links.find((l) => l.filterId === rc.fromFilter) : null;
     if (!link) {
-      out.push(own(rc, i, out.length === 0));
+      out.push(own(rc, i, i === 0));
       return;
     }
     if (done.has(link.filterId)) return;
     done.add(link.filterId);
     const inner = conds.filter((x) => x?.fromFilter === link.filterId)
-      .map((x, j) => ruleConditionText(x, axes, opts, j === 0)).join(' and ');
-    out.push(`${linkedFilterName(link)} (${inner})`);
+      .map((x) => ruleConditionText(x, axes, opts, false)).join(' and ');
+    out.push(collapse ? linkedPassedText(link) : `${linkedFilterName(link)} (${inner})`);
   });
   return out;
 };
+
+/**
+ * The signal display comment of a rule without confirm notes / other rules (the backend's
+ * `displayComment`, its linked groups collapsed): `R1 Buy: filter «X» v2 passed and close is above SMA 50`.
+ */
+export const ruleCommentText = (rule, axes, opts) => `${ruleHead(rule)}: ${clausesOf(rule, axes, opts,
+  (rc, i, first) => ruleConditionText(rc, axes, opts, first), true).join(' and ')}`;
 
 /** `c1 and c2` (no head, no links). */
 const sentences = (rule, axes, opts) => clausesOf(rule, axes, opts,

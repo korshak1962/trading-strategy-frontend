@@ -2,7 +2,9 @@
 // §1 / §2 / §4.2, designer_constructor_stage4c2b_v1.md §2-§4, owner decisions 2026-11-28): the
 // /filter-conditions API and normalizer, the filterLinks round trip, the dialog's pure parts, the
 // linked group (status badges, Update into the draft, convert to copy, remove) and the display text.
-// Fixtures in ../fixtures/filter_link are contract-shaped (the backend's L4 bodies replace them).
+// Fixtures in ../fixtures/filter_link follow the backend DTOs (screener-dev 1cf1d29 / 42edd63): the
+// canonical snapshot of display_labels.json `filter-link-group`, labels / warnings / messages from
+// pins/stage4c2/filter_link_validation.txt. F5: the snapshot round trip (no FILTER_LINK_SNAPSHOT on Save).
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -19,12 +21,25 @@ import {
   updateRoomProblem, worksOnText, filterReachable, linkHeaderInfo, filterUpdatePillTitle,
 } from '../../components/strategyConstructor/filterLinkFormat';
 import {
-  displayOpts, EDITOR_MODE, ruleText, ruleBodyText, ruleConditionText, linkedFilterName,
+  displayOpts, EDITOR_MODE, ruleText, ruleBodyText, ruleConditionText, linkedFilterName, runMode, ruleCommentText,
+  linkedPassedText, linkedSuffixText,
 } from '../../utils/displayLabels';
+import { locateRuleProblem } from '../../utils/problemPath';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../fixtures/filter_link/${name}`, import.meta.url), 'utf8'));
 const LINK = normalizeFilterConditions(fx('link_2v2.json'));
-const COPY = normalizeFilterConditions(fx('copy_steep.json'));
+const COPY = normalizeFilterConditions(fx('copy_touches.json'));
+const COPY_Y = normalizeFilterConditions(fx('copy_yield.json'));
+const SHARED = JSON.parse(readFileSync(new URL('../fixtures/display_labels/display_labels.json', import.meta.url), 'utf8'));
+
+/** JSON without null fields (the backend reads an absent field and a null one alike, then canonicalizes). */
+const noNulls = (v) => {
+  if (Array.isArray(v)) return v.map(noNulls);
+  if (v && typeof v === 'object') {
+    return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null).map(([k, x]) => [k, noNulls(x)]));
+  }
+  return v;
+};
 const STRATEGY = fromConstructedDTO(fx('strategy_linked.json'));
 
 const compare = (id) => ({
@@ -54,7 +69,7 @@ describe('POST /filter-conditions', () => {
   });
 
   it('a refused LINK carries the reason (Switch to Copy)', async () => {
-    const message = 'Filter “Steep channels” v1 limits the channel\'s annual yield (at least 10 %). Strategies have no such limit: copy the filter instead; the limit becomes a slope condition.';
+    const message = 'The filter «Steep channels» v1 can\'t be linked: it limits the channel\'s annual yield (between 10 % and 50 %), which strategies don\'t have. Copy the filter instead: the limit becomes the condition “day current channel: slope (% per year) is between 10 and 50”.';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       error: 'INVALID_CONSTRUCTED_STRATEGY', code: 'INVALID_CONSTRUCTED_STRATEGY', message,
       path: 'filter.detectorParams.minAnnualYieldPct', reason: 'FILTER_LINK_YIELD_LIMIT',
@@ -89,8 +104,11 @@ describe('normalizeFilterConditions', () => {
     expect(COPY.link).toBeNull();
     expect(COPY.conditions.every((c) => c.fromFilter === undefined)).toBe(true);
     expect(COPY.skipped).toEqual([{ index: 1, label: 'day current channel: touches of the lower line is at least 2', reason: 'CHANNEL_METRIC_B' }]);
-    expect(COPY.converted[0]).toMatchObject({ from: 'detectorParams.minAnnualYieldPct', value: 0.1, index: 1 });
-    expect(COPY.noteSuggestion).toBe('copied from filter “Steep channels” v1');
+    expect(COPY.converted).toEqual([]);
+    expect(COPY_Y.converted.map((c) => [c.from, c.value, c.index])).toEqual([
+      ['detectorParams.minAnnualYieldPct', 0.1, 5], ['detectorParams.maxAnnualYieldPct', 0.5, 5]]);
+    expect(COPY_Y.conditions[5].condition).toMatchObject({ metric: 'SLOPE_PCT_YEAR', min: 10, max: 50 });
+    expect(COPY.noteSuggestion).toBe('copied from filter «Steep channels» v1');
     expect(COPY.filter.active).toBe(false);
   });
 
@@ -110,7 +128,9 @@ describe('filterLinks round trip and the strategy DTO', () => {
     expect(r1.filterLinks).toEqual([{ filterId: 2, version: 2, name: 'Rising channel, lower quarter' }]);
     expect(r1.conditions.filter((c) => c.fromFilter === 2)).toHaveLength(5);
     expect(r1.conditions[5].fromFilter).toBeUndefined();
-    expect(STRATEGY.filterLinkStatus.map((s) => [s.ruleId, s.filterId, s.status])).toEqual([[1, 2, 'NEWER'], [2, 9, 'DELETED']]);
+    expect(STRATEGY.filterLinkStatus.map((s) => [s.ruleId, s.filterId, s.status])).toEqual([[1, 2, 'NEWER'], [2, 9, 'DELETED'], [3, 11, 'FILTER_MISSING']]);
+    // FILTER_MISSING: the backend leaves current* / flags out
+    expect(STRATEGY.filterLinkStatus[2]).toMatchObject({ currentVersion: null, active: true, deleted: false });
   });
 
   it('toConstructedRequest writes them back (own conditions without fromFilter)', () => {
@@ -155,12 +175,14 @@ describe('import dialog parts', () => {
   it('rows: Link = all used; Copy = used + added (yield) with the touch row skipped at its place', () => {
     expect(dialogRows(LINK).map((r) => r.kind)).toEqual(['used', 'used', 'used', 'used', 'used']);
     const copy = dialogRows(COPY);
-    expect(copy.map((r) => r.kind)).toEqual(['used', 'skipped', 'added']);
+    expect(copy.map((r) => r.kind)).toEqual(['used', 'skipped', 'used', 'used', 'used', 'used']);
     expect(copy[1].label).toMatch(/touches of the lower line/);
+    expect(dialogRows(COPY_Y).map((r) => r.kind)).toEqual(['used', 'used', 'used', 'used', 'used', 'added']);
   });
 
   it('a refused Link shows Copy\'s rows with the refusing ones blocked', () => {
-    expect(dialogRows(COPY, { blocked: true }).map((r) => r.kind)).toEqual(['used', 'blocked', 'blocked']);
+    expect(dialogRows(COPY, { blocked: true }).map((r) => r.kind)).toEqual(['used', 'blocked', 'used', 'used', 'used', 'used']);
+    expect(dialogRows(COPY_Y, { blocked: true }).map((r) => r.kind).at(-1)).toBe('blocked');
   });
 
   it('a missing display label falls back to textOf', () => {
@@ -204,9 +226,12 @@ describe('import dialog parts', () => {
   });
 
   it('warnings: semantics B / inactive are info, the rest amber', () => {
-    const { info, warn } = splitFilterWarnings([...LINK.warningItems, ...COPY.warningItems]);
-    expect(info.map((w) => w.code)).toEqual(['FILTER_CHANNEL_SEMANTICS_B']);
-    expect(warn.map((w) => w.code)).toEqual(['FILTER_COPY_YIELD_AS_SLOPE', 'FILTER_COPY_TOUCHES_SKIPPED']);
+    const { info, warn } = splitFilterWarnings([...LINK.warningItems, ...COPY_Y.warningItems, ...COPY.warningItems,
+      { code: 'FILTER_LINK_OLD_VERSION' }, { code: 'FILTER_LINK_INACTIVE' }, { code: 'FILTER_YIELD_LIMIT_INERT' }]);
+    expect(info.map((w) => w.code)).toEqual(['FILTER_CHANNEL_SEMANTICS_B', 'FILTER_CHANNEL_SEMANTICS_B', 'FILTER_CHANNEL_SEMANTICS_B', 'FILTER_LINK_INACTIVE']);
+    expect(warn.map((w) => w.code)).toEqual(['FILTER_COPY_YIELD_AS_SLOPE', 'FILTER_COPY_TOUCHES_SKIPPED', 'FILTER_LINK_OLD_VERSION', 'FILTER_YIELD_LIMIT_INERT']);
+    expect(LINK.warnings[0]).toMatch(/^FILTER_CHANNEL_SEMANTICS_B: /);
+    expect(LINK.warningItems[0].message).toMatch(/^In a strategy the filter's channel conditions/);
   });
 });
 
@@ -233,16 +258,16 @@ describe('applyFilterImport (into the draft; Save writes)', () => {
   });
 
   it('COPY: note on a new rule and appended on an existing one; amber with conversions / skipped', () => {
-    const fresh = applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongClose' }, COPY);
-    expect(fresh.draft.rules[0].note).toBe('copied from filter “Steep channels” v1');
+    const fresh = applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongClose' }, { ...COPY, converted: COPY_Y.converted });
+    expect(fresh.draft.rules[0].note).toBe('copied from filter «Steep channels» v1');
     expect(fresh.draft.rules[0].signalType).toBe('LongClose');
     expect(fresh.draft.rules[0]).not.toHaveProperty('filterLinks');
     expect(fresh.tone).toBe('warn');
-    expect(fresh.message).toMatch(/^Copied 2 conditions from «Steep channels» v1 into a new rule\. The yield limit became “day current channel: slope/);
+    expect(fresh.message).toMatch(/^Copied 5 conditions from «Steep channels» v1 into a new rule\. The yield limit became “day current channel: slope/);
     expect(fresh.message).toMatch(/1 touch condition skipped\.$/);
     const existing = applyFilterImport(draftOf([{ ...ownRule(4, 1), note: 'my note' }]), { ruleIndex: 0 }, COPY);
-    expect(existing.draft.rules[0].note).toBe('my note · copied from filter “Steep channels” v1');
-    expect(existing.draft.rules[0].conditions).toHaveLength(3);
+    expect(existing.draft.rules[0].note).toBe('my note · copied from filter «Steep channels» v1');
+    expect(existing.draft.rules[0].conditions).toHaveLength(6);
     expect(existing.message).toMatch(/into R4\./);
   });
 
@@ -321,7 +346,7 @@ describe('the linked group', () => {
     expect(c).not.toHaveProperty('filterLinks');
     expect(c.conditions.map((x) => x.id)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(c.conditions.every((x) => x.fromFilter === undefined)).toBe(true);
-    expect(c.note).toBe('copied from filter “Rising channel, lower quarter” v2');
+    expect(c.note).toBe('copied from filter «Rising channel, lower quarter» v2');
     expect(c.conditions[0].condition).toEqual(r1.conditions[0].condition);
   });
 
@@ -353,7 +378,12 @@ describe('client validation of links (mirror of architect §1.2)', () => {
   it('the 10-condition message counts the linked ones (A29: 6 + 5 = 11)', () => {
     const rule = { ...ownRule(1, 6), filterLinks: [link] };
     rule.conditions = [...LINK.conditions.map((c, i) => ({ ...c, id: 10 + i })), ...rule.conditions];
-    expect(tooManyConditionsText(rule, 10)).toBe('A rule has at most 10 conditions: R1 has 6 of its own and 5 from filter «Rising channel, lower quarter» v2 = 11.');
+    // = the backend's LIMITS message (pins/stage4c2/filter_link_validation.txt "A29", "two links")
+    expect(tooManyConditionsText(rule, 10)).toBe('A rule has at most 10 conditions: R1 has 6 of its own and 5 from filter «Rising channel, lower quarter» v2 = 11. Remove an own condition or put the filter in a new rule.');
+    const two = { ...ownRule(1, 1), filterLinks: [link, { filterId: 3, version: 2, name: 'Rising channel, lower quarter week' }] };
+    two.conditions = [...LINK.conditions.map((c, i) => ({ ...c, id: 10 + i })),
+      ...LINK.conditions.map((c, i) => ({ ...c, id: 20 + i, fromFilter: 3 })), ...two.conditions];
+    expect(tooManyConditionsText(two, 10)).toBe('A rule has at most 10 conditions: R1 has 1 of its own, 5 from filter «Rising channel, lower quarter» v2 and 5 from filter «Rising channel, lower quarter week» v2 = 11. Remove an own condition or put the filter in a new rule.');
     const v = validateDraft(draftOf([rule]), { maxConditions: 10 });
     expect(v.ok).toBe(false);
     expect(v.rules[0].general).toContain(tooManyConditionsText(rule, 10));
@@ -388,11 +418,29 @@ describe('reason hints and display texts', () => {
   it('the rule text reads a linked group as one clause, in full (owner Q3)', () => {
     const r1 = STRATEGY.rules[0];
     const opts = displayOpts(STRATEGY.rules, [], EDITOR_MODE);
-    const inner = r1.conditions.slice(0, 5).map((rc, j) => ruleConditionText(rc, [], opts, j === 0)).join(' and ');
+    const inner = r1.conditions.slice(0, 5).map((rc) => ruleConditionText(rc, [], opts, false)).join(' and ');
     const own = ruleConditionText(r1.conditions[5], [], opts, false);
-    expect(linkedFilterName(r1.filterLinks[0])).toBe('filter “Rising channel, lower quarter” v2');
-    expect(ruleBodyText(r1, [], opts)).toBe(`filter “Rising channel, lower quarter” v2 (${inner}) and ${own}`);
-    expect(ruleText(r1, [], opts)).toBe(`R1 Buy: filter “Rising channel, lower quarter” v2 (${inner}) and ${own}`);
+    expect(linkedFilterName(r1.filterLinks[0])).toBe('filter «Rising channel, lower quarter» v2');
+    expect(ruleBodyText(r1, [], opts)).toBe(`filter «Rising channel, lower quarter» v2 (${inner}) and ${own}`);
+    expect(ruleText(r1, [], opts)).toBe(`R1 Buy: filter «Rising channel, lower quarter» v2 (${inner}) and ${own}`);
+  });
+
+  it('backend-only twins of the shared fixture: the collapsed display comment, the next-bar suffix', () => {
+    const cases = SHARED.cases.filter((c) => String(c.id).startsWith('filter-link'));
+    expect(cases.map((c) => c.id)).toEqual(['filter-link-group', 'filter-link-two-and-own', 'filter-link-only']);
+    let checked = 0;
+    cases.forEach((c) => {
+      const d = fromConstructedDTO({ id: 1, name: c.id, version: 1, ...c.definition });
+      (c.backendOnly?.comments || []).filter((x) => !x.notes.length && !x.also.length).forEach((x) => {
+        const opts = displayOpts(d.rules, d.axes, runMode(x.runTf));
+        expect(ruleCommentText(d.rules[x.rule - 1], d.axes, opts)).toBe(x.expect);
+        checked += 1;
+      });
+    });
+    expect(checked).toBeGreaterThan(0);
+    expect(linkedPassedText({ name: 'X', version: 2 })).toBe('filter «X» v2 passed');
+    expect(linkedSuffixText(STRATEGY.rules[0], 0)).toBe(' (filter «Rising channel, lower quarter» v2)');
+    expect(linkedSuffixText(STRATEGY.rules[0], 5)).toBe('');
   });
 
   it('a rule without links reads exactly as before', () => {
@@ -400,5 +448,83 @@ describe('reason hints and display texts', () => {
     const opts = displayOpts([rule], [], EDITOR_MODE);
     const t = (i) => ruleConditionText(rule.conditions[i], [], opts, i === 0);
     expect(ruleBodyText(rule, [], opts)).toBe(`${t(0)} and ${t(1)}`);
+  });
+});
+
+describe('F5: the backend snapshot survives the editor unchanged (Save passes verify, architect §4.4)', () => {
+  // verify compares ScreenDtos.json of the canonical saved group with FilterSnapshots.linkConditions:
+  // the editor must send every field back (nulls aside, the backend reads them alike).
+  const linkedRules = () => {
+    const out = [];
+    SHARED.cases.filter((c) => c.definition).forEach((c) => (c.definition.rules || []).forEach((r) => {
+      if ((r.conditions || []).some((x) => x.fromFilter != null)) out.push([c.id, r]);
+    }));
+    out.push(['strategy_linked', ...fx('strategy_linked.json').rules.slice(0, 1)]);
+    return out;
+  };
+
+  it('every linked condition of the shared fixture round-trips field for field', () => {
+    const rules = linkedRules();
+    expect(rules.length).toBeGreaterThanOrEqual(4);
+    let n = 0;
+    rules.forEach(([id, wire]) => {
+      const back = toRuleRequest(fromRuleDTO(wire), []);
+      wire.conditions.forEach((c, i) => {
+        expect(noNulls(back.conditions[i].condition), `${id} C${i + 1}`).toEqual(noNulls(c.condition));
+        expect(back.conditions[i].fromFilter ?? null).toBe(c.fromFilter ?? null);
+        if (c.fromFilter != null) n += 1;
+      });
+      expect(back.filterLinks).toEqual(wire.filterLinks);
+    });
+    expect(n).toBeGreaterThanOrEqual(14);
+  });
+
+  it('the endpoint answer (LINK and COPY) goes into the draft and out on Save unchanged', () => {
+    [fx('link_2v2.json'), fx('copy_yield.json'), fx('copy_touches.json')].forEach((body) => {
+      const dto = normalizeFilterConditions(body);
+      const { draft } = applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongOpen' }, dto);
+      const sent = toConstructedRequest(draft).rules[0];
+      expect(sent.conditions.map((c) => noNulls(c.condition))).toEqual(body.conditions.map((c) => noNulls(c.condition)));
+      expect(sent.conditions.every((c) => c.id === null)).toBe(true);
+      if (body.mode === 'LINK') {
+        expect(sent.filterLinks).toEqual([body.link]);
+        expect(sent.conditions.every((c) => c.fromFilter === 2 && !c.links)).toBe(true);
+      } else {
+        expect(sent).not.toHaveProperty('filterLinks');
+        expect(sent.conditions.some((c) => 'fromFilter' in c)).toBe(false);
+      }
+    });
+  });
+
+  it('an unchanged stored linked strategy is not dirty after loading', () => {
+    const wire = fx('strategy_linked.json');
+    const back = fromConstructedDTO({ ...wire, rules: toConstructedRequest(STRATEGY, STRATEGY).rules });
+    expect(definitionSignature(back)).toBe(definitionSignature(STRATEGY));
+  });
+});
+
+describe('F5: backend error paths open the linked group', () => {
+  const r1 = STRATEGY.rules[0];
+  const g = linkGroupsOf(r1)[0];
+
+  it('R1.C<id> of a linked condition (run TF / snapshot errors) → that condition, the group opens', () => {
+    // pins: "A22 #2 v2 on WEEK" → 400 CONSTRUCTED_TIMEFRAME R1.C1 TF_NOT_ALLOWED; HOUR / MIN5 / MONTH → CHANNEL_RUN_TF
+    const p = locateRuleProblem('R1.C1', STRATEGY.rules, STRATEGY);
+    expect(p).toEqual({ ruleIndex: 0, condIndex: 0, rest: '' });
+    expect(groupErrorOpen(g, p)).toBe(true);
+    const split = locateRuleProblem('R1.C4', STRATEGY.rules, STRATEGY); // "split group" pin path
+    expect(groupErrorOpen(g, split)).toBe(true);
+    expect(groupErrorOpen(g, locateRuleProblem('R1.C6', STRATEGY.rules, STRATEGY))).toBe(false); // own
+  });
+
+  it('R1.filterLinks[j] (DUPLICATE / INVALID / SNAPSHOT) → the rule, the group j opens', () => {
+    const p = locateRuleProblem('R1.filterLinks[0]', STRATEGY.rules, STRATEGY);
+    expect(p).toEqual({ ruleIndex: 0, condIndex: null, rest: 'filterLinks[0]' });
+    expect(groupErrorOpen(g, p)).toBe(true);
+  });
+
+  it('the run-TF reasons of a linked filter have their hints; CHANNEL_RUN_TF too', () => {
+    expect(constructedErrorHint('x', 'CHANNEL_RUN_TF')).toBe(REASON_ADVICE.CHANNEL_RUN_TF);
+    expect(Object.prototype.hasOwnProperty.call(REASON_ADVICE, 'TF_NOT_ALLOWED')).toBe(true);
   });
 });

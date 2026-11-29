@@ -1,0 +1,187 @@
+{
+  "_note": "Backend FilterConditionsDTO shape (screener-dev 1cf1d29 FilterLinkServiceImpl.conditions, FilterSnapshots.build); conditions = the canonical snapshot as in display_labels.json filter-link-group; labels / warnings as pins/stage4c2/filter_link_validation.txt. Case \"COPY yield 10..50 %\" (H2 filter «Steep channels» v1, minAnnualYieldPct 0.1, maxAnnualYieldPct 0.5).",
+  "mode": "COPY",
+  "filter": {
+    "id": 7,
+    "name": "Steep channels",
+    "version": 1,
+    "currentVersion": 1,
+    "active": true,
+    "deleted": false
+  },
+  "conditions": [
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": 100,
+        "metric": "WIDTH_PCT",
+        "min": 10,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      }
+    },
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": 0.2,
+        "metric": "POSITION",
+        "min": -0.1,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      }
+    },
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": null,
+        "metric": "SLOPE_PCT_YEAR",
+        "min": 10,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      }
+    },
+    {
+      "condition": {
+        "left": {
+          "kind": "HIGH",
+          "n": null,
+          "offset": 0,
+          "tf": "WEEK",
+          "value": null
+        },
+        "level": null,
+        "max": null,
+        "metric": null,
+        "min": null,
+        "op": "GT",
+        "right": {
+          "kind": "HIGH",
+          "n": null,
+          "offset": -1,
+          "tf": "WEEK",
+          "value": null
+        },
+        "tf": null,
+        "tolerancePct": 0.5,
+        "type": "COMPARE"
+      }
+    },
+    {
+      "condition": {
+        "left": {
+          "kind": "LOW",
+          "n": null,
+          "offset": 0,
+          "tf": "WEEK",
+          "value": null
+        },
+        "level": null,
+        "max": null,
+        "metric": null,
+        "min": null,
+        "op": "GT",
+        "right": {
+          "kind": "LOW",
+          "n": null,
+          "offset": -1,
+          "tf": "WEEK",
+          "value": null
+        },
+        "tf": null,
+        "tolerancePct": 0.1,
+        "type": "COMPARE"
+      }
+    },
+    {
+      "condition": {
+        "left": null,
+        "level": 0,
+        "max": 50,
+        "metric": "SLOPE_PCT_YEAR",
+        "min": 10,
+        "op": null,
+        "right": null,
+        "tf": "DAY",
+        "tolerancePct": null,
+        "type": "CHANNEL_METRIC",
+        "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 0
+        }
+      }
+    }
+  ],
+  "displayLabels": [
+    "day current channel: width (% of price) is between 10 and 100",
+    "day current channel: position in channel is between −0.1 and 0.2",
+    "day current channel: slope (% per year) is at least 10",
+    "high (week) is above 100.5 % of the previous high (week)",
+    "low (week) is above 100.1 % of the previous low (week)",
+    "day current channel: slope (% per year) is between 10 and 50"
+  ],
+  "skipped": [],
+  "converted": [
+    {
+      "from": "detectorParams.minAnnualYieldPct",
+      "value": 0.1,
+      "index": 5,
+      "label": "day current channel: slope (% per year) is between 10 and 50"
+    },
+    {
+      "from": "detectorParams.maxAnnualYieldPct",
+      "value": 0.5,
+      "index": 5,
+      "label": "day current channel: slope (% per year) is between 10 and 50"
+    }
+  ],
+  "runTimeFrames": [
+    "DAY"
+  ],
+  "noteSuggestion": "copied from filter «Steep channels» v1",
+  "warnings": [
+    "FILTER_COPY_YIELD_AS_SLOPE: The channel's annual-yield limit (between 10 % and 50 %) became the condition “day current channel: slope (% per year) is between 10 and 50”. Results may differ slightly: the screener hides such channels before choosing the current one, the strategy only checks the channel it found.",
+    "FILTER_CHANNEL_SEMANTICS_B: In a strategy the filter's channel conditions are worked out from past bars only (the channel tree after the previous bar, from the ticker's first bar). The screener shows today's channel, so “the filter passed the ticker today” and “the rule passed today” can differ."
+  ],
+  "warningItems": [
+    {
+      "code": "FILTER_COPY_YIELD_AS_SLOPE",
+      "message": "The channel's annual-yield limit (between 10 % and 50 %) became the condition “day current channel: slope (% per year) is between 10 and 50”. Results may differ slightly: the screener hides such channels before choosing the current one, the strategy only checks the channel it found."
+    },
+    {
+      "code": "FILTER_CHANNEL_SEMANTICS_B",
+      "message": "In a strategy the filter's channel conditions are worked out from past bars only (the channel tree after the previous bar, from the ticker's first bar). The screener shows today's channel, so “the filter passed the ticker today” and “the rule passed today” can differ."
+    }
+  ]
+}

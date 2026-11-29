@@ -283,7 +283,7 @@ export default function ImportFromFilterDialog({
             )}
             {!isLink && (
               <p className="mt-1 text-xs text-gray-600" data-testid="import-filter-note-preview">
-                The rule&apos;s note gets “{dto.noteSuggestion || `copied from filter “${dto.filter.name}” v${dto.filter.version}`}”.
+                The rule&apos;s note gets “{dto.noteSuggestion || `copied from filter «${dto.filter.name}» v${dto.filter.version}`}”.
               </p>
             )}
             {warn.length > 0 && (

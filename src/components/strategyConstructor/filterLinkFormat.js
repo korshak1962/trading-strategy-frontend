@@ -25,7 +25,7 @@ export const filterLabel = (name, version) => `«${name || 'filter'}»${version 
 
 /** The note of a copied filter: the server's suggestion, else the same text built here (architect §2.1). */
 export const copyNoteOf = (dto) => dto?.noteSuggestion
-  || `copied from filter “${dto?.filter?.name || 'filter'}”${dto?.filter?.version != null ? ` v${dto.filter.version}` : ''}`;
+  || `copied from filter «${dto?.filter?.name || 'filter'}»${dto?.filter?.version != null ? ` v${dto.filter.version}` : ''}`;
 
 /** A rule note with `add` appended (` · `), never replacing what the user wrote; cut to NOTE_MAX. */
 export const appendNote = (note, add) => {
@@ -108,7 +108,10 @@ export const tooManyConditionsText = (rule, max = MAX_CONDITIONS, index = null) 
   if (total <= max || !(rule?.filterLinks || []).length) return null;
   const parts = linkGroupsOf(rule).filter((g) => g.condIndexes.length)
     .map((g) => `${g.condIndexes.length} from filter ${filterLabel(g.link.name, g.link.version)}`);
-  return `A rule has at most ${max} conditions: ${ruleName(rule, index)} has ${own} of its own and ${parts.join(' and ')} = ${total}.`;
+  // as the backend's LIMITS message: `6 of its own and 5 from …`, `1 of its own, 5 from … and 5 from …`
+  const all = [`${own} of its own`, ...parts];
+  const list = `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+  return `A rule has at most ${max} conditions: ${ruleName(rule, index)} has ${list} = ${total}. Remove an own condition or put the filter in a new rule.`;
 };
 
 // ---- the import dialog ----
@@ -254,7 +257,7 @@ export const splitFilterWarnings = (items) => {
 
 /**
  * Applies the dialog's answer to the draft (pure). `target.ruleIndex` null = a new rule of
- * `target.signalType`. COPY: the conditions are appended, the note gets `copied from filter “X” vN`
+ * `target.signalType`. COPY: the conditions are appended, the note gets `copied from filter «X» vN`
  * (also on an existing rule, architect §4.2). LINK: the rule gets the link entry and the snapshot,
  * placed after the rule's linked groups (before its own conditions).
  * → `{draft, ruleIndex, message, tone: 'ok'|'warn'}`.
@@ -417,14 +420,14 @@ const tidy = (rule) => {
 
 /**
  * "Turn into editable conditions" (D-L2): the snapshot conditions stay where they are as ordinary
- * conditions (ids kept), the link entry goes, the note gets `copied from filter “X” vN`. No network.
+ * conditions (ids kept), the link entry goes, the note gets `copied from filter «X» vN`. No network.
  */
 export const convertLinkToCopy = (rule, filterId) => {
   const link = (rule.filterLinks || []).find((l) => l.filterId === filterId);
   if (!link) return rule;
   return tidy({
     ...rule,
-    note: appendNote(rule.note, `copied from filter “${link.name || 'filter'}” v${link.version}`),
+    note: appendNote(rule.note, `copied from filter «${link.name || 'filter'}» v${link.version}`),
     conditions: (rule.conditions || []).map((c) => {
       if (c.fromFilter !== filterId) return c;
       const out = { ...c, links: {} };
