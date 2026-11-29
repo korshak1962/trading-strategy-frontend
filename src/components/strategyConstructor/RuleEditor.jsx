@@ -18,6 +18,8 @@
 // Stage 4c-1: a comparison side may be a position operand (AT_ENTRY / MAX_SINCE_ENTRY /
 // MIN_SINCE_ENTRY, LONG only); a rule reading the trade carries the "reads the trade" mark, and
 // ShortClose is refused for it (meta.position.refusedInRules).
+// Stage 4c-2b: a rule may link screener filters - each link is one read-only block (LinkedFilterGroup)
+// above the rule's own conditions, collapsed by default; the condition counter counts both.
 import { CompareConditionRow } from '../universeScreener/ConditionRows';
 import {
   pruneLinks, thresholdLiteral, isLevelEvent, isWithin, DEFAULT_CHANNEL_META, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
@@ -33,6 +35,8 @@ import ChannelConditionRow from './ChannelConditionRow';
 import LevelConditionRow from './LevelConditionRow';
 import WithinConditionRow from './WithinConditionRow';
 import BrickOperandEditor from './BrickOperandEditor';
+import LinkedFilterGroup from './LinkedFilterGroup';
+import { linkGroupsOf, ownConditionIndexes, conditionCounterText, linkStatusOf, groupErrorOpen } from './filterLinkFormat';
 import FieldLabel from '../common/FieldLabel';
 import DisplayCaption from '../common/DisplayCaption';
 import { displayOpts, EDITOR_MODE, ruleHead, ruleBodyText, ruleConditionText } from '../../utils/displayLabels';
@@ -71,6 +75,10 @@ const iconBtn = 'px-1.5 text-gray-500 hover:text-gray-800 disabled:text-gray-300
  *   inside this rule (editor UX Stage B3, utils/problemPath.js): the rule (condIndex null) or that
  *   condition is outlined, the Levels / channel block it names opens with the field outlined
  * @param {boolean} [props.highlight] stage 4c-2a: the rule was just unpacked (a short green outline)
+ * @param {Array} [props.linkStatus] stage 4c-2b: the stored version's filterLinkStatus (badges)
+ * @param {((filterId: number, dto: Object) => void)|null} [props.onLinkUpdate] apply a newer snapshot to the draft
+ * @param {((filterId: number) => void)|null} [props.onConvertLink] "Turn into editable conditions"
+ * @param {((filterId: number) => void)|null} [props.onRemoveLink] "Remove link"
  * Operand kinds, lengths and units come from the indicator descriptors (indicatorCatalog.js); a
  * kind that does not run on `evalTf` (the preview's run TF, e.g. ATR on MIN5) is disabled.
  */
@@ -79,6 +87,7 @@ export default function RuleEditor({
   axes = [], onCreateAxis = null, channelMeta = DEFAULT_CHANNEL_META, allRules = null,
   levelsMeta = DEFAULT_LEVELS_META, bricksMeta = DEFAULT_BRICKS_META, levelsTemplate = null, onApplyLevelsToAll = null,
   positionMeta = DEFAULT_POSITION_META, problem = null, highlight = false,
+  linkStatus = [], onLinkUpdate = null, onConvertLink = null, onRemoveLink = null,
 }) {
   const set = (patch) => onChange({ ...rule, ...patch });
   // Short labels (re-arm round): a Levels caption carries no spec, `@L2` when the strategy has several specs
@@ -108,10 +117,14 @@ export default function RuleEditor({
   // The threshold's current literal: the value a new axis starts from (any path, stage 4b)
   const literalOf = (c, suffix) => thresholdLiteral(c.condition, suffix);
   const removeCondition = (i) => set({ conditions: rule.conditions.filter((_, j) => j !== i) });
+  // stage 4c-2b: own conditions move among themselves (the linked groups keep their place)
+  const ownIdx = ownConditionIndexes(rule);
+  const groups = linkGroupsOf(rule);
   const moveCondition = (i, delta) => {
+    const p = ownIdx.indexOf(i);
+    const j = ownIdx[p + delta];
+    if (p < 0 || j == null) return;
     const cs = [...rule.conditions];
-    const j = i + delta;
-    if (j < 0 || j >= cs.length) return;
     [cs[i], cs[j]] = [cs[j], cs[i]];
     set({ conditions: cs });
   };
@@ -200,13 +213,34 @@ export default function RuleEditor({
       <p className="mt-1 text-xs text-gray-500">{SIGNAL_TYPE_HINT[rule.signalType]}</p>
 
       <div className="mt-2 flex flex-col gap-2">
+        {groups.map((g) => (
+          <LinkedFilterGroup
+            key={`f${g.link.filterId}`}
+            rule={rule}
+            group={g}
+            status={linkStatusOf(rule, g.link, linkStatus)}
+            axes={axes}
+            dOpts={dOpts}
+            evalTf={evalTf}
+            errorOpen={groupErrorOpen(g, problem, errors?.conditions || [])}
+            problemCondIndex={problem?.condIndex ?? null}
+            condErrors={errors?.conditions || []}
+            maxConditions={maxConditions}
+            disabled={disabled}
+            onApplyUpdate={(dto) => onLinkUpdate?.(g.link.filterId, dto)}
+            onConvert={() => onConvertLink?.(g.link.filterId)}
+            onRemove={() => onRemoveLink?.(g.link.filterId)}
+          />
+        ))}
+        {groups.length > 0 && ownIdx.length > 0 && <span className="text-xs text-gray-500" data-testid="rule-link-and">and</span>}
         {rule.conditions.map((c, i) => {
+          if (c.fromFilter != null && groups.some((g) => g.link.filterId === c.fromFilter)) return null; // in its group
           const common = {
             key: c.id != null ? `c${c.id}` : `n${i}`,
             condition: c.condition,
             onChange: (x) => setCondition(i, x),
-            index: i,
-            count: rule.conditions.length,
+            index: ownIdx.indexOf(i),
+            count: ownIdx.length,
             disabled,
             errors: errors?.conditions?.[i] || [],
             serverError: problemRest(i) != null,
@@ -269,6 +303,9 @@ export default function RuleEditor({
           );
         })}
         {rule.conditions.length === 0 && <p className="text-sm text-gray-500" data-testid="rule-empty">{RULE_TEXTS.emptyRule}</p>}
+        {rule.conditions.length > 0 && ownIdx.length === 0 && (
+          <p className="text-sm text-gray-500" data-testid="rule-only-linked">Only the linked filter. Add own conditions if you need them.</p>
+        )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
@@ -295,6 +332,10 @@ export default function RuleEditor({
           + Within
         </button>
         <span className="text-xs text-gray-500">Conditions are AND-ed. For OR add another rule with the same signal type.</span>
+        <span className="ml-auto text-xs text-gray-500" data-testid="rule-condition-counter"
+          title="Own conditions plus the conditions of linked filters; at most 10 in a rule.">
+          {conditionCounterText(rule, maxConditions)}
+        </span>
       </div>
       <DisplayCaption className="mt-2 text-sm text-gray-700" head={ruleHead(rule)} text={ruleBody || '(no conditions)'}
         code={ruleCaption(rule, evalTf, axes, capOpts)} testId="rule-caption" codeTestId="rule-caption-code" />

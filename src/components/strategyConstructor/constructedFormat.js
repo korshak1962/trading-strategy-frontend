@@ -38,7 +38,8 @@ import {
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import { lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
-import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
+import { unitClashText, EDITOR_MODE, conditionText, signalWord } from '../../utils/displayLabels';
+import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
 
 // ---- request key ----
 
@@ -999,6 +1000,14 @@ export const runTfsOf = (rules) => runTfsByOperandsOf(rules).filter((tf) => kind
 /** "(it has DAY conditions)" etc. - why the strategy runs on these TFs. */
 export const runTfsHint = (runTfs, rules = null) => {
   if (Array.isArray(rules) && rules.length === 0) return '(no rules yet: the rules decide)';
+  // stage 4c-2b: a linked filter's fixed timeframes are the usual cause (designer §5)
+  const linked = Array.isArray(rules) && runTfs.length <= 2
+    ? rules.find((r) => (r.filterLinks || []).length && runTfsOf([{ conditions: (r.conditions || []).filter((c) => c.fromFilter != null) }]).length <= runTfs.length)
+    : null;
+  if (linked) {
+    const l = linked.filterLinks[0];
+    return `(rule ${linked.id != null ? `R${linked.id}` : '(new)'}'s linked filter «${l.name || `#${l.filterId}`}» uses fixed timeframes)`;
+  }
   if (runTfs.length === 1 && rules && usesPosition(rules)) return `(a position operand reads X on the run TF: X is ${runTfs[0]})`;
   if (runTfs.length === 1) return '(it has DAY conditions)';
   if (runTfs.length === 2 && rules && usesPosition(rules)) return '(position operands run on DAY / WEEK)';
@@ -1508,7 +1517,9 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     if (!allowedTypes.includes(r.signalType)) g.push(`Signal type ${r.signalType} is not available`);
     const conds = r.conditions || [];
     if (conds.length === 0) g.push('A rule needs at least one condition');
-    if (conds.length > maxConditions) g.push(`At most ${maxConditions} conditions in a rule`);
+    // stage 4c-2b: linked filters count by their conditions (Q-L2); the structure of the links (architect §1.2)
+    if (conds.length > maxConditions) g.push(tooManyConditionsText(r, maxConditions) || `At most ${maxConditions} conditions in a rule`);
+    g.push(...filterLinkErrors(r));
     // stage 4c-1 (owner 2026-11-14, ShortClose = A): position operands read a LONG position
     const refused = positionMeta?.refusedInRules || DEFAULT_POSITION_META.refusedInRules;
     if (refused.includes(r.signalType) && ruleUsesPosition(r)) g.push(shortCloseMessage(`R${r.id ?? '(new)'}`));
@@ -1553,11 +1564,55 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
 };
 
 /** Run TF check of a preview / backtest request (stage 3a, architect §2.2; stage 3b F10). */
+const TF_WORD = Object.freeze({ MIN5: 'Min5', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' });
+
+/**
+ * Stage 4c-2b (tester F6): the run-TF problem of a linked filter's condition, worded as the backend's
+ * run validation (pins/stage4c2/filter_link_validation.txt A22): `Rule R1 (Buy), condition 1 of filter
+ * «X» v2: the condition reads day values, which are finer than the week bars of this run. Use week or
+ * “Run TF” values. Condition: “…”.` → `{text, ruleIndex, condIndex, reason}` of the first linked
+ * condition that cannot run on `tf` by itself, or null.
+ */
+export const linkedRunTfProblem = (rules, tf) => {
+  const list = rules || [];
+  for (let ri = 0; ri < list.length; ri += 1) {
+    const r = list[ri];
+    const links = r.filterLinks || [];
+    const conds = r.conditions || [];
+    for (let ci = 0; ci < conds.length; ci += 1) {
+      const c = conds[ci];
+      const link = c.fromFilter != null ? links.find((l) => l.filterId === c.fromFilter) : null;
+      if (!link || runTfsOf([{ conditions: [c] }]).includes(tf)) continue;
+      const k = conds.slice(0, ci + 1).filter((x) => x.fromFilter === c.fromFilter).length;
+      const where = `Rule ${r.id != null ? `R${r.id}` : '(new)'} (${signalWord(r.signalType)}), condition ${k} of filter «${link.name || `#${link.filterId}`}» v${link.version}`;
+      const cond = `Condition: “${conditionText(c.condition, { mode: EDITOR_MODE })}”.`;
+      const condTf = c.condition?.tf || c.condition?.left?.tf || c.condition?.right?.tf;
+      let text;
+      let reason;
+      if (isChannelCondition(c.condition) && !CHANNEL_RUN_TFS.includes(tf)) {
+        reason = 'CHANNEL_RUN_TF';
+        text = `${where}: channel conditions run on Day or Week only, not on ${TF_WORD[tf] || tf}. Run on Day or Week. ${cond}`;
+      } else if (tf === 'WEEK' && condTf === 'DAY') {
+        reason = 'TF_NOT_ALLOWED';
+        text = `${where}: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values. ${cond}`;
+      } else {
+        reason = 'RUN_TF_FIXED_OFFSET';
+        const ok = runTfsOf([{ conditions: [c] }]).map((t) => TF_WORD[t] || t);
+        text = `${where}: the condition can't run on ${TF_WORD[tf] || tf}${ok.length ? `; run on ${ok.join(' or ')}` : ''}. ${cond}`;
+      }
+      return { text, ruleIndex: ri, condIndex: ci, reason };
+    }
+  }
+  return null;
+};
+
 export const runTfError = (rules, tf) => {
   if (!CONSTRUCTED_TFS.includes(tf)) return `Unknown run TF ${tf}`;
   const notRunning = kindNotRunningOn(rules, tf);
   if (notRunning) return `${kindName(notRunning)} is not supported on ${tf} yet: ${runTfAdviceOf(notRunning)}`;
   if (runTfsOf(rules).includes(tf)) return null;
+  const linked = linkedRunTfProblem(rules, tf); // stage 4c-2b: name the linked filter's condition
+  if (linked) return linked.text;
   if (!POSITION_RUN_TFS.includes(tf) && usesPosition(rules)) {
     return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
   }
@@ -1621,6 +1676,13 @@ const HINT = Object.freeze({
 /** Stage 4c-2a: the hints of the unpack reasons (architect §1.4); reasons only, no message regex. */
 // UNPACK_AXES_LIMIT has none: the backend message carries the counts and the advice, and the dialog
 // adds the counters line and, with folding off, the total with “Turn fixed parameters…” ticked.
+/** Stage 4c-2b: the advice under a filter-link 400 (the message names the place and the problem). */
+export const FILTER_LINK_HINTS = Object.freeze({
+  axis: 'Thresholds of a linked filter are not parameters: turn the link into editable conditions (⋯ on the filter block) to link them to axes.',
+  snapshot: 'Remove the link and link the filter again, or turn it into editable conditions (⋯ on the filter block).',
+  yieldLimit: 'Copy the filter instead: the yield limit becomes a slope condition on the same channel.',
+});
+
 export const UNPACK_HINTS = Object.freeze({
   axisName: 'Copied parameters are named $<prefix>_<name>: shorten the prefix, or pick one this strategy does not use yet.',
   target: 'This strategy itself has a problem: close this dialog, fix it in the editor (Save shows where), then unpack again.',
@@ -1685,6 +1747,13 @@ export const REASON_ADVICE = Object.freeze({
   UNPACK_AXES_LIMIT: null,
   UNPACK_AXIS_NAME: UNPACK_HINTS.axisName,
   UNPACK_TARGET: UNPACK_HINTS.target,
+  // stage 4c-2b filter links (architect §1.2 / §2.1 / §4.4)
+  FILTER_LINK_INVALID: null,
+  FILTER_LINK_DUPLICATE: null,
+  FILTER_LINK_SOURCE: null,
+  FILTER_LINK_AXIS: FILTER_LINK_HINTS.axis,
+  FILTER_LINK_SNAPSHOT: FILTER_LINK_HINTS.snapshot,
+  FILTER_LINK_YIELD_LIMIT: FILTER_LINK_HINTS.yieldLimit,
 });
 
 /** The hint texts, for the test proving each one is still reachable through a reason. */
@@ -1783,7 +1852,11 @@ export const rulesSignature = (rules, axes = [], constraints = []) => JSON.strin
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,
-    c: (r.conditions || []).map((c) => [c.id ?? null, c.condition, pruneLinks(c.condition, c.links)]),
+    // stage 4c-2b: a linked condition adds its filter id; a rule with links adds them (absent = as before)
+    c: (r.conditions || []).map((c) => (c.fromFilter != null
+      ? [c.id ?? null, c.condition, {}, c.fromFilter]
+      : [c.id ?? null, c.condition, pruneLinks(c.condition, c.links)])),
+    ...((r.filterLinks || []).length ? { l: r.filterLinks.map((l) => [l.filterId, l.version, l.name || '']) } : {}),
   })),
   a: (axes || []).map((a) => [a.name, a.kind, String(a.value), String(a.min), String(a.max), String(a.step),
     String(a.lo ?? ''), String(a.hi ?? ''), a.note || '']),

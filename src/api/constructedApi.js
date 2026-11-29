@@ -43,6 +43,14 @@
 // frontend"): the position operand of form LEVELS `{kind: STICKY_SINCE_ENTRY, tf: 'RUN', offset: 0,
 // levels}` - the Levels sticky-support exit line of the open long; no X, no lag, no output, its own
 // Levels spec. Links on it: `P.levels.<field>` (as a LEVEL side), never `P.x.*`.
+//
+// Stage 4c-2b (screener logs/agents/architect_constructor_stage4c2b_v1.md §1 / §2): a rule may LINK a
+// screener filter - `rules[].filterLinks [{filterId, version, name}]` (absent when empty) and, on each
+// of that filter's snapshot conditions, `conditions[].fromFilter: <filterId>` (absent on own ones).
+// The snapshot is ordinary rule conditions (no axis links); the editor shows them read-only, grouped.
+// `POST /filter-conditions {filterId, version?, mode: LINK|COPY}` (pure) gives the conditions of a
+// filter version for both modes (the single converter: touches skipped, yield limit → slope on COPY);
+// the strategy DTO carries the derived `filterLinkStatus[]`, the list summary `filterLinkUpdates`.
 
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
@@ -858,18 +866,25 @@ export const fromAnyConditionDTO = (c) => {
  * kept as they came from the backend, null for a new one (the backend assigns it). `axes` = the
  * draft's axes (linked literals are written at the axes' defaults).
  */
-export const toRuleRequest = (rule, axes = []) => ({
-  id: rule.id ?? null,
-  signalType: rule.signalType,
-  note: rule.note ? rule.note : null,
-  conditions: (rule.conditions || []).map((c) => {
-    const links = pruneLinks(c.condition, c.links);
-    const out = { id: c.id ?? null, condition: toAnyConditionDTO(applyLinks(c.condition, links, axes)) };
-    const wire = toLinksDTO(links);
-    if (wire) out.links = wire;
-    return out;
-  }),
-});
+export const toRuleRequest = (rule, axes = []) => {
+  const out = {
+    id: rule.id ?? null,
+    signalType: rule.signalType,
+    note: rule.note ? rule.note : null,
+    conditions: (rule.conditions || []).map((c) => {
+      const linked = isLinkedCondition(c);
+      const links = linked ? {} : pruneLinks(c.condition, c.links); // Q-C8: a linked condition has no axes
+      const row = { id: c.id ?? null, condition: toAnyConditionDTO(applyLinks(c.condition, links, axes)) };
+      const wire = toLinksDTO(links);
+      if (wire) row.links = wire;
+      if (linked) row.fromFilter = c.fromFilter; // stage 4c-2b
+      return row;
+    }),
+  };
+  const fl = toFilterLinksDTO(rule.filterLinks);
+  if (fl) out.filterLinks = fl;
+  return out;
+};
 
 /**
  * Editor draft → the definition `{rules[], axes?[], constraints?[]}` (axes / constraints only when
@@ -898,18 +913,92 @@ export const toConstructedRequest = (draft, saved = null) => {
   return out;
 };
 
-/** RuleDTO → editor rule. */
-export const fromRuleDTO = (r) => ({
-  id: r?.id ?? null,
-  signalType: SIGNAL_TYPES.includes(r?.signalType) ? r.signalType : 'LongOpen',
-  note: r?.note || '',
-  conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map((c) => ({
+/**
+ * RuleDTO → editor rule. Stage 4c-2b: `filterLinks` (only when there are any) and `fromFilter` of a
+ * condition (only on a linked one) are carried as they came.
+ */
+export const fromRuleDTO = (r) => {
+  const out = {
+    id: r?.id ?? null,
+    signalType: SIGNAL_TYPES.includes(r?.signalType) ? r.signalType : 'LongOpen',
+    note: r?.note || '',
+    conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map(fromRuleConditionDTO),
+  };
+  const links = fromFilterLinksDTO(r?.filterLinks);
+  if (links.length) out.filterLinks = links;
+  return out;
+};
+
+/** RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. */
+export const fromRuleConditionDTO = (c) => {
+  const row = {
     id: c?.id ?? null,
     // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
     condition: fromAnyConditionDTO(c?.condition ?? c),
     links: fromLinksDTO(c?.links),
-  })),
+  };
+  const ff = filterIdOf(c?.fromFilter);
+  if (ff != null) {
+    row.fromFilter = ff;
+    row.links = {};
+  }
+  return row;
+};
+
+// ---- filter links (stage 4c-2b) ----
+
+/** A positive integer id, else null. */
+const filterIdOf = (v) => {
+  const x = typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : v;
+  return Number.isInteger(x) && x > 0 ? x : null;
+};
+
+/** An editor rule condition taken from a linked filter (its snapshot). */
+export const isLinkedCondition = (c) => c?.fromFilter != null;
+
+/** FilterLinkDTO `{filterId, version, name}` → the same, checked (an entry without id / version is dropped). */
+export const fromFilterLinkDTO = (l) => {
+  const filterId = filterIdOf(l?.filterId);
+  const version = Number.isInteger(l?.version) && l.version > 0 ? l.version : null;
+  if (filterId == null || version == null) return null;
+  return { filterId, version, name: typeof l?.name === 'string' ? l.name : '' };
+};
+
+const fromFilterLinksDTO = (list) => (Array.isArray(list) ? list.map(fromFilterLinkDTO).filter(Boolean) : []);
+
+const toFilterLinksDTO = (list) => {
+  const out = (Array.isArray(list) ? list : []).filter((l) => l && l.filterId != null)
+    .map((l) => ({ filterId: l.filterId, version: l.version, name: l.name || '' }));
+  return out.length ? out : null;
+};
+
+/** The link states of architect §2.2 (derived by the backend at every read, never stored). */
+export const FILTER_LINK_STATUS = Object.freeze({
+  CURRENT: 'CURRENT', NEWER: 'NEWER', NEWER_UNREADABLE: 'NEWER_UNREADABLE', DELETED: 'DELETED',
+  VERSION_MISSING: 'VERSION_MISSING', FILTER_MISSING: 'FILTER_MISSING',
 });
+
+/**
+ * FilterLinkStatusDTO `{rule: 'R1', filterId, version, name, currentName, currentVersion, active,
+ * deleted, status}` → the same plus `ruleId` (the number of `rule`); an unknown status → null (no badge).
+ */
+export const normalizeFilterLinkStatus = (s) => {
+  const filterId = filterIdOf(s?.filterId);
+  if (filterId == null) return null;
+  const m = /^R(\d+)$/.exec(String(s?.rule ?? ''));
+  return {
+    rule: typeof s?.rule === 'string' ? s.rule : null,
+    ruleId: m ? Number(m[1]) : (Number.isInteger(s?.ruleId) ? s.ruleId : null),
+    filterId,
+    version: isNum(s?.version) ? s.version : null,
+    name: typeof s?.name === 'string' ? s.name : '',
+    currentName: typeof s?.currentName === 'string' && s.currentName ? s.currentName : null,
+    currentVersion: isNum(s?.currentVersion) ? s.currentVersion : null,
+    active: s?.active !== false,
+    deleted: s?.deleted === true,
+    status: Object.prototype.hasOwnProperty.call(FILTER_LINK_STATUS, s?.status) ? s.status : null,
+  };
+};
 
 /** Rules / axes of a DTO: top level, or nested in `definition` (TemplateDTO). */
 const rulesOf = (d) => (Array.isArray(d?.rules) ? d.rules : Array.isArray(d?.definition?.rules) ? d.definition.rules : []);
@@ -954,6 +1043,8 @@ export const fromConstructedDTO = (d) => {
     versionChanged: typeof d.versionChanged === 'boolean' ? d.versionChanged : null,
     // stage 4c-1: a version with a position operand runs as a position-dependent strategy (derived, never stored)
     positionDependent: d.positionDependent === true,
+    // stage 4c-2b: the state of each filter link (derived at every read); [] on an older backend
+    filterLinkStatus: (Array.isArray(d.filterLinkStatus) ? d.filterLinkStatus : []).map(normalizeFilterLinkStatus).filter(Boolean),
   };
 };
 
@@ -973,6 +1064,8 @@ const normalizeSummary = (s) => ({
   templateId: s?.templateId ?? null,
   unreadable: typeof s?.unreadable === 'string' && s.unreadable ? s.unreadable : null,
   positionDependent: s?.positionDependent === true, // stage 4c-1
+  // stage 4c-2b: links whose filter has a newer readable version (the "filter update" pill); 0 when absent
+  filterLinkUpdates: isNum(s?.filterLinkUpdates) && s.filterLinkUpdates > 0 ? s.filterLinkUpdates : 0,
 });
 
 /** TemplateDTO `{templateId, name, description, definition: {rules[], axes[], constraints?[]}}` → editor shapes. */
@@ -1337,4 +1430,91 @@ export const unpackConstructed = async (request, { signal } = {}) => {
   const res = await apiRequest(`${API_BASE_URL}/unpack`, { method: 'POST', ...jsonBody(request), signal },
     'Unpacking failed');
   return normalizeUnpack(await readJson(res));
+};
+
+// ---- filter conditions (stage 4c-2b, screener logs/agents/architect_constructor_stage4c2b_v1.md §2.1) ----
+//
+// `POST /filter-conditions {filterId, version?, mode}` is pure (never writes): LINK gives the snapshot
+// (each condition `fromFilter: filterId`) and the `link` entry; COPY gives plain conditions, the skipped
+// touch counts, the yield limit converted to a slope condition (Q-C9″) and the note suggestion. The rule
+// is made in the editor draft and Save writes it (owner 2026-11-28: also an Update of a link).
+// Errors (thrown, httpClient): 404 FILTER_NOT_FOUND, 409 FILTER_VERSION_UNREADABLE, 400
+// INVALID_CONSTRUCTED_STRATEGY + `reason` (FILTER_LINK_SOURCE, CHANNEL_METRIC_B, FILTER_LINK_YIELD_LIMIT,
+// FILTER_LINK_INVALID) and `path`.
+
+export const FILTER_MODE = Object.freeze({ LINK: 'LINK', COPY: 'COPY' });
+
+/** The reasons of a 400 that refuse LINK while COPY works ("Switch to Copy"). */
+export const LINK_BLOCK_REASONS = Object.freeze(['CHANNEL_METRIC_B', 'FILTER_LINK_YIELD_LIMIT']);
+
+/** The FilterConditionsRequest (`version` omitted = the filter's current one, D-L4). */
+export const filterConditionsRequestOf = ({ filterId, version = null, mode = FILTER_MODE.LINK }) => {
+  const body = { filterId: Number(filterId), mode: mode === FILTER_MODE.COPY ? FILTER_MODE.COPY : FILTER_MODE.LINK };
+  if (Number.isInteger(version) && version > 0) body.version = version;
+  return body;
+};
+
+const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
+
+/**
+ * FilterConditionsDTO → `{mode, filter: {id, name, version, currentVersion, active, deleted}, link,
+ * conditions: editorRow[], displayLabels: string[], skipped: [{index, label, reason}],
+ * converted: [{from, value, index, label}], runTimeFrames: string[], noteSuggestion, warnings,
+ * warningItems}`. Rows are new (`id` null); LINK rows carry `fromFilter`, COPY rows never do.
+ */
+export const normalizeFilterConditions = (d) => {
+  if (!d || typeof d !== 'object') return null;
+  const mode = d.mode === FILTER_MODE.COPY ? FILTER_MODE.COPY : FILTER_MODE.LINK;
+  const f = d.filter && typeof d.filter === 'object' ? d.filter : {};
+  const filter = {
+    id: filterIdOf(f.id),
+    name: typeof f.name === 'string' ? f.name : '',
+    version: numOrNull(f.version),
+    currentVersion: numOrNull(f.currentVersion) ?? numOrNull(f.version),
+    active: f.active !== false,
+    deleted: f.deleted === true,
+  };
+  const link = mode === FILTER_MODE.LINK
+    ? (fromFilterLinkDTO(d.link) || (filter.id != null && filter.version != null
+      ? { filterId: filter.id, version: filter.version, name: filter.name } : null))
+    : null;
+  const conditions = (Array.isArray(d.conditions) ? d.conditions : []).filter(Boolean).map((c) => {
+    const row = fromRuleConditionDTO(c);
+    row.id = null; // a new condition of the draft: the backend assigns its id on save
+    if (link) {
+      row.fromFilter = link.filterId;
+      row.links = {};
+    } else {
+      delete row.fromFilter;
+    }
+    return row;
+  });
+  return {
+    mode,
+    filter,
+    link,
+    conditions,
+    displayLabels: strList(d.displayLabels),
+    skipped: (Array.isArray(d.skipped) ? d.skipped : []).filter(Boolean).map((x) => ({
+      index: numOrNull(x.index), label: strOr(x.label, ''), reason: strOr(x.reason),
+    })),
+    converted: (Array.isArray(d.converted) ? d.converted : []).filter(Boolean).map((x) => ({
+      from: strOr(x.from, ''), value: numOrNull(x.value), index: numOrNull(x.index), label: strOr(x.label, ''),
+    })),
+    runTimeFrames: tfList(d.runTimeFrames),
+    noteSuggestion: strOr(d.noteSuggestion),
+    warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
+    warningItems: warningEntries(d.warnings, d.warningItems),
+  };
+};
+
+/**
+ * POST /filter-conditions (pure, never writes) → normalized FilterConditionsDTO. Errors are thrown
+ * with `status`, `code`, `path`, `reason` (httpClient.js). `signal` aborts a superseded request.
+ */
+export const filterConditions = async ({ filterId, version = null, mode = FILTER_MODE.LINK }, { signal } = {}) => {
+  const res = await apiRequest(`${API_BASE_URL}/filter-conditions`,
+    { method: 'POST', ...jsonBody(filterConditionsRequestOf({ filterId, version, mode })), signal },
+    'Loading the filter conditions failed');
+  return normalizeFilterConditions(await readJson(res));
 };

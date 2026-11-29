@@ -38345,6 +38345,700 @@
    }
   },
   {
+   "id" : "filter-link-group",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : 100.0,
+         "metric" : "WIDTH_PCT",
+         "min" : 10.0,
+         "op" : null,
+         "right" : null,
+         "tf" : "DAY",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : 0.2,
+         "metric" : "POSITION",
+         "min" : -0.1,
+         "op" : null,
+         "right" : null,
+         "tf" : "DAY",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : null,
+         "metric" : "SLOPE_PCT_YEAR",
+         "min" : 10.0,
+         "op" : null,
+         "right" : null,
+         "tf" : "DAY",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "left" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.5,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "left" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.1,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 50,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ],
+      "filterLinks" : [
+       {
+        "filterId" : 2,
+        "version" : 2,
+        "name" : "Rising channel, lower quarter"
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2 and day current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+     ],
+     "conditions" : [
+      [
+       "day current channel: width (% of price) is between 10 and 100",
+       "day current channel: position in channel is between −0.1 and 0.2",
+       "day current channel: slope (% per year) is at least 10",
+       "high (week) is above 100.5 % of the previous high (week)",
+       "low (week) is above 100.1 % of the previous low (week)",
+       "close is above SMA 50"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+      ],
+      "conditions" : [
+       [
+        "current channel: width (% of price) is between 10 and 100",
+        "current channel: position in channel is between −0.1 and 0.2",
+        "current channel: slope (% per year) is at least 10",
+        "high (week) is above 100.5 % of the previous high (week)",
+        "low (week) is above 100.1 % of the previous low (week)",
+        "close is above SMA 50"
+       ]
+      ],
+      "rulesTab" : [
+       "filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+      ],
+      "legend" : [ ]
+     }
+    }
+   },
+   "backendOnly" : {
+    "comments" : [
+     {
+      "rule" : 1,
+      "notes" : [ ],
+      "also" : [ ],
+      "runTf" : "DAY",
+      "expect" : "R1 Buy: filter «Rising channel, lower quarter» v2 passed and close is above SMA 50"
+     }
+    ]
+   }
+  },
+  {
+   "id" : "filter-link-two-and-own",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : 100.0,
+         "metric" : "WIDTH_PCT",
+         "min" : 10.0,
+         "op" : null,
+         "right" : null,
+         "tf" : "DAY",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : 0.2,
+         "metric" : "POSITION",
+         "min" : -0.1,
+         "op" : null,
+         "right" : null,
+         "tf" : "DAY",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 2
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "left" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.1,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 3
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "left" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.1,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 3
+       }
+      ],
+      "filterLinks" : [
+       {
+        "filterId" : 2,
+        "version" : 2,
+        "name" : "Rising channel, lower quarter"
+       },
+       {
+        "filterId" : 3,
+        "version" : 2,
+        "name" : "Rising channel, lower quarter week"
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 50,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+      "R2 Sell: close is below SMA 50"
+     ],
+     "conditions" : [
+      [
+       "close is above SMA 20",
+       "day current channel: width (% of price) is between 10 and 100",
+       "day current channel: position in channel is between −0.1 and 0.2",
+       "high (week) is above 100.1 % of the previous high (week)",
+       "low (week) is above 100.1 % of the previous low (week)"
+      ],
+      [
+       "close is below SMA 50"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+       "R2 Sell: close is below SMA 50"
+      ],
+      "conditions" : [
+       [
+        "close is above SMA 20",
+        "current channel: width (% of price) is between 10 and 100",
+        "current channel: position in channel is between −0.1 and 0.2",
+        "high (week) is above 100.1 % of the previous high (week)",
+        "low (week) is above 100.1 % of the previous low (week)"
+       ],
+       [
+        "close is below SMA 50"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+       "close is below SMA 50"
+      ],
+      "legend" : [ ]
+     }
+    }
+   },
+   "backendOnly" : {
+    "comments" : [
+     {
+      "rule" : 1,
+      "notes" : [ ],
+      "also" : [
+       2
+      ],
+      "runTf" : "DAY",
+      "expect" : "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 passed and filter «Rising channel, lower quarter week» v2 passed · also R2 Sell"
+     },
+     {
+      "rule" : 2,
+      "notes" : [ ],
+      "also" : [
+       1
+      ],
+      "runTf" : "DAY",
+      "expect" : "R2 Sell: close is below SMA 50 · also R1 Buy"
+     }
+    ]
+   }
+  },
+  {
+   "id" : "filter-link-only",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongBlock",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : null,
+         "metric" : "WIDTH_PCT",
+         "min" : 15.0,
+         "op" : null,
+         "right" : null,
+         "tf" : "WEEK",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 3
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : null,
+         "metric" : "SLOPE_PCT_YEAR",
+         "min" : 20.0,
+         "op" : null,
+         "right" : null,
+         "tf" : "WEEK",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 3
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "left" : null,
+         "level" : 0,
+         "max" : 0.2,
+         "metric" : "POSITION",
+         "min" : -0.1,
+         "op" : null,
+         "right" : null,
+         "tf" : "WEEK",
+         "tolerancePct" : null,
+         "type" : "CHANNEL_METRIC",
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 3
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "left" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.1,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 3
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "left" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0.1,
+         "type" : "COMPARE"
+        },
+        "fromFilter" : 3
+       }
+      ],
+      "filterLinks" : [
+       {
+        "filterId" : 3,
+        "version" : 2,
+        "name" : "Rising channel, lower quarter week"
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+     ],
+     "conditions" : [
+      [
+       "week current channel: width (% of price) is at least 15",
+       "week current channel: slope (% per year) is at least 20",
+       "week current channel: position in channel is between −0.1 and 0.2",
+       "high (week) is above 100.1 % of the previous high (week)",
+       "low (week) is above 100.1 % of the previous low (week)"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+      ],
+      "conditions" : [
+       [
+        "week current channel: width (% of price) is at least 15",
+        "week current channel: slope (% per year) is at least 20",
+        "week current channel: position in channel is between −0.1 and 0.2",
+        "high (week) is above 100.1 % of the previous high (week)",
+        "low (week) is above 100.1 % of the previous low (week)"
+       ]
+      ],
+      "rulesTab" : [
+       "filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (current channel: width (% of price) is at least 15 and current channel: slope (% per year) is at least 20 and current channel: position in channel is between −0.1 and 0.2 and high is above 100.1 % of the previous high and low is above 100.1 % of the previous low)"
+      ],
+      "conditions" : [
+       [
+        "current channel: width (% of price) is at least 15",
+        "current channel: slope (% per year) is at least 20",
+        "current channel: position in channel is between −0.1 and 0.2",
+        "high is above 100.1 % of the previous high",
+        "low is above 100.1 % of the previous low"
+       ]
+      ],
+      "rulesTab" : [
+       "filter «Rising channel, lower quarter week» v2 (current channel: width (% of price) is at least 15 and current channel: slope (% per year) is at least 20 and current channel: position in channel is between −0.1 and 0.2 and high is above 100.1 % of the previous high and low is above 100.1 % of the previous low)"
+      ],
+      "legend" : [ ]
+     }
+    }
+   },
+   "backendOnly" : {
+    "comments" : [
+     {
+      "rule" : 1,
+      "notes" : [ ],
+      "also" : [ ],
+      "runTf" : "WEEK",
+      "expect" : "R1 Block long entry: filter «Rising channel, lower quarter week» v2 passed"
+     }
+    ]
+   }
+  },
+  {
    "id" : "screener-fields",
    "filter" : {
     "conditions" : [

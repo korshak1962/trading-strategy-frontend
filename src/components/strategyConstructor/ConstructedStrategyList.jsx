@@ -14,6 +14,7 @@ import UnreadableBadge from '../UnreadableBadge';
 import { SIGNAL_TYPE_CLASS } from './constructedFormat';
 import PositionDependentBadge from './PositionDependentBadge';
 import { rowClickIntent, rowKeyIntent, strategyEditorUrl } from './listRowIntent';
+import { filterUpdatePillTitle } from './filterLinkFormat';
 
 const btn = 'py-0.5 px-2 text-xs border rounded hover:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-white';
 // updated_at is the server's wall clock: shown as received.
@@ -138,6 +139,11 @@ export default function ConstructedStrategyList({
                           title={`Created from the template «${s.templateId}»`} data-testid="constructed-row-template">template</span>
                       )}
                       {s.positionDependent && <PositionDependentBadge testId="constructed-row-pd" />}
+                      {s.filterLinkUpdates > 0 && (
+                        // stage 4c-2b (D-L3): a linked filter has a newer readable version
+                        <span className="ml-1 px-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-300 text-xs font-normal"
+                          title={filterUpdatePillTitle(s.filterLinkUpdates)} data-testid="constructed-row-filter-update">filter update</span>
+                      )}
                     </td>
                     <td className="px-2 py-1.5">v{s.version}</td>
                     <td className="px-2 py-1.5">{s.unreadable ? '—' : (s.ruleCount ?? '—')}</td>

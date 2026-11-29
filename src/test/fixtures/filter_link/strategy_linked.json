@@ -1,0 +1,293 @@
+{
+  "_note": "ConstructedStrategyDTO shape with filterLinkStatus (FilterLinkStatusDTO: rule = Rule.label() \"R<id>\", current*/flags null when the filter row is gone).",
+  "id": 60,
+  "name": "Linked channel buy",
+  "note": null,
+  "version": 1,
+  "key": "Constructed:60@1",
+  "rules": [
+    {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": null,
+      "nextConditionId": 7,
+      "conditions": [
+        {
+          "id": 1,
+          "condition": {
+            "left": null,
+            "level": 0,
+            "max": 100,
+            "metric": "WIDTH_PCT",
+            "min": 10,
+            "op": null,
+            "right": null,
+            "tf": "DAY",
+            "tolerancePct": null,
+            "type": "CHANNEL_METRIC",
+            "channel": {
+              "coveragePct": 0.95,
+              "minBars": 5,
+              "minWidthPct": 0.05,
+              "minAgeBars": 0
+            }
+          },
+          "fromFilter": 2
+        },
+        {
+          "id": 2,
+          "condition": {
+            "left": null,
+            "level": 0,
+            "max": 0.2,
+            "metric": "POSITION",
+            "min": -0.1,
+            "op": null,
+            "right": null,
+            "tf": "DAY",
+            "tolerancePct": null,
+            "type": "CHANNEL_METRIC",
+            "channel": {
+              "coveragePct": 0.95,
+              "minBars": 5,
+              "minWidthPct": 0.05,
+              "minAgeBars": 0
+            }
+          },
+          "fromFilter": 2
+        },
+        {
+          "id": 3,
+          "condition": {
+            "left": null,
+            "level": 0,
+            "max": null,
+            "metric": "SLOPE_PCT_YEAR",
+            "min": 10,
+            "op": null,
+            "right": null,
+            "tf": "DAY",
+            "tolerancePct": null,
+            "type": "CHANNEL_METRIC",
+            "channel": {
+              "coveragePct": 0.95,
+              "minBars": 5,
+              "minWidthPct": 0.05,
+              "minAgeBars": 0
+            }
+          },
+          "fromFilter": 2
+        },
+        {
+          "id": 4,
+          "condition": {
+            "left": {
+              "kind": "HIGH",
+              "n": null,
+              "offset": 0,
+              "tf": "WEEK",
+              "value": null
+            },
+            "level": null,
+            "max": null,
+            "metric": null,
+            "min": null,
+            "op": "GT",
+            "right": {
+              "kind": "HIGH",
+              "n": null,
+              "offset": -1,
+              "tf": "WEEK",
+              "value": null
+            },
+            "tf": null,
+            "tolerancePct": 0.5,
+            "type": "COMPARE"
+          },
+          "fromFilter": 2
+        },
+        {
+          "id": 5,
+          "condition": {
+            "left": {
+              "kind": "LOW",
+              "n": null,
+              "offset": 0,
+              "tf": "WEEK",
+              "value": null
+            },
+            "level": null,
+            "max": null,
+            "metric": null,
+            "min": null,
+            "op": "GT",
+            "right": {
+              "kind": "LOW",
+              "n": null,
+              "offset": -1,
+              "tf": "WEEK",
+              "value": null
+            },
+            "tf": null,
+            "tolerancePct": 0.1,
+            "type": "COMPARE"
+          },
+          "fromFilter": 2
+        },
+        {
+          "id": 6,
+          "condition": {
+            "type": "COMPARE",
+            "tf": null,
+            "level": null,
+            "metric": null,
+            "min": null,
+            "max": null,
+            "left": {
+              "kind": "CLOSE",
+              "n": null,
+              "offset": 0,
+              "tf": "RUN",
+              "value": null
+            },
+            "op": "GT",
+            "right": {
+              "kind": "SMA",
+              "n": 50,
+              "offset": 0,
+              "tf": "RUN",
+              "value": null
+            },
+            "tolerancePct": 0
+          }
+        }
+      ],
+      "filterLinks": [
+        {
+          "filterId": 2,
+          "version": 2,
+          "name": "Rising channel, lower quarter"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "signalType": "LongClose",
+      "note": null,
+      "nextConditionId": 2,
+      "conditions": [
+        {
+          "id": 1,
+          "condition": {
+            "type": "COMPARE",
+            "tf": null,
+            "level": null,
+            "metric": null,
+            "min": null,
+            "max": null,
+            "left": {
+              "kind": "CLOSE",
+              "n": null,
+              "offset": 0,
+              "tf": "RUN",
+              "value": null
+            },
+            "op": "GT",
+            "right": {
+              "kind": "SMA",
+              "n": 50,
+              "offset": 0,
+              "tf": "RUN",
+              "value": null
+            },
+            "tolerancePct": 0
+          },
+          "fromFilter": 9
+        }
+      ],
+      "filterLinks": [
+        {
+          "filterId": 9,
+          "version": 1,
+          "name": "Old breakdown"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "signalType": "ShortOpen",
+      "note": null,
+      "nextConditionId": 2,
+      "conditions": [
+        {
+          "id": 1,
+          "condition": {
+            "left": {
+              "kind": "HIGH",
+              "n": null,
+              "offset": 0,
+              "tf": "WEEK",
+              "value": null
+            },
+            "level": null,
+            "max": null,
+            "metric": null,
+            "min": null,
+            "op": "GT",
+            "right": {
+              "kind": "HIGH",
+              "n": null,
+              "offset": -1,
+              "tf": "WEEK",
+              "value": null
+            },
+            "tf": null,
+            "tolerancePct": 0.5,
+            "type": "COMPARE"
+          },
+          "fromFilter": 11
+        }
+      ],
+      "filterLinks": [
+        {
+          "filterId": 11,
+          "version": 4,
+          "name": "Gone"
+        }
+      ]
+    }
+  ],
+  "deleted": false,
+  "positionDependent": false,
+  "filterLinkStatus": [
+    {
+      "rule": "R1",
+      "filterId": 2,
+      "version": 2,
+      "name": "Rising channel, lower quarter",
+      "currentName": "Rising channel, lower quarter",
+      "currentVersion": 3,
+      "active": true,
+      "deleted": false,
+      "status": "NEWER"
+    },
+    {
+      "rule": "R2",
+      "filterId": 9,
+      "version": 1,
+      "name": "Old breakdown",
+      "currentName": "Old breakdown",
+      "currentVersion": 1,
+      "active": true,
+      "deleted": true,
+      "status": "DELETED"
+    },
+    {
+      "rule": "R3",
+      "filterId": 11,
+      "version": 4,
+      "name": "Gone",
+      "status": "FILTER_MISSING"
+    }
+  ]
+}
