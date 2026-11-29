@@ -13,6 +13,9 @@ import {
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
 import { unitClashText, SCREENER_MODE } from '../../utils/displayLabels';
+import {
+  isStrategyCondition, strategyCodeCaption, strategyShort, strategyOrdinal, validateStrategyCondition, runLimitErrors,
+} from './strategyConditionFormat';
 
 /**
  * Market of the screener's universe (S&P 500 + ETF, the backend's `universe.market`): the benchmark
@@ -69,11 +72,15 @@ const operandBody = (o) => {
   return `${kind.toLowerCase()}${idx}`;
 };
 
-/** Evaluation TF of a filter: DAY when anything is on DAY, else WEEK (spec §5.4). */
+/**
+ * Evaluation TF of a filter: DAY when anything is on DAY, else WEEK (spec §5.4). Stage 4d (Q-A3): a
+ * strategy condition (DAY or WEEK) makes the filter a DAY filter.
+ */
 export const evalTfOf = (conditions) => {
   const tfs = [];
   (conditions || []).forEach((c) => {
-    if (c.type === 'CHANNEL_METRIC') tfs.push(c.tf);
+    if (isStrategyCondition(c)) tfs.push('DAY');
+    else if (c.type === 'CHANNEL_METRIC') tfs.push(c.tf);
     else {
       if (c.left && c.left.kind !== 'CONST') tfs.push(c.left.tf);
       if (c.right && c.right.kind !== 'CONST') tfs.push(c.right.tf);
@@ -96,6 +103,7 @@ export const operandCaption = (o, evalTf) => {
 /** One-line caption of a condition, e.g. `DAY close[0] > WEEK close[−1] × 1.005`. */
 export const conditionCaption = (c, evalTf) => {
   if (!c) return '';
+  if (isStrategyCondition(c)) return strategyCodeCaption(c);
   if (c.type === 'CHANNEL_METRIC') {
     const lvl = Number(c.level) === 0 ? 'current channel' : Number(c.level) === 1 ? 'parent (L1)' : 'grandparent (L2)';
     const m = metricLabel(c.metric);
@@ -113,9 +121,13 @@ export const conditionCaption = (c, evalTf) => {
   return `${operandCaption(c.left, evalTf)} ${opSymbol(c.op)} ${operandCaption(c.right, evalTf)}${factor}`;
 };
 
-/** Short header of a condition column in the results table. */
-export const conditionShort = (c, i) => {
+/**
+ * Short header of a condition column in the results table; a strategy condition needs ll (the
+ * filter's conditions) for its ordinal S1.
+ */
+export const conditionShort = (c, i, all = null) => {
   if (!c) return `#${i + 1}`;
+  if (isStrategyCondition(c)) return strategyShort(c, all ? strategyOrdinal(all, i) : null);
   if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
   const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {})}`);
   return `${side(c.left)} ${opSymbol(c.op)} ${side(c.right)}`;
@@ -211,8 +223,13 @@ export const validateOperand = (o, side, allowRun) => {
  * Errors of one condition (array of strings, empty = valid). `allowRun`: the RUN operand TF is
  * accepted (constructed strategies only; a screener filter never passes it).
  */
-export const validateCondition = (c, { allowRun = false } = {}) => {
+export const validateCondition = (c, { allowRun = false, today = null } = {}) => {
   const errs = [];
+  if (isStrategyCondition(c)) {
+    // stage 4d: a screener filter only; a constructed rule refuses it (400 STRATEGY_IN_RULE)
+    if (allowRun) return ['a strategy condition cannot be used inside a strategy'];
+    return validateStrategyCondition(c, { today });
+  }
   if (c.type === 'CHANNEL_METRIC') {
     if (!SCREEN_TFS.includes(c.tf)) errs.push('TF must be DAY or WEEK');
     if (!LEVELS.includes(Number(c.level))) errs.push('level must be 0, 1 or 2');
@@ -267,7 +284,11 @@ export const validateFilter = (draft, today) => {
     && Number(p.minAnnualYieldPct) <= Number(p.maxAnnualYieldPct))) general.push('Min annual yield must not exceed max annual yield');
   const conds = draft.conditions || [];
   if (conds.length === 0) general.push('Add at least one condition');
-  const conditions = conds.map(validateCondition);
+  const limitErrs = runLimitErrors(conds, draft.startDate);
+  const conditions = conds.map((c, i) => {
+    const errs = validateCondition(c, { today });
+    return limitErrs[i] ? [...errs, limitErrs[i]] : errs;
+  });
   return { general, conditions, ok: general.length === 0 && conditions.every((e) => e.length === 0) };
 };
 
@@ -320,6 +341,10 @@ export const REASON_TEXT = Object.freeze({
   // constructor stage 4c-1: position operands (LONG only)
   NOT_LONG: 'not in a long (position operands read only a LONG)',
   NO_VALUE_AT_ENTRY: 'X has no value on the entry bar',
+  // constructor stage 4d: strategy conditions (data problems → not evaluated, never FAIL)
+  SMA_NOT_STORED: 'SMA not stored for this ticker yet (the next universe download computes it)',
+  SMA_STALE: 'stored SMA out of date (the next universe download updates it)',
+  STRATEGY_ERROR: 'the strategy failed on this ticker',
 });
 
 export const reasonText = (r) => (r ? REASON_TEXT[r] || r : '');

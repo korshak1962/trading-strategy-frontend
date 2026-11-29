@@ -1,0 +1,98 @@
+{
+  "_note": "Hand-written from the Architect contract (architect_constructor_stage4d_v2.md §5.1 StrategyCellDTO, §3.6 startedAt): a DONE preview of a filter with S1 = 54@1 DAY ENTRY (defaults, run from the filter start) and S2 = 54@1 WEEK ENTRY_WITHIN 2 (values of case #321, run from 2020-01-01). Re-check against the real backend once B4 lands.",
+  "previewId": 7,
+  "status": "DONE",
+  "done": 4,
+  "total": 4,
+  "startedAt": "2026-11-29T15:00:00Z",
+  "basisDay": "2026-11-25",
+  "basisWeek": "2026-11-17",
+  "evalTf": "DAY",
+  "conditionLabels": ["STRATEGY Constructed:54@1 DAY ENTRY", "STRATEGY Constructed:54@1 WEEK ENTRY_WITHIN 2 FROM 2020-01-01"],
+  "results": [
+    {
+      "ticker": "AMGN", "name": "Amgen", "kind": "STOCK", "status": "PASS", "reason": null, "provisional": true,
+      "lastBarDate": "2026-11-25", "close": 469.24, "flags": [], "primaryTicker": null, "indicatorSet": "FULL",
+      "conditions": [
+        {
+          "label": "STRATEGY Constructed:54@1 DAY ENTRY", "status": "PASS", "reason": null, "value": null, "provisional": false,
+          "strategy": {
+            "state": "ENTRY", "position": "LONG", "bar": "2026-11-25",
+            "signal": { "type": "LongOpen", "date": "2026-11-25", "price": 469.24, "comment": "R1 LongOpen: BREAKOUT CONFIRMED_RUNAWAY", "displayComment": "R1 Buy: Breakout confirmed by a runaway (zone 445.82–447.04)" },
+            "lastEntry": { "date": "2026-11-25", "price": 469.24 },
+            "lastExit": { "date": "2026-10-02", "price": 431.1 },
+            "barsSinceEntry": 0,
+            "context": { "anchor": "2020-01-01", "runFrom": "2020-01-02", "bars": 1736, "closedTrades": 35, "winning": 16, "winSharePct": 45.714, "openPnLPct": 0.0 }
+          }
+        },
+        {
+          "label": "STRATEGY Constructed:54@1 WEEK ENTRY_WITHIN 2 FROM 2020-01-01", "status": "PASS", "reason": null, "value": null, "provisional": true,
+          "strategy": {
+            "state": "ENTRY_WITHIN", "position": "LONG", "bar": "2026-11-23",
+            "week": { "key": "2026-11-23", "lastDay": "2026-11-25", "forming": true },
+            "lastEntry": { "date": "2026-11-16", "price": 455.5 },
+            "barsSinceEntry": 1,
+            "context": { "anchor": "2020-01-01", "runFrom": "2020-01-06", "bars": 360, "closedTrades": 9, "winning": 6, "winSharePct": 66.667, "openPnLPct": 3.02 }
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "QQQ", "name": "Invesco QQQ", "kind": "ETF", "status": "FAIL", "reason": "NOT_MET", "provisional": true,
+      "lastBarDate": "2026-11-25", "close": 638.09, "flags": [], "primaryTicker": null, "indicatorSet": "FULL",
+      "conditions": [
+        {
+          "label": "STRATEGY Constructed:54@1 DAY ENTRY", "status": "FAIL", "reason": "NOT_MET", "value": null, "provisional": false,
+          "strategy": {
+            "state": "ENTRY", "position": "LONG", "bar": "2026-11-25",
+            "lastEntry": { "date": "2026-11-24", "price": 638.09 },
+            "barsSinceEntry": 1,
+            "context": { "anchor": "2020-01-01", "runFrom": "2020-01-02", "bars": 1736, "closedTrades": 24, "winning": 14, "winSharePct": 58.333, "openPnLPct": 0.4 }
+          }
+        },
+        {
+          "label": "STRATEGY Constructed:54@1 WEEK ENTRY_WITHIN 2 FROM 2020-01-01", "status": "PASS", "reason": null, "value": null, "provisional": true,
+          "strategy": {
+            "state": "ENTRY_WITHIN", "position": "LONG", "bar": "2026-11-23",
+            "week": { "key": "2026-11-23", "lastDay": "2026-11-25", "forming": true },
+            "lastEntry": { "date": "2026-11-23", "price": 630.0 },
+            "barsSinceEntry": 0,
+            "context": { "anchor": "2020-01-01", "runFrom": "2020-01-06", "bars": 360, "closedTrades": 7, "winning": 4, "winSharePct": 57.143, "openPnLPct": 1.28 }
+          }
+        }
+      ]
+    },
+    {
+      "ticker": "VNQ", "name": "Vanguard Real Estate", "kind": "ETF", "status": "NOT_EVALUATED", "reason": "SMA_NOT_STORED", "provisional": false,
+      "lastBarDate": "2026-11-25", "close": 92.1, "flags": [], "primaryTicker": null, "indicatorSet": "MINIMAL",
+      "conditions": [
+        {
+          "label": "STRATEGY Constructed:54@1 DAY ENTRY", "status": "NOT_EVALUATED", "reason": "SMA_NOT_STORED", "value": null, "provisional": false,
+          "strategy": {
+            "state": "ENTRY", "context": {},
+            "sma": [ { "tf": "DAY", "n": 50, "kind": "NOT_STORED", "storedTo": null } ],
+            "note": "SMA 50 (DAY) not stored for VNQ"
+          }
+        },
+        {
+          "label": "STRATEGY Constructed:54@1 WEEK ENTRY_WITHIN 2 FROM 2020-01-01", "status": "NOT_EVALUATED", "reason": "SMA_NOT_STORED", "value": null, "provisional": false,
+          "strategy": { "state": "ENTRY_WITHIN", "context": {}, "sma": [ { "tf": "DAY", "n": 50, "kind": "NOT_STORED", "storedTo": null } ] }
+        }
+      ]
+    },
+    {
+      "ticker": "SPCX", "name": "SPAC ETF", "kind": "ETF", "status": "FAIL", "reason": "INSUFFICIENT_HISTORY", "provisional": false,
+      "lastBarDate": "2026-11-25", "close": 21.5, "flags": [], "primaryTicker": null, "indicatorSet": "FULL",
+      "conditions": [
+        {
+          "label": "STRATEGY Constructed:54@1 DAY ENTRY", "status": "FAIL", "reason": "INSUFFICIENT_HISTORY", "value": null, "provisional": false,
+          "strategy": { "state": "ENTRY", "position": "FLAT", "context": { "anchor": "2020-01-01", "runFrom": "2026-06-12", "bars": 116, "closedTrades": 0 }, "history": { "needed": 250, "have": 116 } }
+        },
+        {
+          "label": "STRATEGY Constructed:54@1 WEEK ENTRY_WITHIN 2 FROM 2020-01-01", "status": "FAIL", "reason": "NOT_MET", "value": null, "provisional": true,
+          "strategy": { "state": "ENTRY_WITHIN", "position": "FLAT", "week": { "key": "2026-11-23", "lastDay": "2026-11-25", "forming": true }, "context": { "anchor": "2020-01-01", "runFrom": "2026-06-15", "bars": 24, "closedTrades": 0 } }
+        }
+      ]
+    }
+  ]
+}

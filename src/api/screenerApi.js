@@ -13,6 +13,7 @@ import {
   hasLength, hasBenchmark, defaultBenchmarkOf, setIndicatorCatalog, modeParamOf, descriptorOf, isFieldKind, MODE_PARAM,
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
+import { warningEntries } from '../utils/warningItems';
 
 const API_BASE_URL = '/api/screener';
 
@@ -105,12 +106,89 @@ export const fromOperand = (o) => {
 
 const CHANNEL_SPEC_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAgeBars'];
 
+// ---- stage 4d: the STRATEGY condition (screener architect_constructor_stage4d_v2.md §1.1) ----
+
+/** Condition type of "a constructed strategy's state on the basis bar". */
+export const STRATEGY_TYPE = 'STRATEGY';
+/** The states X (§1.1); ENTRY_WITHIN takes `bars`, RULE takes `rule`. */
+export const STRATEGY_STATE_VALUES = Object.freeze(['ENTRY', 'EXIT', 'IN_LONG', 'FLAT', 'ENTRY_WITHIN', 'RULE']);
+/** Fallback of meta.strategyLimits: at most 3 distinct runs per filter, ENTRY_WITHIN 1..20 bars. */
+export const STRATEGY_LIMITS = Object.freeze({ maxRuns: 3, withinBarsMin: 1, withinBarsMax: 20 });
+/** Strategy conditions run on DAY or WEEK only (HOUR / MIN5 / MONTH refused). */
+export const STRATEGY_TFS = Object.freeze(['DAY', 'WEEK']);
+
+const STRATEGY_KEY_RE = /^Constructed:(\d+)@(\d+)$/;
+/** `Constructed:54@1` → `{id: 54, version: 1}`, else null. */
+export const parseStrategyKey = (key) => {
+  const m = STRATEGY_KEY_RE.exec(typeof key === 'string' ? key : '');
+  return m ? { id: Number(m[1]), version: Number(m[2]) } : null;
+};
+export const strategyKeyOf = (id, version) => (id != null && version != null ? `Constructed:${id}@${version}` : null);
+
+const dayOf = (v) => (typeof v === 'string' && v.length >= 10 ? v.substring(0, 10) : null);
+const strOrNull = (v) => (typeof v === 'string' && v ? v : null);
+
+/** CaseSourceDTO `{caseId, caseName, ticker, startDate, endDate}` (display only, frozen at save) → the same, or null. */
+const fromCaseSource = (s) => {
+  if (!s || typeof s !== 'object' || s.caseId == null) return null;
+  return {
+    caseId: s.caseId,
+    caseName: strOrNull(s.caseName),
+    ticker: strOrNull(s.ticker),
+    startDate: dayOf(s.startDate),
+    endDate: dayOf(s.endDate),
+  };
+};
+
+/** `{name: number}` with finite values only, key-sorted (the canonical order of the server). */
+const valuesMap = (v) => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  return Object.fromEntries(Object.keys(v).sort()
+    .filter((k) => v[k] !== '' && v[k] != null && Number.isFinite(Number(v[k])))
+    .map((k) => [k, Number(v[k])]));
+};
+
+/**
+ * StrategyConditionDTO → editor shape `{key, name, values, state, bars, rule, anchor, source}`.
+ * `anchor` null = follows the filter's start date (Q-A5 / D-S2); `bars` defaults to 3 so switching
+ * to ENTRY_WITHIN has a value; `rule` null unless RULE.
+ */
+export const fromStrategyConditionDTO = (s) => ({
+  key: strOrNull(s?.key),
+  name: typeof s?.name === 'string' ? s.name : '',
+  values: valuesMap(s?.values),
+  state: STRATEGY_STATE_VALUES.includes(s?.state) ? s.state : (strOrNull(s?.state) || 'ENTRY'),
+  bars: s?.bars ?? 3,
+  rule: strOrNull(s?.rule),
+  anchor: dayOf(s?.anchor),
+  source: fromCaseSource(s?.source),
+});
+
+/** Editor strategy → StrategyConditionDTO: `bars` only with ENTRY_WITHIN, `rule` only with RULE, `anchor` / `source` when set. */
+export const toStrategyConditionDTO = (s) => {
+  const out = {
+    key: s?.key || null,
+    name: s?.name || '',
+    values: valuesMap(s?.values),
+    state: s?.state || 'ENTRY',
+  };
+  if (out.state === 'ENTRY_WITHIN') out.bars = numOrNull(s?.bars);
+  if (out.state === 'RULE') out.rule = s?.rule || null;
+  if (s?.anchor) out.anchor = s.anchor;
+  if (s?.source && s.source.caseId != null) out.source = { ...s.source };
+  return out;
+};
+
 /**
  * Editor condition → FilterConditionDTO. A channel condition of a constructed strategy (stage 4a)
  * also carries `channel` {coveragePct, minBars, minWidthPct, minAgeBars} and may take `tf: 'RUN'`;
- * a screener filter's condition has no `channel`, so its JSON stays as before.
+ * a screener filter's condition has no `channel`, so its JSON stays as before. Stage 4d: a STRATEGY
+ * condition is `{type, tf, strategy}` (the other fields absent = null on the server).
  */
 export const toConditionDTO = (c) => {
+  if (c.type === STRATEGY_TYPE) {
+    return { type: STRATEGY_TYPE, tf: c.tf || 'DAY', strategy: toStrategyConditionDTO(c.strategy) };
+  }
   if (c.type === 'CHANNEL_METRIC') {
     const out = {
       type: 'CHANNEL_METRIC', tf: c.tf, level: Number(c.level), metric: c.metric,
@@ -129,6 +207,9 @@ export const toConditionDTO = (c) => {
 
 /** FilterConditionDTO (nested `left` / `right` operands — the only shape the backend has) → editor condition. */
 export const fromConditionDTO = (c) => {
+  if (c?.type === STRATEGY_TYPE) {
+    return { type: STRATEGY_TYPE, tf: c.tf || 'DAY', strategy: fromStrategyConditionDTO(c.strategy) };
+  }
   if (c?.type === 'CHANNEL_METRIC') {
     const out = {
       type: 'CHANNEL_METRIC', tf: c.tf || 'DAY', level: c.level ?? 0, metric: c.metric || 'WIDTH_PCT',
@@ -179,10 +260,83 @@ export const fromFilterDTO = (f, defaults) => {
     scheduleIds: Array.isArray(f?.scheduleIds) ? f.scheduleIds : [],
     conditions: Array.isArray(f?.conditions) ? f.conditions.map(fromConditionDTO) : [],
     version: f?.version ?? null,
+    // stage 4d: the state of each strategy condition's pinned version (derived at read; [] when absent)
+    strategyStatus: normalizeStrategyStatus(f?.strategyStatus),
   };
 };
 
+/** Statuses of FilterDTO.strategyStatus[] (§5.5). */
+export const STRATEGY_STATUS = Object.freeze({
+  CURRENT: 'CURRENT', NEWER: 'NEWER', NEWER_UNREADABLE: 'NEWER_UNREADABLE', DELETED: 'DELETED', MISSING: 'MISSING',
+});
+
+/**
+ * FilterDTO.strategyStatus `[{condition, key, name, currentName?, currentVersion?, readable, deleted,
+ * caseDeleted?, status}]` → the same, defaulted; entries without a condition index are dropped.
+ */
+export const normalizeStrategyStatus = (list) => (Array.isArray(list) ? list : [])
+  .filter((s) => s && Number.isInteger(s.condition))
+  .map((s) => ({
+    condition: s.condition,
+    key: strOrNull(s.key),
+    name: typeof s.name === 'string' ? s.name : '',
+    currentName: strOrNull(s.currentName),
+    currentVersion: isNum(s.currentVersion) ? s.currentVersion : null,
+    readable: s.readable !== false,
+    deleted: s.deleted === true,
+    caseDeleted: s.caseDeleted === true,
+    status: strOrNull(s.status) || (s.deleted === true ? STRATEGY_STATUS.DELETED : STRATEGY_STATUS.CURRENT),
+  }));
+
 const RESULT_STATUSES = new Set(['PASS', 'FAIL', 'NOT_EVALUATED']);
+
+const datePrice = (o) => (o && typeof o === 'object' && dayOf(o.date)
+  ? { date: dayOf(o.date), price: isNum(o.price) ? o.price : null } : null);
+const intOrNull = (v) => (Number.isInteger(v) ? v : null);
+
+/**
+ * StrategyCellDTO (§5.1) → `{state, position, bar, week, signal, lastEntry, lastExit, barsSinceEntry,
+ * rule, context, history, sma, note}`, every field defaulted; null when absent (an older backend or
+ * a condition that is no strategy).
+ */
+export const normalizeStrategyCell = (s) => {
+  if (!s || typeof s !== 'object') return null;
+  const ctx = s.context && typeof s.context === 'object' ? s.context : {};
+  const wk = s.week && typeof s.week === 'object' ? s.week : null;
+  const sig = s.signal && typeof s.signal === 'object' ? s.signal : null;
+  const rule = s.rule && typeof s.rule === 'object' ? s.rule : null;
+  const hist = s.history && typeof s.history === 'object' ? s.history : null;
+  return {
+    state: strOrNull(s.state),
+    position: s.position === 'LONG' ? 'LONG' : (s.position === 'FLAT' ? 'FLAT' : null),
+    bar: dayOf(s.bar),
+    week: wk ? { key: dayOf(wk.key), lastDay: dayOf(wk.lastDay), forming: wk.forming === true } : null,
+    signal: sig ? {
+      type: strOrNull(sig.type), date: dayOf(sig.date), price: isNum(sig.price) ? sig.price : null,
+      comment: strOrNull(sig.comment), displayComment: strOrNull(sig.displayComment),
+    } : null,
+    lastEntry: datePrice(s.lastEntry),
+    lastExit: datePrice(s.lastExit),
+    barsSinceEntry: intOrNull(s.barsSinceEntry),
+    rule: rule ? {
+      label: strOrNull(rule.label), signalType: strOrNull(rule.signalType), status: strOrNull(rule.status), reason: strOrNull(rule.reason),
+    } : null,
+    context: {
+      anchor: dayOf(ctx.anchor),
+      runFrom: dayOf(ctx.runFrom),
+      bars: intOrNull(ctx.bars),
+      closedTrades: intOrNull(ctx.closedTrades),
+      winning: intOrNull(ctx.winning),
+      winSharePct: isNum(ctx.winSharePct) ? ctx.winSharePct : null,
+      openPnLPct: isNum(ctx.openPnLPct) ? ctx.openPnLPct : null,
+    },
+    history: hist ? { needed: intOrNull(hist.needed), have: intOrNull(hist.have) } : null,
+    sma: (Array.isArray(s.sma) ? s.sma : []).filter((x) => x && typeof x === 'object').map((x) => ({
+      tf: strOrNull(x.tf), n: intOrNull(x.n), kind: strOrNull(x.kind), storedTo: dayOf(x.storedTo),
+    })),
+    note: strOrNull(s.note),
+  };
+};
 
 /** Operand result `{v, date, provisional}` → `{value, date, provisional}`. */
 const normalizeOperandValue = (o) => (o
@@ -217,6 +371,7 @@ export const normalizeResult = (r) => ({
     channel: c.channel ?? null,
     missingDates: c.missingDates ?? null,
     lastBar: c.lastBar ?? null,
+    strategy: normalizeStrategyCell(c.strategy), // stage 4d: a STRATEGY condition's cell
   })),
 });
 
@@ -260,8 +415,42 @@ export const getScreenerMeta = async () => {
   setIndicatorCatalog({ indicators: meta?.indicators, operandKinds: meta?.operandKinds });
   // editor UX Stage A: operand and metric texts (absent on an old backend → the fallbacks)
   setEditorHelp({ operandHelp: meta?.operandHelp, metricHelp: meta?.metricHelp });
+  // stage 4d: the strategy states' texts and the run limits (absent on an older backend → fallbacks)
+  setStrategyMeta({ strategyStates: meta?.strategyStates, strategyLimits: meta?.strategyLimits });
   return meta;
 };
+
+// ---- stage 4d: live strategy meta (meta.strategyStates / strategyLimits over the fallbacks) ----
+
+let strategyMeta = { states: [], limits: STRATEGY_LIMITS };
+
+/**
+ * Registers `strategyStates [{value, label, tooltip, needsBars, needsRule}]` and `strategyLimits
+ * {maxRuns, withinBarsMax}` of /meta. Missing / malformed parts keep the fallbacks.
+ */
+export const setStrategyMeta = ({ strategyStates = null, strategyLimits = null } = {}) => {
+  const states = (Array.isArray(strategyStates) ? strategyStates : [])
+    .filter((s) => s && typeof s.value === 'string' && s.value)
+    .map((s) => ({
+      value: s.value,
+      label: strOrNull(s.label),
+      tooltip: strOrNull(s.tooltip),
+      needsBars: s.needsBars === true,
+      needsRule: s.needsRule === true,
+    }));
+  const l = strategyLimits && typeof strategyLimits === 'object' ? strategyLimits : {};
+  strategyMeta = {
+    states,
+    limits: {
+      maxRuns: Number.isInteger(l.maxRuns) && l.maxRuns > 0 ? l.maxRuns : STRATEGY_LIMITS.maxRuns,
+      withinBarsMin: STRATEGY_LIMITS.withinBarsMin,
+      withinBarsMax: Number.isInteger(l.withinBarsMax) && l.withinBarsMax > 0 ? l.withinBarsMax : STRATEGY_LIMITS.withinBarsMax,
+    },
+  };
+};
+
+/** The live strategy meta `{states, limits}` (fallback limits until /meta has loaded). */
+export const getStrategyMeta = () => strategyMeta;
 
 /**
  * Error code of a filter version this server cannot read (stage 3b-0b): 409 `{error, message}` on
@@ -275,7 +464,11 @@ export const FILTER_UNREADABLE_CODE = 'FILTER_VERSION_UNREADABLE';
  * `conditions: []`, `evalTf: null` and can only be deactivated or deleted.
  */
 export const normalizeFilter = (f) => (f && typeof f === 'object'
-  ? { ...f, unreadable: typeof f.unreadable === 'string' && f.unreadable ? f.unreadable : null }
+  ? {
+    ...f,
+    unreadable: typeof f.unreadable === 'string' && f.unreadable ? f.unreadable : null,
+    strategyStatus: normalizeStrategyStatus(f.strategyStatus),
+  }
   : f);
 
 /** GET /filters → FilterDTO[] with `lastRun` (basis, counts, entered / exited) and `unreadable`. */
@@ -373,6 +566,121 @@ export const startPreview = async (filterRequest, asOf = null, tickers = null) =
 export const getPreview = async (previewId) => {
   const res = await apiRequest(`${API_BASE_URL}/preview/${enc(previewId)}`, undefined, 'Loading the preview failed');
   return normalizeRun(await readJson(res));
+};
+
+/**
+ * POST /preview/{id}/cancel → 202 (D-S7): the pool stops starting tickers; the preview ends
+ * CANCELLED with the rows done so far. 404 = unknown / already gone (treated as done by the caller).
+ */
+export const cancelPreview = async (previewId) => {
+  await apiRequest(`${API_BASE_URL}/preview/${enc(previewId)}/cancel`, { method: 'POST' }, 'Cancelling the preview failed');
+};
+
+// ---- stage 4d: strategy conditions ----
+
+const tfList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+
+/**
+ * StrategyConditionDraftDTO (§2.3) → `{condition (editor shape), strategy {key, id, name, version,
+ * currentVersion, deleted, positionDependent, rules[{label, signalType, displayLabel}], params[{name,
+ * value, min, max, step, fromCase, axis}], runTimeFrames[], smaLengths {tf: n[]}, smaCoverage[{tf, n,
+ * stored, total}]}, source {caseId, caseName, ticker, startDate, endDate, tradeStart, trades,
+ * inUniverse} | null, warnings[], warningItems[]}`.
+ */
+export const normalizeStrategyDraft = (d) => {
+  if (!d || typeof d !== 'object') return null;
+  const s = d.strategy && typeof d.strategy === 'object' ? d.strategy : {};
+  const parsed = parseStrategyKey(s.key || d.condition?.strategy?.key);
+  const src = d.source && typeof d.source === 'object' && d.source.caseId != null ? d.source : null;
+  const condition = d.condition ? fromConditionDTO(d.condition) : null;
+  return {
+    condition,
+    strategy: {
+      key: strOrNull(s.key) || condition?.strategy?.key || null,
+      id: parsed?.id ?? null,
+      name: typeof s.name === 'string' ? s.name : (condition?.strategy?.name || ''),
+      version: isNum(s.version) ? s.version : (parsed?.version ?? null),
+      currentVersion: isNum(s.currentVersion) ? s.currentVersion : null,
+      deleted: s.deleted === true,
+      positionDependent: s.positionDependent === true,
+      rules: (Array.isArray(s.rules) ? s.rules : []).filter((r) => r && typeof r.label === 'string').map((r) => ({
+        label: r.label, signalType: strOrNull(r.signalType), displayLabel: strOrNull(r.displayLabel),
+      })),
+      params: (Array.isArray(s.params) ? s.params : []).filter((p) => p && typeof p.name === 'string').map((p) => ({
+        name: p.name,
+        value: isNum(p.value) ? p.value : null,
+        min: isNum(p.min) ? p.min : null,
+        max: isNum(p.max) ? p.max : null,
+        step: isNum(p.step) ? p.step : null,
+        fromCase: p.fromCase === true,
+        axis: p.axis !== false,
+      })),
+      runTimeFrames: tfList(s.runTimeFrames),
+      smaLengths: s.smaLengths && typeof s.smaLengths === 'object' ? s.smaLengths : {},
+      smaCoverage: (Array.isArray(s.smaCoverage) ? s.smaCoverage : []).filter((x) => x && typeof x === 'object').map((x) => ({
+        tf: strOrNull(x.tf), n: isNum(x.n) ? x.n : null, stored: isNum(x.stored) ? x.stored : null, total: isNum(x.total) ? x.total : null,
+      })),
+    },
+    source: src ? {
+      caseId: src.caseId,
+      caseName: strOrNull(src.caseName),
+      ticker: strOrNull(src.ticker),
+      startDate: dayOf(src.startDate),
+      endDate: dayOf(src.endDate),
+      tradeStart: dayOf(src.tradeStart),
+      trades: isNum(src.trades) ? src.trades : null,
+      inUniverse: src.inUniverse !== false,
+    } : null,
+    warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
+    warningItems: warningEntries(d.warnings, d.warningItems),
+  };
+};
+
+/**
+ * The StrategyConditionDraft request: `key` (a strategy version) or `caseId` (its single constructed
+ * strategy at the reconciled point), `tf` / `state` when given, `carryValues` ("Update to vN": names
+ * still present keep their value).
+ */
+export const strategyDraftRequestOf = ({ key = null, caseId = null, tf = null, state = null, carryValues = null } = {}) => {
+  const body = {};
+  if (caseId != null) body.caseId = Number(caseId);
+  else if (key) body.key = key;
+  if (tf) body.tf = tf;
+  if (state) body.state = state;
+  if (carryValues && typeof carryValues === 'object') body.carryValues = valuesMap(carryValues);
+  return body;
+};
+
+/**
+ * POST /strategy-condition (pure, never writes) → normalized StrategyConditionDraftDTO. 400
+ * STRATEGY_SOURCE (a WATCH case, 0 / 2+ constructed strategies, a class strategy) with `path` /
+ * `reason`; 404 unknown strategy / case; 409 STRATEGY_VERSION_UNREADABLE.
+ */
+export const buildStrategyCondition = async (req, { signal } = {}) => {
+  const res = await apiRequest(`${API_BASE_URL}/strategy-condition`,
+    { method: 'POST', ...jsonBody(strategyDraftRequestOf(req)), signal }, 'Loading the strategy failed');
+  return normalizeStrategyDraft(await readJson(res));
+};
+
+const backtestConfigQuery = (ticker, conditionIndex) => new URLSearchParams({ ticker, condition: String(conditionIndex) });
+
+/**
+ * GET /runs/{runId}/backtest-config?ticker=&condition=<i> → the StrategiesConfigDTO the condition's
+ * cell was computed from (C, §5.3: ticker, timeFrame, startDate = run from, endDate = basis day
+ * 23:59:59, longOnly, {key: ParamVO(value)}). 404 run / ticker / not a strategy condition; 409
+ * STRATEGY_DELETED (Q-A1: the Backtest refuses a deleted strategy).
+ */
+export const getRunBacktestConfig = async (runId, ticker, conditionIndex) => {
+  const res = await apiRequest(`${API_BASE_URL}/runs/${enc(runId)}/backtest-config?${backtestConfigQuery(ticker, conditionIndex)}`,
+    undefined, 'Loading the Backtest setup failed');
+  return readJson(res);
+};
+
+/** GET /preview/{id}/backtest-config?ticker=&condition=<i> → as getRunBacktestConfig, for an unsaved preview. */
+export const getPreviewBacktestConfig = async (previewId, ticker, conditionIndex) => {
+  const res = await apiRequest(`${API_BASE_URL}/preview/${enc(previewId)}/backtest-config?${backtestConfigQuery(ticker, conditionIndex)}`,
+    undefined, 'Loading the Backtest setup failed');
+  return readJson(res);
 };
 
 /** GET /queue → the current and the waiting runs. */

@@ -1,0 +1,61 @@
+{
+  "_note": "Hand-written from the Architect contract (architect_constructor_stage4d_v2.md §2.3 StrategyConditionDraftDTO): POST /api/screener/strategy-condition {caseId: 321, state: 'ENTRY_WITHIN'}. Re-check against the real backend once B3 lands.",
+  "condition": {
+    "type": "STRATEGY",
+    "tf": "DAY",
+    "level": null,
+    "metric": null,
+    "min": null,
+    "max": null,
+    "left": null,
+    "op": null,
+    "right": null,
+    "tolerancePct": null,
+    "strategy": {
+      "key": "Constructed:54@1",
+      "name": "Level breakout (bricks) · base",
+      "values": { "R2.C1.right": 0.0, "$TakeProfitStrength": 4.0, "$MinStrength": 3.0 },
+      "state": "ENTRY_WITHIN",
+      "bars": 3,
+      "anchor": "2020-01-01",
+      "source": { "caseId": 321, "caseName": "QQQ levels best", "ticker": "QQQ", "startDate": "2020-01-01", "endDate": "2026-11-02" }
+    }
+  },
+  "strategy": {
+    "key": "Constructed:54@1",
+    "name": "Level breakout (bricks) · base",
+    "version": 1,
+    "currentVersion": 2,
+    "deleted": false,
+    "positionDependent": true,
+    "rules": [
+      { "label": "R1", "signalType": "LongOpen", "displayLabel": "Breakout confirmed by a runaway" },
+      { "label": "R2", "signalType": "LongClose", "displayLabel": "close is below the entry's stop" },
+      { "label": "R3", "signalType": "LongClose", "displayLabel": "Support broken (strength ≥ 4)" }
+    ],
+    "params": [
+      { "name": "$MinStrength", "value": 3.0, "min": 1, "max": 6, "step": 1, "fromCase": true, "axis": true },
+      { "name": "$TakeProfitStrength", "value": 4.0, "min": 2, "max": 8, "step": 1, "fromCase": true, "axis": true },
+      { "name": "R2.C1.right", "value": 0.0, "min": 0, "max": 0, "step": 0, "fromCase": false, "axis": false }
+    ],
+    "runTimeFrames": ["DAY", "WEEK"],
+    "smaLengths": { "DAY": [50] },
+    "smaCoverage": [ { "tf": "DAY", "n": 50, "stored": 24, "total": 206 } ]
+  },
+  "source": {
+    "caseId": 321,
+    "caseName": "QQQ levels best",
+    "ticker": "QQQ",
+    "startDate": "2020-01-01",
+    "endDate": "2026-11-02",
+    "tradeStart": null,
+    "trades": 24,
+    "inUniverse": true
+  },
+  "warnings": [
+    "STRATEGY_SMA_NOT_STORED: DAY SMA 50 is stored for 24 of 206 universe members; the others are not evaluated until the next universe download."
+  ],
+  "warningItems": [
+    { "code": "STRATEGY_SMA_NOT_STORED", "message": "DAY SMA 50 is stored for 24 of 206 universe members; the others are not evaluated until the next universe download." }
+  ]
+}
