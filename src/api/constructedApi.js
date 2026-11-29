@@ -1083,14 +1083,26 @@ export const normalizeTemplate = (t) => ({
     .map((o) => ({ key: o.key, label: o.label || o.key, hint: o.hint || '', defaultValue: o.defaultValue === true })),
 });
 
-/** ReferencesDTO `{cases[{id,name,version}], watches[{id,name,status}], profiles[{ticker,timeframe,strategyKey}]}`. */
+/**
+ * ReferencesDTO `{cases[{id,name,version}], watches[{id,name,status}], profiles[{ticker,timeframe,strategyKey}],
+ * filters?[{id,name,version,active}]}`. `filters` (stage 4d, NON_EMPTY on the wire): screener filters whose
+ * current version has a strategy condition pinned to this strategy.
+ */
 export const normalizeReferences = (r) => ({
   cases: Array.isArray(r?.cases) ? r.cases : [],
   watches: Array.isArray(r?.watches) ? r.watches : [],
   profiles: Array.isArray(r?.profiles) ? r.profiles : [],
+  filters: Array.isArray(r?.filters) ? r.filters.filter((f) => f && f.id != null) : [],
 });
 
+/**
+ * Cases + watches + profiles: what a new version of the strategy would leave behind (the unpack
+ * "Where to save" rule, 4c-2a). Screener filters are not counted here: they pin their version.
+ */
 export const referenceCount = (r) => (r ? r.cases.length + r.watches.length + r.profiles.length : 0);
+
+/** Everything that uses the strategy, screener filters included (the delete banner, stage 4d). */
+export const allReferenceCount = (r) => (r ? referenceCount(r) + (r.filters?.length || 0) : 0);
 
 const countMap = (v) => (v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).filter(([, n]) => isNum(n) && n > 0))
@@ -1444,8 +1456,14 @@ export const unpackConstructed = async (request, { signal } = {}) => {
 
 export const FILTER_MODE = Object.freeze({ LINK: 'LINK', COPY: 'COPY' });
 
-/** The reasons of a 400 that refuse LINK while COPY works ("Switch to Copy"). */
-export const LINK_BLOCK_REASONS = Object.freeze(['CHANNEL_METRIC_B', 'FILTER_LINK_YIELD_LIMIT']);
+/**
+ * The reasons of a 400 that refuse LINK while COPY works ("Switch to Copy"). Stage 4d:
+ * FILTER_LINK_STRATEGY - the filter has a strategy condition (a strategy inside a strategy); COPY skips it.
+ */
+export const LINK_BLOCK_REASONS = Object.freeze(['CHANNEL_METRIC_B', 'FILTER_LINK_YIELD_LIMIT', 'FILTER_LINK_STRATEGY']);
+
+/** Is this COPY `skipped` item the filter's strategy condition (stage 4d)? Touch counts are the other kind. */
+export const isStrategySkip = (s) => typeof s?.reason === 'string' && /STRATEGY/.test(s.reason);
 
 /** The FilterConditionsRequest (`version` omitted = the filter's current one, D-L4). */
 export const filterConditionsRequestOf = ({ filterId, version = null, mode = FILTER_MODE.LINK }) => {

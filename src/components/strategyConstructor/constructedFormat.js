@@ -1754,6 +1754,18 @@ export const REASON_ADVICE = Object.freeze({
   FILTER_LINK_AXIS: FILTER_LINK_HINTS.axis,
   FILTER_LINK_SNAPSHOT: FILTER_LINK_HINTS.snapshot,
   FILTER_LINK_YIELD_LIMIT: FILTER_LINK_HINTS.yieldLimit,
+  // stage 4d strategy conditions (architect_constructor_stage4d_v2 §2.4): the plain locator → problem →
+  // fix message says it all (a LINK of a filter with a strategy condition offers "Switch to Copy")
+  FILTER_LINK_STRATEGY: null,
+  STRATEGY_IN_RULE: null,
+  STRATEGY_SOURCE: null,
+  STRATEGY_STATE: null,
+  STRATEGY_BARS: null,
+  STRATEGY_RULE: null,
+  STRATEGY_PARAM_UNKNOWN: null,
+  STRATEGY_ANCHOR: null,
+  STRATEGY_LIMIT: null,
+  STRATEGY_DELETED: null,
 });
 
 /** The hint texts, for the test proving each one is still reachable through a reason. */

@@ -12,7 +12,9 @@
 // Every action changes the editor draft only: Save writes the version (owner: Update too, no auto-save).
 //
 // Imports only from the API module (constructedFormat and displayLabels import this one).
-import { FILTER_MODE, FILTER_LINK_STATUS, LINK_BLOCK_REASONS, MAX_CONDITIONS, isLinkedCondition } from '../../api/constructedApi';
+import {
+  FILTER_MODE, FILTER_LINK_STATUS, LINK_BLOCK_REASONS, MAX_CONDITIONS, isLinkedCondition, isStrategySkip,
+} from '../../api/constructedApi';
 
 /** The longest rule note the backend keeps (architect §4.2: the COPY note is cut to it). */
 export const NOTE_MAX = 200;
@@ -121,6 +123,8 @@ export const filterOptionText = (f) => {
   const parts = [f?.name || `#${f?.id}`];
   if (f?.version != null) parts.push(`v${f.version}`);
   if (Array.isArray(f?.conditions) && !f?.unreadable) parts.push(plural(f.conditions.length, 'condition'));
+  // stage 4d: a filter with a strategy condition can only be copied (the strategy condition is skipped)
+  if (Array.isArray(f?.conditions) && f.conditions.some((c) => c?.type === 'STRATEGY')) parts.push('uses a strategy: Copy only');
   let s = parts.join(' · ');
   if (f?.active === false) s += ' (off in the Screener)';
   if (f?.unreadable) s += ' — not readable by this server';
@@ -146,9 +150,10 @@ export const dialogRows = (dto, { blocked = false, textOf = null } = {}) => {
     return { kind: 'used', label, condition: rc.condition };
   });
   [...(dto.skipped || [])].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).forEach((s) => {
+    const strategy = isStrategySkip(s);
     const row = blocked
-      ? { kind: 'blocked', label: s.label, note: "can't be linked" }
-      : { kind: 'skipped', label: s.label, note: 'skipped: not available in strategies' };
+      ? { kind: 'blocked', label: s.label, note: strategy ? "can't be linked: a strategy can't be used inside a strategy" : "can't be linked", strategy }
+      : { kind: 'skipped', label: s.label, note: strategy ? "skipped: a strategy can't be used inside a strategy" : 'skipped: not available in strategies', strategy };
     const at = s.index == null ? rows.length : Math.min(Math.max(0, s.index), rows.length);
     rows.splice(at, 0, row);
   });
@@ -163,6 +168,9 @@ export const linkBlockedText = (err) => {
   if (!err) return null;
   const m = typeof err.message === 'string' && err.message ? err.message : null;
   if (m) return m;
+  if (err.reason === 'FILTER_LINK_STRATEGY') {
+    return "This filter uses a strategy's signals, so it can't be linked: that would put a strategy inside a strategy. Copy it instead: the strategy condition is skipped.";
+  }
   if (err.reason === 'FILTER_LINK_YIELD_LIMIT') {
     return "This filter can't be linked: it limits the channel's yearly yield, which strategies don't have. Copy it: the limit becomes a slope condition.";
   }
@@ -310,10 +318,16 @@ export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongO
       tone = 'warn';
       message += ` The yield limit became ${conv.map((c) => `“${c.label}”`).join(' and ')}; results may differ slightly.`;
     }
-    const sk = (dto?.skipped || []).length;
+    const skipped = dto?.skipped || [];
+    const sk = skipped.filter((s) => !isStrategySkip(s)).length;
+    const ss = skipped.length - sk;
     if (sk) {
       tone = 'warn';
       message += ` ${plural(sk, 'touch condition')} skipped.`;
+    }
+    if (ss) {
+      tone = 'warn';
+      message += ` ${plural(ss, 'strategy condition')} skipped: a strategy can't be used inside a strategy.`;
     }
   }
   return { draft: { ...draft, rules: next }, ruleIndex: at, message, tone };
