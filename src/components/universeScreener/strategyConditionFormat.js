@@ -200,6 +200,37 @@ export const strategyValuesLine = (c) => {
   return src?.caseId != null ? `fitted on ${src.ticker || `case #${src.caseId}`}` : 'defaults';
 };
 
+// ---- the row: cases of a strategy ----
+
+const fmtDayOf = (d) => (typeof d === 'string' && d.length >= 10 ? d.substring(0, 10) : (d || '?'));
+const pluralOf = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
+const signedPct = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} %` : null);
+
+/**
+ * The case options of a strategy (designer §2.3): OPTIMIZATION cases whose constructed key is of this
+ * strategy (any version); a case with 2+ constructed strategies is listed disabled.
+ */
+export const strategyCaseOptions = (cases, strategyId) => (cases || [])
+  .filter((c) => c && c.id != null && (c.source == null || c.source === 'OPTIMIZATION'))
+  .map((c) => {
+    const keys = (Array.isArray(c.strategyKeys) ? c.strategyKeys : []).filter((k) => parseStrategyKey(k) != null);
+    const own = keys.map(parseStrategyKey).filter((k) => k && k.id === strategyId);
+    if (!own.length) return null;
+    const head = [`#${c.id}`, c.ticker, c.timeframe, `${fmtDayOf(c.startDate)}…${fmtDayOf(c.endDate)}`].filter(Boolean).join(' ');
+    const stats = [c.trades != null ? pluralOf(c.trades, 'trade') : null, signedPct(c.longPnlPercent), `v${own[0].version}`].filter(Boolean).join(' · ');
+    const multi = keys.length > 1;
+    return {
+      value: String(c.id),
+      caseId: c.id,
+      version: own[0].version,
+      label: `${head} · ${stats}${multi ? ` — ${keys.length} strategies in the case (not supported)` : ''}`,
+      disabled: multi,
+      title: c.name || undefined,
+      row: c,
+    };
+  })
+  .filter(Boolean);
+
 // ---- the row: status of the pinned version ----
 
 /**

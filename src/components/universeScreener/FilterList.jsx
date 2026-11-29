@@ -42,6 +42,17 @@ function LastRun({ run }) {
   );
 }
 
+/** `3` or `3 · 1 strategy` (stage 4d: a strategy condition makes runs about 40 s longer). */
+function ConditionCount({ conditions }) {
+  const k = conditions.filter((c) => c?.type === 'STRATEGY').length;
+  if (!k) return conditions.length;
+  return (
+    <span title={`${k} strategy condition${k === 1 ? '' : 's'}: runs take about 40 s longer per strategy setup`} data-testid="filter-strategy-count">
+      {conditions.length} · {k} strateg{k === 1 ? 'y' : 'ies'}
+    </span>
+  );
+}
+
 /**
  * @param {Object} props
  * @param {Array} props.filters FilterDTO[]
@@ -63,7 +74,7 @@ export default function FilterList({
       </div>
       <p className="mb-4 text-sm text-gray-600">
         Each active filter is evaluated on the universe after the downloads it is assigned to; “Run now” evaluates it at once.
-        Conditions are AND-ed: channel metrics (semantics A, as the Explorer shows) and price / SMA comparisons.
+        Conditions are AND-ed: channel metrics (semantics A, as the Explorer shows), price / SMA comparisons and strategy signals.
       </p>
       {filters.length === 0 ? (
         <p className="text-sm text-gray-500" data-testid="filter-list-empty">No filters yet.</p>
@@ -120,7 +131,7 @@ export default function FilterList({
                       )}
                     </td>
                     <td className="px-2 py-1.5">{names.length ? names.join(', ') : <span className="text-gray-400">manual only</span>}</td>
-                    <td className="px-2 py-1.5">{!unreadable && Array.isArray(f.conditions) ? f.conditions.length : '—'}</td>
+                    <td className="px-2 py-1.5">{!unreadable && Array.isArray(f.conditions) ? <ConditionCount conditions={f.conditions} /> : '—'}</td>
                     <td className="px-2 py-1.5"><LastRun run={f.lastRun} /></td>
                     <td className="px-2 py-1.5">
                       <div className="flex flex-wrap justify-end gap-1">

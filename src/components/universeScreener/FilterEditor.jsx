@@ -11,9 +11,10 @@ import { problemReducer, withProblem } from '../common/problemError';
 import { filterProblemIndex } from '../../utils/problemPath';
 import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import { MetricConditionRow, CompareConditionRow } from './ConditionRows';
+import StrategyConditionRow from './StrategyConditionRow';
 import RunResults from './RunResults';
 import {
-  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL,
+  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta,
 } from '../../api/screenerApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
@@ -21,6 +22,12 @@ import {
   evalTfOf, validateFilter, newMetricCondition, newCompareCondition, unitMismatchHint,
 } from './conditionFormat';
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { listConstructed } from '../../api/constructedApi';
+import { warningEntries } from '../../utils/warningItems';
+import InfoTooltip from '../common/InfoTooltip';
+import {
+  newStrategyCondition, isStrategyCondition, strategyRuns, strategyRowCount, strategyTimeHint, STRATEGY_TEXTS,
+} from './strategyConditionFormat';
 import { pollUntil } from './poll';
 
 const input = 'w-full p-2 border rounded';
@@ -35,8 +42,33 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  * @param {() => void} props.onCancel
  * @param {(row, run, draft) => void} props.onOpenTicker → Channel Explorer
  */
+/**
+ * Stage 4d: each strategy condition carries the filter's strategyStatus entry of its index
+ * (pinStatus), so the badge follows the row when it is moved; it is dropped when the pin changes.
+ */
+const withPinStatus = (d) => ({
+  ...d,
+  conditions: (d.conditions || []).map((c, i) => {
+    if (!isStrategyCondition(c)) return c;
+    const st = (d.strategyStatus || []).find((x) => x.condition === i && (x.key == null || x.key === c.strategy?.key));
+    return st ? { ...c, pinStatus: st } : c;
+  }),
+});
+
 export default function FilterEditor({ initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker }) {
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
+  // stage 4d: the live constructed strategies (strategy condition rows)
+  const [strategies, setStrategies] = useState(null);
+  const [strategiesError, setStrategiesError] = useState(null);
+  const [strategiesTick, setStrategiesTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setStrategiesError(null);
+    listConstructed()
+      .then((l) => { if (alive) setStrategies(l); })
+      .catch((e) => { if (alive) { setStrategies((prev) => prev ?? []); setStrategiesError(describeApiError(e)); } });
+    return () => { alive = false; };
+  }, [strategiesTick]);
   const [showParams, setShowParams] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,6 +88,11 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
 
   const today = exchangeToday();
   const evalTf = evalTfOf(draft.conditions);
+  const runs = strategyRuns(draft.conditions, draft.startDate);
+  const maxRuns = getStrategyMeta().limits.maxRuns;
+  // a row without a strategy yet reserves a run
+  const usedRuns = runs.count + draft.conditions.filter((c) => isStrategyCondition(c) && !c.strategy?.key).length;
+  const hasStrategy = strategyRowCount(draft.conditions) > 0;
   // The catalog (meta.indicators) is a dependency: the kinds / ranges / units it validates against
   const catalog = useIndicatorCatalog();
   const validation = useMemo(() => validateFilter(draft, today), [draft, today, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,7 +122,8 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
     try {
       const req = toFilterRequest(draft);
       const saved = draft.id != null ? await updateFilter(draft.id, req) : await createFilter(req);
-      onSaved(saved, Array.isArray(saved?.warnings) ? saved.warnings : []);
+      // stage 4d: the plain messages of warningItems (STRATEGY_SMA_NOT_STORED, STRATEGY_CASE_TRADE_START, …)
+      onSaved(saved, warningEntries(saved?.warnings, saved?.warningItems).map((w) => w.message));
     } catch (err) {
       setSaveError(err.status === 409 && (!err.code || err.code === 'NAME_EXISTS')
         ? `A filter named "${draft.name.trim()}" already exists — choose another name.`
@@ -147,7 +185,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
           </h2>
           <div className="text-sm text-gray-600">
             Evaluated on <b>{evalTf}</b> closes
-            <span className="ml-1 text-xs text-gray-500">(DAY when any condition or operand is on DAY)</span>
+            <span className="ml-1 text-xs text-gray-500">(DAY when any condition, operand or strategy runs on DAY; a strategy condition always makes it DAY)</span>
           </div>
         </div>
 
@@ -161,7 +199,9 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
             <label className={label} htmlFor="sf-start">Channel window start</label>
             <input id="sf-start" type="date" className={input} value={draft.startDate} max={today}
               onChange={(e) => set({ startDate: e.target.value })} />
-            <p className="mt-1 text-xs text-gray-500">Detection boundary, as the Explorer's “From”.</p>
+            <p className="mt-1 text-xs text-gray-500">
+              Detection boundary, as the Explorer's “From”{hasStrategy ? '; also the default run-from date of strategy conditions' : ''}.
+            </p>
           </div>
           <div className="md:col-span-5">
             <label className={label} htmlFor="sf-note">Note</label>
@@ -218,6 +258,13 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               serverError: problemIndex === i,
               onRemove: () => removeCondition(i), onMove: (d) => moveCondition(i, d),
             };
+            if (isStrategyCondition(c)) {
+              return (
+                <StrategyConditionRow key={i} condition={c} onChange={(x) => setCondition(i, x)} filterStart={draft.startDate}
+                  strategies={strategies} strategiesError={strategiesError} onReloadStrategies={() => setStrategiesTick((n) => n + 1)}
+                  today={today} {...shell} />
+              );
+            }
             return c.type === 'CHANNEL_METRIC'
               ? <MetricConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />
               : <CompareConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />;
@@ -233,6 +280,17 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
             className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="add-compare">
             + Comparison
           </button>
+          <button type="button" onClick={() => addCondition(newStrategyCondition())} disabled={saving || usedRuns >= maxRuns}
+            className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400 disabled:hover:bg-white" data-testid="add-strategy"
+            title={usedRuns >= maxRuns ? STRATEGY_TEXTS.addDisabled : STRATEGY_TEXTS.addButton}>
+            + Strategy
+          </button>
+          {hasStrategy && (
+            <span className="self-center text-xs text-gray-500" data-testid="strategy-runs-counter">
+              Strategy runs: {Math.min(usedRuns, 99)} of {maxRuns}
+              <InfoTooltip text={STRATEGY_TEXTS.runsInfo} editor align="left" />
+            </span>
+          )}
         </div>
 
         {showErrors && validation.general.length > 0 && (
@@ -276,6 +334,9 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               {previewBusy ? `Previewing…${progress}` : 'Preview'}
             </button>
           </div>
+          {runs.count > 0 && (
+            <p className="w-full text-right text-xs text-gray-500" data-testid="strategy-time-hint">{strategyTimeHint(runs.count)}</p>
+          )}
         </div>
       </div>
 

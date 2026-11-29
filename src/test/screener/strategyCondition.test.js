@@ -292,6 +292,24 @@ describe('context columns, week used, notes', () => {
   });
 });
 
+describe('case options of a strategy (designer §2.3)', () => {
+  it('OPTIMIZATION cases of this strategy only; 2+ strategies disabled', async () => {
+    const { strategyCaseOptions } = await import('../../components/universeScreener/strategyConditionFormat');
+    const cases = [
+      { id: 321, ticker: 'QQQ', timeframe: 'DAY', startDate: '2020-01-01T00:00:00', endDate: '2026-11-02T23:59:59', trades: 24, longPnlPercent: 81.25, strategyKeys: ['Constructed:54@1'], source: 'OPTIMIZATION', name: 'QQQ levels best' },
+      { id: 400, ticker: 'SPY', timeframe: 'DAY', startDate: '2021-01-01', endDate: '2026-01-01', trades: 3, strategyKeys: ['Constructed:54@1', 'Constructed:38@1'] },
+      { id: 401, ticker: 'SPY', strategyKeys: ['Constructed:38@1'] },
+      { id: 402, ticker: 'SPY', strategyKeys: ['Constructed:54@1'], source: 'WATCH' },
+      { id: 403, ticker: 'XOM', strategyKeys: ['SmaStrategy'] },
+    ];
+    const opts = strategyCaseOptions(cases, 54);
+    expect(opts.map((o) => o.caseId)).toEqual([321, 400]);
+    expect(opts[0]).toMatchObject({ label: '#321 QQQ DAY 2020-01-01…2026-11-02 · 24 trades · +81.3 % · v1', disabled: false, version: 1, title: 'QQQ levels best' });
+    expect(opts[1].disabled).toBe(true);
+    expect(opts[1].label).toMatch(/2 strategies in the case \(not supported\)$/);
+  });
+});
+
 describe('progress', () => {
   it('seconds left from the observed rate, only after 10 %', () => {
     expect(secondsLeft({ done: 10, total: 206, done0: 0, t0: 0, now: 10000 })).toBeNull();
