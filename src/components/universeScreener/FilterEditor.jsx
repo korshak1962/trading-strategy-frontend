@@ -12,9 +12,10 @@ import { filterProblemIndex } from '../../utils/problemPath';
 import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import { MetricConditionRow, CompareConditionRow } from './ConditionRows';
 import StrategyConditionRow from './StrategyConditionRow';
+import RunProgress from './RunProgress';
 import RunResults from './RunResults';
 import {
-  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta,
+  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta, cancelPreview,
 } from '../../api/screenerApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
@@ -41,6 +42,10 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  * @param {(saved: Object, warnings: string[]) => void} props.onSaved
  * @param {() => void} props.onCancel
  * @param {(row, run, draft) => void} props.onOpenTicker → Channel Explorer
+ * @param {((row, conditionIndex: number|null, previewId) => void)|null} [props.onBacktest] stage 4d:
+ *   Backtest from a preview row of a filter with strategy conditions (D-S5)
+ * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
+ * @param {React.ReactNode} [props.backtestNotice] the Backtest transition's message
  */
 /**
  * Stage 4d: each strategy condition carries the filter's strategyStatus entry of its index
@@ -55,7 +60,9 @@ const withPinStatus = (d) => ({
   }),
 });
 
-export default function FilterEditor({ initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker }) {
+export default function FilterEditor({
+  initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker, onBacktest = null, busyTicker = null, backtestNotice = null,
+}) {
   const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
   // stage 4d: the live constructed strategies (strategy condition rows)
   const [strategies, setStrategies] = useState(null);
@@ -81,6 +88,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
   const [preview, setPreview] = useState(null);
   const [previewDraft, setPreviewDraft] = useState(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [previewProblem, setPreviewError] = useReducer(problemReducer, null);
   const previewError = previewProblem?.text ?? null;
   const previewSeq = useRef(0);
@@ -141,6 +149,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
     if (!v.ok) return;
     const seq = ++previewSeq.current;
     setPreviewBusy(true);
+    setCancelling(false);
     setPreview(null);
     const snapshot = draft;
     try {
@@ -161,12 +170,25 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
       }
     } catch (err) {
       if (seq === previewSeq.current) {
-        setPreviewError(err.status === 409
-          ? 'Another preview is running — try again in a moment.'
+        setPreviewError(err.status === 409 && !err.reason
+          ? `Another preview is running${runs.count > 0 ? ' (strategy previews take about 40 s)' : ''} — try again in a moment.`
           : withProblem(`Preview failed: ${describeApiError(err)}`, err));
       }
     } finally {
-      if (seq === previewSeq.current) setPreviewBusy(false);
+      if (seq === previewSeq.current) { setPreviewBusy(false); setCancelling(false); }
+    }
+  };
+
+  // D-S7: stop a running preview; the pool stops starting tickers and the preview ends CANCELLED
+  const handleCancelPreview = async () => {
+    const id = preview?.id ?? preview?.previewId;
+    if (id == null) return;
+    setCancelling(true);
+    try {
+      await cancelPreview(id);
+    } catch (e) {
+      if (e.status !== 404) setPreviewError(withProblem(`Cancel failed: ${describeApiError(e)}`, e));
+      setCancelling(false);
     }
   };
 
@@ -349,16 +371,28 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               {unitMismatchHint(previewError, previewProblem.reason) && <div className="mt-1 text-xs font-normal" data-testid="unit-mismatch-hint">{unitMismatchHint(previewError, previewProblem.reason)}</div>}
             </div>
           )}
+          {backtestNotice}
           {preview && RUN_TERMINAL.has(preview.status) && preview.status !== 'FAILED' && (
             <RunResults
               run={preview}
               conditions={(previewDraft || draft).conditions}
               labels={preview.conditionLabels}
+              displayLabels={preview.conditionDisplayLabels}
               evalTf={preview.evalTf || evalTfOf((previewDraft || draft).conditions)}
               onOpenTicker={(row) => onOpenTicker(row, preview, previewDraft || draft)}
+              onBacktest={onBacktest && (previewDraft || draft).conditions.some(isStrategyCondition)
+                ? (row, i) => onBacktest(row, i, preview.id ?? preview.previewId) : null}
+              busyTicker={busyTicker}
+              strategyStatus={(previewDraft || draft).strategyStatus || []}
             />
           )}
-          {preview && !RUN_TERMINAL.has(preview.status) && <p className="text-sm text-gray-500">Evaluating the universe…{progress}</p>}
+          {preview && !RUN_TERMINAL.has(preview.status) && (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm text-gray-500">Evaluating the universe…{progress}</p>
+              <RunProgress key={preview.id ?? preview.previewId ?? 'p'} run={preview} title="Preview" testId="preview-progress"
+                strategyRuns={runs.count} onCancel={handleCancelPreview} cancelling={cancelling} />
+            </div>
+          )}
         </div>
       )}
     </div>

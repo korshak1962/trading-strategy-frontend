@@ -5,11 +5,17 @@
 // provisional, close, one column per condition (value + ✓ / ✗ / —), flags. Sortable by any column;
 // status filter all / PASS / FAIL / not evaluated (PASS by default); "hide duplicates" folds index
 // duplicates under their primary member ("SPY +3", expandable). Click a ticker → Channel Explorer.
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   conditionShort, conditionCaption, STATUS_CLASS, STATUS_LABEL, reasonText,
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
+import InfoTooltip from '../common/InfoTooltip';
+import {
+  isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
+  CONTEXT_COLUMNS, readContextToggle, writeContextToggle, weeksUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
+  STRATEGY_TEXTS,
+} from './strategyConditionFormat';
 
 const STATUS_FILTERS = [
   { value: 'PASS', label: 'PASS' },
@@ -37,8 +43,27 @@ const markClass = (s) => (s === 'PASS' ? 'text-green-700' : s === 'FAIL' ? 'text
 /** Sortable value of a condition result: the metric value, else the left operand. */
 const condSortValue = (cr) => (cr ? (isNum(cr.value) ? cr.value : cr.left?.value ?? null) : null);
 
+/** Stage 4d (designer §5.1): mark + the decisive fact, the position after the basis bar on line 2, `ᴾ` for a forming week. */
+function StrategyCell({ cr, cond }) {
+  const { line1, line2, line2Class } = strategyCellLines(cr, cond, reasonText);
+  const title = strategyCellTitle(cr, reasonText);
+  return (
+    <td className="px-2 py-1 whitespace-nowrap" title={title || undefined} data-testid="strategy-cell">
+      <span className={`font-semibold mr-1 ${markClass(cr.status)}`}>{mark(cr.status)}</span>
+      <span>{line1}</span>
+      {cr.provisional && (
+        <span className="ml-1 text-xs text-gray-500" title={cr.strategy?.week?.forming
+          ? 'Provisional: the strategy ran on the forming week up to the basis day'
+          : 'Provisional: a rule read the forming week'}>ᴾ</span>
+      )}
+      {line2 && <div className={`text-[11px] ${line2Class}`}>{line2}</div>}
+    </td>
+  );
+}
+
 function ConditionCell({ cr, cond, tickerReason }) {
   if (!cr) return <td className="px-2 py-1 text-gray-300">—</td>;
+  if (isStrategyCondition(cond)) return <StrategyCell cr={cr} cond={cond} />;
   const isMetric = cond?.type === 'CHANNEL_METRIC';
   const tip = [
     reasonText(cr.reason),
@@ -100,11 +125,83 @@ const headerTitle = (display, code) => (typeof display === 'string' && display
   ? (code && code !== display ? `${display}\n\ncode: ${code}` : display)
   : code);
 
+/**
+ * Stage 4d (D-S5): the row's Backtest. No strategy condition → the plain Backtest (ticker only); one →
+ * opens and runs that condition's setup; 2–3 → `Backtest ▾` with one item per strategy condition and
+ * "Plain backtest (ticker only)". A deleted strategy's item is disabled (Q-A1).
+ */
+function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  const strat = conditions.map((c, i) => (isStrategyCondition(c) ? i : null)).filter((i) => i != null);
+  const btn = 'py-0.5 px-2 text-xs border border-blue-600 text-blue-600 rounded hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400';
+  const busy = busyTicker === row.ticker;
+  if (strat.length === 0) {
+    return (
+      <button type="button" className={btn} onClick={() => onBacktest(row, null)} disabled={!!busyTicker}
+        title="Open in the Strategy Backtester (prepares the full indicator set first when the ticker has only the minimal one)">
+        {busy ? 'Preparing…' : 'Backtest'}
+      </button>
+    );
+  }
+  if (strat.length === 1) {
+    const i = strat[0];
+    const blocked = backtestBlocked(i, strategyStatus);
+    return (
+      <button type="button" className={btn} onClick={() => onBacktest(row, i)} disabled={!!busyTicker || blocked}
+        title={blocked ? STRATEGY_TEXTS.backtestDeleted : STRATEGY_TEXTS.backtest} data-testid="strategy-backtest">
+        {busy ? 'Preparing…' : 'Backtest'}
+      </button>
+    );
+  }
+  return (
+    <span className="relative inline-block" ref={ref}>
+      <button type="button" className={btn} onClick={() => setOpen((v) => !v)} disabled={!!busyTicker}
+        aria-haspopup="menu" aria-expanded={open} title={STRATEGY_TEXTS.backtest} data-testid="strategy-backtest-menu">
+        {busy ? 'Preparing…' : 'Backtest ▾'}
+      </button>
+      {open && (
+        <span className="absolute right-0 z-10 mt-1 flex flex-col min-w-[14rem] bg-white border rounded shadow text-left" role="menu">
+          {strat.map((i) => {
+            const blocked = backtestBlocked(i, strategyStatus);
+            return (
+              <button key={i} type="button" role="menuitem" disabled={blocked}
+                className="px-3 py-1.5 text-xs text-left hover:bg-gray-100 disabled:text-gray-400 disabled:hover:bg-white truncate"
+                title={blocked ? STRATEGY_TEXTS.backtestDeleted : conditions[i].strategy?.name}
+                onClick={() => { setOpen(false); onBacktest(row, i); }}>
+                S{strategyOrdinal(conditions, i)} «{conditions[i].strategy?.name || conditions[i].strategy?.key}»
+              </button>
+            );
+          })}
+          <button type="button" role="menuitem" className="px-3 py-1.5 text-xs text-left hover:bg-gray-100 border-t"
+            onClick={() => { setOpen(false); onBacktest(row, null); }}>
+            Plain backtest (ticker only)
+          </button>
+        </span>
+      )}
+    </span>
+  );
+}
+
 export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
+  strategyStatus = [],
 }) {
   const [statusFilter, setStatusFilter] = useState('PASS');
   const [hideDuplicates, setHideDuplicates] = useState(true);
+  // stage 4d (D-S4): the strategy context columns, on by default, remembered per browser
+  const [showContext, setShowContext] = useState(() => readContextToggle());
+  const toggleContext = (on) => { setShowContext(on); writeContextToggle(on); };
+  const hasStrategy = conditions.some(isStrategyCondition);
+  const contextOn = hasStrategy && showContext;
   const [sort, setSort] = useState({ key: 'ticker', dir: 1 });
   const [expanded, setExpanded] = useState(() => new Set());
 
@@ -141,7 +238,14 @@ export default function RunResults({
     if (key === 'status') return STATUS_ORDER[r.status] ?? 9;
     if (key === 'provisional') return r.provisional ? 1 : 0;
     if (key === 'flags') return r.flags.join(',');
-    if (key.startsWith('cond:')) return condSortValue(r.conditions[Number(key.substring(5))]);
+    if (key.startsWith('cond:')) {
+      const i = Number(key.substring(5));
+      return isStrategyCondition(conditions[i]) ? strategySortValue(r.conditions[i]) : condSortValue(r.conditions[i]);
+    }
+    if (key.startsWith('ctx:')) {
+      const [, i, id] = key.split(':');
+      return contextCell(r.conditions[Number(i)], id).sort;
+    }
     return r[key];
   };
 
@@ -160,7 +264,14 @@ export default function RunResults({
     .filter((r) => statusFilter === 'ALL' || r.status === statusFilter)
     .sort(cmp),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [rows, statusFilter, hideDuplicates, sort, groups]);
+  [rows, statusFilter, hideDuplicates, sort, groups, conditions]);
+
+  // stage 4d: the week each WEEK strategy condition used, the run notes, the case tickers (in-sample)
+  const weeks = useMemo(() => weeksUsed(conditions, rows), [conditions, rows]);
+  const notes = useMemo(() => strategyRunNotes(conditions, rows, strategyStatus), [conditions, rows, strategyStatus]);
+  const caseTickers = useMemo(() => new Set(conditions.filter(isStrategyCondition)
+    .map((c) => c.strategy?.source?.ticker).filter(Boolean)), [conditions]);
+  const extraCols = contextOn ? conditions.filter(isStrategyCondition).length * CONTEXT_COLUMNS.length : 0;
 
   const toggleSort = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'ticker' || key === 'name' ? 1 : -1 }));
   const toggleExpanded = (t) => setExpanded((prev) => {
@@ -204,20 +315,30 @@ export default function RunResults({
         </td>
         <td className="px-2 py-1">{r.provisional ? <span className="watch-state-badge watch-state-badge--PROVISIONAL">prov.</span> : ''}</td>
         <td className="px-2 py-1 font-mono text-right">{fmtVal(r.close)}</td>
-        {conditions.map((c, i) => <ConditionCell key={i} cr={r.conditions[i]} cond={c} tickerReason={r.reason} />)}
+        {conditions.map((c, i) => (
+          <Fragment key={i}>
+            <ConditionCell cr={r.conditions[i]} cond={c} tickerReason={r.reason} />
+            {contextOn && isStrategyCondition(c) && CONTEXT_COLUMNS.map((col) => {
+              const x = contextCell(r.conditions[i], col.id);
+              return (
+                <td key={col.id} className={`px-2 py-1 whitespace-nowrap text-gray-700 ${col.id === 'entry' ? '' : 'text-right'} ${x.className || ''}`}
+                  title={x.title} data-testid={`strategy-context-${col.id}`}>
+                  {x.text}
+                </td>
+              );
+            })}
+          </Fragment>
+        ))}
         <td className="px-2 py-1">
           <div className="flex flex-wrap gap-1">
             {r.flags.map((f) => <span key={f} className="watch-flag">{f}</span>)}
+            {caseTickers.has(r.ticker) && <span className="watch-flag" title={STRATEGY_TEXTS.caseTicker} data-testid="case-ticker-flag">case ticker</span>}
             {r.primaryTicker && r.primaryTicker !== r.ticker && <span className="watch-flag" title="Index duplicate">dup of {r.primaryTicker}</span>}
           </div>
         </td>
         {onBacktest && (
           <td className="px-2 py-1 whitespace-nowrap">
-            <button type="button" className="py-0.5 px-2 text-xs border border-blue-600 text-blue-600 rounded hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400"
-              onClick={() => onBacktest(r)} disabled={!!busyTicker}
-              title="Open in the Strategy Backtester (prepares the full indicator set first when the ticker has only the minimal one)">
-              {busyTicker === r.ticker ? 'Preparing…' : 'Backtest'}
-            </button>
+            <BacktestCell row={r} conditions={conditions} strategyStatus={strategyStatus} onBacktest={onBacktest} busyTicker={busyTicker} />
           </td>
         )}
       </tr>
@@ -235,6 +356,12 @@ export default function RunResults({
         {run.asOf && <span><span className="text-gray-500">As of</span> {fmtTs(run.asOf)} ET</span>}
         {run.filterVersion != null && <span><span className="text-gray-500">Filter</span> v{run.filterVersion}</span>}
         {run.basisUnchanged && <span className="watch-flag" title="Same basis as the previous run of this filter">basis unchanged</span>}
+        {weeks.map((w) => (
+          <span key={w.index} title={STRATEGY_TEXTS.weekTitle} data-testid="strategy-week-used">
+            <span className="text-gray-500">S{w.ordinal} week</span> <b>{w.text}</b>
+            {w.forming && <span className="ml-1 watch-state-badge watch-state-badge--PROVISIONAL">provisional</span>}
+          </span>
+        ))}
       </div>
       <div className="flex flex-wrap gap-2 text-sm" data-testid="screener-counts">
         <span className="px-2 py-0.5 rounded bg-green-100 text-green-800">PASS {counts.PASS}</span>
@@ -244,6 +371,14 @@ export default function RunResults({
         <span className="text-gray-500">of {counts.total} members</span>
       </div>
       {run.message && <div className="text-sm text-amber-700">{run.message}</div>}
+      {run.status === 'CANCELLED' && (
+        <div className="text-sm text-amber-700" data-testid="run-cancelled">
+          Cancelled: {rows.length}{Number.isFinite(run.total) ? ` of ${run.total}` : ''} tickers were evaluated before the stop.
+        </div>
+      )}
+      {notes.map((n, i) => (
+        <div key={i} className={`text-sm ${n.tone === 'amber' ? 'text-amber-800' : 'text-gray-600'}`} data-testid="strategy-run-note">{n.text}</div>
+      ))}
 
       {/* Diff vs the previous run */}
       {diff && (
@@ -280,6 +415,14 @@ export default function RunResults({
             className="h-4 w-4 rounded border-gray-300 text-blue-600" data-testid="hide-duplicates" />
           Hide duplicates
         </label>
+        {hasStrategy && (
+          <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+            <input type="checkbox" checked={showContext} onChange={(e) => toggleContext(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-blue-600" data-testid="strategy-context-toggle" />
+            Strategy context
+            <InfoTooltip text={STRATEGY_TEXTS.context} editor align="left" />
+          </label>
+        )}
         <span className="text-xs text-gray-500">{visible.length} row(s)</span>
       </div>
 
@@ -292,21 +435,43 @@ export default function RunResults({
               {th('name', 'Name')}
               {th('kind', 'Kind')}
               {th('status', 'Status')}
-              {th('provisional', 'Prov.', 'A provisional (forming) WEEK[0] took part in the evaluation')}
+              {th('provisional', 'Prov.', 'A provisional (forming) week took part in the evaluation: a WEEK[0] value or a strategy run on the forming week')}
               {th('close', 'Close')}
-              {conditions.map((c, i) => (
-                th(`cond:${i}`, conditionShort(c, i), headerTitle(
+              {conditions.map((c, i) => {
+                const title = headerTitle(
                   Array.isArray(displayLabels) ? displayLabels[i] : null,
                   (Array.isArray(labels) && labels[i]) || conditionCaption(c, evalTf),
-                ))
-              ))}
+                );
+                if (!isStrategyCondition(c)) return th(`cond:${i}`, conditionShort(c, i, conditions), title);
+                const src = c.strategy?.source;
+                return (
+                  <Fragment key={`cond:${i}`}>
+                    {th(`cond:${i}`, (
+                      <span className="inline-flex flex-col align-top">
+                        <span>{conditionShort(c, i, conditions)}</span>
+                        <span className="text-[11px] font-normal text-gray-500"
+                          title={src ? `Values of case #${src.caseId}${src.caseName ? ` «${src.caseName}»` : ''}, optimized on ${src.ticker || '?'} ${src.startDate || ''}…${src.endDate || ''}` : 'The strategy\'s default values'}>
+                          {strategyValuesLine(c)}
+                        </span>
+                      </span>
+                    ), title)}
+                    {contextOn && CONTEXT_COLUMNS.map((col) => (
+                      <th key={col.id} className="px-2 py-1.5 text-left font-normal text-gray-600 bg-gray-50 cursor-pointer select-none whitespace-nowrap hover:bg-gray-100"
+                        onClick={() => toggleSort(`ctx:${i}:${col.id}`)} title={STRATEGY_TEXTS.context}
+                        aria-sort={sort.key === `ctx:${i}:${col.id}` ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
+                        {col.label}{sort.key === `ctx:${i}:${col.id}` ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
+                      </th>
+                    ))}
+                  </Fragment>
+                );
+              })}
               {th('flags', 'Flags')}
               {onBacktest && <th className="px-2 py-1.5" />}
             </tr>
           </thead>
           <tbody>
             {visible.length === 0 ? (
-              <tr><td colSpan={7 + conditions.length + (onBacktest ? 1 : 0)} className="px-2 py-4 text-center text-gray-500">
+              <tr><td colSpan={7 + conditions.length + extraCols + (onBacktest ? 1 : 0)} className="px-2 py-4 text-center text-gray-500">
                 {rows.length === 0 ? 'No results yet.' : 'No rows match the filter.'}
               </td></tr>
             ) : visible.map((r) => (
@@ -320,7 +485,8 @@ export default function RunResults({
       </div>
       <p className="text-xs text-gray-500">
         Values: channel metrics as defined in the spec (width and slope in %, position 0 = lower line, 1 = upper line);
-        comparisons show left vs right. Hover a cell for the bar dates and the reason.
+        comparisons show left vs right{hasStrategy ? '; strategy cells show what the strategy did on the basis bar and its position after it' : ''}.
+        Hover a cell for the bar dates and the reason.
       </p>
     </div>
   );

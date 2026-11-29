@@ -12,6 +12,7 @@ import '../watch/watch.css';
 import {
   getScreenerMeta, listFilters, getFilter, patchFilter, duplicateFilter, deleteFilter, runFilterNow,
   listFilterRuns, getRun, getRunDiff, fromFilterDTO, RUN_TERMINAL, DEFAULT_START_DATE, FILTER_UNREADABLE_CODE,
+  getRunBacktestConfig, getPreviewBacktestConfig,
 } from '../../api/screenerApi';
 import { fetchSchedules } from '../../api/downloaderApi';
 import { listMembers } from '../../api/universeApi';
@@ -24,6 +25,8 @@ import FilterEditor from './FilterEditor';
 import RunResults from './RunResults';
 import UniversePanel from './UniversePanel';
 import { evalTfOf } from './conditionFormat';
+import RunProgress from './RunProgress';
+import { strategyRuns } from './strategyConditionFormat';
 import { pollUntil } from './poll';
 import { prepareAndWait } from './prepareFlow';
 
@@ -53,6 +56,8 @@ const runDefinition = (run, filter) => run?.definition || filter || null;
  * @param {Object} props
  * @param {(req: {ticker, timeframe, startDate, endDate, params, view}) => void} props.onOpenInChannels
  * @param {(ticker: string) => void} props.onOpenInBacktest
+ * @param {(config: Object) => void} [props.onOpenStrategyBacktest] stage 4d (D-S5): opens the
+ *   Backtester with a strategy condition's server-built StrategiesConfigDTO and runs it
  * @param {(runs: Array) => void} [props.onSeenRuns] the latest runs are on screen (clears the badge)
  * @param {number|null} [props.latestRunId] bumps (badge poll) → reload the list
  * @param {{view: string, filterId: number|null, runId: number|null}|null} [props.route] the
@@ -64,7 +69,7 @@ const runDefinition = (run, filter) => run?.definition || filter || null;
  *   corrected ids replace the current one
  */
 function ScreenerPanel({
-  onOpenInChannels, onOpenInBacktest, onSeenRuns, latestRunId = null, route = null, onRouteChange = null,
+  onOpenInChannels, onOpenInBacktest, onOpenStrategyBacktest = null, onSeenRuns, latestRunId = null, route = null, onRouteChange = null,
 }) {
   const [view, setView] = useState(() => route?.view || 'filters');
   const [meta, setMeta] = useState(null);
@@ -408,21 +413,73 @@ function ScreenerPanel({
     });
   };
 
-  const handleBacktest = async (row) => {
+  /**
+   * Backtest from a result row. `conditionIndex` null = the plain Backtest (ticker only); a strategy
+   * condition's index = its setup C from the server (§5.3, `source` = the stored run or the preview),
+   * opened and run (D-S5). 409 = the strategy was deleted (Q-A1). A MINIMAL ticker is prepared first.
+   */
+  const handleBacktest = async (row, conditionIndex = null, source = null) => {
     setBacktestMsg(null);
+    let config = null;
+    if (conditionIndex != null && onOpenStrategyBacktest) {
+      const src = source || { kind: 'run', id: runId };
+      setBacktestBusy(row.ticker);
+      try {
+        config = src.kind === 'preview'
+          ? await getPreviewBacktestConfig(src.id, row.ticker, conditionIndex)
+          : await getRunBacktestConfig(src.id, row.ticker, conditionIndex);
+      } catch (err) {
+        if (!alive.current) return;
+        setBacktestBusy(null);
+        setBacktestMsg({
+          ticker: row.ticker,
+          config: null,
+          plain: true,
+          text: err.status === 409
+            ? `${row.ticker}: the strategy of this condition was deleted, so the Backtester cannot open it (the screener still runs its stored version).`
+            : err.status === 404 && src.kind === 'preview'
+              ? 'This preview is no longer on the server (only the last few are kept): preview again, then open the Backtest.'
+              : `Could not load the Backtest setup of ${row.ticker}: ${describeApiError(err)}`,
+        });
+        return;
+      }
+      if (!alive.current) return;
+    }
+    const open = () => {
+      if (!config) { onOpenInBacktest(row.ticker); return; }
+      if (onOpenStrategyBacktest(config) === false) {
+        setBacktestMsg({ ticker: row.ticker, config, text: 'A run is in progress in the Strategy Backtester — wait for it to finish, then open the Backtest again.' });
+      }
+    };
     const set = row.indicatorSet || indicatorSets.get(row.ticker) || null;
-    if (set === 'FULL') { onOpenInBacktest(row.ticker); return; }
+    if (set === 'FULL') { setBacktestBusy(null); open(); return; }
     setBacktestBusy(row.ticker);
     const result = await prepareAndWait(row.ticker, { isCancelled: () => !alive.current });
     if (!alive.current) return;
     setBacktestBusy(null);
     if (result.status === 'READY' || result.status === 'NOT_MEMBER') {
       setIndicatorSets((prev) => new Map(prev).set(row.ticker, 'FULL'));
-      onOpenInBacktest(row.ticker);
+      open();
       return;
     }
-    setBacktestMsg({ ticker: row.ticker, text: result.text });
+    setBacktestMsg({ ticker: row.ticker, text: result.text, config });
   };
+
+  const backtestNotice = backtestMsg && (
+    <div className="mb-3 p-2 rounded text-sm border bg-amber-50 border-amber-200 text-amber-800" role="status" data-testid="screener-backtest-msg">
+      {backtestMsg.text}
+      {!backtestMsg.plain && (
+        <button type="button" className="ml-2 underline text-xs"
+          onClick={() => {
+            if (!backtestMsg.config) { onOpenInBacktest(backtestMsg.ticker); return; }
+            if (onOpenStrategyBacktest?.(backtestMsg.config) !== false) setBacktestMsg(null);
+          }}>
+          Open Backtest anyway
+        </button>
+      )}
+      <button type="button" className="ml-2 text-xs underline" onClick={() => setBacktestMsg(null)}>dismiss</button>
+    </div>
+  );
 
   // Deliberate moves: the state changes here and an entry is pushed with the same values, so the
   // reconciliation below finds nothing to do.
@@ -519,6 +576,9 @@ function ScreenerPanel({
           onSaved={handleSaved}
           onCancel={() => setEditorDraft(null)}
           onOpenTicker={openInChannels}
+          onBacktest={onOpenStrategyBacktest ? (row, i, previewId) => handleBacktest(row, i, { kind: 'preview', id: previewId }) : null}
+          busyTicker={backtestBusy}
+          backtestNotice={backtestNotice}
         />
       ) : filters === null ? <p className="text-sm text-gray-500">Loading…</p> : (
         <FilterList
@@ -576,12 +636,7 @@ function ScreenerPanel({
               This run used filter v{run.filterVersion}; the columns follow the current v{resultsFilter.version}.
             </div>
           )}
-          {backtestMsg && (
-            <div className="mb-3 p-2 rounded text-sm border bg-amber-50 border-amber-200 text-amber-800" role="status">
-              {backtestMsg.text}
-              <button type="button" className="ml-2 underline text-xs" onClick={() => onOpenInBacktest(backtestMsg.ticker)}>Open Backtest anyway</button>
-            </div>
-          )}
+          {backtestNotice}
 
           {resultsFilterId == null ? (
             <p className="text-sm text-gray-500">Choose a filter.</p>
@@ -592,10 +647,8 @@ function ScreenerPanel({
           ) : !run ? (
             <p className="text-sm text-gray-500">Loading the run…</p>
           ) : !RUN_TERMINAL.has(run.status) ? (
-            <p className="text-sm text-gray-500" data-testid="screener-run-progress">
-              Run #{run.id ?? runId}: {run.status}
-              {Number.isFinite(run.done) && Number.isFinite(run.total) ? ` — ${run.done}/${run.total} tickers` : ''}…
-            </p>
+            <RunProgress key={run.id ?? runId} run={run} title={`Run #${run.id ?? runId}`}
+              strategyRuns={strategyRuns(resultsDraft?.conditions || [], resultsDraft?.startDate).count} />
           ) : run.status === 'FAILED' ? null : (
             <RunResults
               run={run}
@@ -605,8 +658,10 @@ function ScreenerPanel({
               displayLabels={run.conditionDisplayLabels}
               evalTf={run.evalTf || evalTfOf(resultsDraft?.conditions || [])}
               onOpenTicker={(row) => openInChannels(row, run, resultsDraft)}
-              onBacktest={handleBacktest}
+              onBacktest={(row, i) => handleBacktest(row, i, { kind: 'run', id: run.id ?? runId })}
               busyTicker={backtestBusy}
+              strategyStatus={resultsFilter?.version != null && run.filterVersion != null && resultsFilter.version !== run.filterVersion
+                ? [] : (resultsFilter?.strategyStatus || [])}
             />
           )}
         </div>
