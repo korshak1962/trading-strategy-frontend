@@ -173,13 +173,13 @@ export const linkBlockedText = (err) => {
  * The "Into" options: `[{value, label, title, disabled}]` - "a new rule" first, then every rule of the
  * draft; a rule is disabled when the filter does not fit in it, or (Link) it already links this filter.
  */
-export const targetOptions = (rules, { mode, filterId = null, needed = 0, maxConditions = MAX_CONDITIONS } = {}) => [
+export const targetOptions = (rules, { mode, filterId = null, needed = 0, maxConditions = MAX_CONDITIONS, typeLabel = (t) => t } = {}) => [
   { value: 'new', label: 'a new rule', title: '', disabled: false },
   ...(rules || []).map((r, i) => {
     const { total } = conditionCounts(r);
     const dup = mode === FILTER_MODE.LINK && filterId != null && (r.filterLinks || []).some((l) => l.filterId === filterId);
     const full = needed > 0 && total + needed > maxConditions;
-    const name = `rule ${ruleName(r, i)} · ${r.signalType}`;
+    const name = `${r.id != null ? `rule R${r.id}` : `new rule #${i + 1}`} · ${typeLabel(r.signalType)}`;
     let label = `${name} (add)`;
     let title = '';
     if (dup) {

@@ -21,6 +21,7 @@ import {
 import { conditionText, EDITOR_MODE } from '../../utils/displayLabels';
 import InfoTooltip from '../common/InfoTooltip';
 import { warningInfoText } from '../../utils/warningItems';
+import { useEditorHelp } from '../../api/editorTexts';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
@@ -124,6 +125,9 @@ export default function ImportFromFilterDialog({
   // Escape closes this dialog only (escape stack: the editor behind it keeps the key)
   useEscapeLayer(() => { onClose(); }, { level: ESCAPE_LEVEL.DIALOG });
 
+  // tester F6: signal types as the rule editor's select names them ("Buy (open long)")
+  const signalHelp = useEditorHelp().signalTypes;
+  const typeLabel = (t) => signalHelp[t]?.label || t;
   const isLink = mode === FILTER_MODE.LINK;
   const shown = dto || blocked?.copy || null;
   const rows = dialogRows(shown, {
@@ -131,7 +135,7 @@ export default function ImportFromFilterDialog({
     textOf: (c) => conditionText(c, { mode: EDITOR_MODE }),
   });
   const needed = dto ? dto.conditions.length : 0;
-  const options = targetOptions(rules, { mode, filterId: filterId ? Number(filterId) : null, needed, maxConditions });
+  const options = targetOptions(rules, { mode, filterId: filterId ? Number(filterId) : null, needed, maxConditions, typeLabel });
   const targetIndex = target === 'new' ? null : Number(target);
   const targetRule = targetIndex == null ? null : rules[targetIndex];
   const targetOpt = options.find((o) => o.value === target);
@@ -140,7 +144,9 @@ export default function ImportFromFilterDialog({
   const channelCount = (shown?.conditions || []).filter((c) => c.condition?.type === 'CHANNEL_METRIC').length;
   const version = shown?.filter?.version;
   const tfs = dto?.runTimeFrames || [];
-  const narrowed = dto ? narrowedRunTfsText(currentRunTfs, tfs) : null;
+  // tester F6: a strategy without conditions runs on nothing yet - no "narrows" line
+  const hasConditions = (rules || []).some((r) => (r.conditions || []).length > 0);
+  const narrowed = dto && hasConditions ? narrowedRunTfsText(currentRunTfs, tfs) : null;
   const canApply = !!dto && needed > 0 && !room?.over && !targetOpt?.disabled && !busy;
 
   const doImport = () => {
@@ -270,7 +276,7 @@ export default function ImportFromFilterDialog({
                 <div>
                   <label className="block text-xs text-gray-600 mb-1" htmlFor="import-type">signal</label>
                   <select id="import-type" className={sel} value={signalType} onChange={(e) => setSignalType(e.target.value)}>
-                    {signalTypes.map((t) => <option key={t} value={t}>{t}</option>)}
+                    {signalTypes.map((t) => <option key={t} value={t} title={signalHelp[t]?.tooltip || undefined}>{typeLabel(t)}</option>)}
                   </select>
                 </div>
               )}

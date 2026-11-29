@@ -35,7 +35,7 @@
 // Save writes the next version, as for Import and Unpack.
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
-import { locateRuleProblem } from '../../utils/problemPath';
+import { locateRuleProblem, effectiveIds } from '../../utils/problemPath';
 import ConstructedStrategyList from './ConstructedStrategyList';
 import RuleEditor from './RuleEditor';
 import ImportFromFilterDialog from './ImportFromFilterDialog';
@@ -65,7 +65,7 @@ import {
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
 import {
-  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, axisUsage, newAxis,
+  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings,
@@ -537,7 +537,15 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
     const tfErr = runTfError(draft.rules, previewForm.timeFrame);
-    if (tfErr) { setPreviewError(tfErr); return; }
+    if (tfErr) {
+      // stage 4c-2b (tester F6): a linked filter's condition gets the server's path, so its group opens
+      const linked = linkedRunTfProblem(draft.rules, previewForm.timeFrame);
+      if (linked && linked.text === tfErr) {
+        const ids = effectiveIds(draft.rules, saved)[linked.ruleIndex];
+        setPreviewError(withProblem(tfErr, { path: `R${ids.ruleId}.C${ids.condIds[linked.condIndex]}`, reason: linked.reason }));
+      } else setPreviewError(tfErr);
+      return;
+    }
     const ticker = (previewForm.ticker || '').trim().toUpperCase();
     if (!ticker) { setPreviewError('Ticker is required'); return; }
     if (!previewForm.startDay || !previewForm.endDay || previewForm.startDay > previewForm.endDay) {

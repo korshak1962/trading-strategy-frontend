@@ -38,7 +38,7 @@ import {
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import { lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
-import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
+import { unitClashText, EDITOR_MODE, conditionText, signalWord } from '../../utils/displayLabels';
 import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
 
 // ---- request key ----
@@ -1564,11 +1564,55 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
 };
 
 /** Run TF check of a preview / backtest request (stage 3a, architect §2.2; stage 3b F10). */
+const TF_WORD = Object.freeze({ MIN5: 'Min5', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' });
+
+/**
+ * Stage 4c-2b (tester F6): the run-TF problem of a linked filter's condition, worded as the backend's
+ * run validation (pins/stage4c2/filter_link_validation.txt A22): `Rule R1 (Buy), condition 1 of filter
+ * «X» v2: the condition reads day values, which are finer than the week bars of this run. Use week or
+ * “Run TF” values. Condition: “…”.` → `{text, ruleIndex, condIndex, reason}` of the first linked
+ * condition that cannot run on `tf` by itself, or null.
+ */
+export const linkedRunTfProblem = (rules, tf) => {
+  const list = rules || [];
+  for (let ri = 0; ri < list.length; ri += 1) {
+    const r = list[ri];
+    const links = r.filterLinks || [];
+    const conds = r.conditions || [];
+    for (let ci = 0; ci < conds.length; ci += 1) {
+      const c = conds[ci];
+      const link = c.fromFilter != null ? links.find((l) => l.filterId === c.fromFilter) : null;
+      if (!link || runTfsOf([{ conditions: [c] }]).includes(tf)) continue;
+      const k = conds.slice(0, ci + 1).filter((x) => x.fromFilter === c.fromFilter).length;
+      const where = `Rule ${r.id != null ? `R${r.id}` : '(new)'} (${signalWord(r.signalType)}), condition ${k} of filter «${link.name || `#${link.filterId}`}» v${link.version}`;
+      const cond = `Condition: “${conditionText(c.condition, { mode: EDITOR_MODE })}”.`;
+      const condTf = c.condition?.tf || c.condition?.left?.tf || c.condition?.right?.tf;
+      let text;
+      let reason;
+      if (isChannelCondition(c.condition) && !CHANNEL_RUN_TFS.includes(tf)) {
+        reason = 'CHANNEL_RUN_TF';
+        text = `${where}: channel conditions run on Day or Week only, not on ${TF_WORD[tf] || tf}. Run on Day or Week. ${cond}`;
+      } else if (tf === 'WEEK' && condTf === 'DAY') {
+        reason = 'TF_NOT_ALLOWED';
+        text = `${where}: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values. ${cond}`;
+      } else {
+        reason = 'RUN_TF_FIXED_OFFSET';
+        const ok = runTfsOf([{ conditions: [c] }]).map((t) => TF_WORD[t] || t);
+        text = `${where}: the condition can't run on ${TF_WORD[tf] || tf}${ok.length ? `; run on ${ok.join(' or ')}` : ''}. ${cond}`;
+      }
+      return { text, ruleIndex: ri, condIndex: ci, reason };
+    }
+  }
+  return null;
+};
+
 export const runTfError = (rules, tf) => {
   if (!CONSTRUCTED_TFS.includes(tf)) return `Unknown run TF ${tf}`;
   const notRunning = kindNotRunningOn(rules, tf);
   if (notRunning) return `${kindName(notRunning)} is not supported on ${tf} yet: ${runTfAdviceOf(notRunning)}`;
   if (runTfsOf(rules).includes(tf)) return null;
+  const linked = linkedRunTfProblem(rules, tf); // stage 4c-2b: name the linked filter's condition
+  if (linked) return linked.text;
   if (!POSITION_RUN_TFS.includes(tf) && usesPosition(rules)) {
     return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
   }
