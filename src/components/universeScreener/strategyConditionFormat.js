@@ -498,9 +498,9 @@ export const zonedMs = (ts) => {
  * Seconds left of a run from its rate since `t0` (`done0` tickers then): null before 10 % of the
  * tickers are done or when nothing moved yet.
  */
-export const secondsLeft = ({ done, total, done0 = 0, t0, now }) => {
+export const secondsLeft = ({ done, total, done0 = 0, t0, now, minShare = 0.1 }) => {
   if (!isNum(done) || !isNum(total) || total <= 0 || !isNum(t0) || !isNum(now)) return null;
-  if (done / total < 0.1 || done <= done0 || now <= t0) return null;
+  if (done / total < minShare || done <= done0 || now <= t0) return null;
   const rate = (done - done0) / ((now - t0) / 1000);
   if (!(rate > 0)) return null;
   return Math.max(1, Math.round((total - done) / rate));

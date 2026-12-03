@@ -1,5 +1,5 @@
 {
-  "_note": "Shape of the backend's PreviewDTO / TickerResultDTO / ConditionResultDTO + StrategyCellDTO (screener-dev 4071ace, StrategyConditionEvaluator.stateOf): cell `state` is the state label (`ENTRY_WITHIN 2`, `RULE R1`), dates of signal / trades / week.key are LocalDateTime, bar / lastDay / context dates LocalDate, null parts left out; a not-run strategy (SMA_*) has state + sma + note only; startedAt a New York LocalDateTime (no zone). S1 = 54@1 DAY ENTRY (defaults, run from the filter start), S2 = 54@1 WEEK ENTRY_WITHIN 2 (case #321, from 2020-01-01). Values illustrative (BA A1 / A3 / A9 / A15).",
+  "_note": "Shape of the backend's PreviewDTO / TickerResultDTO / ConditionResultDTO + StrategyCellDTO (screener-dev 4071ace, StrategyConditionEvaluator.stateOf): cell `state` is the state label (`ENTRY_WITHIN 2`, `RULE R1`), dates of signal / trades / week.key are LocalDateTime, bar / lastDay / context dates LocalDate, null parts left out; a not-run strategy (SMA_*) has state + sma + note only; startedAt ISO-8601 with the server's offset (B11 26ee9c8, OffsetDateTime). S1 = 54@1 DAY ENTRY (defaults, run from the filter start), S2 = 54@1 WEEK ENTRY_WITHIN 2 (case #321, from 2020-01-01). Values illustrative (BA A1 / A3 / A9 / A15).",
   "previewId": "7",
   "status": "DONE",
   "message": null,
@@ -19,7 +19,7 @@
     "“Level breakout (bricks) · base” v1 (day) bought on the basis bar",
     "“Level breakout (bricks) · base” v1 (week) bought within the last 2 bars and is still long · from 2020-01-01 · values from case #321 (QQQ)"
   ],
-  "startedAt": "2026-11-29T10:00:00",
+  "startedAt": "2026-11-29T18:00:00+03:00",
   "results": [
     {
       "ticker": "AMGN", "name": "Amgen", "kind": "STOCK", "status": "PASS", "reason": null, "provisional": true,

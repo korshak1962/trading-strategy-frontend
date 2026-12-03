@@ -4,8 +4,8 @@
 // finished looks alive - "Run #17 · RUNNING · 84 of 206 tickers   about 25 s left", a progress bar and,
 // for a filter with strategy conditions, the time hint. QUEUED shows "Queued behind another run…"
 // without a bar. A preview offers Cancel (D-S7: POST /preview/{id}/cancel; the rows done so far stay).
-// "about N s left" comes from the rate observed since the first poll (the server's startedAt only when
-// it carries a zone; a New York wall clock is not comparable with this browser's clock).
+// "about N s left" comes from the rate since the server's startedAt (ISO-8601 with an offset since
+// backend B11), else - a zone-less stamp - from the rate observed since the first poll.
 import { useEffect, useRef, useState } from 'react';
 import { secondsLeft, leftText, zonedMs } from './strategyConditionFormat';
 
@@ -28,7 +28,7 @@ export default function RunProgress({ run, title, strategyRuns = 0, onCancel = n
   useEffect(() => {
     if (first.current == null && done != null) {
       const started = zonedMs(run?.startedAt);
-      first.current = started != null ? { t0: started, done0: 0 } : { t0: Date.now(), done0: done };
+      first.current = started != null ? { t0: started, done0: 0, server: true } : { t0: Date.now(), done0: done, server: false };
     }
   }, [done, run?.startedAt]);
 
@@ -38,7 +38,11 @@ export default function RunProgress({ run, title, strategyRuns = 0, onCancel = n
   }, []);
 
   const queued = run?.status === 'QUEUED';
-  const sec = first.current ? secondsLeft({ done, total, done0: first.current.done0, t0: first.current.t0, now }) : null;
+  const sec = first.current ? secondsLeft({
+    done, total, done0: first.current.done0, t0: first.current.t0, now,
+    // B11: startedAt carries an offset - the rate since the server's start is good from the first ticker
+    minShare: first.current.server ? 0 : 0.1,
+  }) : null;
   const pct = done != null && total ? Math.min(100, Math.round((100 * done) / total)) : 0;
 
   return (

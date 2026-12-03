@@ -39,11 +39,17 @@ const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hov
 const TF_REASONS = new Set(['TF_NOT_ALLOWED', 'CHANNEL_RUN_TF', 'LEVELS_RUN_TF', 'POSITION_RUN_TF', 'RUN_TF_SCREENER']);
 
 /**
- * The draft at `req.tf` (DAY when absent); a 400 because the version can't run there is retried once
- * on the other timeframe (a WEEK-only version). → `{d, tf}`.
+ * The draft at `req.tf`. Without a tf the server picks it (B11: the case's TF when the version runs on
+ * it, else the version's first run TF) and nothing is retried. With a tf the version can't run on (a
+ * WEEK-only version on a DAY row), the 400 is retried once on the other timeframe - a fallback.
+ * → `{d, tf}`.
  */
 const draftAnyTf = async (req) => {
-  const tf = req.tf || 'DAY';
+  if (!req.tf) {
+    const d = await buildStrategyCondition(req);
+    return { d, tf: d?.condition?.tf || null };
+  }
+  const { tf } = req;
   try {
     return { d: await buildStrategyCondition({ ...req, tf }), tf };
   } catch (err) {

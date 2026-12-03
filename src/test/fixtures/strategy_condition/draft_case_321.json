@@ -1,5 +1,5 @@
 {
-  "_note": "Shape of the backend's StrategyConditionDraftService.DraftDTO (screener-dev 4071ace): POST /api/screener/strategy-condition {caseId: 321, tf: 'DAY', state: 'ENTRY_WITHIN'}. FilterConditionDTO core fields null, later ones left out (NON_NULL); rules[].displayLabel = the rule head; non-axis params min/max/step null; warnings[] = the plain messages, codes in warningItems; no strategy.id (derived from key). Values are illustrative (A3 / case #321).",
+  "_note": "Shape of the backend's StrategyConditionDraftService.DraftDTO (screener-dev 4071ace): POST /api/screener/strategy-condition {caseId: 321, tf: 'DAY', state: 'ENTRY_WITHIN'}; B11 26ee9c8: source NON_NULL (no tradeStart when empty). FilterConditionDTO core fields null, later ones left out (NON_NULL); rules[].displayLabel = the rule head; non-axis params min/max/step null; warnings[] = the plain messages, codes in warningItems; no strategy.id (derived from key). Values are illustrative (A3 / case #321).",
   "condition": {
     "type": "STRATEGY",
     "tf": "DAY",
@@ -48,7 +48,6 @@
     "ticker": "QQQ",
     "startDate": "2020-01-01",
     "endDate": "2026-11-02",
-    "tradeStart": null,
     "trades": 24,
     "inUniverse": true
   },

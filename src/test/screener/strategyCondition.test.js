@@ -84,7 +84,7 @@ describe('wire adapters', () => {
     expect(d.strategy.rules.map((r) => r.label)).toEqual(['R1', 'R2', 'R3']);
     expect(d.strategy.params[2]).toMatchObject({ name: 'R2.C1.right', axis: false, fromCase: false });
     expect(d.strategy.runTimeFrames).toEqual(['DAY', 'WEEK']);
-    expect(d.source).toMatchObject({ caseId: 321, trades: 24, inUniverse: true, tradeStart: null });
+    expect(d.source).toMatchObject({ caseId: 321, trades: 24, inUniverse: true, tradeStart: null }); // absent on the wire → null
     expect(d.strategy.params[2]).toMatchObject({ min: null, max: null, step: null });
     expect(d.strategy.rules[0].displayLabel).toBe('R1 Buy');
     expect(d.warningItems.map((w) => w.code)).toEqual(['STRATEGY_CASE_RECONCILED', 'STRATEGY_SMA_NOT_STORED']);
@@ -100,7 +100,8 @@ describe('wire adapters', () => {
   it('normalizes the strategy cells of a run', () => {
     const run = normalizeRun(RUN);
     expect(run.id).toBe('7');
-    expect(run.startedAt).toBe('2026-11-29T10:00:00');
+    expect(run.startedAt).toBe('2026-11-29T18:00:00+03:00');
+    expect(zonedMs(run.startedAt)).toBe(Date.UTC(2026, 10, 29, 15));
     const amgn = run.results.find((r) => r.ticker === 'AMGN');
     expect(amgn.conditions[0].strategy.lastEntry).toEqual({ date: '2026-11-25', price: 469.24 });
     expect(amgn.conditions[1].strategy.week).toEqual({ key: '2026-11-23', lastDay: '2026-11-25', forming: true });
@@ -333,6 +334,8 @@ describe('progress', () => {
   it('seconds left from the observed rate, only after 10 %', () => {
     expect(secondsLeft({ done: 10, total: 206, done0: 0, t0: 0, now: 10000 })).toBeNull();
     expect(secondsLeft({ done: 84, total: 206, done0: 0, t0: 0, now: 16800 })).toBe(24);
+    // B11: from the server's start (an offset stamp) the estimate starts with the first ticker
+    expect(secondsLeft({ done: 5, total: 206, done0: 0, t0: 0, now: 1000, minShare: 0 })).toBe(40);
     expect(leftText(24)).toBe('about 24 s left');
     expect(leftText(150)).toBe('about 3 min left');
     expect(leftText(null)).toBe('starting…');
