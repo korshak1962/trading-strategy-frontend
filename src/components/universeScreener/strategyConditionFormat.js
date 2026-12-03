@@ -389,6 +389,23 @@ export const CONTEXT_COLUMNS = Object.freeze([
   { id: 'pnl', label: 'Open P&L' },
 ]);
 
+/**
+ * Where the context columns go (4d tester): once per distinct strategy run, after the run's first
+ * condition. → array parallel to `conditions`: `{ordinals: [1, 2], label: 'S1 = S2', shared: true}`
+ * at a run's first condition, null elsewhere (no strategy, or a later condition of a shared run).
+ */
+export const contextGroups = (conditions, filterStart) => {
+  const { runIndex, firstOf } = strategyRuns(conditions, filterStart);
+  return (conditions || []).map((c, i) => {
+    if (!isStrategyCondition(c)) return null;
+    const r = runIndex[i];
+    if (r == null) return { ordinals: [strategyOrdinal(conditions, i)], label: `S${strategyOrdinal(conditions, i)}`, shared: false };
+    if (firstOf[r] !== i) return null;
+    const ordinals = runIndex.map((x, j) => (x === r ? strategyOrdinal(conditions, j) : null)).filter((x) => x != null);
+    return { ordinals, label: ordinals.map((o) => `S${o}`).join(' = '), shared: ordinals.length > 1 };
+  });
+};
+
 /** A context cell: `{text, title?, className?, sort}`. */
 export const contextCell = (cr, id) => {
   const s = cr?.strategy;

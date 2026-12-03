@@ -384,6 +384,7 @@ export default function FilterEditor({
                 ? (row, i) => onBacktest(row, i, preview.id ?? preview.previewId) : null}
               busyTicker={busyTicker}
               strategyStatus={(previewDraft || draft).strategyStatus || []}
+              filterStart={(previewDraft || draft).startDate}
             />
           )}
           {preview && !RUN_TERMINAL.has(preview.status) && (

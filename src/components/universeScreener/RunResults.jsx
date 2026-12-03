@@ -13,7 +13,7 @@ import { fmtDay, fmtTs } from '../watch/format';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
-  CONTEXT_COLUMNS, readContextToggle, writeContextToggle, weeksUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
+  CONTEXT_COLUMNS, contextGroups, readContextToggle, writeContextToggle, weeksUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
   STRATEGY_TEXTS,
 } from './strategyConditionFormat';
 
@@ -193,7 +193,7 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
 
 export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
-  strategyStatus = [],
+  strategyStatus = [], filterStart = null,
 }) {
   const [statusFilter, setStatusFilter] = useState('PASS');
   const [hideDuplicates, setHideDuplicates] = useState(true);
@@ -271,7 +271,9 @@ export default function RunResults({
   const notes = useMemo(() => strategyRunNotes(conditions, rows, strategyStatus), [conditions, rows, strategyStatus]);
   const caseTickers = useMemo(() => new Set(conditions.filter(isStrategyCondition)
     .map((c) => c.strategy?.source?.ticker).filter(Boolean)), [conditions]);
-  const extraCols = contextOn ? conditions.filter(isStrategyCondition).length * CONTEXT_COLUMNS.length : 0;
+  // one set of context columns per distinct strategy run (two states of one run share it: "S1 = S2")
+  const ctxGroups = useMemo(() => contextGroups(conditions, filterStart), [conditions, filterStart]);
+  const extraCols = contextOn ? ctxGroups.filter(Boolean).length * CONTEXT_COLUMNS.length : 0;
 
   const toggleSort = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'ticker' || key === 'name' ? 1 : -1 }));
   const toggleExpanded = (t) => setExpanded((prev) => {
@@ -318,7 +320,7 @@ export default function RunResults({
         {conditions.map((c, i) => (
           <Fragment key={i}>
             <ConditionCell cr={r.conditions[i]} cond={c} tickerReason={r.reason} />
-            {contextOn && isStrategyCondition(c) && CONTEXT_COLUMNS.map((col) => {
+            {contextOn && ctxGroups[i] && CONTEXT_COLUMNS.map((col) => {
               const x = contextCell(r.conditions[i], col.id);
               return (
                 <td key={col.id} className={`px-2 py-1 whitespace-nowrap text-gray-700 ${col.id === 'entry' ? '' : 'text-right'} ${x.className || ''}`}
@@ -420,7 +422,7 @@ export default function RunResults({
             <input type="checkbox" checked={showContext} onChange={(e) => toggleContext(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-blue-600" data-testid="strategy-context-toggle" />
             Strategy context
-            <InfoTooltip text={STRATEGY_TEXTS.context} editor align="left" />
+            <InfoTooltip text={STRATEGY_TEXTS.context} editor align="right" />
           </label>
         )}
         <span className="text-xs text-gray-500">{visible.length} row(s)</span>
@@ -455,11 +457,12 @@ export default function RunResults({
                         </span>
                       </span>
                     ), title)}
-                    {contextOn && CONTEXT_COLUMNS.map((col) => (
+                    {contextOn && ctxGroups[i] && CONTEXT_COLUMNS.map((col) => (
                       <th key={col.id} className="px-2 py-1.5 text-left font-normal text-gray-600 bg-gray-50 cursor-pointer select-none whitespace-nowrap hover:bg-gray-100"
-                        onClick={() => toggleSort(`ctx:${i}:${col.id}`)} title={STRATEGY_TEXTS.context}
+                        onClick={() => toggleSort(`ctx:${i}:${col.id}`)}
+                        title={ctxGroups[i].shared ? `One run for ${ctxGroups[i].label} (same strategy setup, other states). ${STRATEGY_TEXTS.context}` : STRATEGY_TEXTS.context}
                         aria-sort={sort.key === `ctx:${i}:${col.id}` ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
-                        {col.label}{sort.key === `ctx:${i}:${col.id}` ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
+                        {col.label}{ctxGroups[i].shared && <span className="ml-1 text-[11px] text-gray-500" data-testid="context-shared">{ctxGroups[i].label}</span>}{sort.key === `ctx:${i}:${col.id}` ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}
                       </th>
                     ))}
                   </Fragment>

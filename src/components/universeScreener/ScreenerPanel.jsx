@@ -662,6 +662,7 @@ function ScreenerPanel({
               onOpenTicker={(row) => openInChannels(row, run, resultsDraft)}
               onBacktest={(row, i) => handleBacktest(row, i, { kind: 'run', id: run.id ?? runId })}
               busyTicker={backtestBusy}
+              filterStart={resultsDraft?.startDate || null}
               strategyStatus={resultsFilter?.version != null && run.filterVersion != null && resultsFilter.version !== run.filterVersion
                 ? [] : (resultsFilter?.strategyStatus || [])}
             />

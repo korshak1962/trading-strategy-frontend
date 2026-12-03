@@ -330,6 +330,49 @@ describe('case options of a strategy (designer §2.3)', () => {
   });
 });
 
+describe('context columns once per run (F8)', () => {
+  it('two states of one run share one set, labelled S1 = S2', async () => {
+    const { contextGroups } = await import('../../components/universeScreener/strategyConditionFormat');
+    const cs = [
+      { type: 'CHANNEL_METRIC', tf: 'DAY' },
+      strat({ state: 'RULE', rule: 'R1' }),
+      strat({ state: 'IN_LONG' }),
+      strat({}, 'WEEK'),
+      strat({ anchor: '2020-01-01', state: 'FLAT' }),
+    ];
+    // filter start 2020-01-01: S1, S2 and S4 (explicit anchor = the start) are one run
+    expect(contextGroups(cs, '2020-01-01')).toEqual([
+      null,
+      { ordinals: [1, 2, 4], label: 'S1 = S2 = S4', shared: true },
+      null,
+      { ordinals: [3], label: 'S3', shared: false },
+      null,
+    ]);
+    // another start: S4 is its own run
+    expect(contextGroups(cs, '2021-01-01')[4]).toEqual({ ordinals: [4], label: 'S4', shared: false });
+    // a row without a strategy yet keeps its own (empty) set
+    expect(contextGroups([newStrategyCondition()], '2020-01-01')).toEqual([{ ordinals: [1], label: 'S1', shared: false }]);
+  });
+});
+
+describe('tooltip side (F8: bubbles stay in the viewport)', () => {
+  it('flips near the edges', async () => {
+    const { tooltipSide } = await import('../../utils/tooltipSide');
+    expect(tooltipSide('left', 100, 114, 1800, 320)).toBe('left');
+    expect(tooltipSide('left', 1700, 1714, 1785, 320)).toBe('right');
+    expect(tooltipSide('right', 20, 34, 900, 320)).toBe('left');
+    expect(tooltipSide('right', 800, 814, 900, 320)).toBe('right');
+    expect(tooltipSide('center', 600, 614, 900, 260)).toBe('center');
+    expect(tooltipSide('center', 870, 884, 900, 260)).toBe('right');
+    // a 400 px phone: the bubble is clamped to the viewport and keeps its wish when neither side fits
+    expect(tooltipSide('left', 200, 214, 385, 320)).toBe('left');
+    const { tooltipClamp } = await import('../../utils/tooltipSide');
+    // …and is then placed inside [8, 377]: bubble left 57 (= 377 - 320), i.e. -143 from the icon, width 320
+    expect(tooltipClamp(200, 214, 385, 320)).toEqual({ left: -143, width: 320 });
+    expect(tooltipClamp(100, 114, 1800, 320)).toBeNull();
+  });
+});
+
 describe('progress', () => {
   it('seconds left from the observed rate, only after 10 %', () => {
     expect(secondsLeft({ done: 10, total: 206, done0: 0, t0: 0, now: 10000 })).toBeNull();
