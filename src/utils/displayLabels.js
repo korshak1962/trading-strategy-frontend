@@ -386,10 +386,8 @@ const STRATEGY_STATE_WORDS = Object.freeze({
   EXIT: () => 'sold on the basis bar',
   IN_LONG: () => 'is in a long after the basis bar',
   FLAT: () => 'has no long after the basis bar',
-  ENTRY_WITHIN: (s) => {
-    const b = toNum(s.bars);
-    return `bought within the last ${b === 1 ? 'bar' : `${b == null ? '?' : b} bars`} and is still long`;
-  },
+  // always "N bars" (the backend canonicalizes ENTRY_WITHIN 1 to ENTRY)
+  ENTRY_WITHIN: (s) => `bought within the last ${toNum(s.bars) == null ? '?' : toNum(s.bars)} bars and is still long`,
   RULE: (s, opts) => {
     const type = opts?.ruleSignalType ? opts.ruleSignalType(s.rule) : null;
     return `rule ${s.rule || '?'}${type ? ` (${signalWord(type)})` : ''} holds on the basis bar`;

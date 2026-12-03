@@ -35,11 +35,32 @@ const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hov
 
 // ---- per-page caches (immutable answers: a version's info; the cases list is reloaded on demand) ----
 
+/** 400 reasons of a draft whose timeframe the version cannot run on (the other TF may work). */
+const TF_REASONS = new Set(['TF_NOT_ALLOWED', 'CHANNEL_RUN_TF', 'LEVELS_RUN_TF', 'POSITION_RUN_TF', 'RUN_TF_SCREENER']);
+
+/**
+ * The draft at `req.tf` (DAY when absent); a 400 because the version can't run there is retried once
+ * on the other timeframe (a WEEK-only version). → `{d, tf}`.
+ */
+const draftAnyTf = async (req) => {
+  const tf = req.tf || 'DAY';
+  try {
+    return { d: await buildStrategyCondition({ ...req, tf }), tf };
+  } catch (err) {
+    if (err.status !== 400 || !TF_REASONS.has(err.reason)) throw err;
+    const other = tf === 'DAY' ? 'WEEK' : 'DAY';
+    return { d: await buildStrategyCondition({ ...req, tf: other }), tf: other };
+  }
+};
+
 const infoCache = new Map();
-/** The version info of a key (the draft endpoint with the key alone: defaults, rules, TFs, coverage). */
+/**
+ * The version info of a key (the draft endpoint with the key alone: rules, TFs, coverage, and
+ * `params[].value` = the defaults, since no case / carried values are given).
+ */
 const versionInfo = (key) => {
   if (!infoCache.has(key)) {
-    infoCache.set(key, buildStrategyCondition({ key }).catch((err) => {
+    infoCache.set(key, draftAnyTf({ key }).then((x) => x.d).catch((err) => {
       infoCache.delete(key);
       throw err;
     }));
@@ -128,12 +149,18 @@ export default function StrategyConditionRow({
   const caseOptions = useMemo(() => (parsed ? strategyCaseOptions(cases, parsed.id) : []), [cases, parsed?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const caseRow = caseOptions.find((o) => o.caseId === s.source?.caseId)?.row || null;
 
-  // the version's rules: the server's list, else the definition's
+  // the version's rules `{label, signalType, head, body}`: the definition's (with the plain body),
+  // else the server's list (its displayLabel is the head `R1 Buy`, no body)
   const rules = useMemo(() => {
-    if (info?.rules?.length) return info.rules;
-    if (!def) return [];
-    const opts = displayOpts(def.rules, def.axes, EDITOR_MODE);
-    return (def.rules || []).map((r) => ({ label: `R${r.id}`, signalType: r.signalType, displayLabel: ruleBodyText(r, def.axes, opts) }));
+    if (def?.rules?.length) {
+      const opts = displayOpts(def.rules, def.axes, EDITOR_MODE);
+      return def.rules.map((r) => ({
+        label: `R${r.id}`, signalType: r.signalType, head: ruleHead(r), body: ruleBodyText(r, def.axes, opts),
+      }));
+    }
+    return (info?.rules || []).map((r) => ({
+      label: r.label, signalType: r.signalType, head: r.displayLabel || ruleHead({ id: r.label.replace(/^R/, ''), signalType: r.signalType }), body: null,
+    }));
   }, [info, def]);
   const runTfs = info?.runTimeFrames?.length ? info.runTimeFrames : (def ? runTfsOf(def.rules) : null);
   const facts = def ? sourceFacts(def) : null;
@@ -156,11 +183,13 @@ export default function StrategyConditionRow({
     setCaseWarnings([]);
     setBusy(true);
     try {
-      const d = await buildStrategyCondition({ key: nextKey, tf: condition.tf, state: s.state, carryValues: carry ? s.values : null });
+      const { d, tf } = await draftAnyTf({ key: nextKey, tf: condition.tf, state: s.state, carryValues: carry ? s.values : null });
       const got = d?.condition?.strategy || {};
       const ruleLabels = (d?.strategy?.rules || []).map((r) => r.label);
+      if (tf !== condition.tf) setStatusLine(`${strategyVersionText(nextKey)} can't run on ${condition.tf}: the timeframe is set to ${tf}.`);
       onChange({
         ...condition,
+        tf,
         pinStatus: null,
         strategy: {
           ...s,
@@ -173,7 +202,7 @@ export default function StrategyConditionRow({
         },
       });
       if (!carry) setCaseMode(false);
-      if (carry) setStatusLine(`Switched to ${strategyVersionText(nextKey)}; the values that still exist were kept. Save the filter to keep it.`);
+      if (carry && tf === condition.tf) setStatusLine(`Switched to ${strategyVersionText(nextKey)}; the values that still exist were kept. Save the filter to keep it.`);
     } catch (err) {
       // the pin still changes (the server checks it on Save / Preview); values = the server's defaults then
       onChange({
@@ -204,12 +233,13 @@ export default function StrategyConditionRow({
     setStatusLine(null);
     setBusy(true);
     try {
-      const d = await buildStrategyCondition({ caseId, tf: condition.tf, state: s.state });
+      const { d, tf } = await draftAnyTf({ caseId, tf: condition.tf, state: s.state });
       const got = d?.condition?.strategy || {};
       const nextKey = got.key || key;
       const ruleLabels = (d?.strategy?.rules || []).map((r) => r.label);
       onChange({
         ...condition,
+        tf,
         pinStatus: null,
         strategy: {
           ...s,
@@ -452,10 +482,10 @@ export default function StrategyConditionRow({
               <span className="inline-flex items-center gap-1 min-w-0">
                 <select className={`${sel} min-w-0 max-w-[22rem]`} value={s.rule || ''} disabled={disabled || !key}
                   onChange={(e) => setStrategy({ rule: e.target.value || null })} aria-label="rule" data-testid="strategy-rule"
-                  title={rules.find((r) => r.label === s.rule)?.displayLabel || undefined}>
+                  title={(() => { const r = rules.find((x) => x.label === s.rule); return r ? `${r.head}${r.body ? `: ${r.body}` : ''}` : undefined; })()}>
                   <option value="">{key && !rules.length && !def && !info ? `Loading ${strategyVersionText(key)}…` : 'Pick a rule'}</option>
                   {rules.map((r) => {
-                    const text = `${ruleHead({ id: r.label.replace(/^R/, ''), signalType: r.signalType })}${r.displayLabel ? `: ${r.displayLabel}` : ''}`;
+                    const text = `${r.head}${r.body ? `: ${r.body}` : ''}`;
                     return <option key={r.label} value={r.label} title={text}>{text}</option>;
                   })}
                 </select>

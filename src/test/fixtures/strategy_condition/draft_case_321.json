@@ -1,5 +1,5 @@
 {
-  "_note": "Hand-written from the Architect contract (architect_constructor_stage4d_v2.md §2.3 StrategyConditionDraftDTO): POST /api/screener/strategy-condition {caseId: 321, state: 'ENTRY_WITHIN'}. Re-check against the real backend once B3 lands.",
+  "_note": "Shape of the backend's StrategyConditionDraftService.DraftDTO (screener-dev 4071ace): POST /api/screener/strategy-condition {caseId: 321, tf: 'DAY', state: 'ENTRY_WITHIN'}. FilterConditionDTO core fields null, later ones left out (NON_NULL); rules[].displayLabel = the rule head; non-axis params min/max/step null; warnings[] = the plain messages, codes in warningItems; no strategy.id (derived from key). Values are illustrative (A3 / case #321).",
   "condition": {
     "type": "STRATEGY",
     "tf": "DAY",
@@ -14,7 +14,7 @@
     "strategy": {
       "key": "Constructed:54@1",
       "name": "Level breakout (bricks) · base",
-      "values": { "R2.C1.right": 0.0, "$TakeProfitStrength": 4.0, "$MinStrength": 3.0 },
+      "values": { "$MinStrength": 3.0, "$TakeProfitStrength": 4.0, "R2.C1.right": 0.0 },
       "state": "ENTRY_WITHIN",
       "bars": 3,
       "anchor": "2020-01-01",
@@ -29,14 +29,14 @@
     "deleted": false,
     "positionDependent": true,
     "rules": [
-      { "label": "R1", "signalType": "LongOpen", "displayLabel": "Breakout confirmed by a runaway" },
-      { "label": "R2", "signalType": "LongClose", "displayLabel": "close is below the entry's stop" },
-      { "label": "R3", "signalType": "LongClose", "displayLabel": "Support broken (strength ≥ 4)" }
+      { "label": "R1", "signalType": "LongOpen", "displayLabel": "R1 Buy" },
+      { "label": "R2", "signalType": "LongClose", "displayLabel": "R2 Sell" },
+      { "label": "R3", "signalType": "LongClose", "displayLabel": "R3 Sell" }
     ],
     "params": [
-      { "name": "$MinStrength", "value": 3.0, "min": 1, "max": 6, "step": 1, "fromCase": true, "axis": true },
-      { "name": "$TakeProfitStrength", "value": 4.0, "min": 2, "max": 8, "step": 1, "fromCase": true, "axis": true },
-      { "name": "R2.C1.right", "value": 0.0, "min": 0, "max": 0, "step": 0, "fromCase": false, "axis": false }
+      { "name": "$MinStrength", "value": 3.0, "min": 1.0, "max": 6.0, "step": 1.0, "fromCase": true, "axis": true },
+      { "name": "$TakeProfitStrength", "value": 4.0, "min": 2.0, "max": 8.0, "step": 1.0, "fromCase": true, "axis": true },
+      { "name": "R2.C1.right", "value": 0.0, "min": null, "max": null, "step": null, "fromCase": false, "axis": false }
     ],
     "runTimeFrames": ["DAY", "WEEK"],
     "smaLengths": { "DAY": [50] },
@@ -53,9 +53,11 @@
     "inUniverse": true
   },
   "warnings": [
-    "STRATEGY_SMA_NOT_STORED: DAY SMA 50 is stored for 24 of 206 universe members; the others are not evaluated until the next universe download."
+    "Case #321 has no value for some parameters of v1; they take the defaults.",
+    "DAY SMA 50 is stored for 24 of 206 universe members. The others are “not evaluated” (SMA not stored) until the next universe download."
   ],
   "warningItems": [
-    { "code": "STRATEGY_SMA_NOT_STORED", "message": "DAY SMA 50 is stored for 24 of 206 universe members; the others are not evaluated until the next universe download." }
+    { "code": "STRATEGY_CASE_RECONCILED", "message": "Case #321 has no value for some parameters of v1; they take the defaults." },
+    { "code": "STRATEGY_SMA_NOT_STORED", "message": "DAY SMA 50 is stored for 24 of 206 universe members. The others are “not evaluated” (SMA not stored) until the next universe download." }
   ]
 }

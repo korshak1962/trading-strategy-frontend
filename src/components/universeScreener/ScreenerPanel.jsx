@@ -435,8 +435,10 @@ function ScreenerPanel({
           ticker: row.ticker,
           config: null,
           plain: true,
-          text: err.status === 409
+          text: err.status === 409 && err.code === 'STRATEGY_DELETED'
             ? `${row.ticker}: the strategy of this condition was deleted, so the Backtester cannot open it (the screener still runs its stored version).`
+            : err.status === 409
+              ? `${row.ticker}: ${describeApiError(err)}`
             : err.status === 404 && src.kind === 'preview'
               ? 'This preview is no longer on the server (only the last few are kept): preview again, then open the Backtest.'
               : `Could not load the Backtest setup of ${row.ticker}: ${describeApiError(err)}`,

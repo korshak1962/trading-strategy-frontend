@@ -85,7 +85,10 @@ describe('wire adapters', () => {
     expect(d.strategy.params[2]).toMatchObject({ name: 'R2.C1.right', axis: false, fromCase: false });
     expect(d.strategy.runTimeFrames).toEqual(['DAY', 'WEEK']);
     expect(d.source).toMatchObject({ caseId: 321, trades: 24, inUniverse: true, tradeStart: null });
-    expect(d.warningItems[0].code).toBe('STRATEGY_SMA_NOT_STORED');
+    expect(d.strategy.params[2]).toMatchObject({ min: null, max: null, step: null });
+    expect(d.strategy.rules[0].displayLabel).toBe('R1 Buy');
+    expect(d.warningItems.map((w) => w.code)).toEqual(['STRATEGY_CASE_RECONCILED', 'STRATEGY_SMA_NOT_STORED']);
+    expect(d.warningItems[0].message).toBe(d.warnings[0]);
   });
 
   it('builds the draft request: caseId wins over key, carryValues canonical', () => {
@@ -96,10 +99,13 @@ describe('wire adapters', () => {
 
   it('normalizes the strategy cells of a run', () => {
     const run = normalizeRun(RUN);
-    expect(run.id).toBe(7);
+    expect(run.id).toBe('7');
+    expect(run.startedAt).toBe('2026-11-29T10:00:00');
     const amgn = run.results.find((r) => r.ticker === 'AMGN');
     expect(amgn.conditions[0].strategy.lastEntry).toEqual({ date: '2026-11-25', price: 469.24 });
     expect(amgn.conditions[1].strategy.week).toEqual({ key: '2026-11-23', lastDay: '2026-11-25', forming: true });
+    // the backend's state label ENTRY_WITHIN 2 → state ENTRY_WITHIN
+    expect(amgn.conditions[1].strategy).toMatchObject({ state: 'ENTRY_WITHIN', stateLabel: 'ENTRY_WITHIN 2' });
     const vnq = run.results.find((r) => r.ticker === 'VNQ');
     expect(vnq.conditions[0].strategy.sma).toEqual([{ tf: 'DAY', n: 50, kind: 'NOT_STORED', storedTo: null }]);
     expect(vnq.conditions[0].strategy.position).toBeNull();
@@ -143,6 +149,12 @@ describe('captions', () => {
     const ed = fromConditionDTO(DRAFT.condition);
     expect(strategyConditionText(ed)).toBe('“Level breakout (bricks) · base” v1 (day) bought within the last 3 bars and is still long'
       + ' · from 2020-01-01 · values from case #321 (QQQ)');
+  });
+
+  it('equals the backend twins (DisplayLabelsStrategyTest wording, run fixture conditionDisplayLabels)', () => {
+    const cs = [strat(), strat({ state: 'ENTRY_WITHIN', bars: 2, anchor: '2020-01-01', source: { caseId: 321, ticker: 'QQQ' } }, 'WEEK')];
+    expect(cs.map((c) => screenerConditionText(c))).toEqual(RUN.conditionDisplayLabels);
+    expect(cs.map((c) => conditionCaption(c, 'DAY'))).toEqual(RUN.conditionLabels);
   });
 
   it('column header S1 / S2 and the values line', () => {

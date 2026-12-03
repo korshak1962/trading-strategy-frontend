@@ -170,7 +170,7 @@ export default function FilterEditor({
       }
     } catch (err) {
       if (seq === previewSeq.current) {
-        setPreviewError(err.status === 409 && !err.reason
+        setPreviewError(err.status === 409 && (err.code === 'PREVIEW_RUNNING' || (!err.code && !err.reason))
           ? `Another preview is running${runs.count > 0 ? ' (strategy previews take about 40 s)' : ''} — try again in a moment.`
           : withProblem(`Preview failed: ${describeApiError(err)}`, err));
       }

@@ -312,8 +312,11 @@ export const normalizeStrategyCell = (s) => {
   const sig = s.signal && typeof s.signal === 'object' ? s.signal : null;
   const rule = s.rule && typeof s.rule === 'object' ? s.rule : null;
   const hist = s.history && typeof s.history === 'object' ? s.history : null;
+  // the backend's state label: `ENTRY`, `ENTRY_WITHIN 3`, `RULE R1` (StrategyCondDef.stateLabel)
+  const stateLabel = strOrNull(s.state);
   return {
-    state: strOrNull(s.state),
+    state: stateLabel ? stateLabel.split(' ')[0] : null,
+    stateLabel,
     position: s.position === 'LONG' ? 'LONG' : (s.position === 'FLAT' ? 'FLAT' : null),
     bar: dayOf(s.bar),
     week: wk ? { key: dayOf(wk.key), lastDay: dayOf(wk.lastDay), forming: wk.forming === true } : null,
