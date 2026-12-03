@@ -257,7 +257,97 @@ export const smaCoverageText = (info) => {
   const rows = (info?.smaCoverage || []).filter((x) => x.n != null && x.total != null && x.stored != null && x.stored < x.total);
   if (!rows.length) return null;
   const parts = rows.map((x) => `${x.tf || 'DAY'} SMA ${x.n} is stored for ${x.stored} of ${x.total} universe members`);
-  return `${parts.join('; ')}. The others are not evaluated until the next universe download computes it (the length is added to the universe's indicators when you save).`;
+  return `${parts.join('; ')}. The others are not evaluated until it is computed: saving the active filter starts that in the background.`;
+};
+
+// ---- Amendment A1: the SMA preparation started on save ----
+
+const PREP_ACTIVE = new Set(['RUNNING', 'WAITING']);
+/** Is the preparation running or waiting (the UI polls then)? */
+export const prepActive = (prep) => !!prep && PREP_ACTIVE.has(prep.status);
+
+/** `{tf: [n]}` → `[{tf, n}]`. */
+const lengthPairs = (lengths) => Object.entries(lengths || {})
+  .flatMap(([tf, ns]) => (Array.isArray(ns) ? ns : []).map((n) => ({ tf: String(tf).toUpperCase(), n })));
+
+/** `SMA 100 (day)`, `SMA 50 (day) and SMA 20 (week)`. */
+export const smaListText = (pairs) => {
+  const parts = (pairs || []).map((x) => `SMA ${x.n}${x.tf ? ` (${String(x.tf).toLowerCase()})` : ''}`);
+  if (parts.length <= 1) return parts[0] || 'SMA';
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+};
+
+/**
+ * The preparation's lengths that a condition needs (the version info's `smaLengths {tf: [n]}`);
+ * all of the preparation's lengths when the needs are unknown. → `[{tf, n}]`.
+ */
+export const prepLengthsFor = (prep, needs = null) => {
+  const all = lengthPairs(prep?.lengths);
+  if (!needs || typeof needs !== 'object') return all;
+  const want = new Set(lengthPairs(needs).map((x) => `${x.tf}:${x.n}`));
+  return all.filter((x) => want.has(`${x.tf}:${x.n}`));
+};
+
+/** `57 / 182` of a running job, else ''. */
+const progressText = (prep) => (prep?.done != null && (prep.total ?? prep.missing?.members) != null
+  ? `${prep.done} / ${prep.total ?? prep.missing.members}` : '');
+
+/**
+ * The editor's coverage line under A1 (A1.4), or null when the preparation does not concern this
+ * condition (then the stored-coverage line stays):
+ * RUNNING `SMA 100 (day) is being computed for 182 of 206 members… 57 / 182`;
+ * WAITING `SMA 100 (day) will be computed when the current download finishes`;
+ * IDLE with missing members (a failed job) `SMA 100 (day) is not stored for 182 of 206 members. …`.
+ */
+export const smaPreparationText = (prep, needs = null) => {
+  if (!prep) return null;
+  const pairs = prepLengthsFor(prep, needs);
+  if (!pairs.length) return null;
+  const sma = smaListText(pairs);
+  const m = prep.missing;
+  const of = m?.members != null && m?.of != null ? ` for ${m.members} of ${m.of} members` : '';
+  if (prep.status === 'RUNNING') {
+    const p = progressText(prep);
+    return { tone: 'blue', text: `${sma} ${pairs.length > 1 ? 'are' : 'is'} being computed${of}…${p ? ` ${p}` : ''}` };
+  }
+  if (prep.status === 'WAITING') {
+    // A1.4 wording: no timeframe word here
+    return { tone: 'blue', text: `${smaListText(pairs.map((x) => ({ n: x.n })))} will be computed when the current download finishes` };
+  }
+  if (m?.members) {
+    return {
+      tone: 'amber',
+      text: `${sma} ${pairs.length > 1 ? 'are' : 'is'} not stored${of}${prep.lastError ? ` (the last computation failed: ${prep.lastError})` : ''}. `
+        + 'Use “Recalc indicators” in the Universe tab, or save the filter again to retry.',
+    };
+  }
+  return null;
+};
+
+/**
+ * A1.4 result cell of an `SMA_NOT_STORED` / `SMA_STALE` condition while its lengths are being
+ * prepared or after the preparation finished in this session: `{line2, detail}` or null (the plain
+ * reason text then). `finished` = this page saw the preparation go from active to IDLE.
+ */
+export const smaPrepCellText = (cr, prep, finished = false) => {
+  if (!cr || !['SMA_NOT_STORED', 'SMA_STALE'].includes(cr.reason) || !prep) return null;
+  const cellPairs = (cr.strategy?.sma || []).filter((x) => x.n != null).map((x) => ({ tf: x.tf || 'DAY', n: x.n }));
+  const prepKeys = new Set(lengthPairs(prep.lengths).map((x) => `${x.tf}:${x.n}`));
+  const hit = cellPairs.filter((x) => prepKeys.has(`${String(x.tf).toUpperCase()}:${x.n}`));
+  if (cellPairs.length && !hit.length) return null;
+  const sma = smaListText(hit.length ? hit.map((x) => ({ n: x.n })) : lengthPairs(prep.lengths).map((x) => ({ n: x.n })));
+  if (prep.status === 'RUNNING') {
+    const p = progressText(prep);
+    return { line2: `${sma} is being computed…${p ? ` (${p})` : ''}`, detail: `${sma} is being computed for the universe now (a background job started when the filter was saved). Run the filter again when it finishes.` };
+  }
+  if (prep.status === 'WAITING') {
+    // A1.4: the same cell text while waiting (no progress yet); the tooltip says why
+    return { line2: `${sma} is being computed…`, detail: `${sma} will be computed when the current download finishes. Run the filter again afterwards.` };
+  }
+  if (finished && !prep.lastError) {
+    return { line2: `${sma} ready - run the filter again`, detail: `${sma} has been computed since this run. Run the filter again to evaluate this ticker.` };
+  }
+  return null;
 };
 
 // ---- the result cell (designer §5.1) ----
@@ -295,11 +385,11 @@ export const strategyReasonDetail = (cr) => {
   if (!s) return null;
   if (cr.reason === 'SMA_NOT_STORED') {
     const list = s.sma.filter((x) => x.kind !== 'STALE').map((x) => `SMA ${x.n}`).join(', ') || 'an SMA';
-    return `The strategy needs ${list}, which is not stored for this ticker yet. The next universe download computes it.`;
+    return `The strategy needs ${list}, which is not stored for this ticker yet. Saving the active filter computes it in the background.`;
   }
   if (cr.reason === 'SMA_STALE') {
     return s.sma.map((x) => `Stored SMA ${x.n} ends on ${x.storedTo || '?'}, before the basis day.`).join(' ')
-      + ' The next universe download updates it.';
+      + ' Saving the active filter updates it in the background.';
   }
   if (cr.reason === 'INSUFFICIENT_HISTORY' && s.history) {
     return `The strategy needs ${s.history.needed ?? '?'} bars before it can trade; this ticker has ${s.history.have ?? '?'}.`;
@@ -465,11 +555,24 @@ export const weeksUsed = (conditions, rows) => (conditions || []).map((c, i) => 
   return { index: i, ordinal: strategyOrdinal(conditions, i), text: weekUsedText(w), forming: w.forming };
 }).filter(Boolean);
 
+/** A1: how the missing SMA gets computed, as the run note's second sentence. */
+const smaNoteTail = (prep, finished, lengths) => {
+  const concerns = !!prep && (lengths.length === 0
+    || lengthPairs(prep.lengths).some((x) => lengths.includes(x.n)));
+  if (concerns && prep.status === 'RUNNING') {
+    const p = progressText(prep);
+    return `It is being computed now${p ? ` (${p})` : ''}: run the filter again when it finishes.`;
+  }
+  if (concerns && prep.status === 'WAITING') return 'It will be computed when the current download finishes: run the filter again afterwards.';
+  if (concerns && finished && !prep.lastError) return 'It has been computed since this run: run the filter again.';
+  return 'Saving the active filter computes it in the background (or use “Recalc indicators” in the Universe tab).';
+};
+
 /**
  * The notes above the table: SMA not stored / stale per strategy condition, a newer version, a
  * deleted strategy. → `[{tone: 'amber'|'gray', text}]`.
  */
-export const strategyRunNotes = (conditions, rows, strategyStatus = []) => {
+export const strategyRunNotes = (conditions, rows, strategyStatus = [], smaPrep = null, smaPrepFinished = false) => {
   const out = [];
   const total = (rows || []).length;
   (conditions || []).forEach((c, i) => {
@@ -483,7 +586,7 @@ export const strategyRunNotes = (conditions, rows, strategyStatus = []) => {
       out.push({
         tone: 'amber',
         text: `${sma.length} of ${total} tickers not evaluated by ${s}: the strategy needs ${what}, which is not stored (or not up to date) for them yet. `
-          + 'It is added to the universe\'s indicators and computed by the next universe download.',
+          + smaNoteTail(smaPrep, smaPrepFinished, lengths),
       });
     }
     const st = (strategyStatus || []).find((x) => x.condition === i);

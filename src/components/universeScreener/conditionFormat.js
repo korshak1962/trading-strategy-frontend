@@ -342,8 +342,8 @@ export const REASON_TEXT = Object.freeze({
   NOT_LONG: 'not in a long (position operands read only a LONG)',
   NO_VALUE_AT_ENTRY: 'X has no value on the entry bar',
   // constructor stage 4d: strategy conditions (data problems → not evaluated, never FAIL)
-  SMA_NOT_STORED: 'SMA not stored for this ticker yet (the next universe download computes it)',
-  SMA_STALE: 'stored SMA out of date (the next universe download updates it)',
+  SMA_NOT_STORED: 'SMA not stored for this ticker yet (saving the active filter computes it in the background)',
+  SMA_STALE: 'stored SMA out of date (saving the active filter updates it in the background)',
   STRATEGY_ERROR: 'the strategy failed on this ticker',
 });
 

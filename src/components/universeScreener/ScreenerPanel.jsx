@@ -26,6 +26,7 @@ import RunResults from './RunResults';
 import UniversePanel from './UniversePanel';
 import { evalTfOf } from './conditionFormat';
 import RunProgress from './RunProgress';
+import useSmaPreparation from './useSmaPreparation';
 import { strategyRuns } from './strategyConditionFormat';
 import { pollUntil } from './poll';
 import { prepareAndWait } from './prepareFlow';
@@ -393,6 +394,11 @@ function ScreenerPanel({
   const resultsFilter = filterById(resultsFilterId);
   const definition = runDefinition(run, resultsFilter);
   const resultsDraft = useMemo(() => (definition ? fromFilterDTO(definition, detectorDefaults) : null), [definition, detectorDefaults]);
+  // A1: the SMA preparation of a filter with strategy conditions (polled every 5 s while it runs)
+  const resultsHasStrategy = (resultsDraft?.conditions || []).some((c) => c.type === 'STRATEGY');
+  const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(resultsFilter?.smaPreparation || null, {
+    enabled: view === 'results' && resultsHasStrategy, refreshKey: runId,
+  });
   const versionMismatch = run?.filterVersion != null && resultsFilter?.version != null
     && run.filterVersion !== resultsFilter.version && !run?.definition;
 
@@ -663,6 +669,8 @@ function ScreenerPanel({
               onBacktest={(row, i) => handleBacktest(row, i, { kind: 'run', id: run.id ?? runId })}
               busyTicker={backtestBusy}
               filterStart={resultsDraft?.startDate || null}
+              smaPrep={smaPrep}
+              smaPrepFinished={smaPrepFinished}
               strategyStatus={resultsFilter?.version != null && run.filterVersion != null && resultsFilter.version !== run.filterVersion
                 ? [] : (resultsFilter?.strategyStatus || [])}
             />

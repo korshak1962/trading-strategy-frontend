@@ -14,7 +14,7 @@ import InfoTooltip from '../common/InfoTooltip';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
   CONTEXT_COLUMNS, contextGroups, readContextToggle, writeContextToggle, weeksUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
-  STRATEGY_TEXTS,
+  STRATEGY_TEXTS, smaPrepCellText,
 } from './strategyConditionFormat';
 
 const STATUS_FILTERS = [
@@ -44,9 +44,13 @@ const markClass = (s) => (s === 'PASS' ? 'text-green-700' : s === 'FAIL' ? 'text
 const condSortValue = (cr) => (cr ? (isNum(cr.value) ? cr.value : cr.left?.value ?? null) : null);
 
 /** Stage 4d (designer §5.1): mark + the decisive fact, the position after the basis bar on line 2, `ᴾ` for a forming week. */
-function StrategyCell({ cr, cond }) {
-  const { line1, line2, line2Class } = strategyCellLines(cr, cond, reasonText);
-  const title = strategyCellTitle(cr, reasonText);
+function StrategyCell({ cr, cond, smaPrep = null, smaPrepFinished = false }) {
+  const lines = strategyCellLines(cr, cond, reasonText);
+  // A1: an SMA_* cell while its SMA is being computed (or computed since this run)
+  const prepText = smaPrepCellText(cr, smaPrep, smaPrepFinished);
+  const { line1, line2Class } = lines;
+  const line2 = prepText ? prepText.line2 : lines.line2;
+  const title = [strategyCellTitle(cr, reasonText), prepText?.detail].filter(Boolean).join('\n');
   return (
     <td className="px-2 py-1 whitespace-nowrap" title={title || undefined} data-testid="strategy-cell">
       <span className={`font-semibold mr-1 ${markClass(cr.status)}`}>{mark(cr.status)}</span>
@@ -61,9 +65,9 @@ function StrategyCell({ cr, cond }) {
   );
 }
 
-function ConditionCell({ cr, cond, tickerReason }) {
+function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished = false }) {
   if (!cr) return <td className="px-2 py-1 text-gray-300">—</td>;
-  if (isStrategyCondition(cond)) return <StrategyCell cr={cr} cond={cond} />;
+  if (isStrategyCondition(cond)) return <StrategyCell cr={cr} cond={cond} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} />;
   const isMetric = cond?.type === 'CHANNEL_METRIC';
   const tip = [
     reasonText(cr.reason),
@@ -193,7 +197,7 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
 
 export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
-  strategyStatus = [], filterStart = null,
+  strategyStatus = [], filterStart = null, smaPrep = null, smaPrepFinished = false,
 }) {
   const [statusFilter, setStatusFilter] = useState('PASS');
   const [hideDuplicates, setHideDuplicates] = useState(true);
@@ -268,7 +272,8 @@ export default function RunResults({
 
   // stage 4d: the week each WEEK strategy condition used, the run notes, the case tickers (in-sample)
   const weeks = useMemo(() => weeksUsed(conditions, rows), [conditions, rows]);
-  const notes = useMemo(() => strategyRunNotes(conditions, rows, strategyStatus), [conditions, rows, strategyStatus]);
+  const notes = useMemo(() => strategyRunNotes(conditions, rows, strategyStatus, smaPrep, smaPrepFinished),
+    [conditions, rows, strategyStatus, smaPrep, smaPrepFinished]);
   const caseTickers = useMemo(() => new Set(conditions.filter(isStrategyCondition)
     .map((c) => c.strategy?.source?.ticker).filter(Boolean)), [conditions]);
   // one set of context columns per distinct strategy run (two states of one run share it: "S1 = S2")
@@ -319,7 +324,7 @@ export default function RunResults({
         <td className="px-2 py-1 font-mono text-right">{fmtVal(r.close)}</td>
         {conditions.map((c, i) => (
           <Fragment key={i}>
-            <ConditionCell cr={r.conditions[i]} cond={c} tickerReason={r.reason} />
+            <ConditionCell cr={r.conditions[i]} cond={c} tickerReason={r.reason} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} />
             {contextOn && ctxGroups[i] && CONTEXT_COLUMNS.map((col) => {
               const x = contextCell(r.conditions[i], col.id);
               return (

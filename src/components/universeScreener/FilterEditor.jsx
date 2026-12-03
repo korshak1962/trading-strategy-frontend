@@ -13,6 +13,7 @@ import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import { MetricConditionRow, CompareConditionRow } from './ConditionRows';
 import StrategyConditionRow from './StrategyConditionRow';
 import RunProgress from './RunProgress';
+import useSmaPreparation from './useSmaPreparation';
 import RunResults from './RunResults';
 import {
   createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta, cancelPreview,
@@ -101,6 +102,8 @@ export default function FilterEditor({
   // a row without a strategy yet reserves a run
   const usedRuns = runs.count + draft.conditions.filter((c) => isStrategyCondition(c) && !c.strategy?.key).length;
   const hasStrategy = strategyRowCount(draft.conditions) > 0;
+  // A1: the SMA preparation started by a save (polled every 5 s while it runs)
+  const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(initialDraft.smaPreparation || null, { enabled: hasStrategy });
   // The catalog (meta.indicators) is a dependency: the kinds / ranges / units it validates against
   const catalog = useIndicatorCatalog();
   const validation = useMemo(() => validateFilter(draft, today), [draft, today, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -284,7 +287,7 @@ export default function FilterEditor({
               return (
                 <StrategyConditionRow key={i} condition={c} onChange={(x) => setCondition(i, x)} filterStart={draft.startDate}
                   strategies={strategies} strategiesError={strategiesError} onReloadStrategies={() => setStrategiesTick((n) => n + 1)}
-                  today={today} {...shell} />
+                  today={today} smaPrep={smaPrep} {...shell} />
               );
             }
             return c.type === 'CHANNEL_METRIC'
@@ -385,6 +388,8 @@ export default function FilterEditor({
               busyTicker={busyTicker}
               strategyStatus={(previewDraft || draft).strategyStatus || []}
               filterStart={(previewDraft || draft).startDate}
+              smaPrep={smaPrep}
+              smaPrepFinished={smaPrepFinished}
             />
           )}
           {preview && !RUN_TERMINAL.has(preview.status) && (

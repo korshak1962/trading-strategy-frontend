@@ -26,7 +26,7 @@ import WarningLine from '../common/WarningLine';
 import { RowShell } from './ConditionRows';
 import { conditionCaption } from './conditionFormat';
 import {
-  STRATEGY_TEXTS, strategyStateOptions, pinnedStatusOf, smaCoverageText, strategyVersionText, strategyCaseOptions,
+  STRATEGY_TEXTS, strategyStateOptions, pinnedStatusOf, smaCoverageText, strategyVersionText, strategyCaseOptions, smaPreparationText,
 } from './strategyConditionFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -103,7 +103,7 @@ const fmtValue = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(Nu
  * Shell props: index, count, disabled, errors, serverError, onRemove, onMove.
  */
 export default function StrategyConditionRow({
-  condition, onChange, filterStart, strategies, strategiesError = null, onReloadStrategies, today, ...shell
+  condition, onChange, filterStart, strategies, strategiesError = null, onReloadStrategies, today, smaPrep = null, ...shell
 }) {
   const s = condition.strategy || {};
   const key = s.key || null;
@@ -297,7 +297,9 @@ export default function StrategyConditionRow({
   const ruleSignalType = (label) => rules.find((r) => r.label === label)?.signalType || null;
   const followsStart = !s.anchor;
   const isCaseStart = !!s.source && s.anchor === s.source.startDate;
-  const coverage = smaCoverageText(info);
+  // A1: the preparation started on save replaces the stored-coverage line while it concerns this condition
+  const prepLine = key ? smaPreparationText(smaPrep || info?.smaPreparation || null, info?.smaLengths || null) : null;
+  const coverage = prepLine ? null : smaCoverageText(info);
   const noCases = cases != null && caseOptions.length === 0;
   const versions = live ? versionOptions(live.version) : (parsed ? [parsed.version] : []);
   const paramRows = info?.params?.length
@@ -517,9 +519,14 @@ export default function StrategyConditionRow({
         </FieldLabel>
       </div>
 
-      {(coverage || statusLine || actionError) && (
+      {(coverage || prepLine || statusLine || actionError) && (
         <div className="w-full flex flex-col gap-0.5">
           {coverage && <div className="text-xs text-amber-800" data-testid="strategy-sma-coverage">⚠ {coverage}</div>}
+          {prepLine && (
+            <div className={`text-xs ${prepLine.tone === 'amber' ? 'text-amber-800' : 'text-blue-800'}`} role="status" data-testid="strategy-sma-preparation">
+              {prepLine.tone === 'amber' ? '⚠ ' : '⟳ '}{prepLine.text}
+            </div>
+          )}
           {statusLine && <div className="text-xs text-blue-800" role="status" data-testid="strategy-status-line">{statusLine}</div>}
           {actionError && <div className="text-xs text-red-600" role="alert" data-testid="strategy-action-error">{actionError}</div>}
         </div>

@@ -268,7 +268,51 @@ export const fromFilterDTO = (f, defaults) => {
     version: f?.version ?? null,
     // stage 4d: the state of each strategy condition's pinned version (derived at read; [] when absent)
     strategyStatus: normalizeStrategyStatus(f?.strategyStatus),
+    // A1: the SMA preparation of this filter's lengths (only when they are missing / being computed)
+    smaPreparation: normalizeSmaPreparation(f?.smaPreparation),
   };
+};
+
+// ---- stage 4d Amendment A1: the SMA preparation started on save ----
+
+/** Statuses of the SMA preparation (A1.2): IDLE (nothing running), WAITING (behind another job), RUNNING. */
+export const SMA_PREP_STATUS = Object.freeze({ IDLE: 'IDLE', WAITING: 'WAITING', RUNNING: 'RUNNING' });
+
+const intOr = (v) => (Number.isInteger(v) ? v : null);
+
+/**
+ * SmaPreparationDTO (A1.3) `{status, jobId?, lengths {DAY: [100]}, missing {members, of}, done?,
+ * total?, startedAt?, lastFinishedAt?, lastError?}` → the same, defaulted (`lengths` only integer
+ * lists, upper-case TF keys); null when absent / not an object.
+ */
+export const normalizeSmaPreparation = (p) => {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  const status = Object.values(SMA_PREP_STATUS).includes(p.status) ? p.status : SMA_PREP_STATUS.IDLE;
+  const lengths = {};
+  if (p.lengths && typeof p.lengths === 'object') {
+    Object.entries(p.lengths).forEach(([tf, ns]) => {
+      const list = (Array.isArray(ns) ? ns : []).filter((n) => Number.isInteger(n));
+      if (list.length) lengths[String(tf).toUpperCase()] = [...new Set(list)].sort((a, b) => a - b);
+    });
+  }
+  const m = p.missing && typeof p.missing === 'object' ? p.missing : null;
+  return {
+    status,
+    jobId: p.jobId ?? null,
+    lengths,
+    missing: m ? { members: intOr(m.members), of: intOr(m.of) } : null,
+    done: intOr(p.done),
+    total: intOr(p.total),
+    startedAt: strOrNull(p.startedAt),
+    lastFinishedAt: strOrNull(p.lastFinishedAt),
+    lastError: strOrNull(p.lastError),
+  };
+};
+
+/** GET /sma-preparation → normalized SmaPreparationDTO (IDLE when the body is empty). */
+export const getSmaPreparation = async () => {
+  const res = await apiRequest(`${API_BASE_URL}/sma-preparation`, undefined, 'Loading the SMA preparation status failed');
+  return normalizeSmaPreparation(await readJson(res)) || normalizeSmaPreparation({ status: SMA_PREP_STATUS.IDLE });
 };
 
 /** Statuses of FilterDTO.strategyStatus[] (§5.5). */
@@ -477,6 +521,7 @@ export const normalizeFilter = (f) => (f && typeof f === 'object'
     ...f,
     unreadable: typeof f.unreadable === 'string' && f.unreadable ? f.unreadable : null,
     strategyStatus: normalizeStrategyStatus(f.strategyStatus),
+    smaPreparation: normalizeSmaPreparation(f.smaPreparation),
   }
   : f);
 
@@ -629,6 +674,8 @@ export const normalizeStrategyDraft = (d) => {
       smaCoverage: (Array.isArray(s.smaCoverage) ? s.smaCoverage : []).filter((x) => x && typeof x === 'object').map((x) => ({
         tf: strOrNull(x.tf), n: isNum(x.n) ? x.n : null, stored: isNum(x.stored) ? x.stored : null, total: isNum(x.total) ? x.total : null,
       })),
+      // A1: next to smaCoverage (read on the strategy part, or at the top level of the draft)
+      smaPreparation: normalizeSmaPreparation(s.smaPreparation ?? d.smaPreparation),
     },
     source: src ? {
       caseId: src.caseId,
