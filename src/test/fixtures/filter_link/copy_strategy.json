@@ -1,0 +1,25 @@
+{
+  "_note": "Shape of the backend's FilterConditionsDTO (screener-dev 4071ace FilterSnapshots.build): COPY of a filter «Breakouts in rising channels» v1 whose condition 1 is a STRATEGY condition: skipped with reason FILTER_LINK_STRATEGY and its screener display label; warning FILTER_COPY_STRATEGY_SKIPPED (ConstructedWarnings.filterCopyStrategySkipped).",
+  "mode": "COPY",
+  "filter": { "id": 9, "name": "Breakouts in rising channels", "version": 1, "currentVersion": 1, "active": true, "deleted": false },
+  "conditions": [
+    {
+      "condition": {
+        "left": null, "level": 0, "max": null, "metric": "SLOPE_PCT_YEAR", "min": 10, "op": null, "right": null, "tf": "DAY",
+        "tolerancePct": null, "type": "CHANNEL_METRIC",
+        "channel": { "coveragePct": 0.95, "minBars": 5, "minWidthPct": 0.05, "minAgeBars": 0 }
+      }
+    }
+  ],
+  "displayLabels": ["day current channel: slope (% per year) is at least 10"],
+  "skipped": [
+    { "index": 1, "label": "“Level breakout (bricks) · base” v1 (day) bought on the basis bar", "reason": "FILTER_LINK_STRATEGY" }
+  ],
+  "converted": [],
+  "runTimeFrames": ["DAY"],
+  "noteSuggestion": "copied from filter «Breakouts in rising channels» v1",
+  "warnings": ["FILTER_COPY_STRATEGY_SKIPPED: 1 of 2 conditions skipped: a strategy rule cannot run another strategy."],
+  "warningItems": [
+    { "code": "FILTER_COPY_STRATEGY_SKIPPED", "message": "1 of 2 conditions skipped: a strategy rule cannot run another strategy." }
+  ]
+}

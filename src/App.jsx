@@ -1141,10 +1141,32 @@ const App = () => {
     clearSignalCharts();
   };
 
+  // Stage 4d (D-S5): Screener → Backtest of a strategy condition. The config C comes whole from the
+  // server (GET …/backtest-config: ticker, TF, run from, end = the basis day, longOnly, the pinned
+  // values) - nothing is recomputed here (A11). Opens Backtest, fills the form and runs it once.
+  // → false when a Backtest run is in flight (nothing is changed; the Screener says why).
+  const openScreenerStrategyBacktest = (cfg) => {
+    if (loading || optActive) return false;
+    navigate({ tab: 'backtest' });
+    setMode('backtest');
+    applyConfig(cfg || {}, { forceTradeStart: !!cfg?.tradeStart });
+    setCaseWarnings(null);
+    setWatchContext(null);
+    setStoredStability(null);
+    pendingAutoRun.current = true;
+    setAutoRunTick((t) => t + 1);
+    return true;
+  };
+
   // Stable for the memoised ScreenerPanel: the latest openScreenerTickerInBacktest through a ref.
   const screenerBacktestRef = useRef(null);
-  useEffect(() => { screenerBacktestRef.current = openScreenerTickerInBacktest; });
+  const screenerStrategyBacktestRef = useRef(null);
+  useEffect(() => {
+    screenerBacktestRef.current = openScreenerTickerInBacktest;
+    screenerStrategyBacktestRef.current = openScreenerStrategyBacktest;
+  });
   const openScreenerBacktest = useCallback((t) => screenerBacktestRef.current?.(t), []);
+  const openScreenerStrategyBacktestStable = useCallback((cfg) => screenerStrategyBacktestRef.current?.(cfg), []);
 
   // Deep link auto-run: once the form state set by openWatchInBacktest has rendered.
   useEffect(() => {
@@ -1338,6 +1360,7 @@ const App = () => {
           <ScreenerPanel
             onOpenInChannels={openInChannels}
             onOpenInBacktest={openScreenerBacktest}
+            onOpenStrategyBacktest={openScreenerStrategyBacktestStable}
             onSeenRuns={markScreenerRunsSeen}
             latestRunId={screenerLatest.latestRunId}
             route={activeTab === 'screener' ? route.screener : null}

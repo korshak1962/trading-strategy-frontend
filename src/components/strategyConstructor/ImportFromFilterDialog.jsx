@@ -39,6 +39,7 @@ const IMPORT_TEXTS = Object.freeze({
   into: 'A new rule with the signal you pick, or add to an existing rule. Linked filters count toward the 10-condition limit by their number of conditions.',
   channel: 'Semantics B: on bar t the channel tree after bar t−1, from the ticker\'s first bar. Detector settings come from the filter (coverage, min length, min width); min age 0 bars.',
   skipped: 'Touches of the channel lines are worked out from today\'s channel only (the screener\'s view) and are not available in strategies yet.',
+  skippedStrategy: 'The filter checks a strategy\'s signals (a STRATEGY condition). A strategy can\'t be used inside a strategy, so this condition is not copied (code: FILTER_COPY_STRATEGY_SKIPPED).',
   added: 'Yield limit of the filter\'s channel detector. In a strategy the channel has no yield limit, so it becomes this slope condition on the same channel.',
 });
 
@@ -217,7 +218,9 @@ export default function ImportFromFilterDialog({
                     <span className={`${g.cls} font-bold`} aria-label={g.word}>{g.mark}</span>
                     <span className={r.kind === 'skipped' ? 'text-gray-400 line-through' : 'text-gray-800'}>{r.label}</span>
                     {r.note && <span className={`text-xs ${r.kind === 'blocked' ? 'text-red-700' : r.kind === 'added' ? 'text-green-700' : 'text-gray-500'}`}>{r.note}</span>}
-                    {r.kind === 'skipped' && <InfoTooltip text={IMPORT_TEXTS.skipped} editor align="right" />}
+                    {(r.kind === 'skipped' || (r.kind === 'blocked' && r.strategy)) && (
+                      <InfoTooltip text={r.strategy ? IMPORT_TEXTS.skippedStrategy : IMPORT_TEXTS.skipped} editor align="right" />
+                    )}
                     {r.kind === 'added' && <InfoTooltip text={IMPORT_TEXTS.added} editor align="right" />}
                     {r.condition && r.kind !== 'skipped' && (
                       <InfoTooltip text={`code: ${ruleConditionCaption({ condition: r.condition, links: {} }, evalTf, [], {})}`} editor align="right" />

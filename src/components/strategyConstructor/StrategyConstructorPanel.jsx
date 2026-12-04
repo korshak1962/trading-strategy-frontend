@@ -59,7 +59,7 @@ import {
 } from './editorLeave';
 import {
   DEFAULT_META, getConstructedMeta, listConstructed, getConstructed, createConstructed, updateConstructed,
-  deleteConstructed, previewConstructed, toConstructedRequest, toDefinitionRequest, normalizeMeta, referenceCount,
+  deleteConstructed, previewConstructed, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
   CONSTRUCTED_TFS, linkValue, setThreshold,
 } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
@@ -609,12 +609,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       {deleteBlock && (
         <div className="p-3 rounded bg-amber-50 border border-amber-300 text-amber-900 text-sm" role="alert" data-testid="delete-references">
           <div className="font-medium">
-            «{deleteBlock.item.name}» is used by {referenceCount(deleteBlock.references)} item
-            {referenceCount(deleteBlock.references) === 1 ? '' : 's'}:
+            «{deleteBlock.item.name}» is used by {allReferenceCount(deleteBlock.references)} item
+            {allReferenceCount(deleteBlock.references) === 1 ? '' : 's'}:
           </div>
           <ReferencesList references={deleteBlock.references} />
           <p className="mt-2">
             After deleting, these cases load with a warning and do not run; the watches become BROKEN.
+            {deleteBlock.references.filters?.length > 0 && ' The screener filters keep running the version they pin (shown as “strategy deleted”), but their rows can no longer open the Backtester.'}
           </p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={() => handleDelete(deleteBlock.item, true)} disabled={busyId === deleteBlock.item.id}

@@ -1,6 +1,7 @@
 // src/components/strategyConstructor/ReferencesList.jsx
 //
-// The references of a constructed strategy as list items (cases, watches, parameter profiles):
+// The references of a constructed strategy as list items (cases, watches, parameter profiles and,
+// stage 4d, screener filters with a strategy condition pinned to it):
 // the delete-blocked banner of the editor and the "Where to save" box of the unpack dialog (4c-2a).
 import { strategyLabel } from './constructedFormat';
 
@@ -16,6 +17,11 @@ export default function ReferencesList({ references, testId }) {
       ))}
       {references.profiles.map((p, i) => (
         <li key={`p${i}`}>parameter profile {p.ticker} {p.timeframe}{p.strategyKey ? ` · ${String(p.strategyKey).split('+').map((x) => strategyLabel(x)).join(' + ')}` : ''}</li>
+      ))}
+      {(references.filters || []).map((f) => (
+        <li key={`f${f.id}`} data-testid="reference-filter">
+          screener filter «{f.name || `#${f.id}`}»{f.version != null ? ` (v${f.version})` : ''}{f.active === false ? ' · off' : ''}
+        </li>
       ))}
     </ul>
   );

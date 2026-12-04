@@ -11,9 +11,13 @@ import { problemReducer, withProblem } from '../common/problemError';
 import { filterProblemIndex } from '../../utils/problemPath';
 import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import { MetricConditionRow, CompareConditionRow } from './ConditionRows';
+import StrategyConditionRow from './StrategyConditionRow';
+import RunProgress from './RunProgress';
+import useSmaPreparation from './useSmaPreparation';
 import RunResults from './RunResults';
 import {
-  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL,
+  createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta, cancelPreview,
+  normalizeSmaPreparation, getSmaPreparation,
 } from '../../api/screenerApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
@@ -21,6 +25,13 @@ import {
   evalTfOf, validateFilter, newMetricCondition, newCompareCondition, unitMismatchHint,
 } from './conditionFormat';
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { listConstructed } from '../../api/constructedApi';
+import { warningEntries } from '../../utils/warningItems';
+import InfoTooltip from '../common/InfoTooltip';
+import {
+  newStrategyCondition, isStrategyCondition, strategyRuns, strategyRowCount, strategyTimeHint, STRATEGY_TEXTS,
+  saveWarningMessages, prepActive,
+} from './strategyConditionFormat';
 import { pollUntil } from './poll';
 
 const input = 'w-full p-2 border rounded';
@@ -34,9 +45,40 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  * @param {(saved: Object, warnings: string[]) => void} props.onSaved
  * @param {() => void} props.onCancel
  * @param {(row, run, draft) => void} props.onOpenTicker → Channel Explorer
+ * @param {((row, conditionIndex: number|null, previewId) => void)|null} [props.onBacktest] stage 4d:
+ *   Backtest from a preview row of a filter with strategy conditions (D-S5)
+ * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
+ * @param {React.ReactNode} [props.backtestNotice] the Backtest transition's message
  */
-export default function FilterEditor({ initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker }) {
-  const [draft, setDraft] = useState(initialDraft);
+/**
+ * Stage 4d: each strategy condition carries the filter's strategyStatus entry of its index
+ * (pinStatus), so the badge follows the row when it is moved; it is dropped when the pin changes.
+ */
+const withPinStatus = (d) => ({
+  ...d,
+  conditions: (d.conditions || []).map((c, i) => {
+    if (!isStrategyCondition(c)) return c;
+    const st = (d.strategyStatus || []).find((x) => x.condition === i && (x.key == null || x.key === c.strategy?.key));
+    return st ? { ...c, pinStatus: st } : c;
+  }),
+});
+
+export default function FilterEditor({
+  initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker, onBacktest = null, busyTicker = null, backtestNotice = null,
+}) {
+  const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
+  // stage 4d: the live constructed strategies (strategy condition rows)
+  const [strategies, setStrategies] = useState(null);
+  const [strategiesError, setStrategiesError] = useState(null);
+  const [strategiesTick, setStrategiesTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setStrategiesError(null);
+    listConstructed()
+      .then((l) => { if (alive) setStrategies(l); })
+      .catch((e) => { if (alive) { setStrategies((prev) => prev ?? []); setStrategiesError(describeApiError(e)); } });
+    return () => { alive = false; };
+  }, [strategiesTick]);
   const [showParams, setShowParams] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,6 +91,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
   const [preview, setPreview] = useState(null);
   const [previewDraft, setPreviewDraft] = useState(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [previewProblem, setPreviewError] = useReducer(problemReducer, null);
   const previewError = previewProblem?.text ?? null;
   const previewSeq = useRef(0);
@@ -56,6 +99,15 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
 
   const today = exchangeToday();
   const evalTf = evalTfOf(draft.conditions);
+  const runs = strategyRuns(draft.conditions, draft.startDate);
+  const maxRuns = getStrategyMeta().limits.maxRuns;
+  // a row without a strategy yet reserves a run
+  const usedRuns = runs.count + draft.conditions.filter((c) => isStrategyCondition(c) && !c.strategy?.key).length;
+  const hasStrategy = strategyRowCount(draft.conditions) > 0;
+  // A1: the SMA preparation started by a save (polled every 5 s while it runs)
+  const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(initialDraft.smaPreparation || null, {
+    enabled: hasStrategy, refreshKey: preview?.id ?? preview?.previewId ?? null, // F11: "ready" only for the preview shown then
+  });
   // The catalog (meta.indicators) is a dependency: the kinds / ranges / units it validates against
   const catalog = useIndicatorCatalog();
   const validation = useMemo(() => validateFilter(draft, today), [draft, today, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,7 +137,14 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
     try {
       const req = toFilterRequest(draft);
       const saved = draft.id != null ? await updateFilter(draft.id, req) : await createFilter(req);
-      onSaved(saved, Array.isArray(saved?.warnings) ? saved.warnings : []);
+      // stage 4d: the plain messages of warningItems (STRATEGY_SMA_NOT_STORED, STRATEGY_CASE_TRADE_START, …);
+      // F10: while the SMA preparation is active, its "is being computed" wording replaces the SMA warning
+      const entries = warningEntries(saved?.warnings, saved?.warningItems);
+      let prep = normalizeSmaPreparation(saved?.smaPreparation);
+      if (!prepActive(prep) && entries.some((w) => w.code === 'STRATEGY_SMA_NOT_STORED')) {
+        prep = await getSmaPreparation().catch(() => null);
+      }
+      onSaved(saved, saveWarningMessages(entries, prep));
     } catch (err) {
       setSaveError(err.status === 409 && (!err.code || err.code === 'NAME_EXISTS')
         ? `A filter named "${draft.name.trim()}" already exists — choose another name.`
@@ -103,6 +162,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
     if (!v.ok) return;
     const seq = ++previewSeq.current;
     setPreviewBusy(true);
+    setCancelling(false);
     setPreview(null);
     const snapshot = draft;
     try {
@@ -123,12 +183,25 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
       }
     } catch (err) {
       if (seq === previewSeq.current) {
-        setPreviewError(err.status === 409
-          ? 'Another preview is running — try again in a moment.'
+        setPreviewError(err.status === 409 && (err.code === 'PREVIEW_RUNNING' || (!err.code && !err.reason))
+          ? `Another preview is running${runs.count > 0 ? ' (strategy previews take about 40 s)' : ''} — try again in a moment.`
           : withProblem(`Preview failed: ${describeApiError(err)}`, err));
       }
     } finally {
-      if (seq === previewSeq.current) setPreviewBusy(false);
+      if (seq === previewSeq.current) { setPreviewBusy(false); setCancelling(false); }
+    }
+  };
+
+  // D-S7: stop a running preview; the pool stops starting tickers and the preview ends CANCELLED
+  const handleCancelPreview = async () => {
+    const id = preview?.id ?? preview?.previewId;
+    if (id == null) return;
+    setCancelling(true);
+    try {
+      await cancelPreview(id);
+    } catch (e) {
+      if (e.status !== 404) setPreviewError(withProblem(`Cancel failed: ${describeApiError(e)}`, e));
+      setCancelling(false);
     }
   };
 
@@ -147,7 +220,7 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
           </h2>
           <div className="text-sm text-gray-600">
             Evaluated on <b>{evalTf}</b> closes
-            <span className="ml-1 text-xs text-gray-500">(DAY when any condition or operand is on DAY)</span>
+            <span className="ml-1 text-xs text-gray-500">(DAY when any condition, operand or strategy runs on DAY; a strategy condition always makes it DAY)</span>
           </div>
         </div>
 
@@ -161,7 +234,9 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
             <label className={label} htmlFor="sf-start">Channel window start</label>
             <input id="sf-start" type="date" className={input} value={draft.startDate} max={today}
               onChange={(e) => set({ startDate: e.target.value })} />
-            <p className="mt-1 text-xs text-gray-500">Detection boundary, as the Explorer's “From”.</p>
+            <p className="mt-1 text-xs text-gray-500">
+              Detection boundary, as the Explorer's “From”{hasStrategy ? '; also the default run-from date of strategy conditions' : ''}.
+            </p>
           </div>
           <div className="md:col-span-5">
             <label className={label} htmlFor="sf-note">Note</label>
@@ -218,6 +293,13 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               serverError: problemIndex === i,
               onRemove: () => removeCondition(i), onMove: (d) => moveCondition(i, d),
             };
+            if (isStrategyCondition(c)) {
+              return (
+                <StrategyConditionRow key={i} condition={c} onChange={(x) => setCondition(i, x)} filterStart={draft.startDate}
+                  strategies={strategies} strategiesError={strategiesError} onReloadStrategies={() => setStrategiesTick((n) => n + 1)}
+                  today={today} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} {...shell} />
+              );
+            }
             return c.type === 'CHANNEL_METRIC'
               ? <MetricConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />
               : <CompareConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />;
@@ -233,6 +315,17 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
             className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="add-compare">
             + Comparison
           </button>
+          <button type="button" onClick={() => addCondition(newStrategyCondition())} disabled={saving || usedRuns >= maxRuns}
+            className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400 disabled:hover:bg-white" data-testid="add-strategy"
+            title={usedRuns >= maxRuns ? STRATEGY_TEXTS.addDisabled : STRATEGY_TEXTS.addButton}>
+            + Strategy
+          </button>
+          {hasStrategy && (
+            <span className="self-center text-xs text-gray-500" data-testid="strategy-runs-counter">
+              Strategy runs: {Math.min(usedRuns, 99)} of {maxRuns}
+              <InfoTooltip text={STRATEGY_TEXTS.runsInfo} editor align="left" />
+            </span>
+          )}
         </div>
 
         {showErrors && validation.general.length > 0 && (
@@ -276,6 +369,9 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               {previewBusy ? `Previewing…${progress}` : 'Preview'}
             </button>
           </div>
+          {runs.count > 0 && (
+            <p className="w-full text-right text-xs text-gray-500" data-testid="strategy-time-hint">{strategyTimeHint(runs.count)}</p>
+          )}
         </div>
       </div>
 
@@ -288,16 +384,31 @@ export default function FilterEditor({ initialDraft, detectorDefaults, schedules
               {unitMismatchHint(previewError, previewProblem.reason) && <div className="mt-1 text-xs font-normal" data-testid="unit-mismatch-hint">{unitMismatchHint(previewError, previewProblem.reason)}</div>}
             </div>
           )}
+          {backtestNotice}
           {preview && RUN_TERMINAL.has(preview.status) && preview.status !== 'FAILED' && (
             <RunResults
               run={preview}
               conditions={(previewDraft || draft).conditions}
               labels={preview.conditionLabels}
+              displayLabels={preview.conditionDisplayLabels}
               evalTf={preview.evalTf || evalTfOf((previewDraft || draft).conditions)}
               onOpenTicker={(row) => onOpenTicker(row, preview, previewDraft || draft)}
+              onBacktest={onBacktest && (previewDraft || draft).conditions.some(isStrategyCondition)
+                ? (row, i) => onBacktest(row, i, preview.id ?? preview.previewId) : null}
+              busyTicker={busyTicker}
+              strategyStatus={(previewDraft || draft).strategyStatus || []}
+              filterStart={(previewDraft || draft).startDate}
+              smaPrep={smaPrep}
+              smaPrepFinished={smaPrepFinished}
             />
           )}
-          {preview && !RUN_TERMINAL.has(preview.status) && <p className="text-sm text-gray-500">Evaluating the universe…{progress}</p>}
+          {preview && !RUN_TERMINAL.has(preview.status) && (
+            <div className="flex flex-col gap-1">
+              <p className="text-sm text-gray-500">Evaluating the universe…{progress}</p>
+              <RunProgress key={preview.id ?? preview.previewId ?? 'p'} run={preview} title="Preview" testId="preview-progress"
+                strategyRuns={runs.count} onCancel={handleCancelPreview} cancelling={cancelling} />
+            </div>
+          )}
         </div>
       )}
     </div>

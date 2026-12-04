@@ -39268,6 +39268,176 @@
      ]
     }
    }
+  },
+  {
+   "id" : "strategy-condition-states",
+   "filter" : {
+    "conditions" : [
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "ENTRY"
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "EXIT"
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "IN_LONG"
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "FLAT"
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "ENTRY_WITHIN",
+       "bars" : 3
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "DAY",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "RULE",
+       "rule" : "R1"
+      }
+     },
+     {
+      "type" : "STRATEGY",
+      "tf" : "WEEK",
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : null,
+      "op" : null,
+      "right" : null,
+      "tolerancePct" : null,
+      "strategy" : {
+       "key" : "Constructed:54@1",
+       "name" : "Level breakout (bricks) · base",
+       "values" : {
+        "$MinStrength" : 3.0
+       },
+       "state" : "ENTRY",
+       "anchor" : "2020-01-01",
+       "source" : {
+        "caseId" : 321,
+        "caseName" : "QQQ levels best",
+        "ticker" : "QQQ",
+        "startDate" : "2020-01-01",
+        "endDate" : "2026-11-02"
+       }
+      }
+     }
+    ]
+   },
+   "expect" : {
+    "screener" : {
+     "conditions" : [
+      "“Level breakout (bricks) · base” v1 (day) bought on the basis bar",
+      "“Level breakout (bricks) · base” v1 (day) sold on the basis bar",
+      "“Level breakout (bricks) · base” v1 (day) is in a long after the basis bar",
+      "“Level breakout (bricks) · base” v1 (day) has no long after the basis bar",
+      "“Level breakout (bricks) · base” v1 (day) bought within the last 3 bars and is still long",
+      "“Level breakout (bricks) · base” v1 (day) rule R1 holds on the basis bar",
+      "“Level breakout (bricks) · base” v1 (week) bought on the basis bar · from 2020-01-01 · values from case #321 (QQQ)"
+     ]
+    }
+   }
   }
  ]
 }

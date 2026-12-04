@@ -36,6 +36,9 @@
   z-index: 30;
   width: max-content;
   max-width: 260px;
+  /* the bubble always wraps: inside a nowrap label (FieldLabel) its text would otherwise run on one
+     line far past the box - hidden, yet widening the page (4d tester: 2636 / 1785 px) */
+  white-space: normal;
   padding: 0.5rem 0.6rem;
   background-color: var(--info-tooltip-bg);
   color: var(--info-tooltip-fg);
@@ -46,9 +49,9 @@
   text-align: left;
   border-radius: 0.35rem;
   box-shadow: 0 4px 12px rgb(var(--shadow-rgb) / 0.2);
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.12s ease;
+  /* hidden = out of the layout (display: none), so a closed bubble never widens the page; a
+     visibility-hidden absolute box still counts in the document's scroll width */
+  display: none;
   pointer-events: none;
 }
 
@@ -64,8 +67,12 @@
 
 .param-info-icon:hover + .param-tooltip,
 .param-info-icon:focus + .param-tooltip {
-  visibility: visible;
-  opacity: 1;
+  display: block;
+}
+
+/* never wider than the viewport (a 400 px phone) */
+.param-tooltip-anchor .param-tooltip {
+  max-width: min(260px, calc(100vw - 16px));
 }
 
 /* Editor UX Stage A: alignment variants, so a tooltip near a row's edge is not clipped. */
@@ -99,7 +106,7 @@
 }
 
 .param-tooltip-anchor.param-tooltip-editor .param-tooltip {
-  max-width: 320px;
+  max-width: min(320px, calc(100vw - 16px));
   text-transform: none;
   letter-spacing: normal;
   font-family: ui-sans-serif, system-ui, sans-serif;

@@ -375,11 +375,46 @@ export const conditionText = (c, opts, first = true) => {
     return `${conditionText(c.of, opts, first)} within the last ${bars === 1 ? 'bar' : `${bars == null ? '?' : bars} bars`}`;
   }
   if (c.type === 'CHANNEL_METRIC') return channelText(c, opts);
+  if (c.type === 'STRATEGY') return strategyConditionText(c, opts);
   return `${anyConditionCaption(c, null)}${NOT_IN_VERSION}`;
 };
 
-/** A screener filter condition (every operand worded). */
-export const screenerConditionText = (c) => conditionText(c, { mode: SCREENER_MODE });
+// ---- stage 4d: the STRATEGY condition (backend DisplayLabels.condition, architect_constructor_stage4d_v2 §5.4) ----
+
+const STRATEGY_STATE_WORDS = Object.freeze({
+  ENTRY: () => 'bought on the basis bar',
+  EXIT: () => 'sold on the basis bar',
+  IN_LONG: () => 'is in a long after the basis bar',
+  FLAT: () => 'has no long after the basis bar',
+  // always "N bars" (the backend canonicalizes ENTRY_WITHIN 1 to ENTRY)
+  ENTRY_WITHIN: (s) => `bought within the last ${toNum(s.bars) == null ? '?' : toNum(s.bars)} bars and is still long`,
+  RULE: (s, opts) => {
+    const type = opts?.ruleSignalType ? opts.ruleSignalType(s.rule) : null;
+    return `rule ${s.rule || '?'}${type ? ` (${signalWord(type)})` : ''} holds on the basis bar`;
+  },
+});
+
+/**
+ * `“Level breakout (bricks) · base” v1 (day) bought on the basis bar · from 2020-01-01 · values from
+ * case #321 (QQQ)`. The RULE state names the rule's signal (`rule R1 (Buy) holds …`) when
+ * `opts.ruleSignalType(label)` knows it (the stored version's rules; the server text always does).
+ */
+export const strategyConditionText = (c, opts) => {
+  const s = c?.strategy || {};
+  const m = /@(\d+)$/.exec(s.key || '');
+  const name = s.name || (s.key ? s.key : 'strategy');
+  const words = STRATEGY_STATE_WORDS[s.state];
+  let out = `“${name}”${m ? ` v${m[1]}` : ''} (${tfWordOf(c?.tf || '?')}) ${words ? words(s, opts) : `${s.state || '?'}${NOT_IN_VERSION}`}`;
+  if (s.anchor) out += ` · from ${s.anchor}`;
+  if (s.source && s.source.caseId != null) out += ` · values from case #${s.source.caseId}${s.source.ticker ? ` (${s.source.ticker})` : ''}`;
+  return out;
+};
+
+/**
+ * A screener filter condition (every operand worded). `ruleSignalType(label)` (optional): the signal
+ * type of a rule of a strategy condition's version, for the RULE state's word.
+ */
+export const screenerConditionText = (c, { ruleSignalType = null } = {}) => conditionText(c, { mode: SCREENER_MODE, ruleSignalType });
 
 // ---- rules ----
 
