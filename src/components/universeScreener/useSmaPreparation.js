@@ -5,25 +5,42 @@
 // Starts from the status a FilterDTO / draft carried (`initial`), reads GET /sma-preparation once
 // when `enabled`, then every 5 s while the status is WAITING / RUNNING, and stops at IDLE or on
 // unmount. `finished` = this page saw the preparation go from active to IDLE (the "SMA ready - run
-// the filter again" hint).
+// the filter again" hint). At IDLE the backend sends `lengths: {}`: the lengths of the last active
+// status are kept on the IDLE status (F10), so the finished texts can name them.
 import { useEffect, useRef, useState } from 'react';
 import { getSmaPreparation } from '../../api/screenerApi';
 import { prepActive } from './strategyConditionFormat';
 
 export const SMA_PREP_POLL_MS = 5000;
 
+const hasLengths = (lengths) => !!lengths && typeof lengths === 'object'
+  && Object.values(lengths).some((ns) => Array.isArray(ns) && ns.length > 0);
+
+/**
+ * `next` with the remembered lengths when it is not active and carries none (IDLE sends `{}`);
+ * else `next` as it is. → `{prep, lengths}` (`lengths` = what to remember now).
+ */
+export const withRememberedLengths = (next, remembered = null) => {
+  if (!next) return { prep: next, lengths: remembered };
+  if (hasLengths(next.lengths)) return { prep: next, lengths: next.lengths };
+  if (!prepActive(next) && hasLengths(remembered)) return { prep: { ...next, lengths: remembered }, lengths: remembered };
+  return { prep: next, lengths: remembered };
+};
+
 /**
  * The poll loop (no React, for the tests): reads `load()` now, then every `intervalMs` while the
  * answer is active; `onUpdate(prep, finished)` per answer (`finished` = active → not active). A
- * failed read keeps polling only while the last known status was active. → `stop()`.
+ * failed read keeps polling only while the last known status was active. `lastLengths` = the
+ * lengths of the last active status seen before (an IDLE answer gets them). → `stop()`.
  */
 export const startSmaPrepPolling = ({
-  load, onUpdate, intervalMs = SMA_PREP_POLL_MS, wasActive = false,
+  load, onUpdate, intervalMs = SMA_PREP_POLL_MS, wasActive = false, lastLengths = null,
   setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = (t) => clearTimeout(t),
 }) => {
   let alive = true;
   let timer = null;
   let active = wasActive;
+  let remembered = lastLengths;
   const tick = async () => {
     let next = null;
     try {
@@ -33,6 +50,7 @@ export const startSmaPrepPolling = ({
     }
     if (!alive) return;
     if (next) {
+      ({ prep: next, lengths: remembered } = withRememberedLengths(next, remembered));
       const finished = active && !prepActive(next);
       active = prepActive(next);
       onUpdate(next, finished);
@@ -56,14 +74,17 @@ export default function useSmaPreparation(initial = null, { enabled = true, refr
   const [prep, setPrep] = useState(initial);
   const [finished, setFinished] = useState(false);
   const wasActive = useRef(prepActive(initial));
+  const lastLengths = useRef(hasLengths(initial?.lengths) ? initial.lengths : null);
 
   useEffect(() => {
     if (!enabled) return undefined;
     return startSmaPrepPolling({
       load: getSmaPreparation,
       wasActive: wasActive.current,
+      lastLengths: lastLengths.current,
       onUpdate: (next, done) => {
         wasActive.current = prepActive(next);
+        if (hasLengths(next.lengths)) lastLengths.current = next.lengths;
         if (done) setFinished(true);
         setPrep(next);
       },

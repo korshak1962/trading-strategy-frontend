@@ -103,7 +103,7 @@ const fmtValue = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(Nu
  * Shell props: index, count, disabled, errors, serverError, onRemove, onMove.
  */
 export default function StrategyConditionRow({
-  condition, onChange, filterStart, strategies, strategiesError = null, onReloadStrategies, today, smaPrep = null, ...shell
+  condition, onChange, filterStart, strategies, strategiesError = null, onReloadStrategies, today, smaPrep = null, smaPrepFinished = false, ...shell
 }) {
   const s = condition.strategy || {};
   const key = s.key || null;
@@ -119,6 +119,7 @@ export default function StrategyConditionRow({
   const [statusLine, setStatusLine] = useState(null);
   const [caseWarnings, setCaseWarnings] = useState([]);
   const [showValues, setShowValues] = useState(false);
+  const [coverageRefreshing, setCoverageRefreshing] = useState(false);
   const disabled = shell.disabled || busy;
 
   // version info + definition of the pinned key
@@ -139,6 +140,19 @@ export default function StrategyConditionRow({
     }
     return () => { alive = false; };
   }, [key]);
+
+  // F10: the SMA preparation finished on this page - the cached coverage is stale, read it again
+  useEffect(() => {
+    if (!smaPrepFinished || !key) return undefined;
+    let alive = true;
+    infoCache.delete(key);
+    setCoverageRefreshing(true);
+    versionInfo(key)
+      .then((d) => { if (alive) setInfo(d.strategy); })
+      .catch(() => {}) // the old info stays; its coverage line is hidden below until a reload
+      .finally(() => { if (alive) setCoverageRefreshing(false); });
+    return () => { alive = false; };
+  }, [smaPrepFinished, key]);
 
   // cases of the strategy (for the segment and the case select)
   useEffect(() => {
@@ -299,7 +313,7 @@ export default function StrategyConditionRow({
   const isCaseStart = !!s.source && s.anchor === s.source.startDate;
   // A1: the preparation started on save replaces the stored-coverage line while it concerns this condition
   const prepLine = key ? smaPreparationText(smaPrep || info?.smaPreparation || null, info?.smaLengths || null) : null;
-  const coverage = prepLine ? null : smaCoverageText(info);
+  const coverage = prepLine || coverageRefreshing ? null : smaCoverageText(info);
   const noCases = cases != null && caseOptions.length === 0;
   const versions = live ? versionOptions(live.version) : (parsed ? [parsed.version] : []);
   const paramRows = info?.params?.length

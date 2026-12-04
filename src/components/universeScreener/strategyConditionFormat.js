@@ -325,6 +325,27 @@ export const smaPreparationText = (prep, needs = null) => {
 };
 
 /**
+ * F10: the save notice's messages. While the preparation is active, the server's
+ * `STRATEGY_SMA_NOT_STORED` warnings ("stored for 0 of 206 … Saving an active filter computes it")
+ * become one editor-line text ("… is being computed …"). `entries` = warningEntries(). → string[].
+ */
+export const saveWarningMessages = (entries, prep) => {
+  const list = entries || [];
+  const prepLine = prepActive(prep) ? smaPreparationText(prep) : null;
+  if (!prepLine) return list.map((w) => w.message);
+  const out = [];
+  let replaced = false;
+  list.forEach((w) => {
+    if (w.code !== 'STRATEGY_SMA_NOT_STORED') out.push(w.message);
+    else if (!replaced) {
+      replaced = true;
+      out.push(`${prepLine.text}.`);
+    }
+  });
+  return out;
+};
+
+/**
  * A1.4 result cell of an `SMA_NOT_STORED` / `SMA_STALE` condition while its lengths are being
  * prepared or after the preparation finished in this session: `{line2, detail}` or null (the plain
  * reason text then). `finished` = this page saw the preparation go from active to IDLE.

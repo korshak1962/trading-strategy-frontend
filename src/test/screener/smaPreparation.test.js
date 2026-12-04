@@ -6,9 +6,9 @@ import {
   normalizeSmaPreparation, getSmaPreparation, normalizeFilter, fromFilterDTO, normalizeStrategyDraft, SMA_PREP_STATUS,
 } from '../../api/screenerApi';
 import {
-  prepActive, smaPreparationText, smaPrepCellText, strategyRunNotes, prepLengthsFor,
+  prepActive, smaPreparationText, smaPrepCellText, strategyRunNotes, prepLengthsFor, saveWarningMessages,
 } from '../../components/universeScreener/strategyConditionFormat';
-import { startSmaPrepPolling } from '../../components/universeScreener/useSmaPreparation';
+import { startSmaPrepPolling, withRememberedLengths } from '../../components/universeScreener/useSmaPreparation';
 
 const RUNNING = {
   status: 'RUNNING', jobId: 'j-42', lengths: { DAY: [100] }, missing: { members: 182, of: 206 },
@@ -126,5 +126,58 @@ describe('polling every 5 s while not IDLE (A1.4)', () => {
     startSmaPrepPolling({ load: failing, onUpdate: () => {}, wasActive: true });
     await vi.advanceTimersByTimeAsync(10000);
     expect(failing).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('F10: IDLE sends lengths {} - the finished texts use the last active lengths', () => {
+  it('the poll keeps the RUNNING lengths on the IDLE answer; the cell and the note say "ready"', async () => {
+    vi.useFakeTimers();
+    const answers = [RUNNING, IDLE].map(normalizeSmaPreparation);
+    const updates = [];
+    startSmaPrepPolling({ load: async () => answers.shift(), onUpdate: (x, finished) => updates.push([x, finished]) });
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    const [idle, finished] = updates[1];
+    expect(idle.status).toBe('IDLE');
+    expect(finished).toBe(true);
+    expect(idle.lengths).toEqual({ DAY: [100] });
+    expect(smaPrepCellText(smaCell(), idle, finished).line2).toBe('SMA 100 ready - run the filter again');
+    const conds = [{ type: 'STRATEGY', tf: 'DAY', strategy: { key: 'c:7:v3', name: 'S' } }];
+    const rows = [{ ticker: 'AAA', conditions: [smaCell()] }];
+    expect(strategyRunNotes(conds, rows, [], idle, finished)[0].text).toMatch(/It has been computed since this run: run the filter again\.$/);
+    // the editor line falls back to the (re-read) coverage: no prep line at a successful IDLE
+    expect(smaPreparationText(idle, { DAY: [100] })).toBeNull();
+  });
+
+  it('the remembered lengths survive a new poll (a new run re-reads IDLE {})', async () => {
+    vi.useFakeTimers();
+    const updates = [];
+    startSmaPrepPolling({
+      load: async () => normalizeSmaPreparation(IDLE), lastLengths: { DAY: [100] }, onUpdate: (x) => updates.push(x),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(updates[0].lengths).toEqual({ DAY: [100] });
+  });
+
+  it('withRememberedLengths: active answers and answers with lengths are kept as they are', () => {
+    const run = normalizeSmaPreparation(RUNNING);
+    expect(withRememberedLengths(run, { DAY: [50] })).toEqual({ prep: run, lengths: { DAY: [100] } });
+    const idle = normalizeSmaPreparation(IDLE);
+    expect(withRememberedLengths(idle, null)).toEqual({ prep: idle, lengths: null });
+    const waitingEmpty = normalizeSmaPreparation({ status: 'WAITING', lengths: {} });
+    expect(withRememberedLengths(waitingEmpty, { DAY: [100] }).prep.lengths).toEqual({});
+  });
+});
+
+describe('F10: the save notice while the SMA is being computed', () => {
+  const smaWarn = { text: 'STRATEGY_SMA_NOT_STORED: DAY SMA 100 stored for 0 of 206', message: 'DAY SMA 100 is stored for 0 of 206 universe members. Saving an active filter computes it…', code: 'STRATEGY_SMA_NOT_STORED' };
+  const other = { text: 'X', message: 'Other warning.', code: 'STRATEGY_CASE_TRADE_START' };
+  it('RUNNING / WAITING replace the SMA warning with the editor wording; IDLE keeps it', () => {
+    expect(saveWarningMessages([smaWarn, other], normalizeSmaPreparation(RUNNING)))
+      .toEqual(['SMA 100 (day) is being computed for 182 of 206 members… 57 / 182.', 'Other warning.']);
+    expect(saveWarningMessages([smaWarn], normalizeSmaPreparation(WAITING)))
+      .toEqual(['SMA 100 will be computed when the current download finishes.']);
+    expect(saveWarningMessages([smaWarn, other], normalizeSmaPreparation(IDLE))).toEqual([smaWarn.message, 'Other warning.']);
+    expect(saveWarningMessages([smaWarn], null)).toEqual([smaWarn.message]);
   });
 });

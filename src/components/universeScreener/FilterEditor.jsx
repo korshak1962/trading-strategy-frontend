@@ -17,6 +17,7 @@ import useSmaPreparation from './useSmaPreparation';
 import RunResults from './RunResults';
 import {
   createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta, cancelPreview,
+  normalizeSmaPreparation, getSmaPreparation,
 } from '../../api/screenerApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
@@ -29,6 +30,7 @@ import { warningEntries } from '../../utils/warningItems';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   newStrategyCondition, isStrategyCondition, strategyRuns, strategyRowCount, strategyTimeHint, STRATEGY_TEXTS,
+  saveWarningMessages, prepActive,
 } from './strategyConditionFormat';
 import { pollUntil } from './poll';
 
@@ -133,8 +135,14 @@ export default function FilterEditor({
     try {
       const req = toFilterRequest(draft);
       const saved = draft.id != null ? await updateFilter(draft.id, req) : await createFilter(req);
-      // stage 4d: the plain messages of warningItems (STRATEGY_SMA_NOT_STORED, STRATEGY_CASE_TRADE_START, …)
-      onSaved(saved, warningEntries(saved?.warnings, saved?.warningItems).map((w) => w.message));
+      // stage 4d: the plain messages of warningItems (STRATEGY_SMA_NOT_STORED, STRATEGY_CASE_TRADE_START, …);
+      // F10: while the SMA preparation is active, its "is being computed" wording replaces the SMA warning
+      const entries = warningEntries(saved?.warnings, saved?.warningItems);
+      let prep = normalizeSmaPreparation(saved?.smaPreparation);
+      if (!prepActive(prep) && entries.some((w) => w.code === 'STRATEGY_SMA_NOT_STORED')) {
+        prep = await getSmaPreparation().catch(() => null);
+      }
+      onSaved(saved, saveWarningMessages(entries, prep));
     } catch (err) {
       setSaveError(err.status === 409 && (!err.code || err.code === 'NAME_EXISTS')
         ? `A filter named "${draft.name.trim()}" already exists — choose another name.`
@@ -287,7 +295,7 @@ export default function FilterEditor({
               return (
                 <StrategyConditionRow key={i} condition={c} onChange={(x) => setCondition(i, x)} filterStart={draft.startDate}
                   strategies={strategies} strategiesError={strategiesError} onReloadStrategies={() => setStrategiesTick((n) => n + 1)}
-                  today={today} smaPrep={smaPrep} {...shell} />
+                  today={today} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} {...shell} />
               );
             }
             return c.type === 'CHANNEL_METRIC'

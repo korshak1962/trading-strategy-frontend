@@ -166,7 +166,15 @@ function ScreenerPanel({
       const final = await pollUntil({
         load: () => getRun(id),
         isDone: (r) => RUN_TERMINAL.has(r?.status),
-        onUpdate: (r) => { if (seq === runSeq.current) setRun(r); },
+        onUpdate: (r) => {
+          if (seq !== runSeq.current) return;
+          setRun(r);
+          // F10: the Run select's label follows the polled status (the list is a snapshot of its load)
+          if (r?.id != null) {
+            setRuns((rs) => rs.map((x) => (x.id === r.id && (x.status !== r.status || (r.passCount != null && x.passCount !== r.passCount))
+              ? { ...x, status: r.status, passCount: r.passCount ?? x.passCount } : x)));
+          }
+        },
         isCancelled: () => seq !== runSeq.current,
         intervalMs: 2000,
       });
