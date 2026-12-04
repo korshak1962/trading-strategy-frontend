@@ -105,7 +105,9 @@ export default function FilterEditor({
   const usedRuns = runs.count + draft.conditions.filter((c) => isStrategyCondition(c) && !c.strategy?.key).length;
   const hasStrategy = strategyRowCount(draft.conditions) > 0;
   // A1: the SMA preparation started by a save (polled every 5 s while it runs)
-  const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(initialDraft.smaPreparation || null, { enabled: hasStrategy });
+  const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(initialDraft.smaPreparation || null, {
+    enabled: hasStrategy, refreshKey: preview?.id ?? preview?.previewId ?? null, // F11: "ready" only for the preview shown then
+  });
   // The catalog (meta.indicators) is a dependency: the kinds / ranges / units it validates against
   const catalog = useIndicatorCatalog();
   const validation = useMemo(() => validateFilter(draft, today), [draft, today, catalog]); // eslint-disable-line react-hooks/exhaustive-deps

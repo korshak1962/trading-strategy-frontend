@@ -65,14 +65,22 @@ export const startSmaPrepPolling = ({
 };
 
 /**
+ * F11: "finished" belongs to the run (or preview) shown when this page saw the job end: a run shown
+ * or started later is newer than the job and keeps its plain NOT_STORED text. `seen` = `{key}` of
+ * that moment (or null). → boolean.
+ */
+export const finishedFor = (seen, refreshKey) => !!seen && seen.key === refreshKey;
+
+/**
  * @param {Object|null} initial normalized SmaPreparationDTO from the filter / draft, or null
  * @param {{enabled?: boolean, refreshKey?: any}} [opts] `enabled` false = no requests (a filter
- *   without strategy conditions); a new `refreshKey` (a new run) reads the status again
+ *   without strategy conditions); a new `refreshKey` (a new run / preview) reads the status again,
+ *   and `finished` is true only while the `refreshKey` seen at the transition is shown (F11)
  * @returns {{prep: Object|null, finished: boolean}}
  */
 export default function useSmaPreparation(initial = null, { enabled = true, refreshKey = null } = {}) {
   const [prep, setPrep] = useState(initial);
-  const [finished, setFinished] = useState(false);
+  const [finishedSeen, setFinishedSeen] = useState(null); // {key}: the refreshKey shown at active → IDLE
   const wasActive = useRef(prepActive(initial));
   const lastLengths = useRef(hasLengths(initial?.lengths) ? initial.lengths : null);
 
@@ -85,11 +93,11 @@ export default function useSmaPreparation(initial = null, { enabled = true, refr
       onUpdate: (next, done) => {
         wasActive.current = prepActive(next);
         if (hasLengths(next.lengths)) lastLengths.current = next.lengths;
-        if (done) setFinished(true);
+        if (done) setFinishedSeen({ key: refreshKey });
         setPrep(next);
       },
     });
   }, [enabled, refreshKey]);
 
-  return { prep, finished };
+  return { prep, finished: finishedFor(finishedSeen, refreshKey) };
 }

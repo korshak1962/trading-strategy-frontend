@@ -8,7 +8,7 @@ import {
 import {
   prepActive, smaPreparationText, smaPrepCellText, strategyRunNotes, prepLengthsFor, saveWarningMessages,
 } from '../../components/universeScreener/strategyConditionFormat';
-import { startSmaPrepPolling, withRememberedLengths } from '../../components/universeScreener/useSmaPreparation';
+import { startSmaPrepPolling, withRememberedLengths, finishedFor } from '../../components/universeScreener/useSmaPreparation';
 
 const RUNNING = {
   status: 'RUNNING', jobId: 'j-42', lengths: { DAY: [100] }, missing: { members: 182, of: 206 },
@@ -179,5 +179,26 @@ describe('F10: the save notice while the SMA is being computed', () => {
       .toEqual(['SMA 100 will be computed when the current download finishes.']);
     expect(saveWarningMessages([smaWarn, other], normalizeSmaPreparation(IDLE))).toEqual([smaWarn.message, 'Other warning.']);
     expect(saveWarningMessages([smaWarn], null)).toEqual([smaWarn.message]);
+  });
+});
+
+describe('F11: "ready" only for the run shown when the job finished', () => {
+  it('a newer run keeps its plain NOT_STORED texts', () => {
+    const seen = { key: 20 }; // run 20 was shown at RUNNING → IDLE
+    expect(finishedFor(seen, 20)).toBe(true);
+    expect(finishedFor(seen, 21)).toBe(false); // run 21 started after the job
+    expect(finishedFor(null, 20)).toBe(false);
+    expect(finishedFor({ key: null }, null)).toBe(true); // the editor before any preview
+    expect(finishedFor({ key: null }, 'p-1')).toBe(false); // a preview started afterwards
+
+    const idle = normalizeSmaPreparation({ ...IDLE, lengths: { DAY: [125] } });
+    const cell = smaCell(125);
+    expect(smaPrepCellText(cell, idle, finishedFor(seen, 20)).line2).toBe('SMA 125 ready - run the filter again');
+    expect(smaPrepCellText(cell, idle, finishedFor(seen, 21))).toBeNull();
+    const conds = [{ type: 'STRATEGY', tf: 'DAY', strategy: { key: 'c:7:v3', name: 'S' } }];
+    const rows = [{ ticker: 'SPCX', conditions: [cell] }];
+    const note = strategyRunNotes(conds, rows, [], idle, finishedFor(seen, 21))[0].text;
+    expect(note).not.toMatch(/computed since this run/);
+    expect(note).toMatch(/Saving the active filter computes it in the background/);
   });
 });
