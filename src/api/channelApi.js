@@ -7,6 +7,7 @@
 // separately-deployed service, so there is exactly one algorithm and one backend to call.
 
 import { toLocalIsoDate } from '../utils/dates';
+import { recordProblem } from '../helper/helperContextStore';
 
 const API_BASE_URL = '/api/channels';
 
@@ -52,6 +53,7 @@ export const detectChannels = async (
   if (!res.ok) {
     let detail = '';
     try { const j = await res.json(); detail = j?.message || j?.error || ''; } catch { /* not JSON */ }
+    recordProblem({ source: 'Channel detection', status: res.status, message: detail || `${res.status} ${res.statusText}` });
     throw new Error(`Channel detection failed: ${res.status} ${res.statusText}${detail ? ` - ${detail}` : ''}`);
   }
   return res.json();
@@ -101,6 +103,9 @@ export const fetchPrices = async (ticker, timeframe, startDate, endDate) => {
     end: fmtDt(endDate, true),
   });
   const res = await fetch(`${API_BASE_URL}/prices?${params}`);
-  if (!res.ok) throw new Error(`Price fetch failed: ${res.status} ${res.statusText}`);
+  if (!res.ok) {
+    recordProblem({ source: 'Price fetch', status: res.status, message: `Price fetch failed: ${res.status} ${res.statusText}` });
+    throw new Error(`Price fetch failed: ${res.status} ${res.statusText}`);
+  }
   return res.json();
 };

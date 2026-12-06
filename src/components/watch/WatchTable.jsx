@@ -8,6 +8,7 @@ import '../nextTriggers/nextBarCard.css';
 import NextBarCard from '../nextTriggers/NextBarCard';
 import { adaptNextTriggers } from '../nextTriggers/nextTriggersAdapter';
 import { compactSummary, fmtBarKey } from '../nextTriggers/nextTriggersFormat';
+import AskHelperLink from '../helper/AskHelperLink';
 import {
   HEALTH_INFO, actionOf, describeCode, fmtDay, fmtTs, modeLabel, positionText, signalPriceText, zoneShort,
 } from './format';
@@ -249,6 +250,7 @@ const WatchTable = ({ watches, busyId, rowMessages = {}, onOpen, onSetStatus, on
                           {msg && (
                             <div className={msg.kind === 'error' ? 'text-red-700' : 'text-blue-800'} role="status" data-testid="watch-row-message">
                               {msg.text}
+                              {msg.kind === 'error' && <> <AskHelperLink text={msg.text} source="Watchlist" /></>}
                             </div>
                           )}
                         </td>

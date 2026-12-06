@@ -122,3 +122,19 @@
   .theme-switch__btn--active:focus-visible {
     outline-color: var(--header-tab-active-text);
   }
+
+  /* Helper button (designer helper §1): a .header-tab variant left of the theme switch */
+  .header-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .header-help:focus-visible {
+    outline: 2px solid var(--header-text);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 639px) {
+    .header-help-label { display: none; }
+  }

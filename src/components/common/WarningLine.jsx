@@ -1,4 +1,5 @@
 import InfoTooltip from './InfoTooltip';
+import AskHelperLink from '../helper/AskHelperLink';
 import { warningEntryOf, warningInfoText } from '../../utils/warningItems';
 
 /**
@@ -14,6 +15,7 @@ export default function WarningLine({ entry, className, testId }) {
     <div className={className} data-testid={testId} data-warning-code={e.code || undefined}>
       <span>{e.message}</span>
       {info && <InfoTooltip text={info} editor align="left" testId={testId ? `${testId}-code` : undefined} />}
+      <AskHelperLink text={e.message} kind="warning" code={e.code} />
     </div>
   );
 }

@@ -11,6 +11,8 @@
 // so callers can show the backend's 400 codes readably and tell a missing endpoint (404 on an
 // older backend) from a transient failure.
 
+import { recordProblem } from '../helper/helperContextStore';
+
 const API_BASE_URL = '/api/watches';
 
 const httpError = async (res, what) => {
@@ -24,6 +26,7 @@ const httpError = async (res, what) => {
   err.code = code;
   err.detail = detail;
   err.body = body;
+  recordProblem({ source: what, status: err.status, code, message: err.message });
   return err;
 };
 

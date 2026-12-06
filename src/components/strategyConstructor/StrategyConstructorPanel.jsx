@@ -53,7 +53,8 @@ import {
 } from './filterLinkFormat';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
-import { levelsLegendText } from '../../utils/displayLabels';
+import { displayOpts, EDITOR_MODE, levelsLegendText, ruleText } from '../../utils/displayLabels';
+import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 import {
   afterSaveAndClose, editorEscapeAction, isTextField, leaveDirty, requestLeave, resolveLeave,
 } from './editorLeave';
@@ -64,6 +65,7 @@ import {
 } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
+import AskHelperLink from '../helper/AskHelperLink';
 import {
   newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
@@ -92,6 +94,7 @@ function ErrorWithHint({ text, reason = null, testId }) {
   return (
     <div className="form-error mt-4" role="alert" data-testid={testId}>
       {text}
+      <AskHelperLink text={text} reason={reason} source="Strategy Constructor" />
       {hint && <div className="mt-1 text-xs font-normal" data-testid="constructed-error-hint">{hint}</div>}
     </div>
   );
@@ -207,6 +210,26 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const draftSig = draft ? definitionSignature(draft) : null;
   const dirtyRules = !!draft && (!saved || draftSig !== definitionSignature(saved));
   const dirty = !!draft && (dirtyRules || !saved || (draft.name || '') !== (saved.name || '') || (draft.note || '') !== (saved.note || ''));
+  // What the Helper is told about this tab: the open strategy and its rule rows as displayed
+  useHelperScreenContext('constructor', () => {
+    if (!draft) return { view: 'strategy list', strategyCount: Array.isArray(items) ? items.length : null };
+    let strategyDraft = null;
+    try {
+      const rules = draft.rules || [];
+      const opts = displayOpts(rules, draft.axes || [], EDITOR_MODE);
+      strategyDraft = rules.map((r) => ruleText(r, draft.axes || [], opts)).join('\n');
+    } catch {
+      strategyDraft = null;
+    }
+    return {
+      view: 'editor',
+      strategyName: draft.name || null,
+      version: saved?.version ?? null,
+      dirty,
+      preview: preview ? 'shown' : null,
+      strategyDraft,
+    };
+  });
   const validation = useMemo(
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,

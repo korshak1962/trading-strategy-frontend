@@ -17,6 +17,8 @@ import DownloadJobTable, { StatusBadge } from './DownloadJobTable';
 import DataCheckPanel from './DataCheckPanel';
 import SchedulePanel from './SchedulePanel';
 import { TIMEFRAMES, pickTimeFrame } from './timeFrames';
+import AskHelperLink from '../helper/AskHelperLink';
+import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
 const MARKETS = ['US', 'MOEX'];
 
@@ -90,6 +92,20 @@ export default function DownloaderPanel() {
   const [pollWarning, setPollWarning] = useState(null);
   const [cancelRequestedFor, setCancelRequestedFor] = useState(null);
   const pollInFlight = useRef(false);
+  // What the Helper is told about this tab (fields visible on screen only)
+  useHelperScreenContext('downloader', () => ({
+    market,
+    portfolio: portfolio || null,
+    tickers: tickers.length > 12 ? [...tickers.slice(0, 12), `… ${tickers.length} in all`] : tickers,
+    source: sources.find((s) => s.id === sourceId)?.label ?? (sourceId || null),
+    timeframe: timeFrame,
+    from: from || null,
+    to: useTo ? to : 'today',
+    jobStatus: jobLost ? 'LOST' : (job?.status ?? null),
+    jobFailedTickers: Array.isArray(job?.items)
+      ? job.items.filter((t) => t?.status === 'FAILED').slice(0, 5).map((t) => `${t.ticker}: ${t.error || 'failed'}`)
+      : null,
+  }));
 
   const jobId = job?.jobId ?? null;
   const isActive = !!job && ACTIVE_STATUSES.has(job.status) && !jobLost;
@@ -487,8 +503,8 @@ export default function DownloaderPanel() {
               )}
             </div>
 
-            {optionsError && <div className="form-error" role="alert">{optionsError}</div>}
-            {formError && <div className="form-error" role="alert">{formError}</div>}
+            {optionsError && <div className="form-error" role="alert">{optionsError} <AskHelperLink text={optionsError} source="Downloader" /></div>}
+            {formError && <div className="form-error" role="alert">{formError} <AskHelperLink text={formError} source="Download" /></div>}
             {notice && (
               <div className="mt-3 p-2 rounded bg-blue-50 border border-blue-200 text-blue-800 text-sm" role="status">
                 {notice}
@@ -524,7 +540,7 @@ export default function DownloaderPanel() {
               )}
               {jobLost && (
                 <div className="mb-3 p-3 rounded bg-red-50 border border-red-300 text-red-800 text-sm" role="alert">
-                  {JOB_LOST_MESSAGE}
+                  {JOB_LOST_MESSAGE} <AskHelperLink text={JOB_LOST_MESSAGE} source="Download job" />
                 </div>
               )}
               {pollWarning && !jobLost && (

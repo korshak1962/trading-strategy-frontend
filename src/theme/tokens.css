@@ -242,6 +242,9 @@
   /* price workspace: level-zone bands (stage B levels overlay) */
   --ws-level-zone: rgba(41, 98, 255, 0.10);
   --ws-level-zone-border: rgba(41, 98, 255, 0.45);
+  /* Helper drawer (designer helper §8): the user's chat bubble */
+  --helper-user-bg: #e0e7ff;
+  --helper-user-fg: #1e3a8a;
 }
 
 :root[data-theme="dark"] {
@@ -424,4 +427,6 @@
   --ws-offsession-bg: rgba(154, 163, 176, 0.13);
   --ws-level-zone: rgba(100, 149, 255, 0.14);
   --ws-level-zone-border: rgba(100, 149, 255, 0.55);
+  --helper-user-bg: #1e293b;
+  --helper-user-fg: #e2e8f0;
 }

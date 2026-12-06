@@ -1,0 +1,560 @@
+// src/components/helper/HelperPanel.jsx
+//
+// The Helper drawer (screener logs/agents/designer.md §2-§10, architect.md helper §3): a non-modal
+// right-side panel. Questions go to POST /api/helper/ask with the screen snapshot
+// (helper/helperContextStore.js) and the prior turns; the answer streams in. The chat lives in this
+// component (kept mounted while closed) and in sessionStorage (helper/helperConversation.js).
+// No provider or model name anywhere in the UI (owner decision 9).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './HelperPanel.css';
+import HelperMarkdown from './helperMarkdown';
+import {
+  REFUSAL_TEXT, askHelper, helperErrorState, helperStreamErrorText, sendHelperFeedback,
+} from '../../api/helperApi';
+import {
+  TAB_LABELS, buildHelperContext, describeHelperContext, summarizeHelperContext,
+} from '../../helper/helperContextStore';
+import {
+  QUESTION_COUNTER_FROM, QUESTION_LIMIT, QUESTION_MAX_CHARS, chatLengthState, clearConversation, emptyConversation,
+  historyForRequest, loadConversation, saveConversation,
+} from '../../helper/helperConversation';
+import { startersFor } from '../../helper/helperStarters';
+import { findCitations, guideHref, guideUrl } from '../../helper/guideIndex';
+import { loadGuideIndex } from '../../helper/guideFiles';
+
+export const HELPER_WIDTH_DEFAULT = 400;
+const WIDTH_MIN = 340;
+const WIDTH_MAX = 640;
+const PUSH_FROM = 1280;
+const BUSY_RETRY_MS = 5000;
+const FEEDBACK_ANSWER_MAX = 12000;
+const FEEDBACK_COMMENT_MAX = 1000;
+
+const storage = () => {
+  try { return window.sessionStorage; } catch { return null; }
+};
+
+const readWidth = () => {
+  try {
+    const n = Number(window.localStorage.getItem('helper.width'));
+    return Number.isFinite(n) && n >= WIDTH_MIN && n <= WIDTH_MAX ? n : HELPER_WIDTH_DEFAULT;
+  } catch {
+    return HELPER_WIDTH_DEFAULT;
+  }
+};
+
+const writeWidth = (w) => {
+  try { window.localStorage.setItem('helper.width', String(w)); } catch { /* not remembered */ }
+};
+
+let msgSeq = 0;
+const msgId = () => `m${Date.now().toString(36)}${(msgSeq += 1)}`;
+
+const fmtLocalTime = (iso) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+};
+
+/** The blocking state from /status: unavailable or daily cap (null = may ask). */
+const statusBlock = (status) => {
+  if (!status) return null;
+  if (status.available === false) {
+    const reason = status.reason;
+    const text = reason === 'GUIDE_MISSING'
+      ? 'The helper cannot find the user guide on this server. Ask the administrator to check the setup.'
+      : reason === 'DISABLED'
+        ? 'The helper is turned off on this server.'
+        : 'The helper is not set up on this server. Ask the administrator to add an API key.';
+    return { kind: 'unavailable', text };
+  }
+  const cap = status.dailyCap;
+  if (cap && Number.isFinite(cap.limitUsd) && Number.isFinite(cap.spentUsd) && cap.spentUsd >= cap.limitUsd) {
+    return { kind: 'cap', text: 'Daily helper limit reached.', resetsAt: cap.resetsAt ?? null };
+  }
+  return null;
+};
+
+function ContextLines({ ctx }) {
+  const lines = describeHelperContext(ctx);
+  if (!lines.length) return <div className="helper-ctx-line">Nothing about the screen is sent.</div>;
+  return lines.map((l) => (
+    <div key={l.label} className="helper-ctx-line"><span className="helper-ctx-label">{l.label}:</span> {l.value}</div>
+  ));
+}
+
+function InfoBox({ box, onRetry, onNewChat }) {
+  if (!box) return null;
+  const info = box.kind === 'unavailable' || box.kind === 'cap';
+  const resets = box.kind === 'cap' ? fmtLocalTime(box.resetsAt) : null;
+  return (
+    <div className={`helper-box ${info ? 'helper-box--info' : 'helper-box--error'}`} role={info ? 'status' : 'alert'} data-testid="helper-box" data-kind={box.kind}>
+      <span aria-hidden="true">{info ? 'ⓘ' : '⚠'}</span>{' '}
+      {box.text}{resets ? ` It resets at ${resets}.` : ''}
+      {box.kind === 'cap' && (
+        <> <a href={guideUrl('README')} target="_blank" rel="noopener noreferrer" className="helper-link">Open the user guide ↗</a></>
+      )}
+      {box.retry && onRetry && (
+        <button type="button" className="helper-btn helper-btn--small" onClick={onRetry} title="Ask the last question again" data-testid="helper-retry">Retry</button>
+      )}
+      {box.kind === 'invalid' && onNewChat && (
+        <button type="button" className="helper-btn helper-btn--small" onClick={onNewChat}>↺ New chat</button>
+      )}
+    </div>
+  );
+}
+
+function Feedback({ msg, onRate, onComment }) {
+  const [comment, setComment] = useState('');
+  return (
+    <div className="helper-feedback">
+      <div className="helper-feedback-row">
+        <button type="button" className={`helper-icon-btn${msg.rating === 'UP' ? ' helper-icon-btn--on' : ''}`}
+          onClick={() => onRate(msg, 'UP')} title="Helpful answer" aria-label="Helpful answer" aria-pressed={msg.rating === 'UP'}
+          data-testid="helper-thumb-up">👍</button>
+        <button type="button" className={`helper-icon-btn${msg.rating === 'DOWN' ? ' helper-icon-btn--on' : ''}`}
+          onClick={() => onRate(msg, 'DOWN')} title="Not helpful — tell us what was wrong (optional)" aria-label="Not helpful"
+          aria-pressed={msg.rating === 'DOWN'} data-testid="helper-thumb-down">👎</button>
+        <button type="button" className="helper-icon-btn helper-copy" title="Copy the answer"
+          onClick={() => { try { navigator.clipboard?.writeText(msg.text); } catch { /* no clipboard */ } }}>⧉ Copy</button>
+        {msg.feedbackSent && <span className="helper-muted">Thanks!</span>}
+      </div>
+      {msg.commentOpen && (
+        <div className="helper-feedback-comment">
+          <input type="text" className="helper-input-line" placeholder="What was wrong?" value={comment} maxLength={FEEDBACK_COMMENT_MAX}
+            onChange={(e) => setComment(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onComment(msg, comment); } }}
+            data-testid="helper-feedback-comment" />
+          <button type="button" className="helper-btn helper-btn--small" onClick={() => onComment(msg, comment)}>Send</button>
+          <button type="button" className="helper-btn helper-btn--small helper-btn--ghost" onClick={() => onComment(msg, '')}>Skip</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * @param {Object} props
+ * @param {boolean} props.open
+ * @param {() => void} props.onClose
+ * @param {string} props.activeTab
+ * @param {Object|null} props.status GET /api/helper/status (null while loading / unknown)
+ * @param {() => void} props.onStatusRefresh
+ * @param {{text: string, seq: number}|null} props.prefill an "Ask helper" pre-fill
+ */
+export default function HelperPanel({ open, onClose, activeTab, status, onStatusRefresh, prefill }) {
+  const [conv, setConv] = useState(() => loadConversation(storage()));
+  const [input, setInput] = useState('');
+  const [share, setShare] = useState(true);
+  const [ctxOpen, setCtxOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [box, setBox] = useState(null);           // a failure of the last question / a short block
+  const [busyUntil, setBusyUntil] = useState(0);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [width, setWidth] = useState(readWidth);
+  const [atBottom, setAtBottom] = useState(true);
+  const [announce, setAnnounce] = useState('');
+  const abortRef = useRef(null);
+  const listRef = useRef(null);
+  const inputRef = useRef(null);
+  const panelRef = useRef(null);
+  const messages = conv.messages;
+
+  // ---- persistence (debounced: not on every streamed token) ----
+  useEffect(() => {
+    const id = setTimeout(() => saveConversation(storage(), conv), 400);
+    return () => clearTimeout(id);
+  }, [conv]);
+
+  // ---- push mode: the page shrinks by the drawer width on wide screens ----
+  useEffect(() => {
+    if (!open) return undefined;
+    const apply = () => {
+      document.body.style.paddingRight = window.innerWidth >= PUSH_FROM ? `${width}px` : '';
+      // charts listen to window resize; their containers just changed width
+    };
+    apply();
+    window.dispatchEvent(new Event('resize'));
+    window.addEventListener('resize', apply);
+    return () => {
+      window.removeEventListener('resize', apply);
+      document.body.style.paddingRight = '';
+      window.dispatchEvent(new Event('resize'));
+    };
+  }, [open, width]);
+
+  // ---- focus: the input on open ----
+  useEffect(() => {
+    if (open) requestAnimationFrame(() => inputRef.current?.focus());
+  }, [open]);
+
+  // ---- an "Ask helper" pre-fill (never sent by itself) ----
+  useEffect(() => {
+    if (!prefill?.text) return;
+    setInput(prefill.text);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  }, [prefill]);
+
+  // ---- a short "busy" block re-enables by itself ----
+  useEffect(() => {
+    if (!busyUntil) return undefined;
+    const id = setTimeout(() => { setBusyUntil(0); setBox((b) => (b?.kind === 'busy' ? null : b)); }, Math.max(0, busyUntil - Date.now()));
+    return () => clearTimeout(id);
+  }, [busyUntil]);
+
+  // ---- auto-scroll only when the user is at the bottom ----
+  useEffect(() => {
+    const el = listRef.current;
+    if (el && atBottom) el.scrollTop = el.scrollHeight;
+  }, [messages, box, atBottom]);
+
+  const onScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+  };
+
+  const update = useCallback((id, patch) => {
+    setConv((c) => ({ ...c, messages: c.messages.map((m) => (m.id === id ? { ...m, ...(typeof patch === 'function' ? patch(m) : patch) } : m)) }));
+  }, []);
+
+  const sBlock = statusBlock(status);
+  const lengthState = chatLengthState(messages);
+  const blocked = !!sBlock || lengthState === 'full' || Date.now() < busyUntil;
+
+  const send = useCallback(async (raw, { baseMessages = null } = {}) => {
+    const question = String(raw ?? '').trim();
+    if (!question || abortRef.current) return;
+    const base = baseMessages ?? conv.messages;
+    if (chatLengthState(base) === 'full') return;
+    const ctx = buildHelperContext({ share });
+    const history = historyForRequest(base);
+    const user = { id: msgId(), role: 'user', text: question.slice(0, QUESTION_MAX_CHARS), context: ctx, at: Date.now() };
+    const answer = { id: msgId(), role: 'assistant', text: '', status: 'pending', requestId: null };
+    const { conversationId } = conv;
+    setConv((c) => ({ ...c, messages: [...base, user, answer] }));
+    setInput('');
+    setBox(null);
+    setAtBottom(true);
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    setBusy(true);
+    try {
+      const r = await askHelper({
+        question: user.text, history, context: ctx, conversationId, signal: ctrl.signal,
+        onStart: (d) => update(answer.id, { requestId: d.requestId ?? null }),
+        onDelta: (_t, all) => update(answer.id, { text: all, status: 'streaming' }),
+      });
+      if (r.outcome === 'done') {
+        const stop = r.done?.stopReason;
+        const refusal = stop === 'REFUSAL';
+        const text = refusal ? REFUSAL_TEXT : r.text;
+        update(answer.id, {
+          text, status: refusal ? 'refusal' : 'done', truncated: stop === 'MAX_TOKENS',
+          requestId: r.done?.requestId ?? undefined,
+        });
+        setAnnounce(text);
+        if (!refusal && text) {
+          loadGuideIndex()
+            .then((idx) => update(answer.id, { citations: findCitations(text, idx) }))
+            .catch(() => { /* no citations */ });
+        }
+        if (status?.dailyCap) onStatusRefresh?.();
+      } else if (r.outcome === 'error') {
+        update(answer.id, { text: r.text, status: 'error', errorText: helperStreamErrorText(r.error) });
+      } else if (r.outcome === 'aborted') {
+        update(answer.id, { text: r.text, status: 'stopped' });
+      } else {
+        update(answer.id, { text: r.text, status: 'interrupted' });
+      }
+    } catch (err) {
+      const st = helperErrorState(err);
+      update(answer.id, { status: 'failed' });
+      setBox(st);
+      if (st?.kind === 'busy') setBusyUntil(Date.now() + BUSY_RETRY_MS);
+      if (st?.kind === 'cap' || st?.kind === 'unavailable') onStatusRefresh?.();
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+    }
+  }, [conv, share, update, status, onStatusRefresh]);
+
+  const stop = () => abortRef.current?.abort();
+
+  /** Retry: drop the failed question and its answer, ask it again. */
+  const retry = () => {
+    const list = conv.messages;
+    let i = list.length - 1;
+    while (i >= 0 && list[i].role !== 'user') i--;
+    if (i < 0) return;
+    const q = list[i].text;
+    send(q, { baseMessages: list.slice(0, i) });
+  };
+
+  const newChat = () => {
+    abortRef.current?.abort();
+    clearConversation(storage());
+    setConv(emptyConversation());
+    setBox(null);
+    setConfirmClear(false);
+    setShare(true);
+    setInput('');
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  const askNewChat = () => {
+    if (messages.length <= 2) newChat();
+    else setConfirmClear(true);
+  };
+
+  const rate = (msg, rating) => {
+    if (msg.rating === rating) {
+      update(msg.id, { rating: null, commentOpen: false, feedbackSent: false });
+      return;
+    }
+    if (rating === 'DOWN') {
+      update(msg.id, { rating, commentOpen: true, feedbackSent: false });
+      return;
+    }
+    update(msg.id, { rating, commentOpen: false });
+    submitFeedback(msg, rating, '');
+  };
+
+  const questionOf = (msg) => {
+    const i = conv.messages.findIndex((m) => m.id === msg.id);
+    for (let j = i - 1; j >= 0; j--) if (conv.messages[j].role === 'user') return conv.messages[j].text;
+    return '';
+  };
+
+  const submitFeedback = (msg, rating, comment) => {
+    sendHelperFeedback({
+      requestId: msg.requestId ?? null,
+      conversationId: conv.conversationId,
+      rating,
+      question: questionOf(msg),
+      answer: String(msg.text || '').slice(0, FEEDBACK_ANSWER_MAX),
+      comment: comment ? comment.slice(0, FEEDBACK_COMMENT_MAX) : null,
+    })
+      .then(() => update(msg.id, { feedbackSent: true }))
+      .catch(() => { /* feedback is best effort */ });
+  };
+
+  const sendComment = (msg, comment) => {
+    update(msg.id, { commentOpen: false });
+    submitFeedback(msg, 'DOWN', comment.trim());
+  };
+
+  // ---- resize by dragging the left edge ----
+  const startResize = (e) => {
+    e.preventDefault();
+    const move = (ev) => {
+      const w = Math.round(Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, window.innerWidth - ev.clientX)));
+      setWidth(w);
+    };
+    const up = (ev) => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      writeWidth(Math.round(Math.min(WIDTH_MAX, Math.max(WIDTH_MIN, window.innerWidth - ev.clientX))));
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape' && !e.defaultPrevented) {
+      e.preventDefault(); // the app's escape stack ignores a handled Escape
+      if (confirmClear) setConfirmClear(false);
+      else onClose();
+    }
+  };
+
+  const onInputKey = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+      e.preventDefault();
+      if (!busy && !blocked) send(input);
+    }
+  };
+
+  // auto-grow 1..6 lines
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const line = parseFloat(getComputedStyle(el).lineHeight) || 20;
+    el.style.height = `${Math.min(el.scrollHeight, line * 6 + 12)}px`;
+  }, [input, open]);
+
+  // The snapshot shown under "Screen info shared" is the one the next question will carry.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ctxNow = useMemo(() => buildHelperContext({ share }), [share, activeTab, ctxOpen, messages.length, open]);
+  const starters = startersFor(activeTab);
+  const empty = messages.length === 0;
+  const inputDisabled = busy || blocked;
+  const tooLong = input.length > QUESTION_MAX_CHARS;
+  const lastId = messages.length ? messages[messages.length - 1].id : null;
+  const showNewTextPill = !atBottom && busy;
+
+  return (
+    <aside
+      ref={panelRef}
+      className={`helper-panel${open ? ' helper-panel--open' : ''}`}
+      style={{ '--helper-width': `${width}px` }}
+      role="complementary"
+      aria-label="Helper"
+      hidden={!open}
+      onKeyDown={onKeyDown}
+      data-testid="helper-panel"
+    >
+      <div className="helper-resize" onMouseDown={startResize} title="Drag to make the helper wider or narrower" aria-hidden="true" />
+      <div className="helper-head">
+        <h2 className="helper-title">Helper</h2>
+        <div className="helper-head-actions">
+          {confirmClear ? (
+            <span className="helper-confirm" role="group" aria-label="Clear this chat?">
+              Clear this chat?
+              <button type="button" className="helper-btn helper-btn--small helper-btn--danger" onClick={newChat} data-testid="helper-clear-confirm">Clear</button>
+              <button type="button" className="helper-btn helper-btn--small helper-btn--ghost" onClick={() => setConfirmClear(false)}>Cancel</button>
+            </span>
+          ) : (
+            <button type="button" className={`helper-btn helper-btn--ghost${lengthState === 'full' ? ' helper-btn--highlight' : ''}`}
+              onClick={askNewChat} title="Start a new chat. The current one is cleared." data-testid="helper-new-chat">↺ New chat</button>
+          )}
+          <button type="button" className="helper-btn helper-btn--ghost helper-close" onClick={onClose}
+            title="Close the helper (Esc). The chat is kept." aria-label="Close the helper" data-testid="helper-close">✕</button>
+        </div>
+      </div>
+      <p className="helper-notice">AI answers from the user guide — they can be wrong. Not investment advice.</p>
+
+      <div className="helper-list" ref={listRef} onScroll={onScroll} data-testid="helper-list">
+        {empty && (
+          <div className="helper-empty">
+            <p>Ask how to do something on this screen, what a word means, or why something failed.</p>
+            {!sBlock && (
+              <>
+                <p className="helper-muted">Try on {TAB_LABELS[activeTab] || 'this screen'}:</p>
+                <div className="helper-starters">
+                  {starters.map((q) => (
+                    <button key={q} type="button" className="helper-chip" title="Ask this question"
+                      onClick={() => send(q)} disabled={inputDisabled} data-testid="helper-starter">{q}</button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {messages.map((m) => (m.role === 'user' ? (
+          <div key={m.id} className="helper-msg helper-msg--user" data-testid="helper-msg-user">
+            <div className="helper-bubble">{m.text}</div>
+            <details className="helper-msg-ctx">
+              <summary title="What the helper saw about the screen when you asked this">ⓘ context</summary>
+              <div className="helper-ctx-body">{m.context ? <ContextLines ctx={m.context} /> : 'Screen info was not shared.'}</div>
+            </details>
+          </div>
+        ) : (
+          <div key={m.id} className="helper-msg helper-msg--assistant" data-testid="helper-msg-assistant" data-status={m.status}>
+            <div className="helper-who">Helper</div>
+            {m.status === 'pending' && <div className="helper-thinking" data-testid="helper-thinking"><span className="helper-dots" aria-hidden="true">● ● ●</span> thinking…</div>}
+            {m.text && (
+              <div className={m.status === 'streaming' ? 'helper-streaming' : ''}>
+                <HelperMarkdown text={m.text} compact linkHref={(h) => guideHref(h)} linksInNewTab />
+              </div>
+            )}
+            {m.status === 'streaming' && <span className="helper-caret" aria-hidden="true">▌</span>}
+            {m.status === 'stopped' && <div className="helper-muted">(stopped)</div>}
+            {m.truncated && <div className="helper-muted">(the answer reached its length limit — ask a narrower question for the rest)</div>}
+            {m.status === 'interrupted' && (
+              <div className="helper-box helper-box--error" role="alert">
+                ⚠ The answer was cut off.
+                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title="Ask the last question again" disabled={busy || blocked}>Retry</button>}
+              </div>
+            )}
+            {m.status === 'error' && (
+              <div className="helper-box helper-box--error" role="alert">
+                ⚠ {m.errorText}
+                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title="Ask the last question again" disabled={busy || blocked}>Retry</button>}
+              </div>
+            )}
+            {m.status === 'failed' && m.id === lastId && <InfoBox box={box} onRetry={retry} onNewChat={newChat} />}
+            {(m.status === 'done' || m.status === 'refusal') && (
+              <>
+                {m.citations?.length > 0 && (
+                  <div className="helper-citations">
+                    {m.citations.map((c) => (
+                      <a key={`${c.file}#${c.anchor}`} className="helper-link helper-citation" href={guideUrl(c.file, c.anchor)}
+                        target="_blank" rel="noopener noreferrer" title="Open this section of the user guide in a new tab"
+                        data-testid="helper-citation">
+                        📖 Guide: {c.fileTitle} › {c.heading} ↗
+                      </a>
+                    ))}
+                  </div>
+                )}
+                <Feedback msg={m} onRate={rate} onComment={sendComment} />
+              </>
+            )}
+          </div>
+        )))}
+        {sBlock && <InfoBox box={sBlock} />}
+        {box && box.kind === 'busy' && messages[messages.length - 1]?.status !== 'failed' && <InfoBox box={box} />}
+      </div>
+      {showNewTextPill && (
+        <button type="button" className="helper-pill" title="Scroll to the end of the answer"
+          onClick={() => { setAtBottom(true); }}>↓ New text</button>
+      )}
+      <div className="sr-only" aria-live="polite">{announce}</div>
+
+      <div className="helper-foot">
+        {lengthState !== 'ok' && (
+          <div className="helper-muted helper-long" data-testid="helper-long-chat">
+            {lengthState === 'full' ? `This chat reached ${QUESTION_LIMIT} questions. ` : ''}
+            Long chats get slower and less precise.{' '}
+            <button type="button" className="helper-linkbtn" onClick={askNewChat}>↺ Start a new chat</button>
+          </div>
+        )}
+        <details className="helper-ctx" open={ctxOpen} onToggle={(e) => setCtxOpen(e.currentTarget.open)}>
+          <summary title="What the helper sees about this screen. It is sent with your question." data-testid="helper-ctx-summary">
+            Screen info shared: {summarizeHelperContext(ctxNow)}
+            {' '}<span className="helper-ctx-i" title="Only these fields are sent — no results, trades or saved cases.">ⓘ</span>
+          </summary>
+          <div className="helper-ctx-body" data-testid="helper-ctx-body">
+            {share ? <ContextLines ctx={ctxNow} /> : <div className="helper-ctx-line">Only your question is sent.</div>}
+            <label className="helper-ctx-optout" title="Send only your question, without the screen details. Answers may be less precise.">
+              <input type="checkbox" checked={!share} onChange={(e) => setShare(!e.target.checked)} data-testid="helper-no-share" />
+              {' '}Don&apos;t share screen info
+            </label>
+          </div>
+        </details>
+        <div className="helper-input-row">
+          <textarea
+            ref={inputRef}
+            className="helper-input"
+            rows={1}
+            placeholder={sBlock ? '' : 'Ask a question…'}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={onInputKey}
+            disabled={inputDisabled}
+            aria-label="Your question"
+            data-testid="helper-input"
+          />
+          {busy ? (
+            <button type="button" className="helper-btn helper-btn--primary" onClick={stop}
+              title="Stop the answer. The text so far is kept." data-testid="helper-stop">■ Stop</button>
+          ) : (
+            <button type="button" className="helper-btn helper-btn--primary" onClick={() => send(input)}
+              disabled={!input.trim() || blocked || tooLong} title="Send (Enter). Shift+Enter for a new line." data-testid="helper-send">Send ➤</button>
+          )}
+        </div>
+        {input.length >= QUESTION_COUNTER_FROM && (
+          <div className={`helper-counter${tooLong ? ' helper-counter--over' : ''}`}>{input.length} / {QUESTION_MAX_CHARS}</div>
+        )}
+      </div>
+    </aside>
+  );
+}

@@ -40,6 +40,8 @@ import {
 } from './indicatorSet';
 import '../channelExplorer/ChannelExplorer.css';
 import './IndicatorsChartTab.css';
+import AskHelperLink from '../helper/AskHelperLink';
+import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
 const TF_LABEL = { MIN5: '5 Min', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' };
 const SMA_KINDS = new Set(['SMA', 'SMA_TILT']);
@@ -159,6 +161,18 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const channelsItem = items.find(it => it.kind === CHANNELS) || null;
   const levelsItem = items.find(it => it.kind === LEVELS) || null;
   const vpItem = items.find(it => it.kind === VOLUME_PROFILE) || null;
+  // What the Helper is told about this tab (fields visible on screen only)
+  useHelperScreenContext('channels', () => ({
+    ticker,
+    timeframes: channelsItem ? channelTimeframes(channelsItem, tf) : [tf],
+    from: String(from || ''),
+    to: String(to || ''),
+    indicators: items.filter((it) => !isBuiltIn(it.kind)).map((it) => itemLabel(it, descriptorByName.get(it.kind))),
+    withChannels: Boolean(channelsItem),
+    levels: Boolean(levelsItem),
+    volumeProfile: Boolean(vpItem),
+    chartLoaded: prices.length > 0,
+  }));
 
   // ---- prices ----
   const [prices, setPrices] = useState([]);
@@ -816,7 +830,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         />
       </div>
 
-      {registryError && <div className="error-banner" data-testid="ic-registry-error">{registryError}</div>}
+      {registryError && <div className="error-banner" data-testid="ic-registry-error">{registryError} <AskHelperLink text={registryError} source="Indicators Chart" /></div>}
       {set.notice && (
         <div className="ic-notice" data-testid="ic-set-notice" role="status">
           {set.notice}
@@ -828,7 +842,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           {visibleLines} lines are drawn: the hover tooltip gets heavy above about {PRACTICAL_LINE_LIMIT}. Hide the ones you do not need.
         </div>
       )}
-      {pricesError && <div className="error-banner"><strong>Error:</strong> {pricesError}</div>}
+      {pricesError && <div className="error-banner"><strong>Error:</strong> {pricesError} <AskHelperLink text={pricesError} source="Indicators Chart" /></div>}
 
       {loaded && (
         <StaleTailPrompt

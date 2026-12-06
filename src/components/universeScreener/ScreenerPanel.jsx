@@ -30,6 +30,8 @@ import useSmaPreparation from './useSmaPreparation';
 import { strategyRuns } from './strategyConditionFormat';
 import { pollUntil } from './poll';
 import { prepareAndWait } from './prepareFlow';
+import AskHelperLink from '../helper/AskHelperLink';
+import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
 const VIEWS = [
   { value: 'filters', label: 'Filters' },
@@ -96,6 +98,19 @@ function ScreenerPanel({
   const runSeq = useRef(0);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; runSeq.current += 1; }; }, []);
+  // What the Helper is told about this tab (fields visible on screen only)
+  useHelperScreenContext('screener', () => {
+    const resultsFilter = view === 'results' && resultsFilterId != null
+      ? (filters || []).find((f) => f.id === resultsFilterId) : null;
+    return {
+      view: editorDraft ? 'filter editor' : view,
+      filterName: editorDraft?.name ?? resultsFilter?.name ?? null,
+      filterCount: Array.isArray(filters) ? filters.length : null,
+      basis: view === 'results' && run?.basisDay ? fmtDay(run.basisDay) : null,
+      runStatus: view === 'results' ? (run?.status ?? null) : null,
+      passCount: view === 'results' ? (run?.passCount ?? null) : null,
+    };
+  });
 
   // Latest route / callback for the async loaders (an auto-chosen run is written into the entry only
   // while that entry is still the one on screen).
@@ -646,7 +661,7 @@ function ScreenerPanel({
             )}
           </div>
 
-          {runError && <div className="form-error mb-3" role="alert">{runError}</div>}
+          {runError && <div className="form-error mb-3" role="alert">{runError} <AskHelperLink text={runError} source="Screener run" /></div>}
           {versionMismatch && (
             <div className="mb-3 text-xs text-amber-700">
               This run used filter v{run.filterVersion}; the columns follow the current v{resultsFilter.version}.
