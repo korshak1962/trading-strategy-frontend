@@ -1,0 +1,707 @@
+# Strategy Constructor
+
+The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
+
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+
+---
+
+<a id="strategy-list"></a>
+## Strategy list
+
+**Purpose.** The first screen of the tab: every constructed strategy that is not deleted, newest change first.
+
+**How to**
+1. Open the **Strategy Constructor** tab in the header.
+2. Click a row (or focus it and press Enter / Space) to open the strategy in the editor. Ctrl / Cmd + click or a middle click opens it in a new browser tab. A click that ends a text selection (copying the name) does nothing.
+3. **+ New strategy** opens an empty editor ("New strategy").
+4. **Create from template…** opens the template dialog (see [Templates](#templates)).
+5. **↻** reloads the list (for example after another browser tab saved a strategy).
+6. **Delete** on a row deletes the strategy (see [Deleting](#deleting)).
+
+While the editor is open the list is hidden; closing the editor brings it back with the row you just closed highlighted.
+
+**Columns**
+
+| Column | Meaning |
+|---|---|
+| **Name** | The strategy name, plus badges: **template** (created from a template; hover shows which), **PD** (position-dependent: a rule reads your open long, see [position operands](#position)), **filter update** (a linked screener filter has a newer version, see [statuses](#link-status)), and an "unreadable" badge (see below). |
+| **Version** | Current version, `v3`. |
+| **Rules** | Number of rules of the current version. |
+| **Signal types** | The signal types its rules emit (`LongOpen`, `LongClose`, `LongBlock`, `ShortOpen`, `ShortClose`), coloured. |
+| **Changed** | When the current version was saved. |
+
+**Statuses and messages**
+- **No constructed strategies yet.** — the list is empty; use **+ New strategy** or **Create from template…**.
+- **Unreadable row** (greyed, hover: "Saved by a newer server version: it can't be opened here. Only Delete is available.") — the current version was saved by a newer version of the application and this server cannot read it. It cannot be opened, run, optimized, watched or saved in a case here; only **Delete** works.
+- **Loading the strategies failed: …** — the server did not answer; press **↻**.
+- **Strategy #12 does not exist (or was deleted).** — the address points at a strategy that is gone.
+
+---
+
+<a id="templates"></a>
+## Create from a template
+
+**Purpose.** Start from a ready, tested strategy instead of an empty editor. The template is copied into a new ordinary constructed strategy (v1); you then edit it like any other. The template itself never changes.
+
+**How to**
+1. In the list click **Create from template…**.
+2. Pick a **Template**. The dialog shows its description, its **Rules** in plain words (hover a rule for the code text), its **Axes (the parameters Optimize sweeps)** with kind, default and grid, any **Constraints between axes**, and the timeframes it runs on ("Runs on DAY / WEEK …").
+3. If the template has **Options**, tick or untick them (the rules shown are the variant with the options at their defaults).
+4. Edit **Name of the new strategy** (it must be unique) and press **Create**. The new strategy opens in the editor and a note "Created «…» v1 from the template." appears.
+
+**Templates**
+
+| Template | What it does | Axes (default, grid) |
+|---|---|---|
+| **Price vs MA** | Buy when the price is above the SMA by more than Gap %, sell when it is below the SMA by more than Gap %; nothing inside the band. | `$MaLength` length 100 (10..100 step 10); `$Gap` tolerance % 0 (0..5 step 0.5, never below 0) |
+| **MA crossover** | Buy while the fast SMA is above the slow SMA (slow = fast + spread), sell otherwise. | `$FastLength` 20 (5..50 step 5); `$Spread` 30 (5..50 step 5) |
+| **SMA tilt** | Long when the SMA's slope is above TiltBuy, short / exit when it is below TiltSell (slope = % of the SMA per bar over its last 5 values). Constraint `$TiltSell ≤ $TiltBuy`. | `$Length` 20 (10..100 step 10); `$TiltBuy` 0 (0..0.1 step 0.02); `$TiltSell` 0 (−0.1..0 step 0.02) |
+| **Higher prev high** | Long when the bar's high exceeds the previous high, short / exit when the low falls below the previous low. On an outside bar (both) the short wins. On a DAY run with WEEK operands it becomes a different, in-week rule. | none |
+| **Higher prev close** | Long when the close is above the previous close, short / exit when it is below. | none |
+| **Channel + higher high** | Built for WEEK. Buys a higher high while the close sits low in the current channel (position between BuyLow and BuyHigh); shorts / exits on a lower low high in the channel (position ≥ SellLow); exits below the channel (position ≤ StopPos) and when no channel exists. | `$BuyLow`, `$BuyHigh`, `$SellLow`, `$StopPos` (constants of channel position) |
+| **Level breakout (bricks)** | Buys a confirmed breakout of a support/resistance zone and exits on the setup stop and a sticky (never-falling) support line; optional take-profit and regime filter. | depends on options; Levels settings linked to axes such as `$MinStrength`, `$TakeProfitStrength`, `$RegimeLength` |
+
+**Options of "Level breakout (bricks)"**
+
+| Option | Default | Effect |
+|---|---|---|
+| **Re-arm after stop / support break (default)** | on | The level tracker replays its own stand-alone virtual long; after its stop or support-break exit the zone is re-armed, so a later breakout of that zone can be bought again. Off: each zone confirms once. |
+| **Take-profit** | off | Adds a rule: exit when the close reaches a resistance zone of strength ≥ `$TakeProfitStrength` (only while in the position). |
+| **Regime filter** | off | The buy rule also needs close > SMA(`$RegimeLength`) of the run timeframe. |
+| **Stop and sticky support from the trade's entry (default)** | on | The stop and the sticky-support line are measured from your trade's entry (also for an entry made by another strategy or a seeded watch position). Makes the strategy position-dependent (LONG only). Off: they follow the last level confirmation instead (stateless form). |
+| **Separate sticky-support upgrade strength ($UpgradeStrength)** | off | The zone strength the sticky support may move up to gets its own axis instead of following `$MinStrength`. |
+
+**Errors**
+- **A strategy named "…" already exists — choose another name.** — rename and press **Create** again.
+- **The template "…" no longer exists.** — reopen the dialog.
+- **Create** is disabled while the name is empty or the templates are loading.
+
+---
+
+<a id="editor"></a>
+## The editor
+
+**Purpose.** Edit one strategy: its name, rules, axes (optimizable parameters) and constraints, then save a version and preview it.
+
+**Layout, top to bottom**
+1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on DAY or WEEK** — the run timeframes the rules allow, with the reason in grey (for example "(channel conditions run on DAY / WEEK)") and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
+2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
+3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
+4. **Rules** — the rule cards (see [Rules](#rules)).
+5. Notes under the rules: the Levels legend, warnings (Levels take-profit, position operands, channel blocks).
+6. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
+7. A green/amber status line after an import, unpack or link change (dismiss with ✕).
+8. **Axes** and **Constraints between axes** (see [Axes](#axes)).
+9. Validation errors, the save message, **Save** and **Close**.
+10. The **Preview** panel (see [Preview](#preview)).
+
+**Leaving the editor.** **Close ✕**, **Close**, **← Strategies** or the Escape key. A clean draft closes at once. A draft with unsaved changes opens the **Unsaved changes** dialog: "«Name» has changes that are not saved." (plus "Saving the rule changes creates vN." when rules changed) with **Keep editing**, **Discard changes** and **Save and close** (disabled with "Fix the errors in the rules first" while the draft has validation errors). A new draft nobody typed into closes without asking. The first Escape inside a text field only leaves the field; open dialogs and pop-ups close first.
+
+**Captions.** Every rule and condition shows a plain-English sentence ("R2 Sell: close is below the entry's stop"). The ⓘ next to it shows the code text of the same thing (`R2 LongClose: DAY close[0] < AT_ENTRY(OPEN_STOP)`), which is what appears in signal comments and chart keys.
+
+---
+
+<a id="rules"></a>
+## Rules
+
+**Purpose.** A rule is "all conditions hold on bar t → signal on bar t". The strategy is the set of its rules.
+
+**How to**
+1. Press **+ Rule**. A new rule gets the first signal type (**Buy (open long)**) and one default comparison "close (Day) is above SMA 50 (Day)". Note the default uses the fixed **Day** timeframe; switch both sides to **Run TF** if the strategy should work on any timeframe.
+2. Choose the **Signal type**.
+3. Add conditions with **+ Comparison**, **+ Channel**, **+ Level**, **+ Within** (all AND-ed).
+4. Optionally type a **Note** (your description; not used in the calculation).
+5. Reorder rules with **↑ / ↓**, delete with **✕**. Reorder conditions with their own ↑ / ↓, remove with ✕.
+
+**Fields**
+
+| Label | Meaning | Values |
+|---|---|---|
+| **R1, R2 …** | The permanent rule id. It stays when rules move; parameter names `R1.C2.…` use it. A rule not saved yet shows "new rule". | assigned on save |
+| **Signal type** | What the rule does when all its conditions hold on a bar. | see the table below |
+| **Note** | Your description. | free text |
+| Condition counter | "n of 10" — own conditions plus conditions of linked filters. | at most 10 |
+
+**Signal types**
+
+| Menu label | Code | What it does |
+|---|---|---|
+| **Buy (open long)** | `LongOpen` | Open a long on this bar. Does nothing while already long. |
+| **Sell (close long)** | `LongClose` | Close the long on this bar. While flat it blocks entries of the other strategies on this bar. |
+| **Block long entry** | `LongBlock` | No long entry on this bar. Never opens or closes; a held long is kept. |
+| **Open short** | `ShortOpen` | Open a short on this bar. In "long only" mode it acts as a long exit. |
+| **Cover short** | `ShortClose` | Cover the short on this bar. Not allowed in a rule that reads your open long. |
+
+**Behavior**
+- **AND / OR / NOT.** Conditions of one rule are AND-ed. For OR, add another rule with the same signal type. For NOT, use the opposite operator (is above ↔ is at or below).
+- **One signal per bar.** If several rules of the strategy fire on the same bar, the strategy emits one signal: the strongest by the priority **ShortOpen > ShortClose > LongClose > LongBlock > LongOpen**. So an exit beats an entry, and a block beats an entry but not an exit. The same priority decides when several strategies are combined in a Backtest (see [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)).
+- **Fills.** A signal on bar t is executed at the close of bar t. All conditions are computed from data up to and including bar t (no look-ahead); channel and Levels conditions use the state after bar t−1 (see their sections).
+- **Not evaluated = silent.** A rule fires only when every condition passes. If a condition cannot be computed on a bar (warm-up, missing data …) the rule stays silent on that bar; it is counted as "Not evaluated" in the preview (see [Not evaluated reasons](#not-evaluated)).
+- **State vs event rules.** A rule like "close above SMA 200" is true on many consecutive bars (a *state*) and signals on each of them. A rule like "close above SMA today AND close at or below SMA yesterday" (offset −1) fires only on the crossing bar (an *event*). Alone they give the same trades, but combined with other strategies a state **Buy** re-enters right after another strategy's exit. The preview flags a **state rule** that fires on more than 20 % of the bars.
+- **Blocking entries.** To forbid entries in some regime, use a **Block long entry** rule, not a Sell rule: a Sell rule also closes your position.
+- **Rule caption.** Under the conditions the whole rule is written in one sentence; after a preview, "Last preview: fired N of M bars (x %)" appears (saved rules only), with a **state rule** chip if applicable.
+
+---
+
+<a id="comparison"></a>
+## Comparison conditions and operands
+
+**Purpose.** **+ Comparison** compares two values on the bar: a price, an indicator, a Levels line, a value remembered since an event, or a value from your open long.
+
+**Layout:** **Left value** · **Op** · **Right value** · **Tolerance %**. Each value has: **Source** · **Timeframe** · (Field / Length / Output / Benchmark / Form) · **Bars back**, and its unit in grey.
+
+**Fields**
+
+| Label | Meaning | Default / range | Effect |
+|---|---|---|---|
+| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only), **Levels (DAY / WEEK)**, **From the last event (DAY / WEEK)**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
+| **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on), **Day**, **Week**. | Day for a new rule | See [Timeframes](#timeframes). |
+| **Field** (Price bar) | **Open**, **High**, **Low**, **Close**, **Volume**. | Close | All fills use the close. |
+| **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
+| **Benchmark** (Correlation) | SPY or QQQ. Not optimizable. | SPY | — |
+| **Form** (Kairi) | **% of SMA**, **close / SMA**, **ATR(14) multiples**. Not optimizable; changes the unit. | % of SMA | — |
+| **Value** (Number) | The number to compare with. Fits any unit. Linkable. | — | Parameter `R1.C1.right.const`. |
+| **Bars back** | 0 = this bar, −1 = the bar before, on the value's own timeframe. | 0; −100..0 | — |
+| **Op** | **is above (>)**, **is at or above (≥)**, **is below (<)**, **is at or below (≤)**. | is above | — |
+| **Tolerance %** | The right value is multiplied by (1 + t / 100). +1 with "is above" = at least 1 % above; −5 with "is below" = more than 5 % below. Linkable. | 0; strictly between −50 and 50 | Parameter `R1.C1.tolerancePct`. |
+| **link** | Tie the number to an axis (see [Axes](#axes)). | — | — |
+
+**Units.** Only values of one unit can be compared; a **Number** fits any unit. On the right side the Source menu disables kinds of another unit than the left side.
+
+| Unit (grey label) | Values | Compared with |
+|---|---|---|
+| price | open / high / low / close, SMA, Levels price lines (Support line, Setup stop …), Sticky support since entry | another price or a number |
+| price range | ATR | only ATR or a number (for a % threshold use ATR %) |
+| volume | volume | volume or a number |
+| % | ATR %, RSI, SMA slope, Kairi (% form) | another % value or a number |
+| ratio | IBS, efficiency ratio, correlation, Kairi (close / SMA), channel position | another ratio or a number |
+| bars | Bars since event, channel age | a number |
+| ATR multiples | Levels distances to support / resistance, Kairi (ATR form) | another ATR-multiple value or a number |
+
+**Examples**
+- "Price broke the previous high": Price bar **Close**, Bars back 0, **is above**, Price bar **High**, Bars back −1.
+- "Close at least 2 % above SMA 50": Close **is above** SMA 50, Tolerance % = 2.
+- "A cross of SMA 50 up": two conditions in one rule: Close[0] **is above** SMA 50[0] AND Close[−1] **is at or below** SMA 50[−1].
+
+---
+
+<a id="indicators"></a>
+## Indicators
+
+All indicators are computed per bar from data up to that bar. Kinds that do not run on the timeframe currently chosen in the preview's **Run TF** are disabled in the Source menu with a reason such as "ATR is not supported on MIN5 yet".
+
+| Menu label | Code | What it is | Length: default, range | Unit / range | Operand TF | Run TF |
+|---|---|---|---|---|---|---|
+| **Moving average (SMA)** | SMA | Simple moving average of the close over Length bars of its timeframe. Uses the stored SMA rows: only stored lengths work. | 50; 5..200 (step 5) | price | Run TF, Day, Week | all, incl. MIN5 |
+| **SMA slope** | SMA_TILT | Slope of the SMA over its last 5 values, in % of the SMA per bar. Positive = rising. Warm-up: Length − 1 + 4 bars. | 20; 5..200 | % | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Relative strength index (RSI)** | RSI | Wilder RSI of the close over Length bars, 0 to 100, computed from the first bar of the ticker's history. | 14; 2..100 | % (0..100) | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Average true range (ATR)** | ATR | Average bar range (Wilder) over Length bars, in price: volatility. From the first bar of the ticker's history. | 14; 2..100 | price range | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **ATR as % of price** | ATR_PCT | ATR / close × 100: volatility comparable across tickers. | 14; 2..100 | % | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Efficiency ratio** | ER | Kaufman efficiency ratio: \|close − close n bars ago\| / sum of \|bar-to-bar changes\|. 1 = a straight move, 0 = chop. | 10; 2..200 | ratio 0..1 | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Close position in bar (IBS)** | IBS | (close − low) / (high − low): 0 = closed at the low, 1 = at the high. No length. | — | ratio 0..1 | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Correlation with a benchmark** | CORR | Pearson correlation of bar returns (close to close) of the ticker and the benchmark (SPY or QQQ) over Length return pairs. 1 = moves with the market, 0 = its own way, below 0 = against it. | 60; 20..250 (step 5) | ratio −1..1 | Run TF, Day, Week | DAY, WEEK only |
+| **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+
+**Behavior and edge cases**
+- **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
+- **Kairi works without stored SMA.** It uses the stored SMA where it exists and otherwise averages the closes itself, so it works on any ticker. `Kairi (% form) > k` is the same as `close > SMA × (1 + k / 100)`.
+- **RSI and ATR start at the ticker's first bar,** so their values do not depend on the From date of your run.
+- **Correlation uses common bars.** Only dates where both the ticker and the benchmark have a bar count; a date present in only one series is dropped for both. If the benchmark has no bar on the ticker's bar date, the value is not evaluated (**benchmark bar missing**), never carried over. A ticker of another market (MOEX) against SPY / QQQ is refused when you run it. Short windows are noisy (noise ≈ 1 / √Length).
+- **Zero division** (IBS on a bar with high = low, ER on flat closes, correlation on flat returns, Kairi with SMA or ATR = 0) → not evaluated (**zero range**).
+- **Warm-up.** Until an indicator has enough bars it is not evaluated (**not enough history**) and the rule is silent.
+
+---
+
+<a id="timeframes"></a>
+## Timeframes of operands
+
+**Run TF** means "whatever timeframe the strategy is run on". **Day** and **Week** are fixed. The header line **Runs on …** tells which run timeframes your current rules allow, and the preview's **Run TF** list marks the others "(not for these conditions)".
+
+| Run timeframe | Allowed operands |
+|---|---|
+| **DAY** | Run TF, Day, Week. A Week value at Bars back 0 is the **forming week** (built from the days up to this day): provisional, it changes until the week closes. A Week value at −1 is the last complete week. |
+| **WEEK** | Run TF and Week. Day values are refused ("the condition reads day values, which are finer than the week bars of this run"). |
+| **HOUR, MIN5, MONTH** | Only **Run TF** operands with **Bars back 0**, and numbers. Other timeframes are disabled with "On HOUR only Run TF operands with Bars back 0 are allowed". Channel, Levels, Within / event functions and position operands do not run here at all. On MIN5 only bar fields, SMA and numbers work. |
+
+Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(only RUN operands at [0]: any TF)".
+
+Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30, 16:00] exchange time (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
+
+---
+
+<a id="channel"></a>
+## Channel conditions
+
+**Purpose.** **+ Channel** adds a condition on the price channel (the same nested channels the Indicators Chart draws): where the close sits in the channel, its slope, width, age, or whether a channel exists. Runs on DAY / WEEK only.
+
+**Fields**
+
+| Label | Meaning | Values / default |
+|---|---|---|
+| **Source** | "Channel" (fixed). | — |
+| **Timeframe** | **Run TF** (the run's DAY or WEEK), **Day** (the strategy then runs on DAY only), **Week** (weeks built from DAY bars; on a DAY run the channel as of the previous week). | Run TF / Day / Week |
+| **Channel** | Depth: **Current (0)** = the deepest confirmed channel, **Parent (1)**, **Grandparent (2)**. | Current (0) |
+| **Metric** | **Position in channel** (0 = on the lower line, 1 = on the upper line; below 0 / above 1 = outside), **Slope, % per year** (252 DAY / 52 WEEK bars; positive = rising), **Width, % of price**, **Width, price** (upper − lower line), **Age, bars** (bars since the channel started), **Channel exists (1 = yes)** (1 = there is a channel at this depth, else 0). | — |
+| **Min** / **Max** | Bounds of the metric; empty = no bound. At least one is required. Each is linkable to a constant axis and becomes a parameter `R1.C1.min` / `R1.C1.max`. | — |
+| **Channel detector** (collapsed block) | **Coverage, % of bars inside** (share of bars that must lie inside the channel), **Min channel length, bars**, **Min width, % of price** (larger = fewer, wider channels), **Min age, bars** (depth 0 = the deepest confirmed channel at least this many bars old, else its parent). The summary reads "Channel detector: default settings", or lists changed fields, or "same as above" when equal to the previous channel condition. Each changed field shows "(default x) ↺" to reset. | Coverage 95 %, Min length 5, Min width 5 %, Min age 0. Ranges: coverage above 50 % up to 100 %, length 2..1000, width 0 to below 100 %, age 0..500 |
+
+**Behavior**
+- **No look-ahead.** On bar t the condition sees the nested channels as known up to bar t−1, with its lines extended to bar t, and today's close. The channels are replayed from the ticker's first stored DAY bar, so it does not depend on your run's From date — but it can differ from what the Indicators Chart or the screener show for "today" (they look at the channel as of the last bar).
+- **No channel → fails.** If there is no channel at the chosen depth, the condition fails ("no current (confirmed, visible) channel"). Except **Channel exists**, which is never "not evaluated": it is 0.
+- **Blocking with channels.** A **Block long entry** rule with a channel condition blocks only while a channel exists; with no channel, entries are allowed. To also block when there is no channel, add a one-condition rule "Channel exists between 0 and 0 → Block long entry" with the same timeframe, depth and detector settings. The editor warns: "R3 blocks only while a channel exists: with no channel entries are allowed. Add a one-condition rule … EXISTS in [0, 0] → LongBlock (same channel params)."
+- Detector settings are not thresholds: they are fixed per condition and never swept by Optimize. Different settings mean a separate channel calculation.
+- Touch counts of channel lines (available in the screener) are not available in strategies.
+- How the channels themselves are detected is described in [indicators-chart.md](indicators-chart.md) (what each detector setting changes).
+
+---
+
+<a id="levels"></a>
+## Level events and Levels values
+
+The **Levels** tracker follows support / resistance zones (price areas where the market has repeatedly reacted) and reports events on each zone: breakout, confirmation (by retest, runaway or base), failure, support break, resistance reached. Everything Levels runs on the run timeframe, DAY or WEEK only.
+
+### + Level (a Levels event)
+
+**Fields**
+
+| Label | Meaning |
+|---|---|
+| **Source** | "Levels". |
+| **Event** | The event that must happen on at least one zone on this bar (list below). |
+| **Min strength** | Only for **Support broken** and **Resistance reached**: only zones at least this strong, (0, 50]. Default 4. Linkable; parameter `R1.C1.strength`. |
+| **Levels** settings block | The tracker settings for this condition (see below). |
+
+**Events**
+
+| Menu label | Meaning |
+|---|---|
+| **Breakout above a zone** | The close crossed above a tracked zone's top + Break buffer × ATR. Not confirmed yet. |
+| **Breakout confirmed: retest** | After a breakout the low returned to the zone (within Touch tolerance × ATR) and price held (same-bar close above the zone, or a later close above the touch bar's high — per **Retest confirmation**). |
+| **Breakout confirmed: runaway** | Price ran Runaway distance × ATR above the zone top without a retest. |
+| **Breakout confirmed: base** | Price held above the zone at least "Base: min bars above zone" bars, then closed above the highest high since the breakout. |
+| **Breakout confirmed (any way)** | Retest, runaway or base. "Would buy here if flat." |
+| **Breakout failed** | Before a confirmation the close fell below the zone bottom − Break buffer × ATR. |
+| **Support broken** | The close fell below the nearest support below the previous close of at least Min strength by more than Break buffer × ATR. |
+| **Resistance reached** | The close reached the bottom of the nearest resistance above the previous close of at least Min strength. A take-profit. |
+| **Confirmed zone broken down (retired)** | Only in stored strategies; cannot be chosen again. |
+
+### Levels as a value (Source → Levels)
+
+On a side of a comparison, **Levels** gives a value with **Output** and **Bars back** (on the run TF):
+
+| Output | Meaning | Unit |
+|---|---|---|
+| **Inside a zone (1 = yes)** | 1 when the close is inside a zone of at least Min zone strength; no value outside a zone, so test it as "is at or above 1". | ratio |
+| **Setup stop** | On a confirmation bar only: (retest low or zone bottom) − Stop buffer × ATR. Keep it with **Value at last event** or **Value at entry**. | price |
+| **Setup zone line** | On a confirmation bar only: zone bottom − Break buffer × ATR (the initial sticky support). | price |
+| **Support line** | The highest qualifying zone below the close, bottom − Break buffer × ATR. | price |
+| **Distance to support, ATR** | How far the close is above the nearest strong support, in ATR. | ATR multiples |
+| **Distance to resistance, ATR** | How far the nearest strong resistance is above the close, in ATR. | ATR multiples |
+| **Stop if bought here** | The stop a long bought at this close would get. Read it as **Value at entry**. | price |
+| **Support line if bought here** | The initial sticky support of a long bought at this close. Read it as **Value at entry**. | price |
+
+A Levels output is empty on bars where it does not exist (for example Setup stop outside a confirmation bar); the condition is then not evaluated, not false.
+
+### Levels settings block
+
+Collapsed summary: "Levels: default settings · re-arm", or the changed fields, or "same as above", or "Levels set 2" when the strategy uses several different settings. Expanded: the **Re-arm after stop / support break** box, **Changed from defaults** (each with "(default x) ↺"), **Show all N fields** (grouped), the **Fixed** line, and **Apply to all Levels in this strategy** (copies these settings and their axis links into every Levels condition and value of the strategy).
+
+| Group / Label | Meaning | Default; range |
+|---|---|---|
+| Zones · **Min zone strength** | Minimum zone strength to be tracked at all; also the zone filter of "Inside a zone" and the distances. Higher = fewer, stronger levels. Strength grows with the number and weight of the zone's touches. | 3; 0..50 |
+| Breakout · **Break buffer, ATR** | How far beyond the zone the close must go to count as a breakout (above the top) or a failure / break (below the bottom). | 0.5; 0..5 |
+| Retest · **Touch tolerance, ATR** | A retest counts when the low comes within this many ATR above the zone top. | 0.25; 0..5 |
+| Retest · **Retest confirmation** | **Same-bar close** (the touch bar closes above the zone top) or **Later close above touch-bar high**. | Same-bar close |
+| Waiting · **Max bars to wait for retest** | Bars to wait for a retest after a breakout before giving up (used only when Base min bars is 0). | 15; 1..500 |
+| Waiting · **Max bars in zone after touch** | After the retest touch, how many bars price may stay in the zone before the setup is dropped. | 3; 1..500 |
+| Runaway / base · **Runaway distance, ATR (0 = off)** | Confirm without a retest when the close is this many ATR above the zone top. | 1.0; 0..10 |
+| Runaway / base · **Base: min bars above zone (0 = off)** | Confirm without a retest after price holds above the zone this many bars and closes at a new high. | 5; 0..500 |
+| Runaway / base · **Base: max wait, bars** | Safety cap: the longest wait for a base. | 120; 1..1000 |
+| Stop & sticky support · **Stop buffer, ATR** | The setup stop sits this many ATR below the zone bottom (or the retest low). | 0.5; 0..5 |
+| Stop & sticky support · **Support upgrade: min strength** | The sticky support moves up only to zones at least this strong. | 3; 0..50 |
+| Stop & sticky support · **Support upgrade: min touches** | Touches a zone needs before the sticky support can move up to it. | 2; 1..20 |
+| Re-arm · **Re-arm after stop / support break** | On: the tracker replays its own stand-alone virtual long; after its stop or support-break exit the zone is re-armed, so a new breakout can be bought again. Off: each zone confirms once. The replay ignores your other rules and other strategies. Not an axis. | on |
+| Re-arm · **Take-profit strength** | Re-arm only: the virtual position takes profit at a resistance of this strength (0 = none). | 0; 0..50 |
+| Fixed · **Warm-up bars** | Bars read before the run window so that zones exist on the first bar. | 60 |
+| Fixed · **ATR length** | ATR period of every "× ATR" setting (Wilder, run TF, as of the previous bar). | 14 |
+
+**Behavior**
+- Settings are not optimized unless linked to an axis (constant axes). Identical settings in several conditions share one Levels calculation; a different setting makes a separate one ("Levels set 2").
+- Levels starts at the run window (plus 60 warm-up bars), so results depend on the From date. Without 60 bars of history before the window, the first bars are not evaluated (**Levels warm-up**).
+- Decisions on bar t use the zone map after bar t−1 and the ATR of bar t−1, with today's close.
+- **Take-profit consistency** warning: if the re-arm virtual position takes profit at strength X but no Sell rule has "Resistance reached (X)", or vice versa, the editor warns ("Levels re-arm replays a class with take-profit 4 … but no LongClose rule has LEVEL RESISTANCE_REACHED(4) …"). Link both strengths to one axis (for example `$TakeProfitStrength`) or set Take-profit strength to 0.
+- The **Levels legend** under the rules lists the settings in use ("Levels: default settings · re-arm · take-profit 4", "Levels axes: BaseMinBars = 5 …").
+- On the strategy chart (Preview, Backtest) the zones of the first Levels set only are drawn.
+- How zones are found is not described here; [indicators-chart.md](indicators-chart.md) shows the same kind of zones on the chart.
+
+---
+
+<a id="bricks"></a>
+## Within and "From the last event"
+
+These functions remember a **market event** (not your trade). DAY / WEEK only. Inside them, operands must read the run timeframe.
+
+**Event** (the anchor): **Event type** = **Levels event**, **Comparison** (without functions inside) or **Channel**, then the event itself.
+
+| Function | Menu label | Meaning | Extra fields |
+|---|---|---|---|
+| + Within | **Within the last k bars** | True if the event happened on this bar or on any of the k − 1 bars before. Example: "a confirmation within the last 5 bars". | **Within the last** k bars: 1..250, linkable (`R1.C1.bars`) |
+| AT_LAST | **Value at last event** | X on the bar the event last happened. Never happened → not met. | **Value X** |
+| MAX_SINCE | **Highest since event** | Highest X after the event (its bar excluded), skipping the last n bars. | Value X, **Skip last bars** 0..10 |
+| MIN_SINCE | **Lowest since event** | Lowest X after the event (its bar excluded), skipping the last n bars. | Value X, Skip last bars 0..10 |
+| BARS_SINCE | **Bars since event** | Bars since the event last happened: 0 on the event bar. Never happened → not met. | — (unit: bars) |
+
+**Value X** is a bar field, an indicator or a Levels value (not a number). **Skip last bars** 1 = the line as of the previous bar (the usual ratchet: today's value cannot exit today). A new event resets the anchor. Bars where X has no value are skipped; with no value at all (including on the event bar itself) the result is not evaluated (**empty window**).
+
+Typical use (the bricks form of Level breakout): "close is below **Value at last event**(Setup stop, Breakout confirmed (any way))" → Sell. Note: Setup stop exists only on the confirmation bar, so read it with **Value at last event**, not Highest / Lowest since event — otherwise an entry rule may never fire (the preview warns: "Entry rule never fired …").
+
+---
+
+<a id="position"></a>
+## From my open long (position operands)
+
+**Purpose.** Stops, trailing lines and "only while in a position" conditions measured from your trade. Source group **From my open long (LONG only)**.
+
+| Menu label | Meaning | Fields |
+|---|---|---|
+| **Value at entry** | X on your long's entry bar (a seeded watch: the seed bar). | Value X |
+| **Highest since entry** | Highest X since entry (entry bar excluded), skipping the last n bars: a trailing line. | Value X, **Skip last bars** 0..10 (not optimizable) |
+| **Lowest since entry** | Lowest X since entry (entry bar excluded), skipping the last n bars. | Value X, Skip last bars |
+| **Sticky support since entry** | The sticky-support exit line of your trade, from the entry; it never moves down. No X and no skip: it has its own **Levels settings**. | Levels settings |
+
+**Recipes**
+- "In a long": Value at entry(close) **is above** 0.
+- 5 % stop: close **is below** Value at entry(close), **Tolerance %** −5. Measured from the entry bar's close.
+- Trailing stop: close **is below** Highest since entry(close, skip 1) with Tolerance % −8.
+- Level stop: close **is below** Value at entry(Levels **Stop if bought here**).
+
+**Behavior**
+- **LONG only.** While flat or short, the condition fails (**not in a long**). A run without "long only" can hold a hidden short (a ShortOpen rule): position operands fail there too.
+- **When the entry becomes visible.** A trade entered at the close of bar e is seen from bar e+1. Opening a long while already long does not change the entry. A reversal short → long on bar t is a new trade from t+1.
+- **Seeded watch** ("I already hold it"): the entry is the seed bar and Value at entry(close) is that bar's close, not the price you paid.
+- **Not in "Cover short" rules**: "Not in "Cover short" rules: a value from your open long has no meaning while covering a short." The **Cover short** option is disabled for such a rule.
+- A **Buy** or **Block long entry** rule that reads the trade changes nothing (in a long an open is ignored): the editor warns "R2 LongOpen reads the trade (LONG only): in a long an open is ignored, so the rule changes nothing."
+- The rule gets the purple badge **uses my open long**; the strategy becomes **position-dependent** (PD badge): its rules are evaluated against the actual combined position, so in a Backtest with other strategies it reacts to trades opened by them too. The preview runs it alone (solo) and says so.
+- Runs on DAY / WEEK only. X must read the run timeframe; if X is a fixed DAY operand the strategy runs on DAY only.
+- If X needs more history than the bars before the entry, the rule stays silent for the whole trade (warning "… needs N bars of history. On an entry before that it has no value, and the rule stays silent for the whole trade.").
+- Position operands cannot be used inside functions, in Within, in a screener filter, or with a number as X.
+
+---
+
+<a id="axes"></a>
+## Thresholds, axes and constraints
+
+### Thresholds (fixed parameters)
+
+Every number inside a condition — **Tolerance %**, indicator **Length**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
+
+### Axes (linked parameters)
+
+**Purpose.** An axis is one named knob (`$Gap`) that several thresholds use, so Optimize sweeps them together, and that can carry a default sweep range.
+
+**How to**
+1. Next to a number press **link**. If an axis of the right kind exists, the number is linked to it; otherwise a new fixed axis is created from the current value. The number is replaced by the axis value (indigo box) and a chip "= $Gap".
+2. Click the chip to edit the link: sign **+ / −**, the axis, **+ axis** (a second term: e.g. slow length = `$FastLength + $Spread`), **unlink** (the threshold becomes its own parameter again, keeping the value), **done**.
+3. Or create an axis first with **+ length axis**, **+ tolerance % axis**, **+ constant axis**.
+
+**Axes table**
+
+| Column | Meaning |
+|---|---|
+| **Name** | `$` then a letter, then letters / digits with "_" only between parts, up to 32 characters (`$Gap`, `$Chh_BuyLow`). A rename follows into every link and constraint. |
+| **Kind** | **length** (indicator lengths, whole numbers), **tolerance %** (tolerances), **constant** (numbers, channel bounds, Levels settings, strength, k). Only thresholds of the same kind can link. The kind is locked while the axis is used. |
+| **Value** | Used in Backtest and Preview. |
+| **Min / Max / Step** | The default sweep in Optimize. Min = Max = Value: **fixed** (not optimized); otherwise "in sweep". |
+| **Bounds** (lo / hi) | Optional hard limits: a value or grid point outside is refused. |
+| **Description** | Your note, shown as the parameter's tooltip. |
+| **Used** | How many thresholds read the axis. An unused axis is an error ("… is not used by any threshold: link it or remove it"). |
+| ✕ | Remove the axis; its thresholds are unlinked and keep their current value; its constraints are removed (a confirmation lists both). |
+
+**Behavior**
+- A linked threshold is not a parameter of its own any more; only the axis is.
+- A link may be `$A`, `−$A`, `$A + $B`, `$A − $B` (at most 2 terms). Every point of the default grid is checked before Optimize runs; an invalid combination is named in the error (for example a length `$FastLength=50 + $Spread=60 = 110` outside the indicator's range).
+- Changing an axis, its grid or a link changes the definition: saving creates a new version.
+- At most 16 axes per strategy ("n of at most 16 axes").
+
+### Constraints between axes
+
+**+ Constraint** adds "left axis ≤ / < / ≥ / > right axis" between two axes of one kind (for example `$TiltSell ≤ $TiltBuy`, `$BuyLow < $BuyHigh`). At most 5. The default values must satisfy it ("The defaults violate it: …"), every Backtest point must satisfy it, and in Optimize every pair of grid values must satisfy it — a violating run is refused before it starts, points are never silently skipped. Values equal within a tiny rounding tolerance count as equal (they satisfy ≤ / ≥, violate < / >). Disabled reasons: "add a second axis first", "no two axes here share a kind", "At most 5 constraints".
+
+---
+
+<a id="limits"></a>
+## Limits
+
+| Limit | Value | Where you see it |
+|---|---|---|
+| Rules per strategy | 20 | **+ Rule** / **Unpack…** disabled ("This strategy already has 20 rules, the most allowed") |
+| Conditions per rule | 10 (linked filter conditions count) | counter "n of 10"; add buttons disabled |
+| Axes | 16 | "n of at most 16 axes" |
+| Constraints | 5 | "n of at most 5" |
+| Terms in a link | 2 | **+ axis** disappears |
+| Name | 1..128 characters, unique | "Name is required" / "already exists" |
+| Bars back | −100..0 | input range |
+| Tolerance % | strictly between −50 and 50 | validation |
+| Within k | 1..250 | validation |
+| Skip last bars | 0..10 | validation |
+
+---
+
+<a id="filter-link"></a>
+## Import a screener filter (Link / Copy)
+
+**Purpose.** Reuse the conditions of a saved screener filter (see [screener.md](screener.md)) in a rule.
+
+**How to**
+1. In the editor press **Import from a screener filter…**. The dialog "Use a screener filter in a rule" opens.
+2. Pick the **Filter** (its current version is used; filters switched off in the Screener work the same).
+3. Choose **How**: **Link** (default) or **Copy**.
+4. Check **Conditions of vN** — what will come in: kept, skipped (struck through), blocked, or added rows.
+5. **Into**: a new rule (pick its **signal**) or an existing rule. The line under it shows the room ("5 of 10 conditions used by the filter · 5 left for the rule's own").
+6. Press **Link n conditions** / **Copy n conditions**. The rule is added to the draft and outlined for 2 s; a status line says "Linked «X» v2 (3) into R4. Save to keep it." Nothing is stored until you press **Save**.
+
+**Link vs Copy**
+
+| | Link | Copy |
+|---|---|---|
+| In the rule | One read-only block "⛓ Filter «X» v2 · 3 conditions · read-only" (collapsed; **▸ show conditions**), then "and" your own conditions | Ordinary editable conditions; the rule note gets "copied from filter «X» v2" |
+| Filter changes later | The rule keeps its stored copy of v2; a badge offers the newer version and you **Update** with one click | No connection |
+| Thresholds | Not parameters, not optimizable | Ordinary parameters, linkable to axes |
+| Filter deleted | The rule keeps running on its copy | No effect |
+
+**Conversion rules (both modes)**
+- Comparisons keep their fixed Day / Week timeframes and offsets. So a filter with Day values makes the strategy run on DAY only; the dialog shows **Works on** "DAY only" and, if your strategy would lose timeframes, "This strategy runs on DAY or WEEK now; with this filter it will run on DAY."
+- Channel conditions become strategy channel conditions with the filter's detector settings (coverage, min length, min width) and min age 0. In a strategy they are worked out from past bars only (the channel as of the previous bar); the screener shows today's channel, so "the filter passed the ticker today" and "the rule passed today" can differ. The filter's start date, universe and schedule are ignored.
+- **Touch counts** of channel lines: Link is refused; Copy skips them ("touch condition skipped").
+- A **channel yield limit** of the filter's detector: Link is refused ("can't be linked") with **Switch to Copy**; Copy turns it into a "Slope, % per year" condition on the same channel (the limit 10 % becomes slope ≥ 10). A yield limit without channel conditions has no effect.
+- A **strategy condition** (the filter checks a strategy's signals): Link is refused; Copy skips it — a strategy can't be used inside a strategy.
+
+<a id="link-status"></a>
+**The linked block: statuses and actions**
+
+| Badge | Meaning | What to do |
+|---|---|---|
+| (none) | The link is on the filter's current version. | — |
+| **vN available · Update** | The filter has a newer readable version. | Click it: a pop-up "Update to vN?" lists the changes (changed / added / removed conditions) and the resulting count; **Update** replaces the conditions in the draft; **Save** creates the next strategy version. Cases and watches keep the version they use. |
+| **vN can't be read here** | The newer version was saved by a newer application version. | Nothing; the rule keeps running on its version. |
+| **filter deleted** | The filter was deleted in the Screener. | The rule keeps its conditions and runs as before. To change them: ⋯ → Turn into editable conditions. |
+| **version not found** | That filter version is no longer stored. | Same: the rule runs on its own copy. |
+| **filter not found** | The filter no longer exists. | Same. |
+
+The **⋯** menu: **Open in Screener ↗** (edits there create a new filter version; this rule stays until you update), **Turn into editable conditions** (copies them into the rule; it stops following the filter), **Remove link** (removes the conditions from this rule; the filter is not changed). All three change the draft only; **Save** writes. In the list, a strategy with any newer linked filter shows the **filter update** pill.
+
+**Errors**: "Filter «X» is already linked in this rule." (one link per filter per rule); "Conditions of a linked filter are not tuned. Turn the link into editable conditions to link its thresholds to axes."; "A rule has at most 10 conditions: R1 has 6 of its own and 5 from filter «X» v2 = 11. Remove an own condition or put the filter in a new rule."; on Save, if the stored copy no longer matches that filter version, remove and link again (or turn it into editable conditions). When the run timeframe does not fit a linked condition: "Rule R1 (Buy), condition 1 of filter «X» v2: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values."
+
+---
+
+<a id="unpack"></a>
+## Unpack a strategy or case
+
+**Purpose.** Copy the rules and parameters of another constructed strategy (at any version), or of a saved **optimization case** (with its best values), into the strategy you are editing. The source is not changed; nothing is saved until you press **Save**. Combining strategies this way gives the same signals as running them together in one case.
+
+**How to**
+1. In the editor press **Unpack a strategy or case…**. The dialog "Unpack into «Name»" opens.
+2. **Source**: **Strategy** (pick it and its **Version**; your own strategy is offered as "(this strategy — a copy)") or **Saved case** (optimization cases grouped by strategy; cases with built-in class strategies can't be unpacked — create a strategy from the corresponding template first).
+3. Options:
+   - **Prefix** — added to the copied parameter names: `$BuyLow` → `$Chh_BuyLow`. Letters and digits, starts with a letter, at most 13 characters; empty = initials of the source name (bumped to `Chh2` if already used).
+   - **Turn fixed parameters into plain numbers** (on by default) — a parameter with one value (min = max) becomes that number in the copied rules; signals stay exactly the same and it does not count toward the 16-axis limit. Untick if you plan to widen those ranges later.
+   - **Use the case's search ranges instead of its best values** (case only, off by default) — off: copied parameters are pinned at the case's best values; on: they keep the ranges the case searched.
+4. If the strategy you edit is used by cases, watches, profiles or filters, choose where the result goes: **Save as a new strategy** (with a name; default) or **Add to «Name» (becomes vN when you save)**. Cases and watches stay on the old version; parameter profiles move to the new version with the default of every new parameter.
+5. Review **Rules after unpacking** (your rules unchanged, the "+" added rules with their future ids R5, R6 … and the note "from «S» v1"), the **Parameters** table (Source → In this strategy, Value / grid, What happens: kept / renamed / fixed / turned into a number / pinned at the best value / case range; constraints kept or "dropped: both of its parameters are numbers now"), and the counters "Parameters 2 + 3 = 5 of 16 (1 turned into a number) · Optimize grid 6,600 points · Rules 6 of 20".
+6. Press **Unpack n rules** (or **Unpack into a new strategy**). The rules go into the editor, outlined for 2 s, with a status line such as "Unpacked 3 rules from «S» v2. Review them, then Save (creates v5)." For a new strategy: "This is a new strategy; «Orig» itself is unchanged. Review the rules, then Save (creates v1)." — unsaved edits of the original travel into the new strategy.
+
+**Warnings in the dialog**
+- Fewer than 10 trades per optimized parameter on a grid of 100+ points (case ranges on): "Re-optimizing what the case already found on the same data is likely to fit noise. Keep the best values unless you will validate on other data."
+- "This strategy runs on DAY / WEEK; after unpacking it runs on WEEK only."
+- "The source has short rules (Sell short / Cover). They run only when the backtest is not long-only."
+- "An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only, DAY / WEEK)."
+- "Several Levels settings now: L1 … and L2 (unpacked). The chart shows the zones of L1 only."
+- The case's values were adjusted to the current parameter grid, or a threshold stays fixed — shown as plain warnings.
+
+**Errors**: too many parameters ("Parameters 14 + 12 = 26 of 16 · 10 over"; with folding off the dialog shows the total you would get with it on), too many rules or constraints, a bad prefix or a resulting name over 32 characters, a deleted source strategy, a case value outside the case range, or "This strategy itself has a problem: close this dialog, fix it in the editor (Save shows where), then unpack again."
+
+---
+
+<a id="versions"></a>
+## Saving, versions, deleting
+
+**Saving.** **Save** first validates the draft (errors appear under the rules / axes, see [Errors](#errors)). Then:
+- a new strategy → "Saved as v1.";
+- changed rules, axes, links or constraints → "Saved as v4. The backtester, cases and watches keep the version they use.";
+- only the name or description changed → "Saved. The rules did not change: still v3."
+
+**Save** is disabled while saving or when nothing changed. A duplicate name gives "A strategy named "…" already exists — choose another name."
+
+**Versions.** Every saved change of the definition creates a new version; old versions stay readable forever. A Backtest configuration, a saved case, a watch and a screener filter's strategy condition each pin the version they were made with (`Constructed:12@3`); they never switch silently. The Backtest shows "vN available — update" for a pinned older version (see [backtest.md](backtest.md)). Parameter profiles are not versioned and become stale when the version changes. You can unpack any older version.
+
+<a id="deleting"></a>
+**Deleting.** **Delete** in the list asks "Delete the strategy «Name»? Its versions stay readable for saved cases." If something uses it, a box lists the references (cases, watches, parameter profiles, screener filters) with **Delete anyway** / **Keep it**. After deleting: those cases load with a warning and do not run; watches become BROKEN; screener filters keep running the version they pin (shown as "strategy deleted") but their rows can no longer open the Backtest. A deleted strategy disappears from the list and the Backtest's strategy menu; its versions remain readable for unpacking a case.
+
+---
+
+<a id="preview"></a>
+## Preview
+
+**Purpose.** Test the draft (saved or not) on one ticker: exactly what a Backtest of this strategy alone would show, plus per-rule statistics. Previews are not counted as attempts.
+
+**How to**
+1. Below the editor set **Ticker** (default SPY), **Run TF** (DAY; timeframes your rules can't run on are marked "(not for these conditions)"), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
+2. Press **Preview**. The draft is validated first ("Fix the rules first (see the messages above).").
+
+**Results**
+- Summary line: ticker · TF · bars · signals (per type) · trades · "thresholds in sweep: n" · "long only" · the **position-dependent** badge.
+- Warnings box (amber), then the Backtest's own chart (price with trades and next-bar lines, individual trade PnL, cumulative PnL) and tabs (Summary, Performance, Trades — see [backtest.md](backtest.md)) plus a **Rules** tab.
+- **Show on the chart**: "the strategy's signals (one per bar)" or "R2 Sell: every bar it fired". This only changes the strip under the price chart (what the strategy emits per bar; Block long entry shows only there), never the trades or PnL.
+- **Rules** tab: per rule **Fired**, **Not met**, **Not evaluated** ("n of m bars (x %)") with the reasons of not-evaluated bars, the **state rule** chip, rule warnings, and the Levels legend. A "⚠ n" chip on the tab counts rules with warnings.
+- After a preview each saved rule card shows "Last preview: fired n of m bars".
+- If you change rules or settings afterwards: "The rules changed after this preview — run it again." (or "The settings changed …").
+- An unsaved draft is labelled "Name (unsaved)".
+
+**No trades** messages:
+- "No trades: this strategy has no LongOpen or ShortOpen rule, so alone it never opens a position. Its effect shows only together with an entry strategy (Backtest)." — typical for an exit-only or block-only strategy.
+- "No trades: R1 LongOpen never fired in this range."
+- "No trades in this range: the entry rules fired but no position was opened (see the strip and the Rules tab)."
+
+A position-dependent strategy is previewed alone (solo): "This preview runs the strategy alone. In a saved case the position is shared with other strategies, so rules that read your open long may fire differently."
+
+---
+
+<a id="not-evaluated"></a>
+## Not evaluated reasons
+
+A condition is **not evaluated** on a bar when its value cannot be computed; the rule is then silent (no signal), and a Sell rule does not exit on that bar. **Not met** means the value exists and the condition is false.
+
+| Shown as | Meaning | What to do |
+|---|---|---|
+| not enough history | Indicator warm-up (Length bars of its timeframe). | Start earlier or use a shorter length. |
+| indicator value missing | No stored value (e.g. SMA not stored for that bar) or not computed yet. | Use a stored SMA length / top up the SMA tail. |
+| data gap | A bar back (−k) goes across a missing bar of the market calendar, or an incomplete week. | Check the data in [watchlist-and-data.md](watchlist-and-data.md). |
+| stored WEEK differs from the DAY aggregate | The stored week bar does not match the days. | Data issue; refill. |
+| zero range | The formula divides by 0 (high = low, flat closes, flat returns, SMA or ATR = 0). | — |
+| benchmark bar missing | Correlation: the benchmark has no bar on that date. | Update the benchmark's data. |
+| Levels warm-up | Fewer than 60 bars before the run window. | Start later or check history. |
+| no level zone of that strength | No zone qualifies for a Levels value. | Lower the strength. |
+| not a confirmation bar (no setup line) | Setup stop / zone line exist only on confirmation bars. | Read them with Value at last event / Value at entry. |
+| empty window since the anchor event / the entry | Highest / Lowest since has no bars yet. | Normal right after the event / entry. |
+| X has no value on the anchor bar / on the entry bar | Value at last event / at entry could not read X there. | Check X's warm-up. |
+
+Fail reasons (counted as **Not met**): "no current (confirmed, visible) channel", "no visible parent (level 1)" / "grandparent (level 2)", "the anchor event never passed yet", "not in a long (position operands read only a LONG)".
+
+---
+
+<a id="next-bar"></a>
+## Next-bar estimates
+
+The Preview and Backtest chart can show the prices of the next bar's close at which the strategy would buy or sell (what the lines, quality badges such as **≈ solved from SMA**, **conditional** and **partial** mean, and how to act on them, is described once in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)). For a constructed rule an estimate exists when every condition compares the close at Bars back 0, an SMA of the run timeframe at 0, numbers, or any run-timeframe value at Bars back −1 or earlier (already known). Position operands: Value at entry and Highest / Lowest since entry with Skip last bars ≥ 1 give exact lines.
+
+Otherwise the rule is **not estimated**, with the reason prefixed by the rule, for example:
+- "Rule R2: Levels conditions and sequence bricks have no next-bar price yet"
+- "Rule R3: channel conditions have no next-bar price yet"
+- "Kairi 20 does not move in a straight line with the next close" (every rule with Kairi; also RSI, ATR, etc. at Bars back 0)
+- "… does not depend on the next close (another timeframe)" (a fixed Week value on a DAY run)
+- "it fires only inside a band of the next close (between two prices), which is not estimated yet"
+- "the last bar is cut at the end date" (the run ends inside a week / month)
+
+When one strategy of a combination is not estimated, the combined estimate is marked partial: "Name v1: not estimated — Rule R2: …; it may also veto or remove part of this region".
+
+---
+
+<a id="errors"></a>
+## Errors and warnings
+
+**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
+
+**Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
+- unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; Levels distances compare only with distances or numbers;
+- axis constraint violated → "These axis values break the constraint $A ≤ $B …: narrow their Min / Max";
+- channel min above max on a grid point → narrow the axes or add a constraint ($BuyLow < $BuyHigh);
+- run timeframe → channel / Levels / position operands run on DAY or WEEK; HOUR / MIN5 / MONTH take only Run TF at 0;
+- SMA not stored → narrow the length axis to stored lengths or calculate that SMA first;
+- a linked threshold invalid on a grid point → narrow the axis range or change the link.
+
+The same hints appear under a failed Backtest or Optimize of a constructed strategy.
+
+**Warnings (amber, never block):**
+- state rule (Buy / Short fires on > 20 % of bars; Sell likewise) — see [Rules](#rules);
+- "R1 (LongClose) is not evaluated on n of m bars: on those bars it does not exit.";
+- channel block without an "exists = 0" rule; Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
+- "The chart shows the zones of the first Levels set of … only";
+- "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
+
+---
+
+<a id="run-in-backtest"></a>
+## Running it in the Backtest
+
+1. **Save** the strategy (an unsaved draft can only be previewed).
+2. Open the **Backtest** tab, **Select a strategy** → group **Constructed strategies** → your strategy (listed with its current version).
+3. Its parameters appear grouped by rule: thresholds (`R1 · condition 2 · tolerance %`) and axes (`$Gap`, with your Description as tooltip). In **Optimize** give a parameter a range to sweep it; axes start with their default grid.
+4. The Summary tab shows **Constructed strategies**: "Thresholds in sweep: K · trades: T · T/K = x" and a warning below 10 trades per swept threshold ("the best values are likely fitted to noise"), plus the attempt counter.
+
+Everything about running, combining, optimizing, saving cases and watching is in [backtest.md](backtest.md); using a strategy as a screener condition is in [screener.md](screener.md).
+
+---
+
+<a id="faq"></a>
+## FAQ
+
+**Why does my strategy make 0 trades in the preview?**
+Read the grey "No trades" box: a strategy without a Buy or Open short rule never opens a position alone; or the entry rule never fired in this range (check the Rules tab: Not met / Not evaluated); or the entry fired but was blocked by an exit / block rule on the same bar (exits and blocks win). Also check the From date covers the warm-up of long indicators and Levels.
+
+**Why is "Cover short" greyed out in the signal type menu?**
+The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
+
+**Why can't I pick HOUR (or MONTH) as the Run TF?**
+Your rules contain something that runs only on DAY / WEEK (channel, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
+
+**My new strategy runs on DAY only — why?**
+A new rule's default comparison uses the fixed **Day** timeframe. Switch the operands to **Run TF** to let it run on any timeframe.
+
+**Why is ATR (or RSI, …) disabled in the Source menu?**
+Either it does not run on the timeframe chosen in the preview's **Run TF** (e.g. MIN5), or you are on the right side and its unit differs from the left side's (ATR compares only with ATR or a number). Hover the item to see the reason.
+
+**What is the difference between a threshold and an axis?**
+A threshold is one number in one condition and is its own parameter (`R1.C1.tolerancePct`). An axis (`$Gap`) is one parameter shared by several thresholds (optionally with sign or as a sum), with its own default sweep range. Optimize sweeps axes and unlinked thresholds; structure (rules, operators, timeframes) is never optimized.
+
+**Should I use Link or Copy when importing a screener filter?**
+Link if you want the rule to stay identical to the filter and be told when the filter changes (you update with one click; thresholds are not optimized). Copy if you want to edit or optimize the conditions. Filters with touch counts, a channel yield limit or a strategy condition can only be copied.
+
+**The linked filter shows "filter deleted" — is my strategy broken?**
+No. The rule keeps its stored copy of the conditions and runs as before. To change them, use ⋯ → **Turn into editable conditions**.
+
+**I edited the strategy; will my saved cases and watches change?**
+No. They pin the version they were made with. Saving changed rules creates a new version; the Backtest offers "vN available — update" when you want to move a configuration to it.
+
+**Why did "Save" say "still v3"?**
+You changed only the name or description; versions change only when the rules, axes, links or constraints change.
+
+**What does "state rule" mean in the preview?**
+The rule is true on more than 20 % of the bars (a state, not an event). With other strategies a state Buy re-enters right after their exits. For an entry on a cross add a condition on the previous bar (Bars back −1); to forbid entries use **Block long entry**.
+
+**Why does a Week value show "provisional"?**
+On a DAY run, a Week value at Bars back 0 is the week still forming, built from the days up to the current day. It changes until the week closes. Use Bars back −1 for the last complete week.
+
+**Why does my Block long entry rule with a channel condition still allow entries?**
+When there is no channel, the channel condition fails, so the block does not fire. Add a rule "Channel exists between 0 and 0 → Block long entry" with the same channel settings.
+
+**Why does the preview differ from the Backtest with several strategies?**
+The preview runs this strategy alone. A position-dependent strategy reads the combined position in a Backtest (including trades opened by other strategies), and with several strategies the signals are merged per bar (exits beat entries). See [backtest.md](backtest.md).
+
+**Why does my stop "close below Value at entry(close) −5 %" measure from the wrong price on a watch?**
+On a seeded watch ("I already hold it") the entry is the seed bar; Value at entry(close) is that bar's close, not the price you paid.
+
+**Why is my entry rule with "Lowest since event (Setup stop …)" never firing?**
+Setup stop exists only on confirmation bars, so the window after the event has no values. Read it with **Value at last event** instead.
+
+**Why is Unpack disabled?**
+The strategy already has 20 rules, the most allowed.
+
+**Unpack says the parameters exceed 16 — what can I do?**
+Keep **Turn fixed parameters into plain numbers** ticked, choose a source with fewer parameters, or remove / fix axes in your strategy first. The error shows "Parameters a + b = c of 16 · n over".
+
+**Can I delete a strategy that cases use?**
+Yes, after **Delete anyway**: those cases then load with a warning and do not run, watches become BROKEN, and screener filters keep running the pinned version but can no longer open the Backtest.
+
+**Why does a row in the list say I can only delete it?**
+It was saved by a newer version of the application; this server cannot read it, so it can't be opened or run here.

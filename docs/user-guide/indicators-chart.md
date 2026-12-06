@@ -1,0 +1,426 @@
+# Indicators Chart
+
+The **Indicators Chart** tab is a price chart workspace for one ticker, one timeframe and one date range. On top of the candles you can draw any number of indicators (SMA, RSI, ATR, Kairi, correlation with a benchmark and others), the nested price channels, the support / resistance level zones and a volume profile. Use it to look at a ticker before building or checking a strategy, to see the indicator values a strategy would read on a given bar, and to judge channels and levels by eye.
+
+The tab is the second tab in the header (**Indicators Chart**). Its address in the browser starts with `#/channels` (the tab was called "Channel Explorer" before; old links still work).
+
+Related sections: strategies and trades are in [backtest.md](backtest.md), building rules from these indicators is in [constructor.md](constructor.md), the universe screener (which can open this tab for a ticker) is in [screener.md](screener.md), price downloads and stored SMA lengths are in [watchlist-and-data.md](watchlist-and-data.md), terms are in [glossary.md](glossary.md).
+
+---
+
+## 1. Loading a chart (the form)
+
+**Purpose.** Choose what to draw: the ticker, the period and the candle timeframe.
+
+**How to**
+1. Type a ticker in **Ticker** (it is turned to upper case; the drop-down suggests the tickers that have data). MOEX tickers end in `_MOEX`, e.g. `SBER_MOEX`.
+2. Set **From** and **To**.
+3. Click one of the **Timeframe** buttons: **5 Min**, **Hour**, **Day**, **Week**, **Month**.
+4. Click **Load** (it shows **Loading…** while the prices are fetched).
+5. Add indicators with **+ Add indicator** (section 3). Indicators you added earlier are already there: the set is remembered (section 4).
+
+Before the first load the tab shows: "Enter a ticker, a date range and a timeframe, then click **Load**. Add indicators, channels or levels with **+ Add indicator**."
+
+**Fields**
+
+| Label | Meaning | Default / range | Effect |
+|---|---|---|---|
+| **Ticker** | The instrument. | `SPY` | Required. Any ticker with stored prices. |
+| **From** | First date of the chart. | Two years before **To** | Only the bars from this date are drawn. Indicators still use the history before **From** for their warm-up (section 3.4). |
+| **To** | Last date of the chart. | Today, in the exchange's calendar (New York for the default ticker) | The last bar drawn. The level zone map is computed as of this date (section 6). |
+| **Timeframe** | Candle size. | **Day** | One candle = 5 minutes, 1 hour, 1 day, 1 week or 1 month. |
+
+**Behavior**
+- Nothing is reloaded until you click **Load**: changing the ticker, dates or timeframe in the form alone does not change the chart.
+- After a load a summary line appears above the chart, for example: **SPY · Day · 503 bars · 2024-12-06 → last bar 2026-12-04**. If the database holds newer bars than your **To** date, it adds **· last stored bar …**. It always ends with **· times in New York exchange time** (or **MSK exchange time** for MOEX tickers), on every timeframe. All bar times on this tab are exchange local time, never your computer's time zone.
+- **Week / Month with a To in the middle of a period**: the last week (month) bar is built only from the days up to **To** and is drawn as an open (hollow) candle. Its indicator values are provisional (see section 2.5).
+- The open (still forming) last bar: when the market is open, or the last week / month is not finished, the last candle is drawn hollow and the end of every indicator line on it is dashed: its values will still change.
+
+**Statuses, warnings and errors**
+- **Loading prices…** — the candles are being fetched.
+- **Error: …** (red banner) — the prices could not be loaded (for example the backend is not reachable). Check the ticker and try again.
+- An empty chart area — there are no bars for this ticker and timeframe in the range. Download the data first (see [watchlist-and-data.md](watchlist-and-data.md#32-download-prices-manual-download)) or widen the range.
+- **Indicator registry unavailable: …** (red banner) — the list of indicators could not be loaded; **+ Add indicator** stays disabled with the hover text "Loading the indicator registry…". The candles still work. Reload the page when the backend is back.
+
+---
+
+## 2. The chart
+
+The chart is a TradingView-style candle chart (lightweight-charts) that follows the app's light / dark theme.
+
+### 2.1 Toolbar (top left of the chart)
+
+| Button | What it does |
+|---|---|
+| **⛶** | Full screen. In full screen it becomes **✕** (**Exit full screen (Esc)**). The first **Esc** leaves full screen. |
+| **Log** | Logarithmic price scale when highlighted (the default), linear when not. Your choice is remembered in this browser. On a log scale the channels are straight lines. |
+| **Fit** | Shows the whole loaded period and returns the price axis to automatic. Same as **Esc** or a double-click on the price axis. |
+| **Hierarchy Off / Up / Down** | Only when channels are drawn: tints the parent channels (**Up**) or child channels (**Down**) of the selected channel in violet; **Off** = no tint. Default **Up**. |
+
+### 2.2 Mouse and keyboard
+
+- **Drag** the chart left / right to scroll in time; the mouse wheel over the plot zooms in time.
+- **Wheel over the price axis** (right edge) zooms the price axis around the price under the cursor. A mostly vertical drag of the plot moves the price axis up / down. After that the price axis stays manual (it no longer fits the candles automatically) until **Fit**, **Esc**, a double-click on the price axis, a new load or a **Log** switch.
+- **Range slider** under the chart: a small overview of the whole period; drag its handles or its window to choose the visible period.
+- **Esc** (when the focus is not in an input field): first clears a selected level zone, otherwise works as **Fit**. In full screen the first **Esc** leaves full screen.
+- **Delete / Backspace**: removes the selected channel from the chart (section 5.5).
+
+A hint line under the chart repeats the controls that apply to what is drawn right now.
+
+### 2.3 Tooltip
+
+Hovering over a bar shows a tooltip with:
+- the bar's date (with weekday) and, on **Hour** / **5 Min**, the time and the exchange zone (**NY** or **MSK**);
+- **O H L C** (open, high, low, close);
+- **Change:** the close-to-close change from the previous bar in %, or "– (first bar)";
+- one row per drawn indicator: its label (e.g. **SMA(50)**), its value on that bar and, if there is no value, why (section 3.6);
+- when channels are drawn, a **Channel <TF> (selected / drawn)** block with the **Upper** and **Lower** line values and the close's **Position** in the channel (0 = lower line, 1 = upper line) on that bar;
+- **Level zone** rows for the zones under the cursor's price (section 6.3);
+- a **Volume profile** row when the cursor is over the profile (section 7);
+- **Off session** on bars outside the strategy run session (section 2.4).
+
+With more than 40 visible indicator lines a notice says "N lines are drawn: the hover tooltip gets heavy above about 40. Hide the ones you do not need." It is a warning, not a limit.
+
+### 2.4 Session shading (Hour and 5 Min)
+
+On **Hour** and **5 Min** charts, bars outside the strategy run session are shaded in every pane and their candles are muted. The run session is the bars whose time stamp is after 09:30 and not later than 16:00 exchange time, written **(09:30, 16:00]**. The same rule applies to US and MOEX tickers. Example: on SPY Hour the first bar of the day (stamped 09:30) is off session, the next six are in session.
+
+Meaning: strategies make no decisions on a shaded bar (no entry, no exit is decided there). The bar is still stored and still counts in indicator windows (an Hour SMA or ATR is computed over all hours). The tooltip shows **Off session — outside the strategy run session (09:30, 16:00] — no strategy decision on this bar**, and the hint under the chart gives the count, e.g. "shaded bars (120 of 840, 14 %) are outside the strategy run session". On **Day**, **Week** and **Month** nothing is shaded.
+
+### 2.5 Hollow candles and dashed line ends
+
+- A **hollow candle** is a bar that is not closed yet (today's bar during the session, the current week or month, or a week / month cut at your **To** date).
+- A **dashed end of an indicator line** is a provisional value computed on that open bar: "provisional — bar not closed, value will change" in the tooltip.
+
+### 2.6 Panes
+
+Each indicator goes to a pane that fits its scale:
+
+| Pane | Indicators |
+|---|---|
+| Price pane (on the candles) | SMA |
+| 0 to 1 | IBS, Efficiency ratio (shared pane) |
+| 0 to 100 | RSI |
+| −1 to 1 | Corr |
+| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form) |
+
+Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA).
+
+---
+
+## 3. Indicators
+
+### 3.1 Adding an indicator
+
+**How to**
+1. Click **+ Add indicator**. The menu lists every indicator, then a separator and three overlays: **Channels**, **Levels**, **Volume profile**.
+2. Each indicator row shows its unit on the right (price, percent, ratio, price range…). A greyed-out row shows why it cannot be added: "not supported on HOUR yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
+3. Pick one. The **Add <name>** dialog opens with the default parameters.
+4. Change the parameters and the **Colour**, click **OK** (or **Cancel** / **Esc** / a click outside the dialog to cancel).
+
+You can add the same indicator several times with different parameters (e.g. SMA(20), SMA(50), SMA(200)). **Channels**, **Levels** and **Volume profile** can be added once each; when already on the chart their row says **added** and is disabled ("… already on the chart: edit their chip").
+
+### 3.2 The parameter dialog
+
+- Each parameter has a label (e.g. **SMA length in bars**), an input and a hint with its range, e.g. "2 – 100, whole number".
+- A wrong value shows an error under the field and disables **OK**: "n is required", "n must be a number", "n must be a whole number", "n must be at least 2", "n must be at most 100".
+- **Stored lengths only** (SMA, SMA tilt): the length is a drop-down of the SMA lengths stored for this ticker and timeframe, e.g. "Stored lengths only: 20, 50, 200". A length that is stored but out of date is marked "(stale: stored to 2026-11-20)". A length that is not stored at all is marked "(not stored)" and gives the error "SMA(30) is not stored for SPY DAY. Stored: …".
+- **Warm-up: …** says how many bars the indicator needs before its first value (section 3.4).
+- **Colour**: eight palette colours (they follow the light / dark theme) or **Custom colour**. A new indicator gets the first palette colour not yet used.
+
+### 3.3 The indicators and their formulas
+
+All indicators are computed on the bars of the chart's timeframe, the same way a strategy computes them (a value on bar t uses only bars up to t: no look-ahead). "n" is the length parameter.
+
+| Menu name | What it shows | Parameter (default, range) | Timeframes | Warm-up |
+|---|---|---|---|---|
+| **SMA** | Simple moving average of the close over n bars: the mean of the last n closes. Drawn on the price pane. Only stored lengths (see [watchlist-and-data.md](watchlist-and-data.md)). | SMA length in bars (50; 5–200, step 5, stored lengths only) | 5 Min, Hour, Day, Week, Month | n − 1 bars |
+| **SMA tilt** | Slope of the SMA over its last 5 values, in % of the SMA per bar: the least-squares slope of the 5 values divided by their average × 100. Positive = SMA rising. | SMA length in bars (20; 5–200, stored lengths only) | Hour, Day, Week, Month | n − 1 + 4 bars |
+| **IBS** | Internal bar strength: (close − low) / (high − low) of the bar. 0 = closed at the low, 1 = at the high. | none | Hour, Day, Week, Month | none |
+| **ATR** | Average true range (Wilder) over n bars, a distance in price. True range = max(high − low, |high − previous close|, |low − previous close|); Wilder smoothing from the first bar of the ticker's history. | ATR length in bars (14; 2–100) | Hour, Day, Week, Month | n − 1 bars from the start of history |
+| **ATR %** | ATR (Wilder, n bars) in percent of the bar's close. | ATR length in bars (14; 2–100) | Hour, Day, Week, Month | n − 1 bars from the start of history |
+| **Efficiency ratio** | Kaufman efficiency ratio of the close over n bars: |close − close n bars ago| divided by the sum of the absolute bar-to-bar close changes. 1 = a straight move, 0 = chop. | ER length in bars (10; 2–200) | Hour, Day, Week, Month | n bars |
+| **RSI** | Relative strength index (Wilder) of the close over n bars, 0–100, smoothed from the first bar of the ticker's history. | RSI length in bars (14; 2–100) | Hour, Day, Week, Month | n bars from the start of history |
+| **Corr** | Pearson correlation of the bar returns (close to close) of the ticker with a benchmark ETF over n common bars (bars where both have data). −1 to 1. | Correlation length in bars (60; 20–250, step 5) and the benchmark: **S&P 500 (SPY)** (default) or **Nasdaq-100 (QQQ)** | Day, Week; US tickers only | n + 1 bars common with the benchmark |
+| **Kairi** | Kairi relative index: the distance of the close from SMA(n) of its timeframe, in one of three forms: **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**; **ATR(14) multiples**: (close − SMA) / ATR(14). | SMA length in bars (20; 5–250, step 5) and the form | Hour, Day, Week, Month | n − 1 bars (ATR form: at least 13) |
+
+Notes:
+- Only **SMA** runs on **5 Min**; on 5 Min every other indicator is greyed out ("not supported on MIN5 yet"). **Corr** runs on **Day** and **Week** only.
+- **Corr** on a MOEX ticker is unavailable: "Corr needs a benchmark of the MOEX market; there is none yet". If you saved a Corr chip and then load a MOEX ticker, the chip shows that reason and draws nothing.
+- **Kairi** does not need a stored SMA (it computes the mean itself); **SMA** and **SMA tilt** do.
+- RSI and ATR start their smoothing at the first bar of the ticker's whole history, so their values on your chart do not depend on **From**.
+- A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**.
+
+### 3.4 Warm-up and the From date
+
+An indicator needs some bars before it can give its first value. The history before **From** is used for that, so normally the lines start at the first bar of the chart. Only when the ticker's history itself is too short (a recent listing, or a long length on Week / Month) do the first bars have no value; the tooltip then says e.g. **warm-up, needs 49 bars of its timeframe**.
+
+### 3.5 Indicator chips
+
+Every item on the chart has a chip in the toolbar next to **+ Add indicator**: colour swatch, label, and buttons:
+- **✎** — edit the parameters (same dialog, titled **Edit <name>**);
+- **●** / **◌** — hide / show (a hidden item stays in the set, greyed);
+- **×** — remove.
+
+Chip states:
+
+| State | Looks like | Meaning / what to do |
+|---|---|---|
+| loading | "loading…" | The values are being fetched. |
+| error | red "✕ <message>" | The values could not be computed, e.g. the SMA length is not stored for this ticker / timeframe, or the backend refused the request. Pick a stored length, or download / calculate the data. Hover for the full text. |
+| stale | "⚠ stale: stored to <date>, prices to <date>" | The stored SMA ends before the prices. The line stops at the last stored value. A **Calculate tail** button may appear on the chip (section 3.7). If the tail cannot be calculated here the reason follows the dash. |
+| inactive | grey message | The indicator does not run on this chart: "not supported on WEEK yet", a benchmark of another market ("QQQ is a US benchmark; SBER_MOEX trades on MOEX"), etc. Change the timeframe or remove it. |
+
+### 3.6 Why a bar has no value (tooltip)
+
+| Tooltip text | Meaning |
+|---|---|
+| **warm-up, needs …** | Not enough earlier bars yet (section 3.4). |
+| **flat returns (no variance in the window)** | Corr: the ticker's or the benchmark's returns were all equal over the window. |
+| **SMA or ATR is zero** | Kairi: cannot divide by zero. |
+| **zero range (high = low)** | IBS on a bar with high = low. |
+| **benchmark has no bar on this date** | Corr: the benchmark has no bar on that date. |
+| **not computed** | The value is missing in the stored data. |
+| **week bars inconsistent** | The stored week bars do not match the day bars for that week; the week data needs to be downloaded again. |
+| **data gap** | Missing bars in the stored prices. |
+| **stale: stored to <date>** | The stored SMA ends before this bar (section 3.7). |
+
+### 3.7 Stale SMA tail ("Calculate tail")
+
+SMA (and SMA tilt) values are read from the stored SMA data. When the stored SMA of a length ends before the prices (for example new prices were downloaded but the SMA was not recalculated), a panel appears above the chart:
+
+> SMA(50) is stored to 2026-11-20, prices to 2026-12-04 (10 bars missing).
+> Calculate the missing rows for SPY DAY? They are written to the database the same way a download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
+
+- **Calculate** (**Calculating…** while it runs) writes the missing SMA rows and redraws. All stale lengths of the panel are calculated together; the chip's **Calculate tail** does one length. The result is shown, e.g. "SMA(50): 10 rows written, stored to 2026-12-04", "SMA(50): already up to date", or "SMA(50): written to …; the open bar is not kept" (the still-open bar is not stored). **Close** hides the result.
+- **Not now** hides the panel for this ticker, timeframe and length until you reload the page; the chip keeps its ⚠ warning.
+- "A download is running; try again when it finishes." — data is being written by a download; click **Retry** later.
+- "Calculation failed: …" — click **Retry**, or recalculate through the downloader.
+
+This is the only action on this tab that writes data.
+
+---
+
+## 4. The saved indicator set
+
+**Purpose.** You do not have to rebuild your indicator set every time.
+
+**Behavior**
+- The list of chips (indicators with their parameters, colours and hidden state, plus the Channels, Levels and Volume profile overlays with their settings) is saved automatically in this browser after every change. It comes back after a reload and applies to whatever ticker you load next.
+- There is one set per browser; it is not shared with other users or devices and is not stored on the server. A private window or blocked site storage keeps it only for the current page.
+- When a saved indicator no longer exists in the app, it is dropped on restore with a notice: "Removed from the saved indicator set: <name> (no longer in the indicator registry)." Close it with **×**. A saved parameter that is out of the allowed range is reset to the default.
+- The **Log** / linear choice is also remembered in this browser.
+
+There are no named sets: to switch between setups, add or hide chips.
+
+---
+
+## 5. Channels
+
+### 5.1 What a channel is
+
+A channel is a pair of parallel sloped lines (upper and lower boundary) that contain most of the price action of a stretch of bars: a trend corridor. The app finds channels automatically over the loaded period. Channels are nested: a long channel (depth 0) can contain shorter channels inside it (depth 1, 2, …), each a part of the move of its parent. The same channels are used by strategies and by the Screener's channel conditions.
+
+**Two ways of counting depth.** On this chart depth counts from the outside in: **d0** = the outermost channel, d1 a channel inside it. Channel conditions in the Screener and the Constructor count from the inside out: **Current (0)** = the current (deepest confirmed) channel, **Parent (1)** = the channel it sits in, **Grandparent (2)** = the one above that.
+
+Colours: ascending channels are green, descending red, flat ones a neutral colour. Line width shows the channel's timeframe (Day 2 px, Week 3 px, Month 4 px, Hour / 5 Min 1 px), so channels of several timeframes can be told apart.
+
+### 5.2 Adding channels
+
+**How to**
+1. **+ Add indicator** → **Channels**. The **Add Channels** dialog opens.
+2. Choose the view (**A · As seen today** or **B · As the strategy saw them**), the options and the detection parameters below.
+3. **OK**. "Detecting channels…" (view A) or "Replaying channels bar by bar…" (view B) is shown while they are computed.
+
+To change them later: **✎** on the **Channels** chip. The chip also has a quick **A** / **B** switch.
+
+### 5.3 Channel options and parameters
+
+| Label | Meaning | Default / range | Effect on the result |
+|---|---|---|---|
+| **Channels view** | **A · As seen today** (full-history view) or **B · As the strategy saw them** (strategy view). | A | See 5.4. |
+| **Show only last actual channels** | Keep only the most recent channels. | On | On: only the two most recent innermost channels and the larger channels that contain them are drawn. Off: every channel of the period. |
+| **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: WEEK, MONTH). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
+| **Channel Coverage (%)** | How much of the bars' highs and lows the channel must contain; the rest may stick out. | 0.95 (0.80–0.99) | Lower = narrower channels with more wicks poking outside; higher = wider channels that contain almost every bar. |
+| **Min Annual Yield (%)** | Hide channels falling faster than this per year. | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
+| **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
+| **Min Bars** | Shortest channel. | 5 (2 and up) | Higher = fewer, longer channels and fewer nested levels; lower = more short channels. |
+| **Min Width (%)** | Narrowest channel, as a percentage of price. | 5 (1–20) | Higher = fewer, coarser channels; lower = more fine, narrow nested channels. |
+| **Reset to defaults** | Restores the five parameters above. | | |
+
+Each parameter has a slider and a number box; hover **?** for its tooltip. Note under the panel: Min / Max Annual Yield are a display filter only: they hide channels, they do not change which channels exist, where they start or when they are confirmed.
+
+**Confirmation constants (fixed, read-only).** Shown after a detection: **Min confirm bars**, **Min confirm width** (ATR), **Exit tolerance** (ATR). A new channel is a **draft** until it is at least Min confirm bars long and Min confirm width ATR wide; then it is **confirmed** and does not change any more. A confirmed channel ends when a close is beyond its line by more than Exit tolerance ATR (ATR of the previous bar). The same for every timeframe and both views; these are not parameters and cannot be edited, so the strategy view stays exactly what the strategies saw.
+
+### 5.4 View A and view B
+
+- **A · As seen today (full-history view)**: one detection over the whole range, as it looks with all the data up to **To**. It already "knows" how every past channel continued, so past channels look cleaner than they could have looked at the time. Good for studying structure; do not judge trades with it.
+- **B · As the strategy saw them (strategy view)**: the channels as they were known bar by bar, closed bars only — what the strategies actually traded on. Judge trades by eye only in B. In B the still-forming bar is drawn as a candle but not used ("Forming bar …: drawn, not processed"), and the last exit of each depth is marked: **orange dots** on the exit bar and the broken channel's lines **dotted orange**.
+
+The chip says **full-history view (A)** or **strategy view (B)**.
+
+### 5.5 Working with channels on the chart
+
+- **Click a channel line** (or its card below the chart) to select it. After each detection the current confirmed channel is selected automatically. The hint line shows "**Selected channel** — Width: 6.3% (2.10 ATR) · depth 1 · confirmed · current channel · age 34 bars · built 2026-10-02".
+- **Yellow handle**: drag it to extend or shrink the selected channel's lines to the right (by default lines are extended a little past the channel's end, up to the last candle).
+- **Delete / Backspace** removes the selected channel from the drawing. This is visual only: the next detection (new load or parameter change) draws it again; nothing is saved.
+- **▲ / ▼ arrows** mark the bars where a close crossed a channel boundary (▲ upward, ▼ downward), over the drawn part of the line.
+- **Dashed, faded lines** = draft (provisional) channels; **a thicker line** = the current channel.
+- **Hierarchy** (toolbar): **Up** tints the selection's parents violet, **Down** its children.
+
+### 5.6 Under the chart: timeframe tabs, facts and cards
+
+**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **DAY 7**, **WEEK 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
+
+**Facts per timeframe** — e.g. "**DAY** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
+
+**Channel cards** — one per drawn channel, in this order: the current channel chain first (its draft children, the current channel, then its parents up to the outermost), then the others (finer timeframe first, deeper first, newer first). Each card shows:
+- direction **▲ Ascending** / **▼ Descending** / **→ Flat**, the timeframe, the depth (**d0** = outermost), a status badge **confirmed** or **draft**, and **current** for the channel the price is in now;
+- **Score** — the quality of the fit (higher = a cleaner channel) and **Touches 4↑ 3↓** — how many times price touched the upper and the lower line;
+- **Slope** in %/year (e.g. **+18.4 %/yr**) and **Width** in ATR and in % of price;
+- start → end date and **age** in bars.
+
+Click a card to select / deselect the channel on the chart. When nothing is found: "No channels detected for the selected timeframe(s) in this range."
+
+### 5.7 Channel errors
+
+If the detection fails, the **Channels** chip turns red with the error text. Try a shorter range, other parameters, or check that the ticker has data on the extra timeframes.
+
+---
+
+## 6. Levels (level zones)
+
+### 6.1 What a level zone is
+
+A level zone is a horizontal price band where the price has repeatedly turned or reacted: support below the price, resistance above it. Each zone has a low and a high price, a **strength** (a score of how significant the zone is: the more and the stronger the reactions, the higher), and a list of **touches** (the bars where price reacted at it).
+
+The chart shows the **zone map as of the To date**: the zones as they stand on the last closed bar up to **To**, computed over the ticker's whole history up to that bar (not only from **From**). Nothing later than that bar is used. Each zone is drawn as a band from its first touch to the right edge of the chart.
+
+Strategies that trade levels decide on each bar with the map known before that bar, so the zones you see here (as of **To**) can differ from the zones a strategy used on an earlier bar.
+
+### 6.2 Adding levels and the options
+
+**+ Add indicator** → **Levels** → **OK**. Edit with **✎** on the chip. Computing the map takes up to a few seconds (longest on **5 Min**).
+
+| Label | Meaning | Default / range | Effect |
+|---|---|---|---|
+| **Minimum strength** | Hide zones weaker than this. | 0 (0 and up, any decimal) | Higher = only the strongest zones are drawn. Changing it does not recompute the map (instant). |
+| **All zones (every zone of the map with strength ≥ the minimum)** | Draw every zone. | Off | On: all zones passing the minimum strength. Off: only the nearest ones (next row). |
+| **Nearest zones above / below the close of the map's bar** | How many zones to draw above and below the close of the map's bar. | 2 (0–20) | Zones containing that close are always drawn, plus N above and N below. Disabled while **All zones** is on ("Ignored while "All zones" is on."). |
+| **Detection variant** | Alternative experimental ways of building the zone map, for comparison on the chart. | The row marked **(used by strategies)** | Chart only. When you pick another variant: "Chart only: strategies and watches still trade the <name> map." If the list cannot be loaded: "Variants could not be loaded; the default map is used." |
+
+The chip label shows the settings: **Levels (N 2, strength ≥ 0)**, **Levels (all, strength ≥ 3)**; a non-default variant is written first. Under the label: **map as of 2026-12-04** (the bar the map is as of).
+
+### 6.3 Hover and select a zone
+
+- Hover a zone: the tooltip adds a **Level zone** row with its price range (e.g. **581.20–585.90**) and "strength 6.40 · 5 touches". Zones are found by the cursor's price, not by the bar's close.
+- Click a zone to select it (highlighted band). Click it again, click outside every zone, or press **Esc** to clear. A channel line under the cursor takes the click first.
+- The selected zone's card appears under the chart, **Selected level zone**: map date, price range, status, **center**, **strength**, **touches**, **first touch**, **last touch**, **distance** (from the close in ATR), **ATR** with its date, and for some variants **crossed N×** (how many times the price passed through the zone; "penalised" = how many of those lowered its strength; "last" = the latest) and **raw band** (the band before it was narrowed to the trading band). Then the touch table: **Date**, **Source** (timeframe of the touch), **Side** (FROM_BELOW / FROM_ABOVE), **Kind**, **Price**, **Bounce, ATR**. Touch kinds: **PIVOT** = a swing high or low at the zone; **FLIP_SUPPORT** = former resistance that held as support after a breakout; **REJECT_AT_RESISTANCE** = price rejected at the zone from below. More than 6 touches start collapsed; click "N touches" to open.
+
+### 6.4 Level messages (on the chip)
+
+| Message | Meaning / what to do |
+|---|---|
+| "computing the zone map as of <date>…" | Wait. |
+| "map as of <date>" (hover: "The current bar is not closed yet; the map is as of the last closed bar.") | Normal. The open bar is left out. |
+| "No <TF> bars for <ticker> up to <date>" / "No closed <TF> bar … (the last one is still open)" | No closed bar up to **To**. Move **To** later or load data. |
+| "<count> <TF> bars up to <date>, need >= <min>" | Not enough history for a map. Use a smaller timeframe or a later **To**. |
+| "ATR(14) is not computable at <date>" | Too little data for ATR. |
+| "No level zones as of <date>" | The map is empty for this ticker / timeframe. |
+| "0 of N zones with strength ≥ X" | The map has zones but **Minimum strength** hides them all. Lower it. |
+
+These grey messages are not errors. A red message is a request error (try again).
+
+---
+
+## 7. Volume profile
+
+**Purpose.** Shows how much volume traded at each price over the bars currently visible, as horizontal bars on the right side of the price pane (like TradingView's visible-range volume profile).
+
+**How to:** **+ Add indicator** → **Volume profile** → set **Rows** and **Width, % of the chart** → **OK**.
+
+| Label | Meaning | Default / range |
+|---|---|---|
+| **Rows** | Number of price rows, equal in price. | 24 (6–200, whole number) |
+| **Width, % of the chart** | How wide the longest row is. | 30 (10–60, whole number) |
+
+**Behavior**
+- Recalculated whenever you scroll or zoom: it always covers the visible bars only (chip: "visible range · bars spread evenly").
+- Simplified: each bar's volume is spread evenly over its low–high range (there is no intrabar data); a bar with low = high puts all its volume in one row.
+- Green = volume of bars that closed at or above their open, red = below.
+- Bars outside the run session are included. POC and Value Area are not shown.
+- Tooltip over a row: its price range and e.g. "1.25M · up 58 % / down 42 % · 6.1 % of 20.4M visible (24 rows, 120 bars)"; plus "N of M bars without volume skipped" and "includes the open bar's partial volume" when that applies.
+- Chip messages: "no volume data" (the ticker has no volume, e.g. some indices) or "all volumes are 0": nothing is drawn.
+
+---
+
+## 8. Opening this tab from other tabs, links, Back / Forward
+
+- **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (so a filter with no yield limit opens with **Max Annual Yield (%)** at 10000, not the 200 default), view A, and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59&view=FULL`. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
+- **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.
+- **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04&view=FULL`. You can bookmark or share it; a pasted link opens the same ticker, dates, timeframe and view, but the channel detection parameters fall back to the defaults. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
+- Back / Forward walk through your loads.
+
+---
+
+## FAQ
+
+**How do I add a 200-day moving average?**
+Load the ticker on **Day**, **+ Add indicator** → **SMA**, choose **200** in **SMA length in bars**, **OK**. Only stored lengths can be chosen; if 200 is not in the list, it is not calculated for this ticker yet (see [watchlist-and-data.md](watchlist-and-data.md)).
+
+**Why is RSI (or ATR, Kairi…) greyed out in the menu?**
+The chart is on **5 Min**, where only SMA is available. **Corr** is greyed on Hour and Month (Day and Week only) and on MOEX tickers ("no benchmark for this market").
+
+**Why does my SMA line stop before the last bar?**
+The stored SMA ends before the prices (chip "⚠ stale…"). Click **Calculate** in the panel above the chart or **Calculate tail** on the chip.
+
+**Does "Calculate" change anything else?**
+It writes the missing SMA rows for that ticker, timeframe and length to the database, as a download would. Until it is done, a strategy over this range using that SMA is refused.
+
+**What does the hollow last candle mean?**
+The bar is not closed yet (or is a week / month cut at your **To** date). Indicator values on it are provisional (dashed line end) and will change.
+
+**Why are some Hour bars grey?**
+They are outside the strategy run session (09:30, 16:00] exchange time. Strategies make no decisions on them, but they still count in indicator calculations.
+
+**What is the difference between channel views A and B?**
+A is one detection over the whole period with hindsight; B is the channels as known bar by bar, the ones strategies traded. Check trades only in B.
+
+**Why do I see only two small channels and their parents?**
+**Show only last actual channels** is on. Turn it off in the Channels dialog to see every channel.
+
+**I get too many tiny channels. What do I change?**
+Increase **Min Bars** and / or **Min Width (%)**. To hide channels with extreme slopes, narrow **Min / Max Annual Yield (%)** (display filter only).
+
+**I deleted a channel with Delete. How do I get it back?**
+Reload (click **Load**) or change any channel parameter: deletion is visual only.
+
+**Why are no level zones drawn?**
+Read the Levels chip: "0 of N zones with strength ≥ X" means **Minimum strength** is too high; "No level zones as of …" means the map is empty; "… need >= …" means too little history. With **Nearest zones** = 0 only zones containing the close are drawn.
+
+**Are the zones here the ones my strategy used?**
+The chart shows the map as of **To** with the variant marked **(used by strategies)** by default. A strategy on an earlier bar used the map known before that bar, which can differ. Other detection variants are chart only.
+
+**Why does the volume profile change when I scroll?**
+It is computed from the visible bars only. Zoom out (or **Fit**) to see the profile of the whole period.
+
+**Where is my indicator set saved? Can I have several?**
+In this browser only, automatically. There is one set; hide or remove chips to switch setups.
+
+**Why is the From date not affecting RSI values?**
+RSI and ATR are smoothed from the first bar of the ticker's whole history; **From** only limits what is drawn.
+
+**Why does Corr have gaps?**
+On bars where the benchmark has no bar ("benchmark has no bar on this date") or the returns were flat over the window.
+
+**Why are the times on Hour bars not my local time?**
+All times are exchange time: New York for US tickers, Moscow (MSK) for MOEX tickers.
+
+**The price axis no longer follows the candles.**
+You zoomed or dragged the price axis. Click **Fit**, press **Esc** or double-click the price axis.
+
+**Why is "+ Add indicator" disabled?**
+The indicator list is still loading or could not be loaded (red banner "Indicator registry unavailable"). Reload when the backend is up.
+
+**How do I open a Screener result ticker on the chart?**
+Click the ticker name in the Screener results; the chart opens with the filter's dates and channel settings.
