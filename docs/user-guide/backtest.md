@@ -1,0 +1,489 @@
+# Strategy Backtester (Backtest tab)
+
+The **Strategy Backtester** tab (address `#/backtest`) runs trading strategies on the price history of one ticker and shows the trades, the P&L, the drawdown and the charts. Use it to test a strategy with fixed parameters (**Backtest**), to search for the best parameters (**Optimize**), or to see what each strategy signalled on its own and how the signals were combined (**Signals**). Strategies you build in the Strategy constructor are run here too (see [constructor.md](constructor.md)).
+
+The screen has two columns: the form on the left (saved cases, mode, ticker, dates, strategies and their parameters, the run button) and the results on the right.
+
+---
+
+## 1. How a run works (business rules)
+
+These rules apply to every mode. They explain most "why did it trade there / why no trade" questions.
+
+### 1.1 One share, filled at the close of the signal bar
+
+- A run trades **one share** of the ticker. There is no position sizing, no compounding, no commission and no slippage. P&L is in price units per share (dollars for US tickers, roubles for MOEX tickers).
+- A signal is decided on a bar's **close** and filled **at the close of that same bar** (the "signal bar"). The next trade can only happen on a later bar.
+- Exception: **stop exits** (for example **SimpleStoplossStrategy**, **DropFromPeakStrategy**, **StopLossLessThanPrevMinExtremumStrategy**, and stop rules of constructed strategies marked as intrabar stops) trigger when the bar's **low** goes below the stop line and are filled **at the stop line**, not at the close. In real trading a gap down through the stop fills worse than the backtest shows.
+- Strategies see only data up to the current bar (no look-ahead). An indicator that needs N bars of history gives no signal until it has them.
+
+### 1.2 Bars, time frames, sessions
+
+- **Time Frame** options: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame.
+- Bar times are in the exchange's own time zone: New York for US tickers, Moscow for tickers ending in `_MOEX`. Dates in the form (start, end, trade start, "today") are calendar days of that exchange.
+
+### 1.3 Signals and how several strategies are merged
+
+Each strategy emits signals of five types:
+
+| Signal | Meaning |
+|---|---|
+| **LongOpen** | Open a long on this bar (nothing happens while already long). |
+| **LongClose** | Close the long on this bar. While flat, it vetoes entries of the other strategies on that bar. |
+| **LongBlock** | Do not enter long on this bar. It never opens or closes a position; a held position is kept. |
+| **ShortOpen** | Open a short. With **Long only** ticked it acts as a long exit. |
+| **ShortClose** | Cover the short on this bar. |
+
+When you select several strategies, they are combined bar by bar into one **merged position** (FLAT, LONG or SHORT). On each bar exactly one signal wins, by this priority (strongest first):
+
+**ShortOpen > ShortClose > LongClose > LongBlock > LongOpen**
+
+Consequences a trader should know:
+- An exit beats an entry. If strategy A says LongOpen and strategy B says LongClose on the same bar, there is no entry (or the long is closed).
+- A **LongBlock** filter stops entries on that bar but does not force an exit.
+- A strategy that emits a signal on every bar (a "stance", e.g. "price above its average = LongOpen, below = LongClose") acts as a permanent vote: while it says LongClose, nobody else can enter.
+- A strategy with no signals at all in the whole range is skipped, so it does not veto the others.
+- Stop strategies (post-trade strategies such as **SimpleStoplossStrategy** and **DropFromPeakStrategy**) act on the merged position: they watch any long, whichever strategy opened it.
+- Some strategies are **position-dependent**: they run bar by bar on the real merged position (for example their exit rules look after a long that another strategy opened). The **Signals** mode labels them **position-dependent**.
+- A signal that did not change the merged position (vetoed by a stronger signal, or an entry while already long) is "not executed". The **Signals** mode shows executed and not-executed signals separately.
+
+### 1.4 Long leg, short leg, Long only
+
+- The merged signals are split into a **long leg** (long trades) and a **short leg** (short trades). P&L, trade counts and yields are computed per leg.
+- A reversal (ShortOpen while long, or LongOpen while short) closes one leg and opens the other on the same bar.
+- **Long only** ticked: only the long leg is evaluated; ShortOpen works as an exit from the long, there are no short trades, and all short figures are hidden.
+- Most strategies never emit ShortOpen, so the short leg is often empty.
+- The optimizer, the drawdown figures and all objective functions use the **long leg only**.
+
+### 1.5 Data window, trade start, warm-up
+
+- **Start Date** .. **End Date** is the data window: all strategies walk these bars and build their history (indicators, channels, levels).
+- **Trade start** (optional): positions may open only from this day. Bars between the start date and the trade start are **warm-up**: strategies see them but nothing is executed there. The position at the trade start is always flat (except a watch run with a seeded position, see 6.2).
+- P&L, drawdown, buy-and-hold, yields and the optimizer's objective are computed only over the **trading window** (trade start .. end date).
+- Without a trade start, the trading window is the whole range and a strategy's own warm-up (for example **WarmupBars**) simply means no trades in the first bars.
+- An open position on the last bar is valued at the last close (marked to market); see 4.2 for where it is counted.
+
+---
+
+## 2. The form
+
+### 2.1 Mode switch: Backtest / Optimize / Signals
+
+**Purpose**: choose what the run button does.
+
+| Button | What it does |
+|---|---|
+| **Backtest** | Runs the strategies once with the values in the form. Button: **Run Backtest**. |
+| **Optimize** | Grid-searches the parameter ranges (**Min** / **Max** / **Step**) for the best combination. Hint: "Set Min/Max/Step for each parameter to grid-search the best combination." Button: **Run Optimization**. |
+| **Signals** | One chart per strategy with its own signals, plus the merged result. No P&L. Hint: "One chart per strategy with its own signals, and the merged result below. No PnL." Button: **Show Signals**. |
+
+**Behavior**
+- Switching mode clears the results on screen. The form (ticker, dates, strategies, values and ranges) is kept.
+- While an optimization or screening job is running, **Backtest** and **Signals** are disabled (tooltip "An optimization is running — stop it or wait for it to finish").
+- After an optimization, the form still holds the old values, not the best ones. To backtest the best combination see FAQ "How do I backtest the best parameters".
+
+### 2.2 Ticker, time frame, long only
+
+| Label | Meaning | Default / range | Effect |
+|---|---|---|---|
+| **Ticker** | Symbol to test. Type it or pick from the suggestion list of tickers with data. MOEX tickers end in `_MOEX`. | SPY | Changing it clears results, the watch run and a loaded stability result. |
+| **Time Frame** | Bar size of the run: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. | Day | All strategies run on it. Changing it clears results. |
+| **Long only** | "Ignore short signals; only the long leg is evaluated." | off | See 1.4. |
+| **Optimize for** (Optimize only) | Objective the optimizer maximises. | **Long PnL** | See 3.2. |
+
+### 2.3 Date Range and Trade start
+
+| Label | Meaning | Default | Notes |
+|---|---|---|---|
+| **Start Date** | First bar loaded. | 2023-01-01 | Cannot be after the end date. |
+| **End Date** | Last bar loaded. | the exchange's today | |
+| **Trade start** | "Positions open only from this day; earlier bars are warm-up." | follows Start Date | **Reset** = "Trade from the start date (no warm-up)". Must lie between start and end. |
+| **Last Month**, **Last 3 Months**, **Last Year**, **Last 3 Years** | Quick ranges ending on the exchange's today. | | Set both dates. |
+
+**Behavior**
+- Until you change **Trade start**, it follows the start date and the run has no warm-up.
+- If you move the dates so that the trade start falls outside them, it is moved to the nearest bound and the hint "Trade start moved to YYYY-MM-DD to stay inside the date range" appears.
+- Pressing Enter in a date field does not start a run.
+- When a run has a trade start, the result shows **Trading window:** first window bar → last bar · warm-up from first loaded bar, and the warm-up part of the charts is shaded.
+
+### 2.4 Strategies and parameters
+
+**How to add a strategy**
+1. Open the **Select a strategy** dropdown under **Strategies**.
+2. Pick one. It appears under **Configure Strategies** with its default values.
+3. Add more strategies to combine them (merge rules in 1.3). **Remove** takes one out; clicking its header collapses / expands it.
+
+The dropdown has two groups when constructed strategies exist: **Strategies** (built-in) and **Constructed strategies** (your own, shown as "Name · vN", "· template" when created from a template).
+
+**Parameters in Backtest and Signals mode**: one number per parameter (the value used). Hover the ⓘ next to the name for its description. Built-in strategies also show a time-frame selector per parameter; it is reset to the run's **Time Frame** whenever that changes, and the run always uses the run's **Time Frame** whatever it shows.
+
+**Parameters in Optimize mode**: each parameter has **Min**, **Max** and **Step**:
+- **Min**: "Lower bound of the grid-search range tried for this parameter."
+- **Max**: "Upper bound of the grid-search range tried for this parameter."
+- **Step**: "Increment between successive values tried within the Min–Max range."
+- **Min = Max** fixes the parameter: it is not swept. This is how you exclude a parameter from the search.
+
+**Built-in strategies** (the list comes from the server; descriptions are those of the parameter tooltips):
+
+| Strategy | What it does | Parameters |
+|---|---|---|
+| **BuyAndHoldStrategy** | Buys on the first bar and holds to the end. Useful as a reference. | none |
+| **BuyCloseHigherPrevClose** | LongOpen when the close is above the previous close; ShortOpen when below. | none |
+| **BuyCloseHigherSellCloseLessMin** | LongOpen when the close is above the previous close; ShortOpen when the close is below the previous bar's low. | none |
+| **StopLossLessThanPrevMinExtremumStrategy** | Exit: closes the long when the low falls below the previous swing low (filled at that level). | none |
+| **SimpleStoplossStrategy** (stop) | Closes the long when the low falls below entry × (1 − StopLossPercent/100); filled at that line. | **StopLossPercent** (5; range 1..15 step 1) |
+| **DropFromPeakStrategy** (stop) | Closes an open long when price drops **DropPercent** % below the highest high of the last **LookbackPeriod** bars; filled at that line. | **LookbackPeriod** (10; 2..65), **DropPercent** (5; 1..20 step 0.5) |
+| **MeanReversionStrategy** | Long when price is stretched below its rolling mean (Z-score) with RSI and volume confirmation; exits on the opposite stretch. Position-dependent. | **lookback**, **zEntry**, **zExit**, **rsiBuy**, **rsiSell**, **volumeFactor**, **rsiLength** (see tooltips) |
+| **ChannelQuartileStrategy** | Long-only strategy that trades the price position inside a price channel, with a trailing stop. Position-dependent. | channel and filter parameters; several are fixed (Min = Max) |
+| **CausalChannelBreakoutStrategy** | Buys down-leg pullbacks inside an up-trending channel and exits when the following recovery leg rolls over. Channels are recognised as the backtest walks forward, using only data available at each bar. | **MinBars**, **CoveragePct**, **MinWidthPct**, **MinAnnualYieldPct**, **MaxAnnualYieldPct**, **WarmupBars** (fixed) |
+
+Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
+
+### 2.5 Constructed strategies in the Backtest form
+
+A strategy built in the Strategy constructor (see [constructor.md](constructor.md)) is used here like any other strategy: pick it from **Constructed strategies** in the dropdown. In the form it shows:
+- its name, a version badge **vN** and the word **constructed**. Selecting it pins that version; later edits in the constructor create new versions and do not change a running form or saved cases.
+- **new version vN available — update?**: a newer version exists. Click to replace the pinned version with the current one; its parameters take that version's default values. Never automatic.
+- **deleted**: the strategy was deleted in the constructor ("Not in the list of strategies: deleted in the constructor").
+- an attempts line: "N versions · vX on TICKER TF: B backtests, O optimizations" (how many times this version was run on this ticker and time frame; previews and Signals are not counted). It reminds you how much searching has been done on the same data.
+- **Axis constraints:** listed under the parameters. If the current values (Backtest) or any grid point (Optimize) breaks one, a red line says so and the server will refuse the run: "The grid has a violating point: … narrow Min / Max so that every pair satisfies it."
+- Parameters grouped by **Rule R1**, **Rule R2**, … and **Axes (linked parameters)**. An axis (name starting with `$`) is one parameter shared by several thresholds, swept as one. Thresholds are fixed by default (Min = Max = the rule's value); in Optimize they are collapsed into **fixed thresholds (n)**: "Thresholds that are not axes and have Min = Max: not swept. Open to give one a range."
+- Constructed strategies have no per-parameter time-frame selector: each condition carries its own time frame.
+
+On the result's **Summary** tab a **Constructed strategies** card shows "Thresholds in sweep: K · trades: T · T/K = x". Below 10 trades per swept threshold it warns: "Fewer than 10 trades per threshold in sweep (T trades for K thresholds): the best values are likely fitted to noise. …"
+
+### 2.6 Run button and form errors
+
+The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Optimizing… N %** or **Screening… N %**.
+
+The button is disabled when no strategy is selected, while a run is in progress, or when a loaded case cannot run.
+
+Errors shown under the button (and the previous result is cleared):
+
+| Message | Meaning / what to do |
+|---|---|
+| **Ticker is required** | Enter a ticker. |
+| **Start date must be on or before end date** | Fix the dates. |
+| **Trade start must be inside the date range** | Move the trade start or press **Reset**. |
+| **channel timeframe must not be coarser than the strategy timeframe** | In **Parameter stability by channel**, pick a channel time frame equal to or finer than the run's. |
+| **Backtest failed: …** / **Signals failed: …** / **Optimization failed: …** | The server refused or failed the run; the text says why (for example missing price data, a trade start with no bars after it: "no price bars in the trading window", a removed strategy, an invalid constructed-strategy value). For constructed strategies an extra hint line explains the fix. |
+| **Failed to load available strategies** | The server did not answer; reload the page later. |
+| A message mentioning **prepare for strategies** | The ticker is a screener-universe ticker that has only the minimal indicator set. A box offers **Prepare for strategies**: it computes the full set (≈ 10–30 s), then run again. |
+| **This case cannot run: …** | A loaded case uses a deleted or removed strategy. Remove that strategy (or load another case) to run. |
+
+---
+
+## 3. Optimize mode
+
+### 3.1 How the optimizer searches
+
+1. For every parameter it takes the values Min, Min + Step, Min + 2·Step, … up to Max. A parameter with Min = Max is fixed.
+2. It tries **every combination** of these values across all selected strategies (a full grid). The number of combinations is the product of the value counts, so it grows very fast: 3 parameters with 20 values each = 8,000 runs.
+3. Each combination is a complete backtest on the trading window, scored by the **Optimize for** objective on the **long leg only**.
+4. The combination with the highest score wins (on a tie, the first one found). Its full result (long and short legs, buy-and-hold) is shown.
+
+The server runs one optimization or screening job at a time for everyone. If one is already running, your request attaches to it: "An optimization is already running — showing its progress". You can leave or reload the page; the running job is picked up again when you come back.
+
+### 3.2 Optimize for (objective)
+
+All objectives score the long leg; higher is better.
+
+| Option | Meaning |
+|---|---|
+| **Long PnL** (default) | "Total profit of the long trades, in price points. Ignores how deep the drawdowns were." |
+| **Calmar** | "Long PnL divided by the maximum drawdown: profit per unit of pain. The drawdown is floored at 1 % of the first entry price; 0 when there are no trades." |
+| **Annual return** | "Long PnL as a % of the first entry price, annualised over the calendar period (not compounded)." |
+| **Complex yield** | "Annual return plus a treasury yield for the time spent out of the market." (4 %/yr while flat) |
+| **Sharpe** | "Mean / standard deviation of the per-trade % returns, annualised by trades per year. Rewards steady trades; needs at least 2 trades." |
+
+Choosing: Long PnL favours big total profit regardless of risk; Calmar favours profit relative to the worst drawdown; Sharpe favours consistency and punishes few-trade results; Complex yield rewards being out of the market when that does not cost profit.
+
+### 3.3 Progress panel, Stop, log
+
+While the job runs, the results column shows:
+- the phase: **Queued…**, **Loading prices and preparing the grid…**, **Testing combinations**, **Building the result for the best combination…**; with ticker · time frame · objective;
+- a progress bar and "done / total combinations (x %) · Elapsed m:ss · ETA m:ss";
+- **Best so far**: objective value (unless it is Long PnL), **Long PnL** (and %), **Annual yield** (simple, calendar-annualised, long side), **In-market yield**, **Max drawdown**, **Trades**, **Found at** combination #, and the parameter values. "Long side only during the search; short leg and buy-and-hold are added to the final result." Changed values flash;
+- **Log (n lines)**: timestamps are elapsed time since the start; green = new best, amber = warning, red = error. **↓ Jump to latest** returns to the bottom.
+
+**Stop — keep best so far** stops after the current combination and shows the best result found so far, with the banner "Stopped at x % — best of the N combinations tested". If nothing finished: "Optimization stopped before any combination finished". The Stop button disappears in the final phase (the grid is complete).
+
+When the job ends the panel collapses into one line, e.g. "Optimization done — 8,000 / 8,000 combinations (100.0 %) in 2:31 (best so far & log)"; click it to reopen.
+
+Messages:
+- **Cannot reach the backend, retrying… (…)**: temporary; polling continues.
+- **The optimization job was lost (backend restarted?)**: the server restarted; nothing was kept. Run again.
+- **Stop failed: …**: the stop request did not reach the server; try again.
+
+### 3.4 Optimization results
+
+The results header reads **Optimization Results for TICKER**. Tabs: **Best Parameters** (Optimize only), **Summary**, **Performance**, **Trades**, and **Channels** when stability was on.
+
+- **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination.
+- The other tabs show the full result of that combination, as a Backtest would (see section 4). The Summary says "Next-bar trigger prices: run the best combination as a Backtest to see them."
+
+### 3.5 Overfitting: read this before trusting an optimum
+
+An optimizer always finds a "best" combination, even on random data. The more combinations you try, the more likely the best one is luck fitted to this particular history. Practical rules:
+- Prefer few swept parameters and coarse steps. Fix what you do not need to tune (Min = Max).
+- Look for a **plateau**: neighbouring values should give similar results. A sharp isolated peak is a warning sign.
+- Count trades. A result built on a handful of trades proves little; for constructed strategies the app warns below 10 trades per swept threshold.
+- Check on data the optimizer did not see: optimize with a **Trade start** / date range ending earlier, then backtest the found values on the later period. **Parameter stability by channel** (3.6) and **Parameter screening** (3.7) help with this.
+- Every extra backtest or optimization on the same ticker is another attempt; the attempts counter of constructed strategies reminds you how many you made.
+- Compare with **Buy & Hold**: a strategy that does not beat holding over the same window has not earned its complexity.
+
+### 3.6 Parameter stability by channel (Optimize only)
+
+**Purpose**: check whether the best parameters hold up out of sample, using the current chain of price channels (the widest channel ending today, the next narrower one inside it, and so on).
+
+**How to**
+1. Tick **Parameter stability by channel**. ("Splits every channel of the current chain (root → deepest, all ending at the end date) into a Fit half and a Check half and shows how the best parameters hold up. One grid, no extra runs.")
+2. Choose **Channel timeframe** (same as or finer than the run's; coarser options are disabled "(coarser than the strategy)").
+3. Optionally open **Detector parameters** (the same channel settings as the Indicators Chart, plus **Log price**). "Detector params are stored with the snapshot; do not tune them to get a nicer verdict."
+4. **Run Optimization**. The result gets a **Channels** tab.
+
+**Behavior**
+- The channel chain is detected once when the job starts (a snapshot). Each channel is split by bars into a **Fit half** (first half) and a **Check half** (second half, up to the end date). The same optimization grid is sliced per half; no extra runs.
+- For each level the view shows the **Fit-best** (best params on the Fit half), **Check-best**, **Node-best** (whole channel), and how the Fit-best performs on the Check half.
+- Metrics: **WFE** (walk-forward efficiency: annual return on Check / annual return on Fit of the Fit-best; STABLE needs ≥ 0.5), **regret** (Check objective of the Fit-best / best Check objective of any combination; STABLE needs ≥ 0.7), **Δ(Fit↔Check)** (distance between Fit-best and Check-best params in grid steps; STABLE needs ≤ 2).
+- Verdicts: **STABLE** (all three thresholds met), **UNSTABLE**, **INCONCLUSIVE** (a half with fewer than 2 bars or a Fit-best without a closed trade in a half). Deep levels have few trades: read the trend across levels rather than one row.
+- Caveat shown on screen: channel starts come from today's detection and may move as new bars arrive; the channel start is found with hindsight, so this is not a walk-forward test.
+
+**Channels tab controls**: chain table (**Level**, **Start**, **Bars**, **Direction**, **Fit-best params**, Check metrics **PnL %**, **Annual %**, **Max DD %**, **Trades**, **B&H %**, **WFE**, **regret**, **Δ**, **Node-best params**, **Verdict**); **↑ wider** / **↓ deeper** to move between levels; three cards **Fit half (Fit-best)**, **Check half (Fit-best)**, **Whole channel (Fit-best)**; a chart of one Backtest with the level's Fit-best params (Fit shaded blue, Check amber, dashed midpoint); **Apply params** puts the level's Fit-best values into the form and switches to Backtest ("⚠ parameters not verified (INCONCLUSIVE level)" when applicable). A ✂ mark = clipped by the trade start; = = same start as the previous level; a draft channel is younger than 10 bars or narrower than 5 ATR and is redrawn every bar.
+
+Banners: **Stopped early — the chain is computed from N of M combinations tested.**; **Unverified causality:** a strategy is not proven to ignore later bars; **Computed with full-recompute channels.** (old saved result; re-run to refresh); parameter-profile check **clean** or "profile period overlaps check halves — check results are not out-of-sample".
+
+A case saved from such a job keeps the snapshot (badge **channels** in Saved cases). Loading it in Optimize mode shows the stored result without re-detecting ("Stored snapshot of … — the detector was not called"); **Re-detect on current data** starts a new optimization. In Backtest mode the empty results area says "The loaded case has a stored channel-stability result — switch to Optimize to view it."
+
+### 3.7 Parameter screening and parameter profiles (Optimize only)
+
+**Purpose**: before a big grid search, sample the parameter space to see which parameters matter and narrow the ranges. "Narrows the Optimize search space; it does not pick the final values."
+
+**How to**
+1. Set the strategies and wide Min / Max / Step ranges in Optimize mode.
+2. In **Parameter screening** set the fields below and press **Screen parameters**.
+3. Read the **Parameter sensitivity** view; press **Apply to Optimize form** to put the recommended ranges in the form, and/or **Save as profile**.
+4. Run the optimization on the narrowed ranges.
+
+| Field | Meaning | Default / range |
+|---|---|---|
+| **Sample plan** | Default plan for the time frame (Day/Week/Month: adaptive 5000 → 10000; Hour: 2000 → 5000; 5 Minutes: fixed 500) or **Fixed sample count**. | default |
+| **Samples** (fixed) | Number of sampled combinations. | 1000; 20..20000 |
+| **Max samples** (adaptive) | Upper bound of the adaptive plan. | the plan's max; 500..20000 |
+| **Seed** | Random seed; same seed and settings give the same samples. | 42 |
+| **Min trades** | A sample with fewer closed trades is invalid. | 10; 0..1000 |
+| **Objective** | Its own objective, independent of **Optimize for**. | **Calmar** |
+
+**Behavior**
+- Period: only the **fit half of the root (widest) channel** is used: "No bar after the fit half is used." Channels come from the stability section when it is ticked, otherwise the run's time frame with default detector settings.
+- If the grid is small enough, it is enumerated fully instead of sampled.
+- The form shows a rough duration estimate; above 10 minutes a "Long run" note. One job at a time: Optimize is blocked meanwhile. Stop gives a partial result without verdicts.
+- Validation messages: "Samples must be an integer 20..20000", "Max samples must be an integer 500..20000", "Min trades must be an integer 0..1000", "Seed must be an integer". "Nothing to screen — every param is fixed (min = max)." disables the button.
+- Below 2000 samples: "Below the recommended sample size (2000+): weak effects may come out INCONCLUSIVE or INSENSITIVE."
+
+**Parameter sensitivity view** (tabs **Sensitivity** and **Top samples**): per parameter **Levels**, **Importance** (η², the share of the objective's variation explained by this parameter, with a 90 % bootstrap interval), **Verdict**, **Invalid** share, **Curve** (median / p75 / p90 of the objective per value; green bars = values that land in the top 10 % more often), **Screened range**, **Recommendation** (**Range**, **Freeze**, **Keep**) and **Flags** (non-contiguous good region, no enriched level, frozen — insensitive; value chosen within noise, edited). Verdicts: **SENSITIVE** (importance clearly above noise), **INSENSITIVE** (indistinguishable from noise; frozen at its best value), **INCONCLUSIVE**. The footer shows the grid size before → after and an Optimize time estimate. **Top samples** lists the best samples (**Trades**, **PnL %**, **Annual %**, **Max DD %**, **Params**); its button puts those values into the form in Backtest mode.
+
+Warnings: partial run (every verdict INCONCLUSIVE); fewer than 100 valid samples (all INCONCLUSIVE); over 50 % invalid samples ("the search space is mostly dead … Consider lowering min trades or widening the period"); adaptive plan reached its cap.
+
+**Parameter profiles**: a saved narrowed search space, one per (ticker, strategy set, time frame), with the previous version kept. In Optimize mode a blue banner appears when one exists:
+- "A parameter profile exists for … (vN)" with **Apply profile**; "Profile vN applied" / "Edited after applying profile vN" with **Re-apply**, **Revert to defaults**; **View screening**; **Delete profile** (deletes current and previous version).
+- A profile is applied automatically when every strategy still has its default ranges; never over a loaded case.
+- "A profile changes only the Optimize ranges (min / max / step); Backtest values are never touched."
+- Parameters from a profile show a chip **range from profile** or **frozen by profile**.
+- "Re-screen required — strategy params changed", "Re-screen suggested — the fit half grew by N %", "Not screened (added to the strategy after the screening; default range)".
+- With stability on, a badge **profile: clean (expected)** or **profile: clean-check after detection**: the profile's fit period must end before the check halves start, otherwise the check results are not out-of-sample.
+
+---
+
+## 4. Results (Backtest and Optimize)
+
+The header reads **Results for TICKER** (or **Optimization Results for TICKER**) with **Save case** on the right. Above the chart: **Trading window:** (when a trade start was set), **Seeded entry (your position):** (watch runs), and amber warnings.
+
+### 4.1 Chart
+
+- **Price Chart with Signals**: candles with entry / exit markers, the long (and short) position periods, the warm-up shaded, and the selected indicator lines. Click a signal to see **Signal reason:** (two lines on a reversal); **Clear signal selection** removes it.
+- **Individual Trade PnL**: one bar per closed trade.
+- **Cumulative PnL (closed trades…)**: running total of closed trades.
+- **Indicator Chart**: only when a sub-pane indicator is selected.
+- Toolbar: indicator picker (**Show indicators** plus one chip per series; groups can be toggled as a whole), **⛶ Fullscreen** / **⤢ Exit Fullscreen**, **⛶ Price chart only**, **Reset Zoom**, **Auto-fit price axis**.
+- Zoom: drag horizontally on a chart, mouse wheel, or the slider under the price chart. Price axis: drag the price labels, wheel over them, or Shift/Ctrl + wheel; Shift + drag pans; double-click the labels to auto-fit.
+- **Channels** layer (only when a channel strategy is in the run): checkbox **Channels** (followed by the channel strategy's short name, e.g. **Channels (ChannelQuartile)**) and two views: **A · as seen today** (full detection over the data window; past channels drawn knowing later bars, "A knows the future — the strategy saw B") and **B · as the strategy saw them** (the bar-by-bar view the strategy traded on; judge trades by eye only here). Legend: confirmed, draft (redrawn every bar), current.
+- **Level zones** (only for strategies trading support / resistance levels): **N nearest**, **Show weak zones**, **All strong zones (faint)**; legend strong zone, weak zone, resistance trigger zone. See [indicators-chart.md](indicators-chart.md#6-levels-level-zones) for levels.
+- **next-bar triggers** (Backtest results): short line segments after the last bar showing the prices at which the model would act on the next bar (green BUY, red SELL; dashed = acts on the close, dotted = conditional, solid = intrabar stop). Details on the Summary tab.
+
+### 4.2 Summary tab
+
+The tab is headed **Strategy Performance Summary**. Cards:
+
+| Card | Meaning |
+|---|---|
+| **Long PnL** | Sum of the long trades' P&L per share, **including an open position marked to market at the last close**. Sub-line: % of the first entry price; "1 open position (+x, +y %)" when a long is still open. |
+| **Buy & Hold PnL** | Buying one share at the close of the first bar of the trading window and holding to the end. % of that first close. |
+| **Long Yield** | Long P&L as % of the first entry price, annualised over the time actually spent in a long position. Simple, not compounded. |
+| **Complex Yield** | Long-only view: Long P&L annualised over the whole calendar period plus 4 %/yr treasury for the time out of the market. Simple, not compounded. |
+| **Short PnL**, **Short Trades** (with win rate), **Short Yield** | Same for the short leg; hidden with Long only. |
+| **Strategy Max Drawdown (long leg)** | Largest peak-to-trough fall of the 1-share long equity, marked to market at every bar close: $/share and % of account value at the peak (account = first entry price + equity). Short leg not included. |
+| **Buy & Hold Max Drawdown** | Same for buy-and-hold. |
+
+Also on the Summary tab: the **Next bar** card (prices at which the model would act on the next bar, from the state at the last closed bar: "State at … close: LONG @ price"; lines with distance; "What actually happened" for a run ending in the past; **Per strategy (n)**; an **Execution:** note: close-based lines mean acting at the close, intrabar stops can be placed as stop orders, a gap fills worse). It says "Short positions are not estimated in v1." for a short, and statuses like "The trading window is not open on the next bar.". The lines, badges and statuses are explained in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices). Plus the **Constructed strategies** card (2.5).
+
+### 4.3 Performance tab
+
+**Performance Metrics** (hover a label for its definition):
+
+| Metric | Meaning |
+|---|---|
+| **Long PnL**, **Short PnL** | P&L per leg, with % of that leg's first entry price. |
+| **Total Strategy PnL** | Long + Short (hidden with Long only). |
+| **Buy & Hold PnL**, **Buy & Hold Annual Yield** | Reference; annual yield is simple, over the calendar period. |
+| **vs. Buy & Hold** | Strategy P&L minus Buy & Hold P&L, and the difference of their % in percentage points. |
+| **Max Drawdown (long)**, **Buy & Hold Max Drawdown** | See 4.2. |
+| **Long Actual Yield**, **Short Actual Yield** | % of first entry price, annualised over time in position only. |
+| **Complex Yield** | See 4.2. |
+| **Long Win Rate (closed)**, **Short Win Rate (closed)** | Share of profitable closed trades; an open position is not counted. |
+| **Open Position (unrealized)**, **Open Short Position (unrealized)** | Only when a position is open at the end; % of its own entry price. |
+| **Profit/Loss Ratio** | Sum of closed wins ÷ sum of closed losses. **∞** = no losing trade; **—** = no closed trades. |
+
+**Trade Statistics** (computed from the closed trades in the result): **Total Trades**, **Profitable Trades**, **Losing Trades** (a break-even trade counts as losing here), **Win Rate (closed)**, **Long Trades**, **Short Trades**, **Avg. Trade Duration** (calendar days, rounded up per trade), **Avg. Profit per Winning Trade**, **Avg. Loss per Losing Trade**, **Max Profit Trade**, **Max Loss Trade**, **Max Consecutive Wins**, **Max Consecutive Losses**. Titles say "(long leg)" when only the long leg's signals are available.
+
+### 4.4 Trades tab
+
+**Trade History** table of closed trades: **#**, **Type** (Long / Short), **Open Date**, **Close Date**, **Open Price**, **Close Price**, **P&L**, **P&L %** (on the trade's own entry price), **Open Reason**, **Close Reason**. Click a column header to sort. Rows are green for P&L ≥ 0, red otherwise.
+
+- Reasons are plain-English explanations of the signal (for constructed strategies: the rule, e.g. "R2 Sell: close is below the entry's stop", and "· also R3 Sell" when several rules fired). Click the ▸ arrow or a reason cell to expand **Opened by** / **Closed by** in full; Esc closes. Hovering a reason also shows the internal code text when it differs.
+- A trade marked **SEEDED (your entry)** is the position you already held (watch run), not a model entry.
+- Footer: **Total P&L** (closed trades only; "(closed)" when a position is open), **Open long position (unrealized):**, **Open short position (unrealized):**, **Win Rate (closed):**.
+- "No trade data available" when there are no closed trades.
+
+**⬇ Export to Excel** downloads the table as an `.xlsx` file (sheet "Trade History") with the same columns, the plain-English reasons, and Total P&L / Win Rate rows. It is built in your browser from the result on screen. The file name is strategies_ticker_timeframe_param-values_start_end.
+
+### 4.5 Saving a case
+
+**Purpose**: keep a configuration and its result to reload later, compare, or watch for new signals.
+
+**How to**
+1. After a Backtest or an optimization with a result, click **Save case**.
+2. Enter **Name** (empty = auto-generated name) and an optional **Note**; press **Save** (or **Cancel**).
+3. "Saved as «name» #id" confirms; **Watch this setup** opens the watch dialog for it (see [watchlist-and-data.md](watchlist-and-data.md#22-the-watch-this-case-dialog)).
+
+**Behavior**
+- Backtest: saves the configuration of the run whose results are on screen (even if you changed the form since).
+- Optimize: saves the job's ranges and the best values found, the objective, the summary, and the stability snapshot if any.
+- A name that exists asks "Case "name" already exists. Overwrite?".
+- "This optimization is no longer on the server (the backend restarted or newer optimizations replaced it). Run it again to save it." — save soon after an optimization.
+- Names starting with `watch:` are reserved.
+
+---
+
+## 5. Signals mode
+
+**Purpose**: see each strategy's own signals on its own chart and how the merge turned them into trades. No P&L.
+
+**How to**: select **Signals**, set the form, press **Show Signals**.
+
+**Behavior**
+- Header **Signals for TICKER · TF** with "N pane(s) · B bars · M merged positions". One pane per strategy (title = strategy name and its parameter values), then **Merged result** when two or more strategies are selected (with a single strategy there is only its own pane, which already is the merged result). All panes share one time window: drag to zoom, wheel to zoom, slider under the last pane; the price axis zooms per pane.
+- Badges: **position-dependent** ("the strategy runs bar by bar on the merged position"), **N of M executed** (signals that became a trade in the merged result), **no signals**, **no merged trades**.
+- Legend: filled triangles = **executed**; hollow (longs) / dashed (shorts) = **not executed** (vetoed by a stronger signal, or no change of position); muted = before trade start (warm-up); shading = merged long / short position; **vote strip** under a pane = what the strategy votes on each bar (LongOpen: be long; LongClose: be out (veto); ShortOpen: be short, or a long exit with Long only; ShortClose: cover the short; LongBlock: do not enter).
+- A pane may show a next-bar chip ("next bar: …") with that strategy's own next-bar estimate.
+- Above 50,000 bars a note warns that zooming and panning may be slow; use a shorter date range.
+- Any change in the form clears the signal charts.
+
+---
+
+## 6. Saved cases, watch runs and other entry points
+
+### 6.1 Saved cases panel
+
+At the top of the form: **Saved cases (n)**, collapsible, **↻** refresh.
+
+- **Only TICKER** (on by default): lists only cases of the form's ticker ("Enter a ticker to list its saved cases." when empty).
+- Each row: **#id** and name, badge **cannot run** if it references a strategy that no longer exists; "TICKER TF · start..end · trade from … · long only"; "Saved date time"; the objective value, **Long PnL %**, **Max DD %**, **N trades**; badges **channels** (has a stability snapshot), **stopped early**, **manual** (saved from a Backtest). Hover shows the note.
+- **Load** puts the case into the form (ticker, time frame, dates, trade start, long only, strategies, values and ranges, objective, stability settings). The mode is kept and nothing runs by itself. "Loaded: #id name" marks it.
+- **Delete** asks "Delete case "name"?".
+- **Watch** creates a signal watch (DAY / WEEK, long-only cases only; otherwise the tooltip says why). See [watchlist-and-data.md](watchlist-and-data.md).
+- Load and Delete are disabled while a run is in progress. "Load of "name" was ignored because a run started"; "Case "name" no longer exists".
+
+**Warnings after Load** (amber box, dismiss with ✕): "The saved case was adjusted to the current strategies:" followed by lines such as:
+- "PARAM: parameter X no longer exists - removed";
+- "new parameter X - default used"; "parameter X had no stored value - default V used";
+- "Strategy … no longer exists - removed …; create it from the template '…'" (the strategy was replaced by a constructor template; the case cannot run until you add the replacement);
+- "NAME: newer version vN exists; the case keeps vM" (constructed strategies stay pinned);
+- "summary computed with the pre-2026-10 merge; re-run to refresh";
+- channel-related lines ("The saved case was computed with the old channel semantics:") meaning the stored figures came from an older channel logic; re-run to refresh.
+
+A case whose strategy was deleted loads but cannot run: red box "This case cannot run: … Remove that strategy (or load another case) to run."; the run button is disabled while that strategy is in the form.
+
+### 6.2 Watch runs (from the Watchlist)
+
+Opening a watch's signal in the Backtester fills the form with the watch's configuration and runs it once, focusing the signal's bar. A blue banner **Watch run «name»** shows the mode and either "Seeded position: LONG from DATE at PRICE" (the position you hold is put in at the first bar of the trading window) or "Starts flat · trading from DATE". **Clear position** removes the seeded position; ✕ closes the banner but keeps the form. "Edited — the run may not match the watch." after any change. A seeded position is used in Backtest and Signals, never in Optimize ("The seeded position is not used in Optimize."). Changing ticker or time frame ends the watch run. See [watchlist-and-data.md](watchlist-and-data.md).
+
+### 6.3 From the Screener
+
+- A screener result ticker can be opened in the Backtester: the form switches to that ticker on **Day**; strategies stay as they are; nothing runs by itself.
+- A screener strategy condition opens its exact configuration (ticker, time frame, dates, values) and runs it once.
+See [screener.md](screener.md).
+
+---
+
+## FAQ
+
+**Why do I get 0 trades?**
+Common causes: the strategies veto each other (an exit or stance strategy saying LongClose every bar beats every LongOpen, see 1.3); the trade start is so late that the strategy's own warm-up (e.g. WarmupBars) or indicator history is not ready; the date range is too short for the indicator lengths; Long only ticked with a strategy that only trades short; a LongBlock filter that blocks all bars; a stop strategy alone (it only exits, it never opens). Use **Signals** mode to see each strategy's signals and which were not executed.
+
+**At what price are trades filled?**
+At the close of the bar where the signal appears. Stop exits fill at the stop line when the bar's low crosses it. One share, no costs.
+
+**Why is Long PnL on the Summary different from Total P&L on the Trades tab?**
+Long PnL includes a still-open position valued at the last close; the Trades total counts closed trades only. The open position is shown separately.
+
+**What does "% of first entry" mean?**
+P&L divided by the price of the first trade's entry. With one share and no compounding this is an approximation of an account return.
+
+**Why is the Run button disabled?**
+No strategy is selected, a run or an optimization job is in progress, or a loaded case references a deleted strategy ("This case cannot run").
+
+**Why are Backtest and Signals greyed out?**
+An optimization or screening job is running. Stop it or wait.
+
+**How do I backtest the best parameters after an optimization?**
+Copy the values from **Best Parameters** into the Backtest form, or click **Save case**, switch to **Backtest** and **Load** the case (it holds the best values). With stability on, **Apply params** on a level does it for that level's Fit-best values.
+
+**How do I exclude a parameter from the optimization?**
+Set Min = Max. It stays fixed at that value.
+
+**How long will my optimization take?**
+Number of combinations = product over parameters of ((Max − Min) / Step + 1). The progress panel shows an ETA once running. Narrow ranges, larger steps, or run **Parameter screening** first.
+
+**Which objective should I choose?**
+Long PnL for raw profit, Calmar for profit per drawdown, Sharpe for steady per-trade returns (needs at least 2 trades), Annual return to compare different periods, Complex yield when time out of the market should earn cash interest. All use the long leg only.
+
+**I closed the page during an optimization. Is it lost?**
+No. Reopen the Backtest tab: it reattaches to the running job and shows its progress. A server restart does lose it.
+
+**Why does it say "An optimization is already running — showing its progress"?**
+The server runs one job at a time. You are watching the running job (possibly someone else's configuration); the form follows its ticker and time frame. Wait for it or stop it.
+
+**Is the optimum reliable?**
+Not by itself. Check the number of trades, look for a plateau of good values, test on a later period not used for optimizing, and compare with Buy & Hold. See 3.5.
+
+**What is Trade start for?**
+To give strategies history (warm-up) before they may trade, and to test on a later period: optimize on one window, then backtest the found values with a later trade start. P&L counts only from the trade start.
+
+**What does "Short warm-up: N bars before tradeStart…" mean?**
+The bars between start date and trade start are fewer than some strategy needs (its warm-up / indicator length). Early signals in the window may be unreliable; move the start date earlier.
+
+**Why do the channels on the result chart look different from where the strategy traded?**
+View **A · as seen today** draws channels with knowledge of later bars. Switch to **B · as the strategy saw them** to see what the strategy actually knew at each bar.
+
+**What is the difference between a saved case and a parameter profile?**
+A case is a full configuration with its result (values, ranges, dates). A profile is only a narrowed search space (Min / Max / Step) for one ticker, strategy set and time frame, used by Optimize.
+
+**Why does Load not run anything?**
+By design: Load only fills the form. Press the run button.
+
+**What does "new version vN available — update?" do?**
+Replaces the pinned constructed-strategy version with the newest one; its parameters reset to that version's defaults. Saved cases keep their own version.
+
+**Can I export the trades?**
+Yes: Trades tab → **⬇ Export to Excel** (closed trades with reasons, Total P&L and Win Rate).
