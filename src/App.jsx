@@ -63,6 +63,11 @@ import ScreeningSettings from './components/screening/ScreeningSettings';
 import SensitivityView from './components/screening/SensitivityView';
 import ProfileBanner from './components/screening/ProfileBanner';
 import WarningLine from './components/common/WarningLine';
+import AskHelperLink from './components/helper/AskHelperLink';
+import HelperPanel from './components/helper/HelperPanel';
+import { useHelper } from './hooks/useHelper';
+import { useHelperScreenContext } from './hooks/useHelperScreenContext';
+import { recordWarnings, setHelperActiveTab } from './helper/helperContextStore';
 import { warningEntries } from './utils/warningItems';
 import {
   batchInfo, defaultScreeningSettings, effectivePlan, formGridSize, formMatchesSearchSpace, profileChips, profileKey,
@@ -127,6 +132,10 @@ const App = () => {
   const activeTab = route.tab;
   const activeTabRef = useRef(activeTab);
   useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
+  // Helper drawer (screener designer.md helper): open state, status, Ctrl+/; the tab on screen
+  // stamps the problems the Helper is told about.
+  const helper = useHelper();
+  setHelperActiveTab(activeTab);
   // Last Screener sub-route and Channels request shown: a tab click returns to them (the URL then
   // names what is on screen instead of resetting the panel).
   const lastScreenerRoute = useRef(null);
@@ -1330,6 +1339,30 @@ const App = () => {
   const resultPrices = results?.chartDataDTO?.prices || [];
   // Stage B (F-B3b): `{text, message, code}` entries: the plain `warningItems` message, the code in an ⓘ
   const resultWarnings = useMemo(() => warningEntries(results?.warnings, results?.warningItems), [results]);
+  // The Helper is told the warnings of the result on screen
+  useEffect(() => {
+    recordWarnings(resultWarnings.map((w) => ({ code: w.code, message: w.message ?? w.text })), 'backtest');
+  }, [resultWarnings]);
+  // What the Helper is told about the Backtester (fields visible on screen only)
+  useHelperScreenContext('backtest', () => {
+    const trades = results && (Number.isFinite(results.profitableTradesCount) || Number.isFinite(results.lostTradesCount))
+      ? (results.profitableTradesCount ?? 0) + (results.lostTradesCount ?? 0) : null;
+    return {
+      mode,
+      ticker,
+      timeframe: timeFrame,
+      startDate: startDate ? toLocalIsoDate(startDate) : null,
+      endDate: endDate ? toLocalIsoDate(endDate) : null,
+      tradeStart: tradeStart ? toLocalIsoDate(tradeStart) : null,
+      longOnly,
+      objective: mode === 'optimize' ? (OBJECTIVES.find((o) => o.value === objective)?.label ?? objective) : null,
+      strategies: Object.keys(selectedStrategies || {}).map((k) => strategyDisplayName(k, availableStrategies)),
+      jobStatus: mode === 'optimize' ? (optJob?.status ?? null) : null,
+      running: loading || null,
+      hasResult: !!results,
+      resultSummary: trades != null ? { closedLongTrades: trades, hasOpenPosition: results.hasOpenPosition === true } : null,
+    };
+  });
   // Next-bar trigger lines of the merged estimate for the main chart (null: older backend,
   // Optimize results - the chart then draws exactly as before)
   const resultTriggers = useMemo(
@@ -1737,6 +1770,7 @@ const App = () => {
               {error && (
                 <div className="form-error" role="alert">
                   {error}
+                  <AskHelperLink text={error} reason={errorReason} source={mode === 'optimize' ? 'Optimize' : mode === 'signals' ? 'Signals' : 'Backtest'} />
                   {/* Stage 3a hints (reviewer #35): the same as in the constructor, for a constructed strategy */}
                   {Object.keys(selectedStrategies).some((k) => isConstructedKey(k)) && constructedErrorHint(error, errorReason) && (
                     <div className="mt-1 text-xs font-normal" data-testid="constructed-error-hint">{constructedErrorHint(error, errorReason)}</div>
@@ -1957,6 +1991,7 @@ const App = () => {
       <Header
         activeTab={activeTab}
         onChangeTab={changeTab}
+        helper={helper.visible ? { open: helper.open, title: helper.title, onToggle: helper.toggle } : null}
         watch={watchNotifications.available ? watchNotifications : null}
         screenerNew={screenerLatest.available && activeTab !== 'screener' ? screenerLatest.newCount : 0}
       />
@@ -1969,6 +2004,16 @@ const App = () => {
 
       {renderKeptAlive()}
       {renderMain()}
+      {helper.mounted && (
+        <HelperPanel
+          open={helper.open}
+          onClose={helper.close}
+          activeTab={activeTab}
+          status={helper.status}
+          onStatusRefresh={helper.refreshStatus}
+          prefill={helper.prefill}
+        />
+      )}
 
       <footer className="py-4 bg-gray-800 text-white text-center">
         <p>Strategy Backtesting Tool &copy; {new Date().getFullYear()}</p>

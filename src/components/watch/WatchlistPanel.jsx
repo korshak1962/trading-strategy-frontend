@@ -14,6 +14,7 @@ import {
 import WatchTable from './WatchTable';
 import WatchSignalFeed from './WatchSignalFeed';
 import { describeError, fmtTs, notificationKindLabel, positionText, zoneShort } from './format';
+import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
 const REFRESH_MS = 60_000;
 const FEED_LIMIT = 200;
@@ -44,6 +45,17 @@ const WatchlistPanel = ({ onOpenInBacktest, latestNotificationId = null, onNotif
 
   const [inbox, setInbox] = useState([]);
   const [inboxBusy, setInboxBusy] = useState(false);
+  // What the Helper is told about this tab (fields visible on screen only)
+  useHelperScreenContext('watchlist', () => {
+    const list = Array.isArray(watches) ? watches : [];
+    const sel = filterWatchId != null ? list.find((w) => w.id === filterWatchId) : null;
+    return {
+      watchCount: Array.isArray(watches) ? list.length : null,
+      watchesNeedingAttention: list.filter((w) => w.health?.status && w.health.status !== 'OK').length || null,
+      selectedWatch: sel ? { name: sel.name ?? null, status: sel.status ?? null, health: sel.health?.status ?? null } : null,
+      unreadNotifications: inbox.filter((n) => !n.read).length || null,
+    };
+  });
 
   const seq = useRef(0);
 

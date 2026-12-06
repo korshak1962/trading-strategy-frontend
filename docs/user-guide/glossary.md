@@ -78,6 +78,11 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 - **Gap (data gap)** — A run of trading days on which the market's reference ticker has bars and this ticker has none. → [watchlist-and-data.md](watchlist-and-data.md#35-data-check-gaps-delete-refill)
 
+## H
+
+- **Helper (help assistant)** — The AI assistant of the app, opened with **? Help** in the header or Ctrl+/. It answers questions about the app from this user guide only, can be wrong, gives no investment advice and cannot change anything. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
+- **Screen info shared** — The short description of the current screen (tab, visible fields, the last error and warnings) sent to the Helper (an external AI service) with a question; shown above its input, can be turned off per chat. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
+
 ## I
 
 - **IBS (internal bar strength)** — (close − low) / (high − low) of a bar; 0 = closed at the low, 1 = closed at the high. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)

@@ -9,8 +9,10 @@ import ThemeSwitch from './ThemeSwitch';
  * @param {{count: number, stale: number, errors: number}} [props.watch] Watchlist badge (unread
  *   notifications) and the warning icon (stale / failing watches), visible from any tab
  * @param {number} [props.screenerNew] Screener badge: finished screener runs not seen yet
+ * @param {{open: boolean, title: string, onToggle: () => void}|null} [props.helper] the "? Help"
+ *   button of the Helper drawer (null: no helper on this server)
  */
-const Header = ({ activeTab, onChangeTab, watch = null, screenerNew = 0 }) => {
+const Header = ({ activeTab, onChangeTab, watch = null, screenerNew = 0, helper = null }) => {
   const unread = watch?.count > 0 ? watch.count : 0;
   const troubled = (watch?.stale || 0) + (watch?.errors || 0);
   return (
@@ -84,7 +86,22 @@ const Header = ({ activeTab, onChangeTab, watch = null, screenerNew = 0 }) => {
             )}
           </button>
         </nav>
-        <ThemeSwitch />
+        <div className="header-tools">
+          {helper && (
+            <button
+              type="button"
+              className={`header-tab header-help${helper.open ? ' header-tab--active' : ''}`}
+              onClick={helper.onToggle}
+              title={helper.title}
+              aria-label="Helper"
+              aria-expanded={helper.open}
+              data-testid="helper-button"
+            >
+              <span aria-hidden="true">?</span><span className="header-help-label"> Help</span>
+            </button>
+          )}
+          <ThemeSwitch />
+        </div>
       </div>
     </header>
   );

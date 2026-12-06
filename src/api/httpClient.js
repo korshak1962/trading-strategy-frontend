@@ -13,6 +13,8 @@
 //   body    - the parsed JSON body (null when not JSON)
 // `message` is the detail when there is one, otherwise "<what>: <status line>".
 
+import { recordProblem } from '../helper/helperContextStore';
+
 const CODE_RE = /^[A-Z][A-Z0-9_]*$/;
 
 const strOrNull = (v) => (typeof v === 'string' && v ? v : null);
@@ -40,8 +42,12 @@ const httpError = async (res, what) => {
   return err;
 };
 
-/** fetch() that throws the error shape above on a network failure or a non-2xx status. */
-export const apiRequest = async (url, options, what) => {
+/**
+ * fetch() that throws the error shape above on a network failure or a non-2xx status.
+ * Every failure is also recorded as the helper's "last problem" (helper/helperContextStore.js),
+ * unless `record: false` (the helper's own calls, and an aborted request, are not the user's problem).
+ */
+export const apiRequest = async (url, options, what, { record = true } = {}) => {
   let res;
   try {
     res = await fetch(url, options);
@@ -53,9 +59,14 @@ export const apiRequest = async (url, options, what) => {
     err.path = null;
     err.reason = null;
     err.body = null;
+    if (record && e?.name !== 'AbortError') recordProblem({ source: what, status: null, message: err.message });
     throw err;
   }
-  if (!res.ok) throw await httpError(res, what);
+  if (!res.ok) {
+    const err = await httpError(res, what);
+    if (record) recordProblem({ source: what, status: err.status, code: err.code, message: err.message, path: err.path, reason: err.reason });
+    throw err;
+  }
   return res;
 };
 

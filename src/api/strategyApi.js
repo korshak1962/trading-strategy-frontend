@@ -1,13 +1,18 @@
 // src/api/strategyApi.js
 
 import { problemOf } from './httpClient';
+import { recordProblem } from '../helper/helperContextStore';
 
 // Base URL for API
 const API_BASE_URL = '/api/strategy';
 
 // An Error of a non-2xx body `{message, error, path?, reason?}` (editor UX Stage B3: `path` /
 // `reason` null on an older backend), with the backend's message when there is one.
-const bodyError = (body, fallback) => Object.assign(new Error(body?.message || body?.error || fallback), problemOf(body));
+const bodyError = (body, fallback) => {
+  const err = Object.assign(new Error(body?.message || body?.error || fallback), problemOf(body));
+  recordProblem({ source: 'Strategy run', message: err.message, path: err.path, reason: err.reason });
+  return err;
+};
 /**
  * Get available strategies from the server
  * @returns {Promise<Array>} List of available strategies
@@ -115,6 +120,7 @@ const jobHttpError = async (res, what) => {
   err.detail = detail || null;
   Object.assign(err, problemOf(body));
   err.body = body;
+  recordProblem({ source: what, status: err.status, message: err.message, path: err.path, reason: err.reason });
   return err;
 };
 

@@ -1,6 +1,6 @@
 # Watchlist, data and app basics
 
-This section covers three things: the **Watchlist** tab (follow a saved strategy forward in time and get told when it buys or sells), the **Downloader** tab (which price data the app has, how to download and update it, the automatic schedule and the data check), and the parts of the app that every tab shares: the header, the theme switch, navigation, the ticker field, the date range, time zones and trading sessions.
+This section covers three things: the **Watchlist** tab (follow a saved strategy forward in time and get told when it buys or sells), the **Downloader** tab (which price data the app has, how to download and update it, the automatic schedule and the data check), and the parts of the app that every tab shares: the header, the help assistant, the theme switch, navigation, the ticker field, the date range, time zones and trading sessions.
 
 Use the Watchlist once you have a saved case you trust and want to trade it live. Use the Downloader whenever a ticker is missing, its history is too short, or its latest bars are out of date.
 
@@ -10,7 +10,7 @@ Use the Watchlist once you have a saved case you trust and want to trade it live
 
 ### 1.1 Header and tabs
 
-**Purpose.** The header is visible on every screen. It holds the app title (**Trading Strategy Backtester**, subtitle *Configure, test, and analyze trading strategies*), the tab bar and the theme switch.
+**Purpose.** The header is visible on every screen. It holds the app title (**Trading Strategy Backtester**, subtitle *Configure, test, and analyze trading strategies*), the tab bar, the **? Help** button of the Helper (section 1.8) and the theme switch.
 
 Tabs, left to right:
 
@@ -101,6 +101,54 @@ This applies to bar times, signal times, "Linked", notification times, download 
 - WEEK bars: a US week closes on its last trading day (usually Friday 16:30 ET; on a holiday-shortened week, the last trading day of that week). A MOEX week closes on Saturday at 19:20 MSK; a Sunday session already belongs to the next week.
 - A bar that is still forming (today's DAY bar during the session, the current week's WEEK bar) is shown and used, but anything that happens on it is **provisional** until it closes.
 - For intraday runs (HOUR / MIN5) strategies decide only on bars inside the regular run session; the Indicators Chart shades the bars outside it (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)).
+
+### 1.8 Help assistant (Helper)
+
+**Purpose.** The **Helper** answers questions about the app in plain words: where to click, what a field, status or message means, and why a result looks the way it does ("why 0 trades?", "what does this error mean?"). It is an AI assistant whose only source is this user guide.
+
+**How to**
+1. Click **? Help** at the right of the header (left of the theme switch), or press **Ctrl+/** (**⌘/** on a Mac) anywhere in the app. The Helper opens as a panel on the right; the same shortcut or **✕** closes it (**Esc** closes it too while the cursor is inside the panel).
+2. In an empty chat, click one of the suggested questions for the tab you are on, or type your own question in **Ask a question…**.
+3. Press **Enter** (or **Send ➤**) to send; **Shift+Enter** starts a new line. The answer appears word by word.
+4. Read the answer. Under a finished answer: **📖 Guide: <section>** opens the guide section the answer used in a new browser tab; **👍** / **👎** rate the answer (👎 asks "What was wrong?", optional); **⧉ Copy** copies it ("Copied" confirms it for a moment).
+5. Ask a follow-up in the same chat, or click **↺ New chat** to start over.
+
+**"Ask helper" next to errors and warnings.** Most error messages and result warnings have a small **? Ask helper** link at their end. It opens the Helper with the question already typed ("Why did I get this error: "…"?" / "What does this warning mean: "…"?"). Nothing is sent until you press Enter, so you can add details first.
+
+**Behavior**
+- **What it knows.** Only this user guide. It does not know your saved data, it cannot see charts or result tables, and it cannot click, run, change or save anything: it tells you what to do. If the guide does not cover a question, it says so.
+- **Answers can be wrong.** Check important points in the guide section linked under the answer. The line under the panel title says so: "AI answers from the user guide — they can be wrong. Not investment advice."
+- **No investment advice.** It explains how strategies, metrics and the optimizer work, but does not recommend tickers, trades, entry or exit points or parameter values for real money, and does not predict prices.
+- **Language.** It answers in the language you write in; button and field names stay in English as they appear on screen.
+- **What it sees about your screen.** With every question the app sends a short description of the screen you are on, shown above the input as **Screen info shared: …** (it follows the screen while the panel is open). Click it to see exactly what is sent:
+  - the tab and the fields you see there (for example ticker, timeframe, dates, mode and strategy names on the Strategy Backtester; the open filter on the Screener; the open strategy and its rules as written in the editor on the Strategy Constructor; the form and the job status on the Downloader; the number of watches on the Watchlist);
+  - the last error shown on this tab in the past 15 minutes, with its code, and the warnings of the result on screen.
+  Result tables, trade lists and saved cases are never sent. Tick **Don't share screen info** to send only your question (for the rest of this chat); answers may then be less precise. Under each of your questions, **ⓘ context** shows what was sent with it.
+- **Where your question goes.** Your question and the screen info shown under **Screen info shared** (with your earlier questions and answers of this chat) are sent to an external AI service, which writes the answer. The app's server keeps the questions in its log for 90 days. Tick **Don't share screen info** to send only your question.
+- **The panel.** On a wide screen (1280 px and more) the page moves left to make room, so nothing is covered; on a narrower screen the panel lies over the right edge, and on a phone it fills the screen. Drag its left edge to make it wider or narrower (340–640 px), or press **Tab** until the edge is highlighted and use **←** (wider) / **→** (narrower); the width is remembered in this browser. The page stays usable while the panel is open. In a fullscreen chart **Ctrl+/** first leaves fullscreen, then opens the Helper.
+- **The chat.** It stays when you switch tabs and when you reload the page, and is gone when you close the browser tab or click **↺ New chat** (with more than one question it asks "Clear this chat?"). A question can be up to 2 000 characters (a counter appears from 1 800). While an answer is being written the input is disabled; **■ Stop** ends it and keeps the text so far, marked "(stopped)". With each question the Helper also gets your last 10 questions and answers of this chat, so follow-ups like "and on WEEK?" work.
+- **Chat length.** Up to 30 questions per chat. From the 25th a note says "Long chats get slower and less precise. ↺ Start a new chat"; at 30 the input is disabled until you start a new chat.
+
+**Messages**
+
+| Message | Meaning / what to do |
+|---|---|
+| "thinking…" | The question was sent; the answer has not started yet |
+| "writing…" | The answer is being written; **■ Stop** ends it |
+| "(stopped)" | You clicked **■ Stop**; the text so far is kept |
+| "⚠ The answer was cut off." **Retry** | The connection broke during the answer. **Retry** asks the same question again |
+| "The helper is unavailable: the server did not answer. Is the backend running?" **Retry** | The app's server cannot be reached |
+| "The helper is not set up on this server: it needs an API key. Ask the administrator to add one." | The Helper is not configured on this installation; the rest of the app works as usual |
+| "The helper is not available: the help content is missing on the server. Ask the administrator to check the setup." | The installation cannot find the user guide the Helper answers from; the rest of the app works as usual |
+| "The helper is turned off on this server." | The Helper is switched off on this installation |
+| "Daily helper limit reached. It resets at <time>." | The installation's daily allowance for the Helper is used up; **Open the user guide ↗** opens this guide instead |
+| "Too many questions in a row. Try again in a few seconds." **Retry** | Wait a moment; after a few seconds the input enables again by itself and **Retry** asks the same question again |
+| "I can't answer that one. Try rephrasing it as a question about the app." | The question could not be answered; rephrase it as a question about the app |
+| "The question or the screen info is too long. Shorten the question, tick "Don't share screen info", or start a new chat." | The question, or the screen info sent with it (for example a long strategy in the editor), is over the limit. Shorten the question, tick **Don't share screen info**, or start a new chat |
+| "⚠ The helper could not finish this answer." **Retry** | Something went wrong while the answer was written; the text so far is kept. **Retry** asks again |
+| "⚠ The answer took too long and was stopped." **Retry** | The answer hit the time limit; the text so far is kept. **Retry**, or ask a narrower question |
+| "⚠ Too many questions right now. Try again in a few seconds." / "⚠ The helper is busy right now. Try again in a minute." **Retry** | The AI service is busy; wait and click **Retry** |
+| "(the answer reached its length limit — ask a narrower question for the rest)" | The answer is longer than one answer may be; ask about the remaining part separately |
 
 ---
 
@@ -602,6 +650,27 @@ Scheduled runs only add new bars to existing history. Download the ticker's hist
 
 **Why is the Download button disabled?**
 A download job is running (only one at a time), the options are still loading, or no source is available for the market.
+
+**How do I download a new ticker?**
+Open the **Downloader** tab, choose the **Market**, pick any **Portfolio**, then in **Tickers** remove the ones you do not need and type the new ticker followed by Enter (MOEX tickers without the `_MOEX` suffix, for example `SBER`). Keep the **Source**, choose **Day** as **Timeframe**, set **From** as far back as you want the history to reach, and click **Download**. Follow it in the **Download job** panel; when its row is **DONE** the ticker can be used in every tab.
+
+**Why did a ticker fail to download?**
+Look at its row in the **Download job** panel: the **Error / note** column says why. Common causes: the ticker is misspelled or the chosen source does not know it, the source cannot serve that timeframe or that far back (section 3.1), or the "would leave a gap" refusal (next question). Fix the ticker or choose another **Source** or **Timeframe** and download again; tickers that were fine are not affected.
+
+**Why did a download stop with "would leave a gap"?**
+The app refuses to add new bars when that would leave a hole between the stored history and the new data, typically for **Hour** from Yahoo when the ticker's latest stored hourly bar is older than the ~730 days Yahoo keeps. Download **Day** instead, or use another source for that timeframe.
+
+**How do I keep my data up to date every day?**
+Create a scheduled job (section 3.4): **Scheduled jobs** → tick the portfolios, keep the suggested time, **Create job**. It adds the new bars after each trading day. It does not load old history: download each new ticker's history once with **Download** first, or it shows **SKIPPED**.
+
+**Do I need to download WEEK and MONTH bars?**
+No. Only 5 Minutes, Hour and Day are downloaded; weekly and monthly bars are always built from the daily ones, after every download.
+
+**What does "Backfill stopped at <date>" mean?**
+The source had no bars older than that date, so the history starts there even if **From** is earlier. Usually the ticker simply did not trade before (a newer listing), or the source keeps no older data for that timeframe.
+
+**A ticker has a hole in its history. How do I fix it?**
+Use **Data check** (section 3.5): type the ticker, click **Find gaps**, then **Refill…** on the gap: **Probe** shows what the source has for the missing days (nothing is written), **Apply** writes it. If an old, isolated piece of history is wrong, **Delete before** removes everything before the gap instead.
 
 **Why are the times in New York time when I am in Europe?**
 All times are exchange-local: ET for US tickers, MSK for MOEX tickers, whatever your computer's time zone.

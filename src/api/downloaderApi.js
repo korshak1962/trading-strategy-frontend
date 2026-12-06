@@ -5,6 +5,8 @@
 // Contract: D:/projects/screener/logs/agents/architect.md §4.6 and TASK_downloader_tab.md §B;
 // gaps / delete: TASK_downloader_gaps.md §2.1, §2.2; schedules: TASK_download_schedule.md §3.
 
+import { recordProblem } from '../helper/helperContextStore';
+
 const API_BASE_URL = '/api/downloader';
 
 // Best-effort message from an error response body (Spring's error JSON carries `message`,
@@ -12,6 +14,7 @@ const API_BASE_URL = '/api/downloader';
 const errorMessage = async (res, what) => {
   const body = await res.json().catch(() => null);
   const detail = body?.message || body?.error;
+  recordProblem({ source: what, status: res.status, message: detail || `${res.status} ${res.statusText}`, reason: body?.reason });
   return detail
     ? `${what}: ${detail}`
     : `${what}: ${res.status} ${res.statusText}`;
