@@ -1,6 +1,6 @@
 // Helper F1 (screener architect.md helper §2.1, §3.1): askHelper over a mocked SSE stream.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askHelper, helperErrorState, sendHelperFeedback } from '../../api/helperApi';
+import { askHelper, helperErrorState, helperUnavailableText, sendHelperFeedback } from '../../api/helperApi';
 import { buildHelperContext, resetHelperContextStore, setHelperActiveTab } from '../../helper/helperContextStore';
 
 const enc = new TextEncoder();
@@ -123,6 +123,15 @@ describe('helperErrorState', () => {
       .toMatchObject({ kind: 'unavailable', retry: false, reason: 'NO_API_KEY' });
     expect(helperErrorState({ status: 429, code: 'HELPER_BUSY' })).toMatchObject({ kind: 'busy' });
     expect(helperErrorState({ status: 400, reason: 'HELPER_TOO_LONG' })).toMatchObject({ kind: 'invalid' });
+    expect(helperErrorState({ status: 400, reason: 'HELPER_TOO_LONG' }).text).toContain("Don't share screen info");
+  });
+
+  it('503 text follows the reason', () => {
+    const t = (reason) => helperErrorState({ status: 503, code: 'HELPER_UNAVAILABLE', body: { reason } }).text;
+    expect(t('NO_API_KEY')).toContain('needs an API key');
+    expect(t('GUIDE_MISSING')).toContain('help content is missing on the server');
+    expect(t('DISABLED')).toContain('turned off on this server');
+    expect(helperUnavailableText(null)).toContain('needs an API key');
   });
 });
 

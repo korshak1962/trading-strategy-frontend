@@ -110,6 +110,13 @@ export const sendHelperFeedback = async ({ requestId, conversationId, rating, qu
   await apiRequest(`${API_BASE_URL}/feedback`, { method: 'POST', ...jsonBody(body) }, 'Helper feedback', NO_RECORD);
 };
 
+/** Why the helper cannot answer on this server, by the 503 / status `reason` (NO_API_KEY | GUIDE_MISSING | DISABLED). */
+export const helperUnavailableText = (reason) => {
+  if (reason === 'GUIDE_MISSING') return 'The helper is not available: the help content is missing on the server. Ask the administrator to check the setup.';
+  if (reason === 'DISABLED') return 'The helper is turned off on this server.';
+  return 'The helper is not set up on this server: it needs an API key. Ask the administrator to add one.';
+};
+
 /** The user-facing text of a failure (designer §6 states), by the contract's codes. */
 export const helperErrorState = (err) => {
   if (!err) return null;
@@ -117,7 +124,8 @@ export const helperErrorState = (err) => {
     return { kind: 'offline', text: 'The helper is unavailable: the server did not answer. Is the backend running?', retry: true };
   }
   if (err.status === 503 || err.code === 'HELPER_UNAVAILABLE') {
-    return { kind: 'unavailable', text: 'The helper is not set up on this server. Ask the administrator to add an API key.', retry: false, reason: err.body?.reason ?? null };
+    const reason = err.body?.reason ?? err.reason ?? null;
+    return { kind: 'unavailable', text: helperUnavailableText(reason), retry: false, reason };
   }
   if (err.code === 'HELPER_DAILY_CAP') {
     return { kind: 'cap', text: 'Daily helper limit reached.', resetsAt: err.body?.resetsAt ?? null, retry: false };
@@ -128,7 +136,7 @@ export const helperErrorState = (err) => {
   if (err.status === 400) {
     const reason = err.reason || err.body?.reason;
     const text = reason === 'HELPER_TOO_LONG'
-      ? 'The question or the screen info is too long. Shorten the question, or start a new chat.'
+      ? `The question or the screen info is too long. Shorten the question, tick "Don't share screen info", or start a new chat.`
       : reason === 'HELPER_EMPTY'
         ? 'Type a question first.'
         : (err.detail || err.message || 'The helper could not read this question.');

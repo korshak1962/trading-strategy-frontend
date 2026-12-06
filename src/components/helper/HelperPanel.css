@@ -6,7 +6,7 @@
   right: 0;
   bottom: 0;
   width: var(--helper-width, 400px);
-  max-width: 100vw;
+  max-width: 100%; /* of the viewport without its scrollbar (100vw would include it) */
   z-index: 800; /* under .watch-modal-backdrop (900): app dialogs stay on top */
   display: flex;
   flex-direction: column;
@@ -27,6 +27,11 @@
   bottom: 0;
   width: 6px;
   cursor: ew-resize;
+}
+
+.helper-resize:focus-visible {
+  outline: none;
+  background: var(--chart-accent);
 }
 
 .helper-head {
@@ -323,7 +328,8 @@
 
 /* ---- narrow: a full-screen sheet ---- */
 @media (max-width: 639px) {
-  .helper-panel { width: 100vw; border-left: none; }
+  /* left/right 0, not 100vw: 100vw includes a vertical scrollbar and pushed the left edge off screen */
+  .helper-panel { left: 0; width: auto; border-left: none; }
   .helper-resize { display: none; }
   .helper-starters .helper-chip:nth-child(n + 3) { display: none; }
 }

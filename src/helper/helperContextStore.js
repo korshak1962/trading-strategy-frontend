@@ -37,6 +37,33 @@ const state = {
   problemSeq: 0,
   warnings: null,
   openListeners: new Set(),
+  changeListeners: new Set(),
+};
+
+let changePending = false;
+
+/**
+ * Tells the subscribers (the open Helper panel) that the snapshot may have changed. Deferred and
+ * coalesced: a change made while a component renders (the App sets the tab in its render) never
+ * updates another component during that render.
+ */
+const notifyChange = () => {
+  if (changePending || state.changeListeners.size === 0) return;
+  changePending = true;
+  Promise.resolve().then(() => {
+    changePending = false;
+    state.changeListeners.forEach((fn) => { try { fn(); } catch { /* a listener's own problem */ } });
+  });
+};
+
+/**
+ * Subscribes to store changes (tab, registered getters, last problem, warnings). Form fields are
+ * read by the getters on demand, so a subscriber that shows the snapshot also re-reads it now and then.
+ * @returns {() => void} unsubscribes
+ */
+export const subscribeHelperContext = (fn) => {
+  state.changeListeners.add(fn);
+  return () => state.changeListeners.delete(fn);
 };
 
 const strOrNull = (v, max = STR_MAX) => {
@@ -47,7 +74,12 @@ const strOrNull = (v, max = STR_MAX) => {
 };
 
 /** The tab on screen (App sets it on every route change); problems are stamped with it. */
-export const setHelperActiveTab = (tab) => { state.tab = tab || null; };
+export const setHelperActiveTab = (tab) => {
+  const next = tab || null;
+  if (state.tab === next) return;
+  state.tab = next;
+  notifyChange();
+};
 
 /**
  * Registers the getter of a tab's visible fields. The getter returns a plain object (the tab's
@@ -56,7 +88,8 @@ export const setHelperActiveTab = (tab) => { state.tab = tab || null; };
  */
 export const registerScreenContext = (tab, getter) => {
   state.getters.set(tab, getter);
-  return () => { if (state.getters.get(tab) === getter) state.getters.delete(tab); };
+  notifyChange();
+  return () => { if (state.getters.get(tab) === getter) { state.getters.delete(tab); notifyChange(); } };
 };
 
 /**
@@ -82,12 +115,13 @@ export const recordProblem = (p, now = Date.now()) => {
     reason: strOrNull(p.reason, 80),
     jobErrorReason: strOrNull(p.jobErrorReason, 80),
   };
+  notifyChange();
   return state.problemSeq;
 };
 
 /** Forgets the problem recorded under `token` (the error left the screen); a newer one is kept. */
 export const clearProblem = (token) => {
-  if (token && state.problem?.seq === token) state.problem = null;
+  if (token && state.problem?.seq === token) { state.problem = null; notifyChange(); }
 };
 
 /**
@@ -102,6 +136,7 @@ export const recordWarnings = (list, tab = state.tab) => {
     .filter((w) => w.message || w.code)
     .slice(0, WARNINGS_MAX);
   state.warnings = items.length ? { tab, items } : null;
+  notifyChange();
 };
 
 /** Test helper: back to an empty store. */
@@ -111,6 +146,7 @@ export const resetHelperContextStore = () => {
   state.problem = null;
   state.warnings = null;
   state.openListeners.clear();
+  state.changeListeners.clear();
 };
 
 const isPlain = (v) => v && typeof v === 'object' && !Array.isArray(v);

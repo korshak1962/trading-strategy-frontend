@@ -32,7 +32,7 @@ export default function GuidePage({ file }) {
     return () => { cancelled = true; };
   }, []);
 
-  const md = files ? files[file] ?? null : null;
+  const md = files && typeof file === 'string' && Object.hasOwn(files, file) ? files[file] ?? null : null;
   const title = GUIDE_FILE_TITLES[file] || file;
 
   useEffect(() => {

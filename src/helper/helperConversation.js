@@ -13,6 +13,10 @@ export const QUESTION_LIMIT = 30;
 export const QUESTION_WARN_FROM = 25;
 export const QUESTION_MAX_CHARS = 2000;
 export const QUESTION_COUNTER_FROM = 1800;
+/** The server's limit of one history turn; a longer answer is sent cut, ending in "…". */
+export const HISTORY_TURN_MAX_CHARS = 8000;
+
+const cutTurn = (t) => (t.length > HISTORY_TURN_MAX_CHARS ? `${t.slice(0, HISTORY_TURN_MAX_CHARS - 1)}…` : t);
 
 /** A new conversation id (a client uuid). */
 export const newConversationId = () => {
@@ -71,7 +75,8 @@ export const clearConversation = (storage) => {
 /**
  * The history sent with the next question: completed user → assistant pairs (an answer with text,
  * whatever its end: done, stopped, cut off), strictly alternating from a user turn, the last
- * HISTORY_MAX_PAIRS pairs. A question whose answer failed without text is left out.
+ * HISTORY_MAX_PAIRS pairs. A question whose answer failed without text is left out. A turn over
+ * HISTORY_TURN_MAX_CHARS is cut to that length (the last char "…").
  */
 export const historyForRequest = (messages, maxPairs = HISTORY_MAX_PAIRS) => {
   const pairs = [];
@@ -82,7 +87,7 @@ export const historyForRequest = (messages, maxPairs = HISTORY_MAX_PAIRS) => {
     if (u.role !== 'user' || a.role !== 'assistant') continue;
     const answer = (a.text || '').trim();
     if (!u.text.trim() || !answer) continue;
-    pairs.push([{ role: 'user', text: u.text }, { role: 'assistant', text: a.text }]);
+    pairs.push([{ role: 'user', text: cutTurn(u.text) }, { role: 'assistant', text: cutTurn(a.text) }]);
     i++;
   }
   return pairs.slice(-maxPairs).flat();

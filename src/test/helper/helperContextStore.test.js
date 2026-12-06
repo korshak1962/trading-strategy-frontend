@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   CONTEXT_MAX_CHARS, askQuestionFor, buildHelperContext, capHelperContext, clearProblem, describeHelperContext,
   openHelper, recordProblem, recordWarnings, registerScreenContext, resetHelperContextStore, setHelperActiveTab,
-  subscribeHelperOpen, summarizeHelperContext,
+  subscribeHelperContext, subscribeHelperOpen, summarizeHelperContext,
 } from '../../helper/helperContextStore';
 
 afterEach(() => resetHelperContextStore());
@@ -112,5 +112,25 @@ describe('open requests', () => {
     expect(got).toEqual([{ prefill: 'Why did I get this error: "No data"?' }]);
     expect(askQuestionFor('w', 'warning')).toBe('What does this warning mean: "w"?');
     expect(askQuestionFor('x'.repeat(400)).length).toBeLessThan(340);
+  });
+});
+
+describe('subscribeHelperContext', () => {
+  it('notifies once (deferred, coalesced) on tab / problem / warnings changes; not for the same tab', async () => {
+    let n = 0;
+    const off = subscribeHelperContext(() => { n += 1; });
+    setHelperActiveTab('backtest');
+    recordProblem({ message: 'boom' });
+    recordWarnings(['w']);
+    expect(n).toBe(0);
+    await Promise.resolve();
+    expect(n).toBe(1);
+    setHelperActiveTab('backtest');
+    await Promise.resolve();
+    expect(n).toBe(1);
+    off();
+    setHelperActiveTab('screener');
+    await Promise.resolve();
+    expect(n).toBe(1);
   });
 });

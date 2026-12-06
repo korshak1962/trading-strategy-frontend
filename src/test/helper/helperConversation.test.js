@@ -1,7 +1,7 @@
 // Helper F3 (screener architect.md helper §3.1, designer.md §6 / §7): chat storage, history, limits.
 import { describe, expect, it } from 'vitest';
 import {
-  STORAGE_KEY, STORAGE_MAX_CHARS, chatLengthState, historyForRequest, lastQuestion, loadConversation, saveConversation,
+  HISTORY_TURN_MAX_CHARS, STORAGE_KEY, STORAGE_MAX_CHARS, chatLengthState, historyForRequest, lastQuestion, loadConversation, saveConversation,
 } from '../../helper/helperConversation';
 
 const memStorage = () => {
@@ -57,5 +57,16 @@ describe('limits', () => {
     expect(chatLengthState(n(25))).toBe('warn');
     expect(chatLengthState(n(30))).toBe('full');
     expect(lastQuestion(n(3)).text).toBe('q2');
+  });
+});
+
+describe('historyForRequest turn length', () => {
+  it('cuts an answer over the turn limit, ending in …', () => {
+    const long = 'x'.repeat(HISTORY_TURN_MAX_CHARS + 500);
+    const h = historyForRequest([u('q'), { id: 'a', role: 'assistant', text: long }]);
+    expect(h[1].text).toHaveLength(HISTORY_TURN_MAX_CHARS);
+    expect(h[1].text.endsWith('…')).toBe(true);
+    const ok = 'y'.repeat(HISTORY_TURN_MAX_CHARS);
+    expect(historyForRequest([u('q'), { id: 'b', role: 'assistant', text: ok }])[1].text).toBe(ok);
   });
 });

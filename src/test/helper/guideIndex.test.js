@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
-import { buildGuideIndex, findCitations, guideHref, normalizeHeading } from '../../helper/guideIndex';
+import { answerHref, buildGuideIndex, findCitations, guideHref, normalizeHeading } from '../../helper/guideIndex';
 import { parseBlocks, parseInline, slugify } from '../../helper/markdown';
 
 const DIR = join(process.cwd(), 'docs', 'user-guide');
@@ -74,5 +74,16 @@ describe('guideHref', () => {
     expect(guideHref('#faq', 'screener')).toBe('/?guide=screener#faq');
     expect(guideHref('https://example.com/x')).toBe('https://example.com/x');
     expect(guideHref('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('answerHref', () => {
+  it('links only guide-internal targets in answers', () => {
+    expect(answerHref('backtest.md#3-optimize-mode')).toContain('?guide=backtest#3-optimize-mode');
+    expect(answerHref('./glossary.md')).toContain('?guide=glossary');
+    expect(answerHref('https://example.com/x.md')).toBeNull();
+    expect(answerHref('//example.com/backtest.md')).toBeNull();
+    expect(answerHref('javascript:alert(1)')).toBeNull();
+    expect(answerHref('#faq')).toBeNull();
   });
 });

@@ -128,3 +128,13 @@ export const guideHref = (href, currentFile = null) => {
   if (m) return guideUrl(m[1], m[2] || null);
   return null;
 };
+
+/**
+ * The target of a link in a Helper answer: guide-internal links only (`backtest.md#…`,
+ * `glossary.md`); external URLs and anything else null, so they are shown as plain text.
+ */
+export const answerHref = (href) => {
+  const h = String(href || '').trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(h) || h.startsWith('//')) return null;
+  return guideHref(h);
+};
