@@ -4,7 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
-import { answerHref, buildGuideIndex, findCitations, guideHref, normalizeHeading } from '../../helper/guideIndex';
+import {
+  answerHref, buildGuideIndex, findCitations, guideHref, guideLangOf, guideUrl, normalizeHeading,
+} from '../../helper/guideIndex';
 import { parseBlocks, parseInline, slugify } from '../../helper/markdown';
 
 const DIR = join(process.cwd(), 'docs', 'user-guide');
@@ -74,6 +76,23 @@ describe('guideHref', () => {
     expect(guideHref('#faq', 'screener')).toBe('/?guide=screener#faq');
     expect(guideHref('https://example.com/x')).toBe('https://example.com/x');
     expect(guideHref('javascript:alert(1)')).toBeNull();
+  });
+
+  it('keeps the page language (guide_translation T2): guide first, then lang', () => {
+    expect(guideUrl('backtest', '3-optimize-mode', 'ru')).toBe('/?guide=backtest&lang=ru#3-optimize-mode');
+    expect(guideUrl('README', null, 'ru')).toBe('/?guide=README&lang=ru');
+    expect(guideUrl('README', null, null)).toBe('/?guide=README');
+    expect(guideHref('backtest.md#x', 'screener', 'ru')).toBe('/?guide=backtest&lang=ru#x');
+    expect(guideHref('#faq', 'screener', 'ru')).toBe('/?guide=screener&lang=ru#faq');
+    expect(guideHref('https://example.com/x', 'screener', 'ru')).toBe('https://example.com/x');
+  });
+
+  it('guideLangOf reads a well-formed lang only', () => {
+    expect(guideLangOf('?guide=backtest&lang=ru')).toBe('ru');
+    expect(guideLangOf('?guide=backtest&lang=RU')).toBe('ru');
+    expect(guideLangOf('?guide=backtest')).toBeNull();
+    expect(guideLangOf('?guide=backtest&lang=<x>')).toBeNull();
+    expect(guideLangOf('')).toBeNull();
   });
 });
 
