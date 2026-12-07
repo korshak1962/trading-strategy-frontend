@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
-  canRetry, createTranslationQueue, translateErrorState, unitStateText,
+  canRetry, createTranslationQueue, sameUnit, translateErrorState, unitStateText,
 } from '../../helper/guideTranslation';
 import { splitGuideUnits } from '../../helper/guideSections';
 import { guideTranslateNotice } from '../../helper/guideTranslateNotice';
@@ -43,6 +43,16 @@ const heldQueue = (opts = {}) => {
 };
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('sameUnit', () => {
+  const u = { slug: 'faq', occurrence: 2 };
+  it('the response must name the unit asked for (missing fields → equal)', () => {
+    expect(sameUnit({ section: 'faq', occurrence: 2 }, u)).toBe(true);
+    expect(sameUnit({}, u)).toBe(true);
+    expect(sameUnit({ section: 'faq', occurrence: 1 }, u)).toBe(false);
+    expect(sameUnit({ section: 'other', occurrence: 2 }, u)).toBe(false);
+  });
+});
 
 describe('translateErrorState', () => {
   it('maps the contract codes', () => {
@@ -238,6 +248,13 @@ describe('GuideUnit', () => {
     expect(html).toContain('<strong translate="no">Run</strong>');
     expect(html).toContain('Translated by AI');
     expect(html).not.toContain('guide-unit-note');
+  });
+
+  it('an <a id> line opening the unit renders before the heading', () => {
+    const [, led] = splitGuideUnits('# A\n\nx\n\n<a id="tpl"></a>\n## B\n\ny');
+    const html = render({ unit: led, lang: null, view: null });
+    expect(html.indexOf('id="tpl"')).toBeGreaterThan(-1);
+    expect(html.indexOf('id="tpl"')).toBeLessThan(html.indexOf('<h2 id="b"'));
   });
 
   it('translated from another English text → the "changed" note', () => {

@@ -35,6 +35,13 @@ export const translateErrorState = (err) => {
   return { state: 'failed' };
 };
 
+/**
+ * Whether a /translate response is the unit asked for: the server answers with the unit's own
+ * `section` / `occurrence` (fields missing → assumed equal).
+ */
+export const sameUnit = (res, unit) => (res?.section == null || res.section === unit.slug)
+  && (res?.occurrence == null || Number(res.occurrence) === unit.occurrence);
+
 /** The English text under a section heading for a state (null = none). */
 export const unitStateText = (view) => {
   switch (view?.state) {
@@ -92,7 +99,10 @@ export const createTranslationQueue = ({
       Promise.resolve()
         .then(() => translate({ file, section: unit.slug, occurrence: unit.occurrence, lang }))
         .then((res) => {
-          if (res?.status === 'TRANSLATED' && typeof res.markdown === 'string') {
+          if (!sameUnit(res, unit)) {
+            // the server resolved the request to another unit: its guide differs from the page's
+            set(lang, unit, { state: 'changed', busyTries: 0 });
+          } else if (res?.status === 'TRANSLATED' && typeof res.markdown === 'string') {
             set(lang, unit, { state: 'translated', response: res, busyTries: 0 });
           } else {
             set(lang, unit, { state: 'fallback', response: res ?? null, busyTries: 0 });

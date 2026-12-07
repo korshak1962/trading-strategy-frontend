@@ -4,17 +4,16 @@
 // T5): the same rule as the backend's GuideSectionSplitter, proven equal by the shared fixture
 // (src/test/fixtures/guide_units/guide_units_fixture.json).
 //
-//  - A unit starts at a heading of level 1-3 outside code fences and runs up to the next heading of
-//    level <= 3. Level 4-6 headings stay inside their unit. So a level-2 heading with level-3
-//    children is a unit of the heading and its intro only.
-//  - Text before the first unit heading is a preamble (no id, never translated).
+//  - A unit starts at a heading of level 1-3 outside code fences and runs up to the next unit. Level
+//    4-6 headings stay inside their unit. So a level-2 heading with level-3 children is a unit of
+//    the heading and its intro only.
+//  - `<a id="x"></a>` lines right above a unit heading (blank lines allowed between) belong to that
+//    unit: it starts at the first of them. Any other `<a id>` belongs to the unit it stands in.
+//  - Text before the first unit is a preamble (no id, never translated).
 //  - Unit id = (slug, occurrence): slug = slugify(heading) (the DOM id the page uses), occurrence =
-//    1-based index among the unit headings (level 1-3) of the file with the same slug (`FAQ`).
-//  - An explicit `<a id="x"></a>` belongs to the unit it stands in (its source), but one that
-//    stands right before a unit heading (only blank lines / anchors between) names that next unit
-//    (`leadAnchors`): `<a id="templates"></a>` above `## Create from a template` opens that section.
-//  - sourceHash = sha256 (first 12 hex) of the unit's raw markdown: CRLF -> LF, trailing spaces of
-//    every line trimmed, leading / trailing blank lines dropped.
+//    1-based index among ALL headings (levels 1-6) of the file with the same slug (`FAQ`).
+//  - sourceHash = sha256 (first 12 hex) of the unit's raw markdown: CRLF / CR -> LF, trailing spaces /
+//    tabs of every line removed, leading / trailing empty lines dropped.
 // Pure module.
 
 import { slugify } from './markdown';
@@ -31,9 +30,10 @@ export const normalizeUnitSource = (lines) => {
   return out.join('\n');
 };
 
-/** Heading lines and explicit anchors of markdown lines, fences skipped. */
+/** Heading / anchor marks per line, fences skipped; `occurrence` counts all headings (1-6) by id. */
 const scanLines = (lines) => {
-  const out = [];
+  const marks = new Array(lines.length).fill(null);
+  const seen = new Map();
   let fence = null;
   lines.forEach((line, i) => {
     if (fence) {
@@ -43,69 +43,73 @@ const scanLines = (lines) => {
     const f = FENCE_RE.exec(line);
     if (f) { fence = f[1]; return; }
     const a = ANCHOR_RE.exec(line);
-    if (a) { out.push({ i, anchor: a[1] }); return; }
+    if (a) { marks[i] = { anchor: a[1] }; return; }
     const h = HEADING_RE.exec(line);
-    if (h) out.push({ i, level: h[1].length, text: h[2] });
+    if (h) {
+      const slug = slugify(h[2]);
+      const occurrence = (seen.get(slug) || 0) + 1;
+      seen.set(slug, occurrence);
+      marks[i] = { level: h[1].length, text: h[2], slug, occurrence };
+    }
   });
-  return out;
+  return marks;
 };
 
 /**
  * @param {string} md a guide file
  * @returns {Array<{key: string|null, slug: string|null, occurrence: number, level: number,
- *   heading: string|null, source: string, headingIds: string[], anchors: string[], leadAnchors: string[]}>}
- *   in file order; the preamble (if any) has key / slug null and level 0
+ *   heading: string|null, source: string, headingIds: string[], headings: Array<{slug, occurrence}>,
+ *   anchors: string[]}>} in file order; the preamble (if any) has key / slug null and level 0
  */
 export const splitGuideUnits = (md) => {
   const lines = String(md ?? '').replace(/\r\n?/g, '\n').split('\n');
   const marks = scanLines(lines);
-  const starts = marks.filter((m) => m.level && m.level <= 3);
-  const units = [];
-  const seen = new Map();
   const bounds = [];
-  if (!starts.length || starts[0].i > 0) bounds.push({ from: 0, head: null });
-  starts.forEach((m) => bounds.push({ from: m.i, head: m }));
-  let lead = [];
+  marks.forEach((m, i) => {
+    if (!m?.level || m.level > 3) return;
+    let from = i;
+    for (let k = i - 1; k >= 0; k--) {
+      if (marks[k]?.anchor) from = k;
+      else if (lines[k].trim()) break;
+    }
+    if (bounds.length && from <= bounds[bounds.length - 1].from) from = i;
+    bounds.push({ from, head: i });
+  });
+  if (!bounds.length || bounds[0].from > 0) bounds.unshift({ from: 0, head: null });
+  const units = [];
   bounds.forEach((b, n) => {
     const to = n + 1 < bounds.length ? bounds[n + 1].from : lines.length;
-    const leadAnchors = lead;
-    lead = [];
-    for (let j = to - 1; j >= b.from && n + 1 < bounds.length; j--) {
-      const a = ANCHOR_RE.exec(lines[j]);
-      if (a) lead.unshift(a[1]);
-      else if (lines[j].trim()) break;
-    }
     const source = normalizeUnitSource(lines.slice(b.from, to));
-    const inside = marks.filter((m) => m.i >= b.from && m.i < to);
-    const headingIds = inside.filter((m) => m.level).map((m) => slugify(m.text));
+    const inside = marks.slice(b.from, to).filter(Boolean);
+    const heads = inside.filter((m) => m.level);
+    const headingIds = heads.map((m) => m.slug);
+    const headings = heads.map((m) => ({ slug: m.slug, occurrence: m.occurrence }));
     const anchors = inside.filter((m) => m.anchor).map((m) => m.anchor);
-    if (!b.head) {
-      if (source) units.push({ key: null, slug: null, occurrence: 0, level: 0, heading: null, source, headingIds, anchors, leadAnchors });
+    if (b.head == null) {
+      if (source) units.push({ key: null, slug: null, occurrence: 0, level: 0, heading: null, source, headingIds, headings, anchors });
       return;
     }
-    const slug = slugify(b.head.text);
-    const occurrence = (seen.get(slug) || 0) + 1;
-    seen.set(slug, occurrence);
+    const h = marks[b.head];
     units.push({
-      key: `${slug}~${occurrence}`, slug, occurrence, level: b.head.level, heading: b.head.text, source, headingIds, anchors, leadAnchors,
+      key: `${h.slug}~${h.occurrence}`, slug: h.slug, occurrence: h.occurrence, level: h.level, heading: h.text,
+      source, headingIds, headings, anchors,
     });
   });
   return units;
 };
 
 /**
- * The unit an anchor of the URL points at: a unit heading's id (its first occurrence, as the
- * browser's getElementById does), else an explicit `<a id>` right before a unit heading (that
- * unit), else a level-4+ heading id or an explicit `<a id>` inside a unit.
+ * The unit that shows `anchor` on the page (backend GuideSectionSplitter.resolve): the unit holding
+ * the `occurrence`-th heading (any level) with that id, else (occurrence 1) the unit holding an
+ * explicit `<a id>` with that id. A URL hash is occurrence 1 (the browser's getElementById).
  * An empty anchor → the file's first unit (the h1 intro). Null when nothing matches.
  */
-export const unitForAnchor = (units, anchor) => {
+export const unitForAnchor = (units, anchor, occurrence = 1) => {
   const list = (units || []).filter((u) => u.key);
   const a = String(anchor ?? '').trim();
   if (!a) return list[0] || null;
-  return list.find((u) => u.slug === a)
-    || list.find((u) => u.leadAnchors.includes(a))
-    || list.find((u) => u.headingIds.includes(a) || u.anchors.includes(a))
+  return list.find((u) => u.headings.some((h) => h.slug === a && h.occurrence === occurrence))
+    || (occurrence === 1 ? list.find((u) => u.anchors.includes(a)) : null)
     || null;
 };
 
@@ -133,13 +137,16 @@ export const unitSourceHash = async (source) => {
   return hex(await subtle.digest('SHA-256', new TextEncoder().encode(String(source ?? '')))).slice(0, 12);
 };
 
-/** Splits a unit's markdown into its heading line and the rest (rendered apart, so the state line sits under the heading). */
+/**
+ * Splits a unit's markdown into the `<a id>` / blank lines before its heading, the heading line and
+ * the rest (rendered apart, so the state line sits under the heading). No heading → all in `body`.
+ */
 export const splitHeadingLine = (md) => {
   const lines = String(md ?? '').replace(/\r\n?/g, '\n').split('\n');
   let i = 0;
-  while (i < lines.length && !lines[i].trim()) i++;
+  while (i < lines.length && (!lines[i].trim() || ANCHOR_RE.test(lines[i]))) i++;
   if (i < lines.length && HEADING_RE.test(lines[i])) {
-    return { head: lines[i], body: lines.slice(i + 1).join('\n') };
+    return { pre: lines.slice(0, i).join('\n'), head: lines[i], body: lines.slice(i + 1).join('\n') };
   }
-  return { head: null, body: lines.join('\n') };
+  return { pre: '', head: null, body: lines.join('\n') };
 };

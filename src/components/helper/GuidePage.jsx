@@ -137,13 +137,14 @@ export function GuideUnit({ unit, view, lang, localHash = null, linkHref, onTran
   const res = state === 'translated' ? view.response : null;
   const md = res ? res.markdown : unit.source;
   const ids = res && Array.isArray(res.headingIds) && res.headingIds.length ? res.headingIds : unit.headingIds;
-  const { head, body } = splitHeadingLine(md);
+  const { pre, head, body } = splitHeadingLine(md);
   const note = translatedMode ? unitStateText(view) : null;
   const changed = res && localHash && res.sourceHash && res.sourceHash !== localHash;
   const noteKind = state === 'failed' || state === 'changed' || state === 'busy' ? 'error' : 'info';
   return (
     <section className={`guide-unit${state === 'translating' ? ' guide-unit--pending' : ''}`}
       lang={res ? lang : undefined} data-testid="guide-unit" data-unit={unit.key || 'preamble'} data-state={state || 'en'}>
+      {pre.trim() && <HelperMarkdown text={pre} linkHref={linkHref} headingIds={[]} />}
       {head && (
         <div className="guide-unit-head">
           <HelperMarkdown text={head} linkHref={linkHref} headingIds={ids.slice(0, 1)} />

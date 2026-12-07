@@ -1,8 +1,9 @@
 // guide_translation T4 / T5 / §5: translation units of a guide file, the same rule as the backend's
 // GuideSectionSplitter. Parity with the backend is proven by the shared fixture
 // (src/test/fixtures/guide_units/guide_units_fixture.json, a copy of the backend's
-// src/test/resources/helper/guide_units_fixture.json); the parity test is skipped until it is copied in.
-import { existsSync, readFileSync } from 'node:fs';
+// src/test/resources/helper/guide_units_fixture.json, copied byte for byte: edit it in the backend,
+// copy it here). The parity test fails when the copy is missing.
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -64,17 +65,19 @@ describe('splitGuideUnits', () => {
     expect(units[2].headingIds).toEqual(['11-fields', 'ticker']);
   });
 
-  it('an explicit anchor belongs to the unit it stands in; the source is normalised', () => {
-    expect(units[2].anchors).toEqual(['templates']);
-    expect(units[3].leadAnchors).toEqual(['templates']);
-    expect(units[2].source).toBe('### 1.1 Fields\n\n#### Ticker\n\nText\n\n<a id="templates"></a>');
+  it('anchor lines right above a unit heading open that unit; the source is normalised', () => {
+    expect(units[2].anchors).toEqual([]);
+    expect(units[3].anchors).toEqual(['templates']);
+    expect(units[2].source).toBe('### 1.1 Fields\n\n#### Ticker\n\nText');
+    expect(units[3].source).toBe('<a id="templates"></a>\n### 1.2 FAQ\n\nq');
     expect(units[0].source).toBe('# Strategy Backtester\n\nIntro of the file.');
   });
 
-  it('occurrence counts unit headings with the same slug', () => {
-    const u = splitGuideUnits('# A\n\n## FAQ\n\nx\n\n## B\n\n### FAQ\n\ny\n\n#### FAQ\n\nz');
-    expect(u.filter((x) => x.slug === 'faq').map((x) => [x.occurrence, x.level])).toEqual([[1, 2], [2, 3]]);
-    expect(u.map((x) => x.key)).toEqual(['a~1', 'faq~1', 'b~1', 'faq~2']);
+  it('occurrence counts all headings (levels 1-6) with the same slug', () => {
+    const u = splitGuideUnits('# A\n\n#### FAQ\n\n## FAQ\n\nx\n\n## B\n\n### FAQ\n\ny\n\n#### FAQ\n\nz');
+    expect(u.filter((x) => x.slug === 'faq').map((x) => [x.occurrence, x.level])).toEqual([[2, 2], [3, 3]]);
+    expect(u.map((x) => x.key)).toEqual(['a~1', 'faq~2', 'b~1', 'faq~3']);
+    expect(u[3].headings).toEqual([{ slug: 'faq', occurrence: 3 }, { slug: 'faq', occurrence: 4 }]);
   });
 
   it('text before the first heading is a preamble without an id', () => {
@@ -96,11 +99,14 @@ describe('unitForAnchor / unitsToOpen', () => {
   it('resolves unit ids, h4 ids and explicit anchors; empty → the h1 intro; unknown → null', () => {
     expect(unitForAnchor(units, '12-faq').key).toBe('12-faq~1');
     expect(unitForAnchor(units, 'ticker').key).toBe('11-fields~1');
-    // the anchor stands right before `### 1.2 FAQ`: it names that unit (its line is in 1.1's source)
     expect(unitForAnchor(units, 'templates').key).toBe('12-faq~1');
     const inside = splitGuideUnits(['# A', '', '<a id="in"></a>', '', 'text', '', '## B'].join('\n'));
-    expect(inside[1].leadAnchors).toEqual([]);
+    expect(inside[0].anchors).toEqual(['in']);
     expect(unitForAnchor(inside, 'in').key).toBe('a~1');
+    // a heading id wins over an explicit anchor; occurrence > 1 never matches an anchor
+    const both = splitGuideUnits(['# A', '<a id="b"></a>', 'x', '', '## B'].join('\n'));
+    expect(unitForAnchor(both, 'b').key).toBe('b~1');
+    expect(unitForAnchor(both, 'b', 2)).toBeNull();
     expect(unitForAnchor(units, '').key).toBe('strategy-backtester~1');
     expect(unitForAnchor(units, 'nope')).toBeNull();
   });
@@ -122,41 +128,43 @@ describe('unitSourceHash / splitHeadingLine', () => {
   });
 
   it('splits off the heading line', () => {
-    expect(splitHeadingLine('\n## 3. Режим\n\nТекст')).toEqual({ head: '## 3. Режим', body: '\nТекст' });
-    expect(splitHeadingLine('Just text')).toEqual({ head: null, body: 'Just text' });
+    expect(splitHeadingLine('\n## 3. Режим\n\nТекст')).toEqual({ pre: '', head: '## 3. Режим', body: '\nТекст' });
+    expect(splitHeadingLine('<a id="x"></a>\n\n## 3. Режим\nТекст'))
+      .toEqual({ pre: '<a id="x"></a>\n', head: '## 3. Режим', body: 'Текст' });
+    expect(splitHeadingLine('Just text')).toEqual({ pre: '', head: null, body: 'Just text' });
   });
 });
 
 // --- shared fixture parity -------------------------------------------------------------------------
 const here = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = resolve(here, '../fixtures/guide_units/guide_units_fixture.json');
-const hasFixture = existsSync(FIXTURE);
+const { cases } = JSON.parse(readFileSync(FIXTURE, 'utf8'));
 
-/** The fixture's cases: `{markdown, units}` or `{cases: [{markdown, units}]}` or an array of cases. */
-const fixtureCases = () => {
-  const json = JSON.parse(readFileSync(FIXTURE, 'utf8'));
-  const list = Array.isArray(json) ? json : (Array.isArray(json.cases) ? json.cases : [json]);
-  return list.map((c, i) => ({
-    name: c.name || `case ${i + 1}`,
-    markdown: c.markdown ?? c.source ?? c.md,
-    units: c.units ?? c.expected,
-  }));
-};
+describe('shared fixture parity with the backend GuideSectionSplitter', () => {
+  it('has cases', () => {
+    expect(cases.length).toBeGreaterThan(0);
+  });
 
-describe.skipIf(!hasFixture)('shared fixture parity with the backend GuideSectionSplitter', () => {
-  it('every case: slug, occurrence, level, headingIds, sourceHash', async () => {
-    for (const c of fixtureCases()) {
-      const got = splitGuideUnits(c.markdown).filter((u) => u.key);
-      const want = c.units.filter((u) => u.slug != null);
-      expect(got.map((u) => u.slug), c.name).toEqual(want.map((u) => u.slug));
-      for (let i = 0; i < want.length; i++) {
-        const w = want[i];
-        const g = got[i];
-        if (w.occurrence != null) expect(g.occurrence, `${c.name} ${w.slug}`).toBe(w.occurrence);
-        if (w.level != null) expect(g.level, `${c.name} ${w.slug}`).toBe(w.level);
-        if (w.headingIds) expect(g.headingIds, `${c.name} ${w.slug}`).toEqual(w.headingIds);
-        if (w.sourceHash) expect(await unitSourceHash(g.source), `${c.name} ${w.slug}`).toBe(w.sourceHash);
-      }
+  it.each(cases.map((c) => [c.name, c]))('%s: units', async (name, c) => {
+    const got = splitGuideUnits(c.markdown).filter((u) => u.key);
+    const shaped = await Promise.all(got.map(async (u) => ({
+      slug: u.slug,
+      occurrence: u.occurrence,
+      level: u.level,
+      headingIds: u.headingIds,
+      anchors: u.anchors,
+      sourceHash: await unitSourceHash(u.source),
+      source: u.source,
+    })));
+    expect(shaped).toEqual(c.units);
+  });
+
+  it.each(cases.map((c) => [c.name, c]))('%s: resolve', (name, c) => {
+    const units = splitGuideUnits(c.markdown);
+    for (const r of c.resolve || []) {
+      const u = unitForAnchor(units, r.anchor, r.occurrence);
+      const got = u ? { slug: u.slug, occurrence: u.occurrence } : null;
+      expect(got, `${r.anchor}~${r.occurrence}`).toEqual(r.expect);
     }
   });
 });
