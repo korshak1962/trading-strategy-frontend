@@ -3,7 +3,8 @@
 // React rendering of helper/markdown.js blocks (screener logs/agents/architect.md helper §3.1):
 // React elements only, no dangerouslySetInnerHTML, so any HTML in the text is shown as text.
 // Two uses: a Helper answer (compact: headings as bold paragraphs, code blocks max 8 lines) and the
-// guide page (full: headings with GitHub anchors, tables).
+// guide page (full: headings with GitHub anchors, tables). Bold text (UI labels), inline code and
+// code blocks carry translate="no", so a browser-translated page keeps the labels as on screen.
 import { Fragment } from 'react';
 import { parseBlocks, parseInline, slugify } from '../../helper/markdown';
 
@@ -12,8 +13,9 @@ const renderInline = (tokens, opts, keyBase = 'i') => tokens.map((t, i) => {
   switch (t.type) {
     case 'text': return <Fragment key={key}>{t.text}</Fragment>;
     case 'br': return <br key={key} />;
-    case 'code': return <code key={key} className="helper-md-code">{t.text}</code>;
-    case 'strong': return <strong key={key}>{renderInline(t.children, opts, key)}</strong>;
+    case 'code': return <code key={key} className="helper-md-code" translate="no">{t.text}</code>;
+    // bold = a UI label (guide convention): kept in English when the browser translates the page
+    case 'strong': return <strong key={key} translate="no">{renderInline(t.children, opts, key)}</strong>;
     case 'em': return <em key={key}>{renderInline(t.children, opts, key)}</em>;
     case 'link': {
       const href = opts.linkHref ? opts.linkHref(t.href) : null;
@@ -45,7 +47,7 @@ const renderBlocks = (blocks, opts, keyBase = 'b') => blocks.map((b, i) => {
     }
     case 'code':
       return (
-        <pre key={key} className={`helper-md-pre${opts.compact ? ' helper-md-pre--compact' : ''}`}>
+        <pre key={key} className={`helper-md-pre${opts.compact ? ' helper-md-pre--compact' : ''}`} translate="no">
           <code>{b.text}</code>
         </pre>
       );
