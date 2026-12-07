@@ -8,6 +8,11 @@
 //                               400 HELPER_EMPTY | HELPER_TOO_LONG | HELPER_HISTORY_ORDER (reason),
 //                               503 HELPER_UNAVAILABLE, 429 HELPER_DAILY_CAP (resetsAt) | HELPER_BUSY
 //   POST /api/helper/feedback → 204
+//   POST /api/helper/translate → {status: TRANSLATED | FALLBACK, markdown, headingIds, sourceHash, ...}
+//                               (guide_translation §2.1) 400 HELPER_LANG_UNSUPPORTED | HELPER_EMPTY |
+//                               HELPER_TOO_LONG (reason), 404 HELPER_SECTION_NOT_FOUND,
+//                               429 HELPER_DAILY_CAP (resetsAt) | HELPER_BUSY, 502 HELPER_TRANSLATE_FAILED,
+//                               503 HELPER_UNAVAILABLE
 //
 // Failures before the stream throw the api/httpClient.js error shape (status, code, detail, path,
 // reason, body). Helper failures are never recorded as the screen's "last problem".
@@ -108,6 +113,19 @@ export const sendHelperFeedback = async ({ requestId, conversationId, rating, qu
   const body = { requestId, conversationId, rating, question, answer };
   if (comment) body.comment = comment;
   await apiRequest(`${API_BASE_URL}/feedback`, { method: 'POST', ...jsonBody(body) }, 'Helper feedback', NO_RECORD);
+};
+
+/**
+ * POST /translate: one section (unit) of a guide file in `lang`. The server translates only its
+ * own guide text, cached per section; a FALLBACK (200) means "show English". Throws the
+ * httpClient error shape on 4xx / 5xx / network (see guideTranslateState).
+ * @param {{file: string, section: string, occurrence?: number, lang: string, signal?: AbortSignal}} args
+ */
+export const translateGuideSection = async ({ file, section, occurrence = 1, lang, signal }) => {
+  const res = await apiRequest(`${API_BASE_URL}/translate`, {
+    method: 'POST', ...jsonBody({ file, section, occurrence, lang }), signal,
+  }, 'Guide translation', NO_RECORD);
+  return readJson(res);
 };
 
 /** Why the helper cannot answer on this server, by the 503 / status `reason` (NO_API_KEY | GUIDE_MISSING | DISABLED). */
