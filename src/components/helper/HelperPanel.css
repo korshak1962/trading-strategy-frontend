@@ -342,3 +342,5 @@
 .guide-page .helper-md-h3 { font-size: 1.1rem; }
 .guide-page .helper-md-h4 { font-size: 1rem; }
 .guide-page .helper-md-p { margin-bottom: 10px; }
+.guide-translate-notice { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
+.guide-translate-notice .helper-btn { margin-left: 0; padding: 0 8px; flex: 0 0 auto; }

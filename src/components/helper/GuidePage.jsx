@@ -10,6 +10,9 @@ import { useEffect, useState } from 'react';
 import './HelperPanel.css';
 import HelperMarkdown from './helperMarkdown';
 import { loadGuideFiles } from '../../helper/guideFiles';
+import {
+  browserLanguage, dismissGuideTranslateNotice, guideTranslateNotice, isGuideTranslateNoticeDismissed,
+} from '../../helper/guideTranslateNotice';
 import { GUIDE_FILE_ORDER, GUIDE_FILE_TITLES, guideHref, guideUrl } from '../../helper/guideIndex';
 
 const scrollToHash = () => {
@@ -19,10 +22,32 @@ const scrollToHash = () => {
   if (el) el.scrollIntoView({ block: 'start' });
 };
 
+/**
+ * The guide is English only: for a non-English browser, a dismissible hint to use the browser's
+ * Translate. translate="no" so the hint itself is not translated away.
+ */
+export function GuideTranslateNotice({ notice, onDismiss }) {
+  if (!notice) return null;
+  return (
+    <div className="helper-box helper-box--info guide-translate-notice" translate="no" lang="en"
+      role="note" data-testid="guide-translate-notice">
+      <span>
+        The user guide is in English. UI labels in <strong>bold</strong> stay in English, as on screen.
+        {' '}<span lang={notice.hintLang}>{notice.hint}</span>
+      </span>
+      <button type="button" className="helper-btn" onClick={onDismiss} aria-label="Dismiss">✕</button>
+    </div>
+  );
+}
+
 /** @param {{file: string}} props the guide file name without .md */
 export default function GuidePage({ file }) {
   const [files, setFiles] = useState(null);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(() => (
+    isGuideTranslateNoticeDismissed() ? null : guideTranslateNotice(browserLanguage())
+  ));
+  const dismissNotice = () => { dismissGuideTranslateNotice(); setNotice(null); };
 
   useEffect(() => {
     let cancelled = false;
@@ -65,6 +90,7 @@ export default function GuidePage({ file }) {
         </div>
       </header>
       <main className="container mx-auto px-4 py-8" style={{ maxWidth: 960 }}>
+        <GuideTranslateNotice notice={notice} onDismiss={dismissNotice} />
         {error && <div className="error-banner">{error}</div>}
         {!error && !files && <p className="text-gray-500">Loading the user guide…</p>}
         {files && md == null && (
@@ -73,7 +99,7 @@ export default function GuidePage({ file }) {
           </p>
         )}
         {md != null && (
-          <article className="guide-page bg-white rounded shadow p-6" data-testid="guide-page">
+          <article className="guide-page bg-white rounded shadow p-6" data-testid="guide-page" lang="en">
             <HelperMarkdown text={md} linkHref={(h) => guideHref(h, file)} />
           </article>
         )}
