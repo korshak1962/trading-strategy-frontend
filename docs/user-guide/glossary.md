@@ -82,6 +82,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 - **Helper (help assistant)** — The AI assistant of the app, opened with **? Help** in the header or Ctrl+/. It answers questions about the app from this user guide only, can be wrong, gives no investment advice and cannot change anything. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
 - **Screen info shared** — The short description of the current screen (tab, visible fields, the last error and warnings) sent to the Helper (an external AI service) with a question; shown above its input, can be turned off per chat. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
+- **Translated by AI** — The mark of a user-guide section shown translated by the app's AI (today into Russian). Labels in bold stay in English; the English text is the reference (**Show English**). → [watchlist-and-data.md](watchlist-and-data.md#translated-guide-pages)
 
 ## I
 
