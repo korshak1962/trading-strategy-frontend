@@ -110,22 +110,33 @@ export const findCitations = (answer, index, max = 3) => {
   return out;
 };
 
-/** The URL of a guide section, opened in a new browser tab (main.jsx renders the guide page for `?guide=`). */
-export const guideUrl = (file, anchor = null) => {
+/** The `lang` query parameter of a guide URL (null when absent). */
+export const guideLangOf = (search = (typeof window !== 'undefined' ? window.location.search : '')) => {
+  const v = new URLSearchParams(search || '').get('lang');
+  return v && /^[a-z]{2,3}$/i.test(v) ? v.toLowerCase() : null;
+};
+
+/**
+ * The URL of a guide section, opened in a new browser tab (main.jsx renders the guide page for
+ * `?guide=`). `lang` (guide_translation T2): the page shows the section translated by AI;
+ * always after `guide`, so in-page links of a translated page keep the same query (no reload).
+ */
+export const guideUrl = (file, anchor = null, lang = null) => {
   const base = typeof window !== 'undefined' ? window.location.pathname : '/';
-  return `${base}?guide=${encodeURIComponent(file)}${anchor ? `#${anchor}` : ''}`;
+  return `${base}?guide=${encodeURIComponent(file)}${lang ? `&lang=${encodeURIComponent(lang)}` : ''}${anchor ? `#${anchor}` : ''}`;
 };
 
 /**
  * A link target inside the guide (`backtest.md#3-optimize-mode`, `#faq`, `glossary.md`) as a guide
- * page URL; external http(s) links unchanged; anything else null (rendered as text).
+ * page URL, keeping the page's `lang`; external http(s) links unchanged; anything else null
+ * (rendered as text).
  */
-export const guideHref = (href, currentFile = null) => {
+export const guideHref = (href, currentFile = null, lang = null) => {
   const h = String(href || '').trim();
   if (/^https?:\/\//i.test(h)) return h;
-  if (h.startsWith('#')) return currentFile ? guideUrl(currentFile, h.slice(1)) : null;
+  if (h.startsWith('#')) return currentFile ? guideUrl(currentFile, h.slice(1), lang) : null;
   const m = /^(?:\.\/)?([\w-]+)\.md(?:#(.*))?$/.exec(h);
-  if (m) return guideUrl(m[1], m[2] || null);
+  if (m) return guideUrl(m[1], m[2] || null, lang);
   return null;
 };
 

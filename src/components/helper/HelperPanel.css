@@ -344,3 +344,14 @@
 .guide-page .helper-md-p { margin-bottom: 10px; }
 .guide-translate-notice { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 16px; }
 .guide-translate-notice .helper-btn { margin-left: 0; padding: 0 8px; flex: 0 0 auto; }
+
+/* guide page: translation on demand (guide_translation §3.5) - reuses the helper-box tokens */
+.guide-translate-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.guide-translate-bar .helper-btn { margin-left: 0; }
+.guide-translate-pick { display: inline-flex; align-items: center; gap: 6px; }
+.guide-translate-pick select { background: var(--c-white); color: var(--app-text); border: 1px solid var(--chart-border); border-radius: 4px; padding: 1px 4px; font-size: 13px; }
+.guide-unit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.guide-unit-head > .helper-md { flex: 1 1 auto; min-width: 0; }
+.guide-unit-badge { flex: 0 0 auto; font-size: 12px; color: var(--chart-text-muted); white-space: nowrap; }
+.guide-unit-note { margin: 0 0 10px; }
+.guide-unit--pending > .helper-md { opacity: 0.55; transition: opacity 0.2s; }

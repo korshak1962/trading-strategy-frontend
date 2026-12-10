@@ -20,6 +20,7 @@ import {
 } from '../../helper/helperConversation';
 import { startersFor } from '../../helper/helperStarters';
 import { answerHref, findCitations, guideUrl } from '../../helper/guideIndex';
+import { guideLangForQuestion, rememberQuestionLanguage } from '../../helper/questionLanguage';
 import { loadGuideIndex } from '../../helper/guideFiles';
 
 export const HELPER_WIDTH_DEFAULT = 400;
@@ -82,7 +83,7 @@ function ContextLines({ ctx }) {
 /** The context snapshot without its clock (the problem's age), to tell a real change. */
 const ctxKey = (ctx) => JSON.stringify(ctx, (k, v) => (k === 'ageSeconds' ? undefined : v));
 
-function InfoBox({ box, onRetry, onNewChat, retryDisabled = false }) {
+function InfoBox({ box, onRetry, onNewChat, retryDisabled = false, guideLang = null }) {
   if (!box) return null;
   const info = box.kind === 'unavailable' || box.kind === 'cap';
   const resets = box.kind === 'cap' ? fmtLocalTime(box.resetsAt) : null;
@@ -91,7 +92,7 @@ function InfoBox({ box, onRetry, onNewChat, retryDisabled = false }) {
       <span aria-hidden="true">{info ? 'ⓘ' : '⚠'}</span>{' '}
       {box.text}{resets ? ` It resets at ${resets}.` : ''}
       {box.kind === 'cap' && (
-        <> <a href={guideUrl('README')} target="_blank" rel="noopener noreferrer" className="helper-link">Open the user guide ↗</a></>
+        <> <a href={guideUrl('README', null, guideLang)} target="_blank" rel="noopener noreferrer" className="helper-link">Open the user guide ↗</a></>
       )}
       {box.retry && onRetry && (
         <button type="button" className="helper-btn helper-btn--small" onClick={onRetry} title="Ask the last question again" disabled={retryDisabled} data-testid="helper-retry">Retry</button>
@@ -250,6 +251,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     const ctx = buildHelperContext({ share });
     const history = historyForRequest(base);
     const user = { id: msgId(), role: 'user', text: question.slice(0, QUESTION_MAX_CHARS), context: ctx, at: Date.now() };
+    rememberQuestionLanguage(user.text);
     const answer = { id: msgId(), role: 'assistant', text: '', status: 'pending', requestId: null };
     const { conversationId } = conv;
     setConv((c) => ({ ...c, messages: [...base, user, answer] }));
@@ -347,7 +349,11 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     return '';
   };
 
-  const submitFeedback = (msg, rating, comment) => {
+  // the guide link of a limit box opens in the language of the last question (guide_translation T1)
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user');
+  const lastGuideLang = lastUser ? guideLangForQuestion(lastUser.text, status) : null;
+
+  const submitFeedback =(msg, rating, comment) => {
     sendHelperFeedback({
       requestId: msg.requestId ?? null,
       conversationId: conv.conversationId,
@@ -549,7 +555,8 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
                 {m.citations?.length > 0 && (
                   <div className="helper-citations">
                     {m.citations.map((c) => (
-                      <a key={`${c.file}#${c.anchor}`} className="helper-link helper-citation" href={guideUrl(c.file, c.anchor)}
+                      <a key={`${c.file}#${c.anchor}`} className="helper-link helper-citation"
+                        href={guideUrl(c.file, c.anchor, guideLangForQuestion(questionOf(m), status))}
                         target="_blank" rel="noopener noreferrer" title="Open this section of the user guide in a new tab"
                         data-testid="helper-citation">
                         📖 Guide: {c.fileTitle} › {c.heading} ↗
@@ -562,9 +569,9 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
             )}
           </div>
         )))}
-        {sBlock && <InfoBox box={sBlock} />}
+        {sBlock && <InfoBox box={sBlock} guideLang={lastGuideLang} />}
         {box && !(sBlock && sBlock.kind === box.kind) && (
-          <InfoBox box={box} onRetry={retry} onNewChat={newChat} retryDisabled={busy || blocked} />
+          <InfoBox box={box} onRetry={retry} onNewChat={newChat} retryDisabled={busy || blocked} guideLang={lastGuideLang} />
         )}
       </div>
       {showNewTextPill && (

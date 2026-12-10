@@ -43,7 +43,10 @@ const renderBlocks = (blocks, opts, keyBase = 'b') => blocks.map((b, i) => {
     case 'heading': {
       if (opts.compact) return <p key={key} className="helper-md-p"><strong>{inline(b.text, opts, key)}</strong></p>;
       const Tag = `h${Math.min(6, b.level)}`;
-      return <Tag key={key} id={slugify(b.text)} className={`helper-md-h helper-md-h${b.level}`}>{inline(b.text, opts, key)}</Tag>;
+      // a translated guide section keeps the English ids (citations and in-guide links point at them)
+      const n = opts.headingCount.n++;
+      const id = opts.headingIds && typeof opts.headingIds[n] === 'string' ? opts.headingIds[n] : slugify(b.text);
+      return <Tag key={key} id={id} className={`helper-md-h helper-md-h${b.level}`}>{inline(b.text, opts, key)}</Tag>;
     }
     case 'code':
       return (
@@ -92,8 +95,13 @@ const renderBlocks = (blocks, opts, keyBase = 'b') => blocks.map((b, i) => {
  * @param {(href: string) => (string|null)} [props.linkHref] the target of a link; null = shown as text
  * @param {boolean} [props.linksInNewTab]
  * @param {string} [props.className]
+ * @param {string[]} [props.headingIds] the id of the n-th heading (document order), overriding its
+ *   slug: a translated guide section keeps its English ids
+ * @param {string} [props.lang] the language of the text (a translated guide section)
  */
-export default function HelperMarkdown({ text, compact = false, linkHref = null, linksInNewTab = false, className = '' }) {
-  const opts = { compact, linkHref, linksInNewTab };
-  return <div className={`helper-md ${className}`.trim()}>{renderBlocks(parseBlocks(text), opts)}</div>;
+export default function HelperMarkdown({
+  text, compact = false, linkHref = null, linksInNewTab = false, className = '', headingIds = null, lang = undefined,
+}) {
+  const opts = { compact, linkHref, linksInNewTab, headingIds, headingCount: { n: 0 } };
+  return <div className={`helper-md ${className}`.trim()} lang={lang}>{renderBlocks(parseBlocks(text), opts)}</div>;
 }

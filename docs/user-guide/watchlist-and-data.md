@@ -120,7 +120,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 - **Answers can be wrong.** Check important points in the guide section linked under the answer. The line under the panel title says so: "AI answers from the user guide — they can be wrong. Not investment advice."
 - **No investment advice.** It explains how strategies, metrics and the optimizer work, but does not recommend tickers, trades, entry or exit points or parameter values for real money, and does not predict prices.
 - **Language.** It answers in the language you write in; button and field names stay in English as they appear on screen.
-- **Guide pages are in English.** A **📖 Guide** link opens the English page. To read it in your language, use your browser's Translate (in Chrome / Edge: right-click → **Translate to …**); button and field names (in bold) stay in English, as on screen. If your browser's language is not English, a note at the top of the guide page says so; **✕** hides it for good in this browser.
+- **Guide pages.** A **📖 Guide** link opens the guide section the answer used. When you asked in Russian, the page opens translated into Russian by AI (see *Translated guide pages* below). In a language the app does not translate, the page is in English: use your browser's Translate (in Chrome / Edge: right-click → **Translate to …**); button and field names (in bold) stay in English, as on screen. If your browser's language is not English and the app does not translate into it, a note at the top of the guide page says so; **✕** hides it for good in this browser.
 - **What it sees about your screen.** With every question the app sends a short description of the screen you are on, shown above the input as **Screen info shared: …** (it follows the screen while the panel is open). Click it to see exactly what is sent:
   - the tab and the fields you see there (for example ticker, timeframe, dates, mode and strategy names on the Strategy Backtester; the open filter on the Screener; the open strategy and its rules as written in the editor on the Strategy Constructor; the form and the job status on the Downloader; the number of watches on the Watchlist);
   - the last error shown on this tab in the past 15 minutes, with its code, and the warnings of the result on screen.
@@ -150,6 +150,35 @@ This applies to bar times, signal times, "Linked", notification times, download 
 | "⚠ The answer took too long and was stopped." **Retry** | The answer hit the time limit; the text so far is kept. **Retry**, or ask a narrower question |
 | "⚠ Too many questions right now. Try again in a few seconds." / "⚠ The helper is busy right now. Try again in a minute." **Retry** | The AI service is busy; wait and click **Retry** |
 | "(the answer reached its length limit — ask a narrower question for the rest)" | The answer is longer than one answer may be; ask about the remaining part separately |
+
+#### Translated guide pages
+
+The user guide is written in English. The app can show a guide page translated by the same AI that writes the Helper's answers, *one section at a time*, only for the sections you open. Languages offered today: Russian.
+
+**How to**
+1. Ask the Helper in Russian. The **📖 Guide** link under the answer opens the section in Russian: the section you were sent to is translated first, then its sub-sections. While a section is being translated its English text is dimmed and "⟳ Translating…" shows next to its heading ("⟳ Queued" for the ones waiting).
+2. On a guide page in English, the line at the top says "The user guide is in English." Click **Translate to Russian (Русский)** (or pick the language in the list and click **Translate**). The section you are reading is translated.
+3. In a translated page, a section that is not translated yet shows **Translate** next to its heading; click it (for a numbered section such as *3. Optimize mode* its sub-sections are translated too). Following a link to another section translates that section.
+4. To read the original, click **Show English** in the line at the top. The translations you already have stay in this browser tab, so switching back is instant.
+
+**Behavior**
+- *Labels stay in English.* Button, field and tab names (the words in bold) and code stay exactly as on screen, so you can find them in the app. The line at the top says "🌐 Translated by AI into Russian (Русский). Labels in bold stay in English."
+- *The English text is the reference.* The translation is machine-made and can be imprecise; each translated section is marked "Translated by AI". When in doubt, click **Show English**.
+- *Kept and reused.* A section is translated once and then kept on the server, so it opens immediately for everyone afterwards. When the English text of a section changes, that section is translated again the next time someone opens it.
+- *Daily limit.* A new translation counts toward the same daily allowance as the Helper's answers; sections already translated open even when the allowance is used up.
+- *Links keep the language.* The page address carries the language, so reloading the page, following links inside the guide and the file tabs at the top keep it; **Show English** removes it.
+
+**Messages**
+
+| Message | Meaning / what to do |
+|---|---|
+| "ⓘ This section could not be translated reliably; shown in English." | The AI's translation failed the app's check (for example a label or a table row went missing), so the English text is shown instead |
+| "ⓘ Today's AI limit is reached; translation is available again after <time>." | The daily allowance is used up; sections already translated still open. Try again after the time shown |
+| "⚠ Busy, retrying…" / "⚠ The translator is busy." **Retry** | Too many sections are being translated at once; the app retries once by itself, then offers **Retry** |
+| "⚠ Translation failed." **Retry** | The AI service did not answer; click **Retry** |
+| "⚠ This section changed; reload the page." | The guide was updated while the page was open; reload the page |
+| "ⓘ The English text of this section has changed; the translation may differ." | The translation was made from a slightly different English text; check the English if something looks off |
+| "Translation is not available right now." | Translation is switched off or not set up on this installation; the guide is shown in English |
 
 ---
 
