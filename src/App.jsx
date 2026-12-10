@@ -1471,17 +1471,6 @@ const App = () => {
         <div className="grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6">
           {/* Configuration Panel */}
           <div className="bg-white p-6 rounded-lg shadow">
-            {/* Saved cases: load a stored configuration into the form, or delete one */}
-            <SavedCasesPanel
-              ticker={ticker}
-              casesVersion={casesVersion}
-              onChanged={bumpCasesVersion}
-              onLoad={handleLoadCase}
-              disabled={loading}
-              runStarts={runStarts}
-              onOpenWatchlist={openWatchlistTab}
-            />
-
             {/* Watch run banner (deep link from the Watchlist) */}
             {watchContext && (
               <div className="mb-6 p-3 rounded bg-blue-50 border border-blue-300 text-blue-900 text-sm" role="status" data-testid="watch-banner">
@@ -1628,6 +1617,19 @@ const App = () => {
                   <option value="MONTH">Month</option>
                 </select>
               </div>
+
+              {/* Saved cases of the form's ticker + time frame (owner 2026-12-10: under Ticker / Time Frame).
+                  Inside the form: every panel button is type="button"; the Create watch dialog is portalled. */}
+              <SavedCasesPanel
+                ticker={ticker}
+                timeframe={timeFrame}
+                casesVersion={casesVersion}
+                onChanged={bumpCasesVersion}
+                onLoad={handleLoadCase}
+                disabled={loading}
+                runStarts={runStarts}
+                onOpenWatchlist={openWatchlistTab}
+              />
 
               {/* Long only toggle */}
               <div className="mb-6">
