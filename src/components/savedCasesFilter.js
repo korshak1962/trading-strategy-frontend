@@ -30,3 +30,11 @@ export const savedCasesFilter = (onlyCurrent, ticker, timeframe) => {
  */
 export const listDelayMs = (prevTicker, nextTicker) =>
   (prevTicker !== undefined && nextTicker !== null && prevTicker !== nextTicker ? TICKER_DEBOUNCE_MS : 0);
+
+/**
+ * Count suffix of the header "Saved cases (n)": shown once a list has loaded, "(0)" included, so a
+ * collapsed panel tells "no cases" from "not loaded". Hidden while loading and when the filter cannot
+ * run (empty ticker).
+ */
+export const casesCountSuffix = ({ listLoading, canList, loadedOnce, count }) =>
+  (!listLoading && canList && loadedOnce ? ` (${count})` : '');

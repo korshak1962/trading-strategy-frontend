@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import SavedCasesPanel from '../../components/SavedCasesPanel';
-import { TICKER_DEBOUNCE_MS, listDelayMs, savedCasesFilter } from '../../components/savedCasesFilter';
+import { TICKER_DEBOUNCE_MS, casesCountSuffix, listDelayMs, savedCasesFilter } from '../../components/savedCasesFilter';
 
 const render = (props = {}) => renderToStaticMarkup(createElement(SavedCasesPanel, {
   ticker: 'SPY', timeframe: 'DAY', casesVersion: 0, onChanged: () => {}, onLoad: () => {}, disabled: false, ...props,
@@ -62,5 +62,22 @@ describe('listDelayMs', () => {
 
   it('switching the filter off is immediate', () => {
     expect(listDelayMs('SPY', null)).toBe(0);
+  });
+});
+
+describe('casesCountSuffix', () => {
+  it('shows (0) once an empty list has loaded', () => {
+    expect(casesCountSuffix({ listLoading: false, canList: true, loadedOnce: true, count: 0 })).toBe(' (0)');
+    expect(casesCountSuffix({ listLoading: false, canList: true, loadedOnce: true, count: 3 })).toBe(' (3)');
+  });
+
+  it('hidden while loading, before the first list and when the filter cannot run', () => {
+    expect(casesCountSuffix({ listLoading: true, canList: true, loadedOnce: true, count: 2 })).toBe('');
+    expect(casesCountSuffix({ listLoading: false, canList: true, loadedOnce: false, count: 0 })).toBe('');
+    expect(casesCountSuffix({ listLoading: false, canList: false, loadedOnce: true, count: 0 })).toBe('');
+  });
+
+  it('collapsed panel before any response shows no count', () => {
+    expect(render()).not.toMatch(/Saved cases \(/);
   });
 });

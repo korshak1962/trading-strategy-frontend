@@ -14,7 +14,7 @@ import { fmtExchangeIntl } from '../utils/dates';
 import { objectiveLabel } from '../utils/objectives';
 import CreateWatchDialog from './watch/CreateWatchDialog';
 import { watchBlockReason } from './watch/format';
-import { listDelayMs, savedCasesFilter } from './savedCasesFilter';
+import { casesCountSuffix, listDelayMs, savedCasesFilter } from './savedCasesFilter';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const fmt2 = (v) => (isNum(v) && Math.abs(v) < 1e12 ? v.toFixed(2) : 'n/a');
@@ -43,6 +43,7 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
   const [onlyCurrent, setOnlyCurrent] = useState(true); // "Only <TICKER> <TF>"
   const [cases, setCases] = useState([]);
   const [listLoading, setListLoading] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(false); // a list response arrived → the header shows (n), (0) too
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);       // row being loaded / deleted
   const [watchCase, setWatchCase] = useState(null); // case summary the Create watch dialog is open for
@@ -80,6 +81,7 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
         const list = await listCases(request);
         if (seq !== requestSeq.current) return;
         setCases(Array.isArray(list) ? list : []);
+        setLoadedOnce(true);
         setError(null);
       } catch (err) {
         if (seq !== requestSeq.current) return;
@@ -142,7 +144,9 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
           aria-expanded={expanded}
         >
           <span className="text-sm font-semibold text-gray-800">
-            Saved cases{!listLoading && cases.length > 0 ? ` (${cases.length})` : ''}
+            Saved cases{casesCountSuffix({
+              listLoading, canList: !!filter.request, loadedOnce, count: cases.length,
+            })}
           </span>
           <span className="text-xs text-gray-500">{expanded ? '▼' : '►'}</span>
         </button>
