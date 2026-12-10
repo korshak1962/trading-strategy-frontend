@@ -9,6 +9,7 @@
 // and on the header's ↻ button (cases added outside the UI).
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { deleteCase, getCase, listCases } from '../api/strategyApi';
 import { fmtExchangeIntl } from '../utils/dates';
 import { objectiveLabel } from '../utils/objectives';
@@ -287,12 +288,18 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
           )}
         </div>
       )}
-      {watchCase && (
-        <CreateWatchDialog
-          caseInfo={watchCase}
-          onClose={() => setWatchCase(null)}
-          onOpenWatchlist={onOpenWatchlist}
-        />
+      {/* The panel sits inside the Backtest <form> (under Ticker / Time Frame): the dialog, which has
+          its own <form>, goes to document.body (no nested form in the DOM), and its submit event is
+          stopped so it does not bubble through the React tree to the Backtest form's onSubmit (a run). */}
+      {watchCase && createPortal(
+        <div onSubmit={(e) => e.stopPropagation()}>
+          <CreateWatchDialog
+            caseInfo={watchCase}
+            onClose={() => setWatchCase(null)}
+            onOpenWatchlist={onOpenWatchlist}
+          />
+        </div>,
+        document.body,
       )}
     </div>
   );

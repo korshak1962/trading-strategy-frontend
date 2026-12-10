@@ -2,7 +2,7 @@
 
 The **Strategy Backtester** tab (address `#/backtest`) runs trading strategies on the price history of one ticker and shows the trades, the P&L, the drawdown and the charts. Use it to test a strategy with fixed parameters (**Backtest**), to search for the best parameters (**Optimize**), or to see what each strategy signalled on its own and how the signals were combined (**Signals**). Strategies you build in the Strategy constructor are run here too (see [constructor.md](constructor.md)).
 
-The screen has two columns: the form on the left (saved cases, mode, ticker, dates, strategies and their parameters, the run button) and the results on the right.
+The screen has two columns: the form on the left (mode, ticker, time frame, saved cases, dates, strategies and their parameters, the run button) and the results on the right.
 
 ---
 
@@ -395,7 +395,7 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 
 ### 6.1 Saved cases panel
 
-At the top of the form: **Saved cases (n)**, collapsed by default (click the header to open it), **↻** refresh. *n* is the number of cases the current filter lists, shown even while the panel is collapsed: **Saved cases (0)** means there are none; no number is shown while the list is loading or when the ticker is empty. Creating a watch stores a frozen copy of the case inside the watch; that copy is not listed here (the case you saved stays in the list).
+Directly under **Ticker** and **Time Frame**: **Saved cases (n)**, collapsed by default (click the header to open it), **↻** refresh. *n* is the number of cases the current filter lists, shown even while the panel is collapsed: **Saved cases (0)** means there are none; no number is shown while the list is loading or when the ticker is empty. Creating a watch stores a frozen copy of the case inside the watch; that copy is not listed here (the case you saved stays in the list).
 
 - **Only TICKER TF** (on by default, e.g. **Only SPY DAY**): lists only cases of the form's ticker *and* time frame; changing either one in the form updates the list. "Enter a ticker to list its saved cases." when the ticker is empty; "No saved cases for SPY DAY." when there are none. Uncheck it to list all cases.
 - Each row: **#id** and name, badge **cannot run** if it references a strategy that no longer exists; "TICKER TF · start..end · trade from … · long only"; "Saved date time"; the objective value, **Long PnL %**, **Max DD %**, **N trades**; badges **channels** (has a stability snapshot), **stopped early**, **manual** (saved from a Backtest). Hover shows the note.
