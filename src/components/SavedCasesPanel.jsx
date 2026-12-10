@@ -1,9 +1,10 @@
 // src/components/SavedCasesPanel.jsx
 //
 // Collapsible "Saved cases" list at the top of the form column (screener
-// TASK_saved_optimization_cases.md §3.4). Lists the cases (filtered to the current ticker by
-// default), loads one into the form through `onLoad`, deletes one after a confirm.
-// Refresh: on mount, on a ticker / filter change (ticker changes debounced) and whenever App's
+// TASK_saved_optimization_cases.md §3.4). Starts collapsed (owner 2026-12-10); the header count is
+// fetched while collapsed. Lists the cases of the form's ticker AND timeframe by default ("Only
+// <TICKER> <TF>"), loads one into the form through `onLoad`, deletes one after a confirm.
+// Refresh: on mount, on a ticker / timeframe / filter change (ticker changes debounced) and whenever App's
 // `casesVersion` changes (after a save in SaveCaseControl, or a delete here via `onChanged`),
 // and on the header's ↻ button (cases added outside the UI).
 
@@ -13,8 +14,7 @@ import { fmtExchangeIntl } from '../utils/dates';
 import { objectiveLabel } from '../utils/objectives';
 import CreateWatchDialog from './watch/CreateWatchDialog';
 import { watchBlockReason } from './watch/format';
-
-const TICKER_DEBOUNCE_MS = 300;
+import { listDelayMs, savedCasesFilter } from './savedCasesFilter';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const fmt2 = (v) => (isNum(v) && Math.abs(v) < 1e12 ? v.toFixed(2) : 'n/a');
@@ -29,6 +29,7 @@ const fmtSavedAt = (v) => fmtExchangeIntl(v, {
 /**
  * @param {Object} props
  * @param {string} props.ticker the form's ticker
+ * @param {string} props.timeframe the form's timeframe
  * @param {number} props.casesVersion bumped by App after every save / delete → refetch
  * @param {() => void} props.onChanged called after a delete (App bumps casesVersion)
  * @param {(caseDto: Object) => void} props.onLoad receives the StrategyCaseDTO of a loaded case
@@ -37,9 +38,9 @@ const fmtSavedAt = (v) => fmtExchangeIntl(v, {
  *   after a run started while it was pending is ignored, even if that run has already finished
  * @param {() => void} [props.onOpenWatchlist] "Open Watchlist" after a watch was created
  */
-const SavedCasesPanel = ({ ticker, casesVersion, onChanged, onLoad, disabled, runStarts = 0, onOpenWatchlist }) => {
-  const [expanded, setExpanded] = useState(true);
-  const [onlyTicker, setOnlyTicker] = useState(true);
+const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, disabled, runStarts = 0, onOpenWatchlist }) => {
+  const [expanded, setExpanded] = useState(false);
+  const [onlyCurrent, setOnlyCurrent] = useState(true); // "Only <TICKER> <TF>"
   const [cases, setCases] = useState([]);
   const [listLoading, setListLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -56,26 +57,27 @@ const SavedCasesPanel = ({ ticker, casesVersion, onChanged, onLoad, disabled, ru
   const runStartsRef = useRef(runStarts);
   runStartsRef.current = runStarts;
 
-  const tickerFilter = onlyTicker ? ticker.trim() : null;
+  const filter = savedCasesFilter(onlyCurrent, ticker, timeframe);
+  const tickerFilter = filter.ticker;
+  const tfFilter = filter.timeframe;
 
   useEffect(() => {
     // Every filter / version change makes any request still in flight stale right away.
     const seq = ++requestSeq.current;
-    if (onlyTicker && !tickerFilter) {
-      // "Only <ticker>" with an empty ticker: nothing to list.
+    const { request } = savedCasesFilter(onlyCurrent, tickerFilter, tfFilter);
+    if (!request) {
+      // "Only <TICKER> <TF>" with an empty ticker: nothing to list.
       lastTickerFilter.current = tickerFilter;
       setCases([]);
       setListLoading(false);
       return undefined;
     }
-    const tickerChanged = onlyTicker && lastTickerFilter.current !== undefined
-      && lastTickerFilter.current !== tickerFilter;
     const timer = setTimeout(async () => {
       if (seq !== requestSeq.current) return;
       lastTickerFilter.current = tickerFilter;
       setListLoading(true);
       try {
-        const list = await listCases(tickerFilter ? { ticker: tickerFilter } : {});
+        const list = await listCases(request);
         if (seq !== requestSeq.current) return;
         setCases(Array.isArray(list) ? list : []);
         setError(null);
@@ -85,9 +87,9 @@ const SavedCasesPanel = ({ ticker, casesVersion, onChanged, onLoad, disabled, ru
       } finally {
         if (seq === requestSeq.current) setListLoading(false);
       }
-    }, tickerChanged ? TICKER_DEBOUNCE_MS : 0);
+    }, listDelayMs(lastTickerFilter.current, tickerFilter));
     return () => clearTimeout(timer);
-  }, [onlyTicker, tickerFilter, casesVersion, refreshTick]);
+  }, [onlyCurrent, tickerFilter, tfFilter, casesVersion, refreshTick]);
 
   const handleLoad = async (c) => {
     setBusyId(c.id);
@@ -164,11 +166,11 @@ const SavedCasesPanel = ({ ticker, casesVersion, onChanged, onLoad, disabled, ru
           <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer mb-2">
             <input
               type="checkbox"
-              checked={onlyTicker}
-              onChange={(e) => setOnlyTicker(e.target.checked)}
+              checked={onlyCurrent}
+              onChange={(e) => setOnlyCurrent(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Only {ticker.trim() || 'this ticker'}
+            Only {ticker.trim() || 'this ticker'}{timeframe ? ` ${timeframe}` : ''}
           </label>
 
           {loaded && (
@@ -185,10 +187,10 @@ const SavedCasesPanel = ({ ticker, casesVersion, onChanged, onLoad, disabled, ru
 
           {listLoading && cases.length === 0 ? (
             <p className="text-xs text-gray-500">Loading…</p>
-          ) : onlyTicker && !tickerFilter ? (
+          ) : !filter.request ? (
             <p className="text-xs text-gray-500">Enter a ticker to list its saved cases.</p>
           ) : cases.length === 0 ? (
-            <p className="text-xs text-gray-500">No saved cases{onlyTicker ? ` for ${tickerFilter}` : ''}.</p>
+            <p className="text-xs text-gray-500">No saved cases{filter.label ? ` for ${filter.label}` : ''}.</p>
           ) : (
             <ul className="max-h-72 overflow-y-auto divide-y divide-gray-100">
               {cases.map((c) => (

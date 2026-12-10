@@ -395,9 +395,9 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 
 ### 6.1 Saved cases panel
 
-At the top of the form: **Saved cases (n)**, collapsible, **↻** refresh.
+At the top of the form: **Saved cases (n)**, collapsed by default (click the header to open it), **↻** refresh. *n* is the number of cases the current filter lists, shown even while the panel is collapsed.
 
-- **Only TICKER** (on by default): lists only cases of the form's ticker ("Enter a ticker to list its saved cases." when empty).
+- **Only TICKER TF** (on by default, e.g. **Only SPY DAY**): lists only cases of the form's ticker *and* time frame; changing either one in the form updates the list. "Enter a ticker to list its saved cases." when the ticker is empty; "No saved cases for SPY DAY." when there are none. Uncheck it to list all cases.
 - Each row: **#id** and name, badge **cannot run** if it references a strategy that no longer exists; "TICKER TF · start..end · trade from … · long only"; "Saved date time"; the objective value, **Long PnL %**, **Max DD %**, **N trades**; badges **channels** (has a stability snapshot), **stopped early**, **manual** (saved from a Backtest). Hover shows the note.
 - **Load** puts the case into the form (ticker, time frame, dates, trade start, long only, strategies, values and ranges, objective, stability settings). The mode is kept and nothing runs by itself. "Loaded: #id name" marks it.
 - **Delete** asks "Delete case "name"?".

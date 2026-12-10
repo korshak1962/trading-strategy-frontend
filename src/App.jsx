@@ -1474,6 +1474,7 @@ const App = () => {
             {/* Saved cases: load a stored configuration into the form, or delete one */}
             <SavedCasesPanel
               ticker={ticker}
+              timeframe={timeFrame}
               casesVersion={casesVersion}
               onChanged={bumpCasesVersion}
               onLoad={handleLoadCase}
