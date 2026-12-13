@@ -4,7 +4,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## A
 
-- **Attempts (attempts counter)** — How many times a constructed strategy was backtested or optimized, counted per version, ticker and timeframe. Previews are not counted. A high count on one ticker is a warning sign of overfitting. → [constructor.md](constructor.md#saving-versions-deleting), [backtest.md](backtest.md#25-constructed-strategies-in-the-backtest-form)
+- **Attempts (attempts counter)** — How many times a constructed strategy was backtested or optimized, counted per version, ticker and timeframe. Previews are not counted, except that the previews of a Helper draft count for the version you save it as; the Helper's backtests count too (shown "by Helper"). A high count on one ticker is a warning sign of overfitting. → [constructor.md](constructor.md#saving-versions-deleting), [backtest.md](backtest.md#25-constructed-strategies-in-the-backtest-form)
 - **ATR (average true range)** — Wilder-smoothed average of the true range (the largest of high − low, |high − previous close|, |low − previous close|) over n bars; a distance in price units. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **ATR %** — ATR as a percentage of the bar's close. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **Axis (linked parameter)** — A named parameter such as `$Gap`, shared by several thresholds of the same kind in a constructed strategy, with a value and a default sweep range for Optimize. Min = Max means it is fixed. → [constructor.md](constructor.md#axes)
@@ -80,7 +80,9 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## H
 
-- **Helper (help assistant)** — The AI assistant of the app, opened with **? Help** in the header or Ctrl+/. It answers questions about the app from this user guide only, can be wrong, gives no investment advice and cannot change anything. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
+- **Helper (help assistant)** — The AI assistant of the app, opened with **? Help** in the header or Ctrl+/. It answers questions about the app from this user guide, can run backtests and sketch unsaved strategy drafts for you (saving or downloading only after your click), can be wrong and gives no investment advice. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
+- **Helper draft** — A constructed strategy sketched by the Helper and not saved; it becomes yours only when you save it in the Constructor (or click **Save as …** in the chat). → [watchlist-and-data.md](watchlist-and-data.md#runs-made-by-the-helper)
+- **Helper run** — A backtest or draft preview the Helper ran, shown as a card with a run id (**AR-…**); **Open in Backtest** re-opens it on the Backtest tab. Kept 90 days. → [watchlist-and-data.md](watchlist-and-data.md#runs-made-by-the-helper)
 - **Screen info shared** — The short description of the current screen (tab, visible fields, the last error and warnings) sent to the Helper (an external AI service) with a question; shown above its input, can be turned off per chat. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
 - **Translated by AI** — The mark of a user-guide section shown translated by the app's AI (today into Russian). Labels in bold stay in English; the English text is the reference (**Show English**). → [watchlist-and-data.md](watchlist-and-data.md#translated-guide-pages)
 
@@ -216,6 +218,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Trading window** — Trade start .. **End Date**: the only period where positions, P&L, drawdown, buy-and-hold and the objective are counted. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
 - **Trigger line** — One line of a next-bar estimate, e.g. "BUY if close > 780.00" or "stop: SELL if low < 649.01". → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)
 - **Turn fixed parameters into plain numbers** — Unpack option: a parameter with min = max becomes its number in the copied rules; signals do not change and it frees an axis. → [constructor.md](constructor.md#unpack)
+- **Tries in this chat** — How many runs the Helper made in one chat on the same ticker, timeframe and period; shown on every card as a reminder that many tries on one period overfit. → [watchlist-and-data.md](watchlist-and-data.md#runs-made-by-the-helper)
 
 ## U
 

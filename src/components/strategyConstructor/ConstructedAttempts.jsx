@@ -54,11 +54,16 @@ export default function ConstructedAttempts({ strategyKey, ticker, timeFrame, re
   const row = dto.usage.find((u) => u.version === parsed.version && String(u.ticker).toUpperCase() === t && u.timeframe === timeFrame);
   const backtests = row?.backtests ?? 0;
   const optimizations = row?.optimizations ?? 0;
+  // assistant stage 2 (O4): the Helper's backtests are part of the backtests, marked "by Helper"; the
+  // previews of a Helper draft count for the version it was saved as (O5)
+  const helper = row?.helperBacktests ?? 0;
+  const previews = row?.draftPreviews ?? 0;
+  const extra = `${helper > 0 ? ` (${helper} by Helper)` : ''}${previews > 0 ? `, ${previews} Helper draft preview${previews === 1 ? '' : 's'}` : ''}`;
   const versions = dto.version ?? parsed.version;
   const text = compact
-    ? `${versions} version${versions === 1 ? '' : 's'} · v${parsed.version} on ${t} ${timeFrame}: ${backtests} backtest${backtests === 1 ? '' : 's'}, ${optimizations} optimization${optimizations === 1 ? '' : 's'}`
+    ? `${versions} version${versions === 1 ? '' : 's'} · v${parsed.version} on ${t} ${timeFrame}: ${backtests} backtest${backtests === 1 ? '' : 's'}${extra}, ${optimizations} optimization${optimizations === 1 ? '' : 's'}`
     : `Attempts: ${versions} version${versions === 1 ? '' : 's'} of «${dto.name}»; v${parsed.version} on ${t} ${timeFrame}: `
-      + `${backtests} backtest${backtests === 1 ? '' : 's'}, ${optimizations} optimization / screening job${optimizations === 1 ? '' : 's'}`
+      + `${backtests} backtest${backtests === 1 ? '' : 's'}${extra}, ${optimizations} optimization / screening job${optimizations === 1 ? '' : 's'}`
       + `${row?.combinations ? ` (${row.combinations.toLocaleString('en-US')} combinations)` : ''}.`;
   return (
     <span className="text-xs text-gray-600" data-testid="constructed-attempts" title="Previews and the Signals tab are not counted">

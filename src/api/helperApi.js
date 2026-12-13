@@ -4,7 +4,10 @@
 // through the Vite '/api' proxy, like every api module.
 //
 //   GET  /api/helper/status   → {available, reason, model, guideVersion, ..., dailyCap}
-//   POST /api/helper/ask      → text/event-stream: start / delta / done / error (one JSON per data:)
+//   POST /api/helper/ask      → text/event-stream: start / delta / done / error (one JSON per data:);
+//                               agent mode (assistant stage 2): + block {requestId, blockId, seq, type, data}
+//                               (upsert by blockId, helper/agentBlocks.js), done.agent; body + agentGrant
+//                               (the grant id of a clicked "Run one more")
 //                               400 HELPER_EMPTY | HELPER_TOO_LONG | HELPER_HISTORY_ORDER (reason),
 //                               503 HELPER_UNAVAILABLE, 429 HELPER_DAILY_CAP (resetsAt) | HELPER_BUSY
 //   POST /api/helper/feedback → 204
@@ -47,14 +50,16 @@ const parseData = (raw) => {
  * before the stream (400 / 429 / 503) or the backend cannot be reached.
  *
  * @param {{question: string, history: Array<{role: string, text: string}>, context: Object|null,
- *   conversationId: string, signal?: AbortSignal, onStart?: Function, onDelta?: (text: string) => void,
- *   onDone?: Function, onError?: Function}} args
+ *   conversationId: string, agentGrant?: string|null, signal?: AbortSignal, onStart?: Function,
+ *   onDelta?: (text: string) => void, onBlock?: (ev: Object) => void, onDone?: Function,
+ *   onError?: Function}} args
  */
 export const askHelper = async ({
-  question, history = [], context = null, conversationId, signal,
-  onStart, onDelta, onDone, onError,
+  question, history = [], context = null, conversationId, agentGrant = null, signal,
+  onStart, onDelta, onBlock, onDone, onError,
 }) => {
   const body = { conversationId, question, history, context };
+  if (agentGrant) body.agentGrant = agentGrant;
   let res;
   const request = { method: 'POST', ...jsonBody(body), signal };
   request.headers = { ...request.headers, Accept: 'text/event-stream' };
@@ -81,6 +86,8 @@ export const askHelper = async ({
         text += t;
         onDelta?.(t, text);
       }
+    } else if (ev.event === 'block') {
+      if (data && typeof data === 'object') onBlock?.(data);
     } else if (ev.event === 'done') {
       result = { outcome: 'done', done: data || {} };
       onDone?.(data || {});
@@ -170,6 +177,7 @@ export const helperStreamErrorText = (e) => {
     case 'OVERLOADED': return 'The helper is busy right now. Try again in a minute.';
     case 'TIMEOUT': return 'The answer took too long and was stopped.';
     case 'CANCELLED': return 'The answer was cancelled.';
+    case 'DAILY_CAP': return 'Daily helper limit reached. Cards made before keep their buttons.';
     default: return 'The helper could not finish this answer.';
   }
 };

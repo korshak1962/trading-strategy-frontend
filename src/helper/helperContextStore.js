@@ -18,6 +18,8 @@ export const CONTEXT_MAX_CHARS = 8000;
 export const STRATEGY_DRAFT_MAX_CHARS = 4000;
 export const PROBLEM_MAX_AGE_SECONDS = 15 * 60;
 export const WARNINGS_MAX = 5;
+/** The assistant drops a larger acktestConfig (helper.agent.backtest-config-max-chars). */
+export const BACKTEST_CONFIG_MAX_CHARS = 3000;
 const STR_MAX = 300;
 
 /** The tabs of navigation/route.js TABS, as the header names them. */
@@ -83,7 +85,10 @@ export const setHelperActiveTab = (tab) => {
 
 /**
  * Registers the getter of a tab's visible fields. The getter returns a plain object (the tab's
- * `view` entry); a `strategyDraft` string in it is lifted to the snapshot's top level.
+ * `view` entry); a `strategyDraft` string in it is lifted to the snapshot's top level, and so are
+ * `backtestConfig` (the on-screen result's StrategiesConfigDTO) and `backtestSummary` ({closedTrades,
+ * longPnL, lastBar}) - the Helper's agent re-runs the on-screen backtest from them (assistant stage 2,
+ * architect_assistant_stage2_v1.md §5.1 REPLAY).
  * @returns {() => void} unregisters (only if this getter is still the registered one)
  */
 export const registerScreenContext = (tab, getter) => {
@@ -176,6 +181,9 @@ const sizeOf = (ctx) => JSON.stringify(ctx).length;
  */
 export const capHelperContext = (ctx, max = CONTEXT_MAX_CHARS) => {
   let c = { ...ctx };
+  if (c.backtestConfig && JSON.stringify(c.backtestConfig).length > BACKTEST_CONFIG_MAX_CHARS) delete c.backtestConfig;
+  if (sizeOf(c) <= max) return c;
+  delete c.backtestConfig;
   if (sizeOf(c) <= max) return c;
   if (c.strategyDraft) {
     const over = sizeOf(c) - max;
@@ -206,13 +214,17 @@ export const buildHelperContext = ({ now = Date.now(), route, share = true } = {
 
   let view = null;
   let draft = null;
+  let btConfig = null;
+  let btSummary = null;
   const getter = tab ? state.getters.get(tab) : null;
   if (getter) {
     try {
       const v = getter();
       if (isPlain(v)) {
-        const { strategyDraft, ...rest } = v;
+        const { strategyDraft, backtestConfig, backtestSummary, ...rest } = v;
         view = clean(rest);
+        btConfig = isPlain(backtestConfig) ? clean(backtestConfig) : null;
+        btSummary = isPlain(backtestSummary) ? clean(backtestSummary) : null;
         draft = typeof strategyDraft === 'string' && strategyDraft.trim() ? strategyDraft.trim() : null;
       }
     } catch {
@@ -237,6 +249,8 @@ export const buildHelperContext = ({ now = Date.now(), route, share = true } = {
     ctx.strategyDraft = draft.length > STRATEGY_DRAFT_MAX_CHARS
       ? `${draft.slice(0, STRATEGY_DRAFT_MAX_CHARS - 1)}…` : draft;
   }
+  if (btConfig) ctx.backtestConfig = btConfig;
+  if (btSummary) ctx.backtestSummary = btSummary;
   return capHelperContext(ctx);
 };
 
@@ -283,6 +297,15 @@ export const describeHelperContext = (ctx) => {
   }
   if (ctx.warnings?.length) lines.push({ label: 'Warnings', value: ctx.warnings.map((w) => w.message || w.code).join(' | ') });
   if (ctx.strategyDraft) lines.push({ label: 'Strategy rules', value: ctx.strategyDraft });
+  if (ctx.backtestConfig) lines.push({ label: 'Backtest settings', value: 'the settings of the result on screen (to re-run it)' });
+  const s = ctx.backtestSummary;
+  if (s) {
+    lines.push({ label: 'Result figures', value: [
+      s.closedTrades != null ? `${s.closedTrades} closed trades` : null,
+      s.longPnL != null ? `Long PnL ${s.longPnL}` : null,
+      s.lastBar ? `last bar ${String(s.lastBar).slice(0, 10)}` : null,
+    ].filter(Boolean).join(', ') || '—' });
+  }
   return lines;
 };
 

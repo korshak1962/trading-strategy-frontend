@@ -1015,6 +1015,9 @@ const normalizeUsage = (u) => ({
   backtests: isNum(u?.backtests) ? u.backtests : 0,
   optimizations: isNum(u?.optimizations) ? u.optimizations : 0,
   combinations: isNum(u?.combinations) ? u.combinations : 0,
+  // assistant stage 2: the Helper's share of backtests, and draft previews carried on save (O4 / O5)
+  helperBacktests: isNum(u?.helperBacktests) ? u.helperBacktests : 0,
+  draftPreviews: isNum(u?.draftPreviews) ? u.draftPreviews : 0,
   lastRunAt: u?.lastRunAt ?? null,
 });
 
