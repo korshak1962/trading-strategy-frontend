@@ -1,5 +1,5 @@
 {
-  "description": "Guide translation units (screener logs/agents/architect.md guide_translation v1, T4/T5). Shared by the backend (GuideSectionSplitterTest) and the frontend (src/helper/__fixtures__/, guideSections tests): both must produce exactly these units. Edit here, copy to the frontend.",
+  "description": "Guide translation units (screener logs/agents/architect.md guide_translation v1, T4/T5). Shared by the assistant repo (GuideSectionSplitterTest; canonical copy src/test/resources/helper/) and the frontend (src/test/fixtures/guide_units/, guideSections tests): both must produce exactly these units. Edit in the assistant repo, copy to the frontend byte for byte, check with the assistant's scripts/check_fixture_parity.ps1.",
   "rules": [
     "Line ends: CRLF and CR become LF before anything else.",
     "Fence: opens on a line matching ^\\s{0,3}(```|~~~), closes on the first later line whose trimmed text starts with the same marker; nothing inside is a heading or an anchor.",
