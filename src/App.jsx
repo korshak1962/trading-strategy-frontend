@@ -68,6 +68,11 @@ import HelperPanel from './components/helper/HelperPanel';
 import { useHelper } from './hooks/useHelper';
 import { useHelperScreenContext } from './hooks/useHelperScreenContext';
 import { recordWarnings, setHelperActiveTab } from './helper/helperContextStore';
+import { getAgentDraft, getRunBacktestConfig } from './api/agentApi';
+import { getConstructed } from './api/constructedApi';
+import { markHelperOpen } from './helper/helperDraftEditor';
+import { chartRequestOf, showErrorText } from './helper/showActions';
+import { cardMarkText, compareHelperRun, differsText, resultFigures } from './helper/helperRunCompare';
 import { warningEntries } from './utils/warningItems';
 import {
   batchInfo, defaultScreeningSettings, effectivePlan, formGridSize, formMatchesSearchSpace, profileChips, profileKey,
@@ -143,7 +148,8 @@ const App = () => {
   const lastConstructorRoute = useRef(null);
   useEffect(() => {
     if (route.tab === 'screener') lastScreenerRoute.current = route.screener;
-    if (route.tab === 'constructor') lastConstructorRoute.current = route.constructed;
+    // only the open strategy: a Helper link (?draft= / &version=) is applied once, never by a tab click
+    if (route.tab === 'constructor') lastConstructorRoute.current = route.constructed ? { id: route.constructed.id ?? null } : null;
     if (route.tab === 'channels' && route.channels) lastChannelsRequest.current = route.channels;
   }, [route]);
   const changeTab = useCallback((tab) => {
@@ -205,6 +211,11 @@ const App = () => {
   // has rendered, through the same handleSubmit as a manual run.
   const pendingAutoRun = useRef(false);
   const [autoRunTick, setAutoRunTick] = useState(0);
+  // Helper link banner above the Backtest form (designer_assistant_stage2_v1.md §3.3): {kind: 'run',
+  // runId, createdAt, differs, text, atRunStarts} | {kind: 'case' | 'error', text}; null = none.
+  const [helperBanner, setHelperBanner] = useState(null);
+  // The Helper run being re-opened: {runId, createdAt, expected, resolve, started} until its auto-run ends.
+  const helperRunPending = useRef(null);
   const markWatchEdited = () => setWatchContext((c) => (c && !c.edited ? { ...c, edited: true } : c));
 
   // State for available strategies
@@ -1131,6 +1142,99 @@ const App = () => {
     }
   };
 
+  // ---- Helper show actions (assistant stage 2, screener architect_assistant_stage2_v1.md §5.2 / §5.3,
+  // designer_assistant_stage2_v1.md §3) ----
+  // Open in Backtest of a Helper run: its config comes whole from the server (GET /api/agent/runs/{id}/
+  // backtest-config), the form is filled, run once (the watch link's pendingAutoRun), then the result
+  // is compared with the run's `expected` figures (banner). The promise resolves when the run ended.
+  const BUSY_TEXT = (what) => `A run is in progress in the Strategy Backtester — wait for it to finish, then open the ${what} again.`;
+  const openHelperRun = async (runId) => {
+    if (loading || optActive) return { ok: false, text: BUSY_TEXT('Helper run') };
+    let dto;
+    try {
+      dto = await getRunBacktestConfig(runId);
+    } catch (err) {
+      return { ok: false, text: showErrorText({ type: 'OPEN_RUN', payload: { runId } }, err) };
+    }
+    const cfg = dto?.config || {};
+    navigate({ tab: 'backtest' });
+    setMode('backtest');
+    applyConfig(cfg, { forceTradeStart: !!cfg.tradeStart });
+    setCaseWarnings(null);
+    setWatchContext(null);
+    setStoredStability(null);
+    setHelperBanner(null);
+    return new Promise((resolve) => {
+      helperRunPending.current = { runId, createdAt: dto?.createdAt ?? null, expected: dto?.expected ?? null, resolve, started: false };
+      pendingAutoRun.current = true;
+      setAutoRunTick((t) => t + 1);
+    });
+  };
+
+  // Open case #ID from the Helper chat: loads it like the Saved cases panel (nothing runs).
+  const openHelperCase = async (caseId) => {
+    if (loading || optActive) return { ok: false, text: BUSY_TEXT('case') };
+    try {
+      const dto = await getCase(caseId);
+      navigate({ tab: 'backtest' });
+      handleLoadCase(dto);
+      setHelperBanner({ kind: 'case', text: `Case #${caseId}${dto?.name ? ` «${dto.name}»` : ''} loaded from the Helper chat. Press Run to run it.` });
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, text: showErrorText({ type: 'OPEN_CASE', payload: { caseId } }, err) };
+    }
+  };
+
+  /** A whitelisted show action of the Helper (helper/showActions.js NAVIGATING) → {ok, text?, mark?}. */
+  const handleHelperShowAction = async (action) => {
+    const p = action?.payload || {};
+    switch (action?.type) {
+      case 'OPEN_RUN': return openHelperRun(p.runId);
+      case 'OPEN_CASE': return openHelperCase(p.caseId);
+      case 'OPEN_STRATEGY':
+        try {
+          await getConstructed(p.strategyId);
+        } catch (err) {
+          return { ok: false, text: showErrorText(action, err) };
+        }
+        markHelperOpen(p.strategyId); // a dirty editor asks "Replace unsaved changes?" (designer §3.3)
+        navigate({ tab: 'constructor', constructed: { id: p.strategyId, version: p.version ?? null } });
+        return { ok: true };
+      case 'OPEN_DRAFT':
+        try {
+          await getAgentDraft(p.draftId);
+        } catch (err) {
+          return { ok: false, text: showErrorText(action, err) };
+        }
+        navigate({ tab: 'constructor', constructed: { draftId: p.draftId } });
+        return { ok: true };
+      case 'SHOW_CHART':
+        navigate({ tab: 'channels', channels: chartRequestOf(p) });
+        return { ok: true };
+      case 'OPEN_DOWNLOADER':
+        navigate({ tab: 'downloader' });
+        return { ok: true };
+      default:
+        return { ok: false, text: 'This button does not work here.' };
+    }
+  };
+  const helperShowRef = useRef(null);
+  useEffect(() => { helperShowRef.current = handleHelperShowAction; });
+  const onHelperShowAction = useCallback((action) => helperShowRef.current(action), []);
+
+  // A pasted / reloaded Helper link #/backtest?run= | ?case=: applied once, then the entry becomes
+  // the plain #/backtest so a reload does not run it again.
+  const helperLinkKey = route.backtest ? `${route.backtest.runId || ''}|${route.backtest.caseId || ''}` : null;
+  useEffect(() => {
+    if (!helperLinkKey || !route.backtest) return;
+    const { runId, caseId } = route.backtest;
+    navigate({ tab: 'backtest' }, { replace: true });
+    const p = runId ? openHelperRun(runId) : openHelperCase(caseId);
+    p.then((r) => { if (r && !r.ok && r.text) setHelperBanner({ kind: 'error', text: r.text }); });
+    // once per link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [helperLinkKey]);
+
   // Screener → Backtest (after "Prepare for strategies" when needed): the Backtest form with the
   // ticker on DAY (universe tickers have DAY history only); the strategy setup stays as it is and
   // nothing runs by itself.
@@ -1185,6 +1289,24 @@ const App = () => {
     // handleSubmit of this render holds the form just applied; only a new deep link re-runs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoRunTick]);
+
+  // A re-opened Helper run: once its auto-run ended, compare with the run's figures (§5.3) and resolve
+  // the click ("Opening…" ends; a card marker when the numbers differ).
+  useEffect(() => {
+    const p = helperRunPending.current;
+    if (!p) return;
+    if (loading) { p.started = true; return; }
+    if (!p.started && !error) return;
+    helperRunPending.current = null;
+    const cmp = p.started && results ? compareHelperRun(p.expected, results) : { differs: false };
+    setHelperBanner({
+      kind: 'run', runId: p.runId, createdAt: p.createdAt, differs: cmp.differs,
+      text: cmp.differs ? differsText(cmp) : null, atRunStarts: runStarts,
+    });
+    p.resolve({ ok: true, mark: cmp.differs ? cardMarkText(cmp, toLocalIsoDate(new Date())) : null });
+    // runStarts is read when the run ended
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, results, error]);
 
   // Toast click: open the Watchlist and mark the notification read.
   const handleOpenToast = (n) => {
@@ -1361,6 +1483,10 @@ const App = () => {
       running: loading || null,
       hasResult: !!results,
       resultSummary: trades != null ? { closedLongTrades: trades, hasOpenPosition: results.hasOpenPosition === true } : null,
+      // assistant stage 2 (REPLAY): the config of the Backtest result on screen and its three figures,
+      // lifted to the snapshot's top level by helperContextStore (lastBar = the full bar timestamp)
+      backtestConfig: mode === 'backtest' && results && backtestConfigRef.current ? backtestConfigRef.current : null,
+      backtestSummary: mode === 'backtest' && results ? resultFigures(results) : null,
     };
   });
   // Next-bar trigger lines of the merged estimate for the main chart (null: older backend,
@@ -1471,6 +1597,30 @@ const App = () => {
         <div className="grid grid-cols-1 lg:grid-cols-[410px_minmax(0,1fr)] gap-6">
           {/* Configuration Panel */}
           <div className="bg-white p-6 rounded-lg shadow">
+            {/* Helper link banner (assistant stage 2, designer §3.3): stays until ✕ or the next run */}
+            {helperBanner && !(helperBanner.kind === 'run' && runStarts !== helperBanner.atRunStarts) && (
+              <div
+                className={`mb-6 p-3 rounded border text-sm ${helperBanner.kind === 'error'
+                  ? 'bg-red-50 border-red-300 text-red-800'
+                  : helperBanner.differs ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-blue-50 border-blue-300 text-blue-900'}`}
+                role={helperBanner.kind === 'error' ? 'alert' : 'status'} data-testid="backtest-helper-banner"
+                data-kind={helperBanner.kind} data-differs={helperBanner.differs ? 'true' : 'false'}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    {helperBanner.kind === 'run' && (
+                      <div>
+                        ⓘ Helper run {helperBanner.runId}{helperBanner.createdAt ? ` · ${fmtBarTimestamp(helperBanner.createdAt)}` : ''} — settings filled from the Helper&apos;s run.
+                      </div>
+                    )}
+                    {helperBanner.kind === 'run' && helperBanner.differs && <div className="mt-1">⚠ {helperBanner.text}</div>}
+                    {helperBanner.kind !== 'run' && <div>{helperBanner.kind === 'error' ? '⚠' : 'ⓘ'} {helperBanner.text}</div>}
+                  </div>
+                  <button type="button" onClick={() => setHelperBanner(null)} className="opacity-70 hover:opacity-100"
+                    aria-label="Close" title="Close">✕</button>
+                </div>
+              </div>
+            )}
             {/* Watch run banner (deep link from the Watchlist) */}
             {watchContext && (
               <div className="mb-6 p-3 rounded bg-blue-50 border border-blue-300 text-blue-900 text-sm" role="status" data-testid="watch-banner">
@@ -2014,6 +2164,7 @@ const App = () => {
           status={helper.status}
           onStatusRefresh={helper.refreshStatus}
           prefill={helper.prefill}
+          onShowAction={onHelperShowAction}
         />
       )}
 

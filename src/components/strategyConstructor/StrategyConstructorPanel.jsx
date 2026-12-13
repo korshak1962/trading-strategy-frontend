@@ -66,6 +66,8 @@ import {
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
 import AskHelperLink from '../helper/AskHelperLink';
+import { getAgentDraft } from '../../api/agentApi';
+import { helperDraftEditorState, helperDraftStripText, routeOpenStep, takeHelperOpen } from '../../helper/helperDraftEditor';
 import {
   newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
@@ -143,6 +145,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [focusTarget, setFocusTarget] = useState(null);    // list row (id) / 'new' to focus after Close
   const [lastClosedId, setLastClosedId] = useState(null);  // keeps its bg-blue-50 in the list
   const [editorSession, setEditorSession] = useState(0);   // a new open → the preview's tabs reset
+  // The Helper's draft open in the editor (assistant stage 2, architect §5.2 OPEN_DRAFT, designer §4.3):
+  // {draftId, revision, name, origin, base, lastPreview} - the normal Save carries it (helperDraft), so
+  // the draft's previews become attempts of the saved version. null = not a Helper draft.
+  const [helperDraft, setHelperDraft] = useState(null);
+  // "Replace unsaved changes?" waiting: {kind: 'draft', dto} (OPEN_DRAFT) | {kind: 'strategy', id, version} (OPEN_STRATEGY)
+  const [replaceAsk, setReplaceAsk] = useState(null);
+  const [helperDraftError, setHelperDraftError] = useState(null);
   const editorRef = useRef(null);
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
 
@@ -177,6 +186,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setPreviewSig(null);
     setLeaveOpen(false);
     setEditorSession((n) => n + 1);
+    setHelperDraft(null);
+    setHelperDraftError(null);
     previewSeq.current += 1;
   };
 
@@ -199,10 +210,16 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   // The URL's strategy (Back / Forward / a pasted link): open it, or close a stored one.
   const routeId = route ? route.id ?? null : undefined;
+  const routeDraftId = route ? route.draftId ?? null : null;
+  const routeVersion = route ? route.version ?? null : null;
   useEffect(() => {
     if (routeId === undefined) return; // tab hidden
-    if (routeId != null && routeId !== draft?.id) openStrategy(routeId);
-    if (routeId == null && draft?.id != null) { setDraft(null); setSaved(null); }
+    if (routeDraftId != null) return; // a Helper draft link: the effect below applies it
+    const fromHelper = takeHelperOpen(routeId);
+    const step = routeOpenStep({ routeId, currentId: draft?.id ?? null, askOnLeave, fromHelper });
+    if (step === 'open') openStrategy(routeId);
+    else if (step === 'ask') setReplaceAsk({ kind: 'strategy', id: routeId, version: routeVersion }); // designer §3.3: as for a draft
+    else if (step === 'close') { setDraft(null); setSaved(null); }
     // draft?.id only: the editor's own saves change the URL through onRouteChange
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, openStrategy]);
@@ -256,6 +273,71 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   // Leave question: a new draft nobody typed into is clean (designer §2.4 p. 4)
   const askOnLeave = leaveDirty({ draft, saved, dirty });
+
+  // ---- the Helper's draft (#/constructor?draft=N, assistant stage 2) ----
+  /** Puts the Helper's draft into the editor; the URL becomes the plain editor route. */
+  const applyHelperDraft = async (dto) => {
+    setReplaceAsk(null);
+    let baseSaved = null;
+    if (dto?.base?.strategyId != null) {
+      try {
+        baseSaved = await getConstructed(dto.base.strategyId);
+      } catch {
+        baseSaved = null; // the base is gone: the draft opens as a new strategy
+      }
+    }
+    const next = helperDraftEditorState(dto, baseSaved);
+    loadSeq.current += 1;
+    setLoadError(null);
+    resetEditorState();
+    setSaved(next.saved);
+    setDraft(next.draft);
+    setHelperDraft(next.helperDraft);
+    if (next.previewForm) {
+      const d = defaultPreviewForm();
+      setPreviewForm({
+        ...d, ...next.previewForm,
+        startDay: next.previewForm.startDay || d.startDay, endDay: next.previewForm.endDay || d.endDay,
+      });
+    }
+    onRouteChange(next.draft.id ?? null, { replace: true });
+  };
+  const helperDraftSeq = useRef(0);
+  useEffect(() => {
+    if (routeDraftId == null || routeId === undefined) return;
+    const seq = ++helperDraftSeq.current;
+    setHelperDraftError(null);
+    getAgentDraft(routeDraftId)
+      .then((dto) => {
+        if (seq !== helperDraftSeq.current) return;
+        // a dirty editor asks first (designer §4.3); Cancel keeps the editor
+        if (askOnLeave) setReplaceAsk({ kind: 'draft', dto });
+        else applyHelperDraft(dto);
+      })
+      .catch((err) => {
+        if (seq !== helperDraftSeq.current) return;
+        setHelperDraftError(err?.status === 404
+          ? 'This draft is no longer available (drafts last as long as the chat, at most 7 days).'
+          : describeApiError(err));
+        onRouteChange(draft?.id ?? null, { replace: true });
+      });
+    // once per link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeDraftId]);
+  const handleReplaceChoice = (choice) => {
+    const ask = replaceAsk;
+    setReplaceAsk(null);
+    if (choice === 'discard' && ask?.kind === 'draft') applyHelperDraft(ask.dto);
+    else if (choice === 'discard' && ask?.kind === 'strategy') openStrategy(ask.id);
+    else onRouteChange(draft?.id ?? null, { replace: true });
+  };
+  const strategyNameOf = (id) => {
+    const name = (items || []).find((s) => s.id === id)?.name;
+    return name ? `«${name}»` : `strategy #${id}`;
+  };
+  // "The Helper talked about v2" when the link names a version other than the current one
+  const versionNote = routeVersion != null && saved && saved.id === routeId && saved.version !== routeVersion
+    ? `The Helper talked about v${routeVersion}; the current version is v${saved.version}.` : null;
 
   // The list is hidden while the editor is open, so New / From template / another row are only
   // reachable with no draft open: nothing to discard there.
@@ -497,10 +579,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setSaving(true);
     try {
       const req = toConstructedRequest(draft, saved);
+      // a Helper draft: the save carries its previews onto the saved version's attempts (O5)
+      if (helperDraft?.draftId != null) req.helperDraft = { draftId: helperDraft.draftId, revision: helperDraft.revision };
       const isNew = draft.id == null;
       const dto = isNew ? await createConstructed(req) : await updateConstructed(draft.id, req);
       setSaved(dto);
       setDraft(dto);
+      setHelperDraft(null);
       setShowErrors(false);
       setUnpackMessage(null);
       if (isNew) setSaveMessage(`Saved as v${dto.version}.`);
@@ -668,6 +753,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       )}
 
       {loadError && <div className="form-error" role="alert">{loadError}</div>}
+      {helperDraftError && <div className="form-error" role="alert" data-testid="constructed-helper-draft-error">{helperDraftError}</div>}
 
       {draft && (
         <div ref={editorRef} tabIndex={-1} className="bg-white p-6 rounded-lg shadow focus:outline-none" data-testid="constructed-editor">
@@ -679,13 +765,21 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                   <button type="button" onClick={requestClose} disabled={saving}
                     className="mr-1 text-base font-normal text-gray-500 hover:text-gray-800 hover:underline disabled:hover:no-underline"
                     title="Back to the list of strategies (Esc)" data-testid="constructed-breadcrumb">← Strategies /</button>
-                  <span data-testid="constructed-editor-title">{draft.id != null ? (saved?.name || draft.name || `#${draft.id}`) : 'New strategy'}</span>
+                  <span data-testid="constructed-editor-title">{draft.id != null ? (saved?.name || draft.name || `#${draft.id}`) : (helperDraft ? (draft.name || 'New strategy') : 'New strategy')}</span>
                   {draft.id != null && (
                     <span className="ml-1 text-base font-normal text-gray-500">v{saved?.version ?? draft.version}</span>
                   )}
                   {saved?.templateId && (
                     <span className="ml-2 px-1.5 rounded bg-indigo-100 text-indigo-800 text-xs font-medium align-middle"
                       title={`Created from the template «${saved.templateId}»`} data-testid="constructed-template-badge">template</span>
+                  )}
+                  {helperDraft && draft.id == null && (
+                    <span className="ml-2 px-1.5 rounded border border-amber-500 text-amber-700 text-xs font-medium align-middle"
+                      title="This strategy came from the Helper chat and is not saved yet">unsaved</span>
+                  )}
+                  {helperDraft && (
+                    <span className="ml-1 px-1.5 rounded bg-violet-100 text-violet-800 text-xs font-medium align-middle"
+                      title="This strategy came from the Helper chat and is not saved yet" data-testid="constructed-helper-badge">drafted by Helper</span>
                   )}
                   {draftIsPd && <PositionDependentBadge testId="constructed-pd-badge" long />}
                   {askOnLeave && (
@@ -694,6 +788,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 </h2>
                 {dirtyRules && draft.id != null && (
                   <div className="text-sm text-amber-700">definition changed: saving creates v{(saved?.version ?? 0) + 1}</div>
+                )}
+                {versionNote && <div className="text-sm text-gray-600" data-testid="constructed-version-note">{versionNote}</div>}
+                {helperDraft?.base?.strategyId != null && saved && helperDraft.base.version != null && saved.version > helperDraft.base.version && (
+                  <div className="text-sm text-amber-700">Based on v{helperDraft.base.version}; the strategy has v{saved.version} now.</div>
                 )}
               </div>
               <div className="text-sm text-gray-600" data-testid="constructed-run-tfs">
@@ -710,6 +808,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               Close ✕
             </button>
           </div>
+
+          {helperDraft && (
+            <div className="mb-4 p-3 rounded border border-violet-300 bg-violet-50 text-violet-900 text-sm" role="status"
+              data-testid="constructed-helper-draft">
+              <span aria-hidden="true">✎ </span>{helperDraftStripText(helperDraft)}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
             <div className="md:col-span-4">
@@ -924,6 +1029,20 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           nextVersion={dirtyRules && draft.id != null ? (saved?.version ?? 0) + 1 : null}
           canSave={!!validation?.ok}
           onChoice={handleLeaveChoice}
+        />
+      )}
+
+      {replaceAsk && (
+        <UnsavedChangesDialog
+          title="Replace unsaved changes?"
+          text={replaceAsk.kind === 'strategy'
+            ? `Replace the unsaved changes in the editor with ${strategyNameOf(replaceAsk.id)}?`
+            : 'Replace the unsaved changes in the editor with the Helper\'s draft?'}
+          keepLabel="Cancel"
+          discardLabel="Replace"
+          saveLabel={null}
+          canSave={false}
+          onChoice={handleReplaceChoice}
         />
       )}
 

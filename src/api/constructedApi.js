@@ -1015,6 +1015,9 @@ const normalizeUsage = (u) => ({
   backtests: isNum(u?.backtests) ? u.backtests : 0,
   optimizations: isNum(u?.optimizations) ? u.optimizations : 0,
   combinations: isNum(u?.combinations) ? u.combinations : 0,
+  // assistant stage 2: the Helper's share of backtests, and draft previews carried on save (O4 / O5)
+  helperBacktests: isNum(u?.helperBacktests) ? u.helperBacktests : 0,
+  draftPreviews: isNum(u?.draftPreviews) ? u.draftPreviews : 0,
   lastRunAt: u?.lastRunAt ?? null,
 });
 
@@ -1225,6 +1228,21 @@ export const UNREADABLE_CODE = 'CONSTRUCTED_VERSION_UNREADABLE';
 export const getConstructed = async (id) => {
   const res = await apiRequest(`${API_BASE_URL}/${enc(id)}`, undefined, 'Loading the constructed strategy failed');
   return fromConstructedDTO(await readJson(res));
+};
+
+// Readers that only need the current DTO for display (the attempt counters of the form and of the
+// results) share one request per id while it is in flight: opening a run renders several of them at
+// once (and StrictMode runs each effect twice in dev). Nothing is kept after it settles.
+const inFlight = new Map();
+
+/** getConstructed, one request per id while it is in flight (a later call after it settles asks again). */
+export const getConstructedShared = (id) => {
+  const key = String(id);
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+  const p = getConstructed(id).finally(() => { inFlight.delete(key); });
+  inFlight.set(key, p);
+  return p;
 };
 
 /** GET /{id}/versions/{v} → that version (works for a deleted strategy too); 404. */

@@ -116,14 +116,15 @@ This applies to bar times, signal times, "Linked", notification times, download 
 **"Ask helper" next to errors and warnings.** Most error messages and result warnings have a small **? Ask helper** link at their end. It opens the Helper with the question already typed ("Why did I get this error: "…"?" / "What does this warning mean: "…"?"). Nothing is sent until you press Enter, so you can add details first.
 
 **Behavior**
-- **What it knows.** Only this user guide. It does not know your saved data, it cannot see charts or result tables, and it cannot click, run, change or save anything: it tells you what to do. If the guide does not cover a question, it says so.
-- **Answers can be wrong.** Check important points in the guide section linked under the answer. The line under the panel title says so: "AI answers from the user guide — they can be wrong. Not investment advice."
+- **What it knows and what it can do.** The Helper answers from this user guide, and it can also *look up and run things for you*: list tickers, strategies and saved cases; run a backtest of a strategy built in the Constructor on a ticker, timeframe and period; and sketch a new constructed strategy as an *unsaved draft*. It never saves or downloads by itself: a save or a download happens only when you click its button in the chat. It cannot delete, start watches, optimize or run the Screener: those stay your clicks. It cannot see charts or result tables. If the guide does not cover a question, it says so.
+- **Answers can be wrong.** Check important points in the guide section linked under the answer. The line under the panel title says so: "AI answers from the user guide and from runs it makes — they can be wrong. Not investment advice."
 - **No investment advice.** It explains how strategies, metrics and the optimizer work, but does not recommend tickers, trades, entry or exit points or parameter values for real money, and does not predict prices.
 - **Language.** It answers in the language you write in; button and field names stay in English as they appear on screen.
 - **Guide pages.** A **📖 Guide** link opens the guide section the answer used. When you asked in Russian, the page opens translated into Russian by AI (see *Translated guide pages* below). In a language the app does not translate, the page is in English: use your browser's Translate (in Chrome / Edge: right-click → **Translate to …**); button and field names (in bold) stay in English, as on screen. If your browser's language is not English and the app does not translate into it, a note at the top of the guide page says so; **✕** hides it for good in this browser.
 - **What it sees about your screen.** With every question the app sends a short description of the screen you are on, shown above the input as **Screen info shared: …** (it follows the screen while the panel is open). Click it to see exactly what is sent:
   - the tab and the fields you see there (for example ticker, timeframe, dates, mode and strategy names on the Strategy Backtester; the open filter on the Screener; the open strategy and its rules as written in the editor on the Strategy Constructor; the form and the job status on the Downloader; the number of watches on the Watchlist);
   - the last error shown on this tab in the past 15 minutes, with its code, and the warnings of the result on screen.
+  - on the Strategy Backtester with a Backtest result on screen: the settings of that result and three of its figures (closed trades, Long PnL, last bar), shown as **Backtest settings** and **Result figures**, so the Helper can re-run exactly what you see.
   Result tables, trade lists and saved cases are never sent. Tick **Don't share screen info** to send only your question (for the rest of this chat); answers may then be less precise. Under each of your questions, **ⓘ context** shows what was sent with it.
 - **Where your question goes.** Your question and the screen info shown under **Screen info shared** (with your earlier questions and answers of this chat) are sent to an external AI service, which writes the answer. The app's server keeps the questions in its log for 90 days. Tick **Don't share screen info** to send only your question.
 - **The panel.** On a wide screen (1280 px and more) the page moves left to make room, so nothing is covered; on a narrower screen the panel lies over the right edge, and on a phone it fills the screen. Drag its left edge to make it wider or narrower (340–640 px), or press **Tab** until the edge is highlighted and use **←** (wider) / **→** (narrower); the width is remembered in this browser. The page stays usable while the panel is open. In a fullscreen chart **Ctrl+/** first leaves fullscreen, then opens the Helper.
@@ -150,6 +151,76 @@ This applies to bar times, signal times, "Linked", notification times, download 
 | "⚠ The answer took too long and was stopped." **Retry** | The answer hit the time limit; the text so far is kept. **Retry**, or ask a narrower question |
 | "⚠ Too many questions right now. Try again in a few seconds." / "⚠ The helper is busy right now. Try again in a minute." **Retry** | The AI service is busy; wait and click **Retry** |
 | "(the answer reached its length limit — ask a narrower question for the rest)" | The answer is longer than one answer may be; ask about the remaining part separately |
+
+#### Runs made by the Helper
+
+**How to**
+1. Ask for a run in plain words, for example "Run Price vs MA on SPY DAY for the last 5 years", "Explain my last backtest" (on the Strategy Backtester, with a result on screen) or "Draft a level breakout strategy for SPY DAY".
+2. While it works, the answer lists its steps, newest at the bottom ("⟳ Running backtest · SPY DAY · …", "✓ Backtest SPY DAY · AR-…"). A run that takes more than a few seconds shows a moving bar, the time so far and "stops at 1:00" (the time limit of one run). **■ Stop** stops the Helper; finished runs keep their cards. When the answer ends, the steps fold into one line such as "▸ 3 steps · 1 run · 6 s"; click it to see them again.
+3. Read the card, then the text under it. Click a button on the card to see the run on the real screen.
+
+**The run card**
+- *Strip and id.* **HELPER RUN** (a backtest the Helper ran), **REPLAY OF YOUR BACKTEST** (your on-screen backtest, re-run to explain it) or **DRAFT PREVIEW** (a test run of the Helper's unsaved draft), with the run id (for example **AR-20261213-0007**; click it to copy) and the time.
+- *Header.* Strategy and version, ticker, timeframe; the period ("→ now" when it runs to the latest bar), the trade start and **Long only** when set; the last bar used, the number of bars and the market (US $ / MOEX ₽).
+- *Badges.* **DESCRIPTIVE ONLY** (fewer than 30 closed trades), **IN-SAMPLE** (a draft preview), **period chosen by Helper** (you did not name a period), **data ends <date>** (the latest bars are not downloaded), **download was running**.
+- *Figures.* **Long PnL** (and % of the first entry), **Buy & Hold PnL** (% of the first close), **vs Buy & Hold** (in percentage points), **Long Yield**, **Max Drawdown**, **Buy & Hold Max Drawdown**, **Closed trades** (won · lost), **Win share**; **Short PnL** / **Short Trades** when the run is not long-only. The labels are the Summary tab's. A draft preview also lists its rules with how often each fired.
+- *Tries.* "Tries in this chat: N on <ticker> <TF>, this period." and "Attempts of vN on <ticker> <TF>: B backtests (H by Helper), O optimizations."
+- *Footnote.* "Historical simulation of one share, filled at the bar's close, no commissions or slippage. Past results do not predict future results. Not investment advice."
+- A replay adds "✓ Matches your screen: …" or "≠ Differs from your screen: …" and "Not counted as an attempt (same settings, same data)."
+- *Buttons.* **Open in Backtest**, **Open in Constructor** (the run's strategy; a draft preview has **Open draft in Constructor** instead) and **Open chart** (the run's ticker, timeframe and period).
+
+**The comparison card.** When the Helper compares runs, a **COMPARISON** card lists them in the order they ran, one row each: the run id (click it to jump to that run's card; **descriptive only** when the run had fewer than 30 closed trades), what changed, the version and the parameter values, then **Long PnL %**, **Yield / yr**, **vs B&H** (percentage points), **Max DD %** and **Trades**. Click a column title to sort the rows for reading; click it again for the run order. In a narrow Helper panel the table scrolls sideways inside the card, the **Run** column stays in place.
+
+**Buttons in the chat.** Nothing opens or runs until you click. The Helper chooses which buttons to show, but never what they say or do:
+
+| Button | What it does |
+|---|---|
+| **Open in Backtest** | Fills the Backtest form with exactly that run's settings, runs it once and shows the Summary tab. A note above the form says "Helper run AR-… — settings filled from the Helper's run." |
+| **Open case #ID** | Loads the saved case into the Backtest form, like **Load** in Saved cases. Nothing runs until you press **Run**. |
+| **Open in Constructor** | Opens the strategy in the Strategy Constructor. If the editor holds unsaved changes, the app first asks **Replace unsaved changes?** (**Cancel** keeps your edits, **Replace** opens the strategy). |
+| **Open draft in Constructor** | Opens the Helper's draft as an unsaved strategy (always its latest revision). |
+| **Open chart** | Opens the ticker and period on the Indicators Chart. |
+| **Download <TICKER> <TF>** | Starts a download of exactly that ticker and timeframe for its full available history, like the Downloader; the chat shows its progress. |
+| **Open Downloader** | Opens the Downloader tab. |
+| **Run one more** | After the Helper stopped at 3 variants (see below): lets it run one more variant. It is counted like the others. |
+
+While a button works it reads "Opening…". If it cannot open, the reason appears under the button. On a phone, where the Helper fills the screen, it closes after a button opened another screen; the chat is kept (**? Help** reopens it). The browser's Back button returns to the screen you were on.
+
+**Drafts and saving from the chat**
+- A **HELPER DRAFT · not saved** card shows the draft's name, where it comes from ("From the template «…»" or "Changes «…» vN"), its rules and until when it is kept with the chat. A newer revision posts a new card; the older one reads "Replaced by rev N below".
+- **Open draft in Constructor** opens it in the editor with the badges **unsaved** and **drafted by Helper** and a note above the fields; the Preview settings are those of the Helper's last preview. If the editor holds unsaved changes, the app first asks **Replace unsaved changes?** (**Cancel** keeps your edits, **Replace** opens the draft). Press **Save** to keep it.
+- If you ask the Helper to save, it shows **SAVE TO YOUR STRATEGIES?** with the name, "Will create a new strategy «…» v1" (or "Will create vN of «…»"), the rules and the draft previews that become attempts of the saved version. Nothing is saved until you click **Save as v1** (or **Save as vN of «…»**); **Cancel** keeps the draft in the chat. Enter in the question box never saves. After the click the block reads "✓ Saved as «…» vN." with **Open in Constructor**.
+
+**Behavior**
+- *Every number comes from a run.* When the Helper runs a backtest, the result appears as a card with a run id. The Helper's text only explains the card; if it quotes a number, the number is on a card of this chat.
+- *Same rules as the Backtest.* One share, filled at the close of the signal bar, no commissions or slippage (see [backtest.md](backtest.md#11-one-share-filled-at-the-close-of-the-signal-bar)). Fewer than 30 trades are marked **DESCRIPTIVE ONLY**: they describe this period, they do not prove the strategy.
+- *Open it on the real screen.* **Open in Backtest** runs the same settings once. If prices were updated since, a note says the numbers differ and why, and the card in the chat gets the line "Re-opened <date>: numbers differ — data changed since …".
+- *Drafts.* A draft is not yours until you save it; if you do not save it, it is gone when the chat ends (at most 7 days, or **↺ New chat**). A draft's results were found on the same data it was designed on (**IN-SAMPLE**), so they flatter the idea. When you save it, its previews count as attempts of the saved version.
+- *Counting tries.* Each backtest the Helper runs counts as an attempt of that strategy, like your own Backtest runs (marked "by Helper"); an exact replay of your on-screen backtest does not. After 3 variants of one strategy on the same ticker and period the Helper stops and suggests **Optimize** with an out-of-sample check instead: trying variants by hand until one looks good fits the noise of that period (see [backtest.md](backtest.md#35-overfitting-read-this-before-trusting-an-optimum)). A 4th variant runs only after you click **Run one more**.
+- *Limits.* At most 10 runs per question and 30 per chat ("Runs in this chat: N of 30" under the chat from 20 on).
+- *Research, not advice.* The Helper describes what a strategy would have done in the past. It does not say what to buy or sell and does not predict prices.
+- *Old runs.* A run's card and its **Open in Backtest** work for 90 days. The chat keeps the cards when you reload the page; a step that was running then reads "Interrupted (page reloaded)".
+- *Retry* asks the question again; runs it makes are counted again.
+
+| Message | Meaning / what to do |
+|---|---|
+| "No <TF> data for <TICKER>. …" | Pick a timeframe the ticker has, or click **Download <TICKER> <TF>** / **Open Downloader** |
+| "Data for <TICKER> <TF> ends on <date>." | The latest bars are not downloaded; results stop at that date. **Download …** updates them |
+| "⟳ Downloading <TICKER> <TF>… you can keep working." / "✓ <TICKER> <TF> downloaded. Ask the Helper to run it again." | The download you clicked is running / done; the Helper does not re-run by itself |
+| "ⓘ A download is already running — try again when it ends." | Another download is running; try later or open the Downloader |
+| The Helper stopped at 3 variants … **Run one more** | See *Counting tries*; **Guide: Overfitting ↗** opens the explanation |
+| "This question reached 10 runs …" / "This chat reached 30 runs …" | Ask a follow-up / start a **↺ New chat** to run more |
+| "Daily helper limit reached. Cards made before keep their buttons." | The day's allowance is used up; the cards and their buttons still work |
+| "This Helper run is no longer available (older than 90 days)." | Ask the Helper to run it again |
+| "Numbers differ from the Helper's run: data changed since (last bar … → …)." | Prices were updated after the Helper's run; the screen shows the current result |
+| "A run is in progress in the Strategy Backtester — wait for it to finish, then open the Helper run again." | Wait for the Backtest or Optimize run to end, then click again |
+| "Replace the unsaved changes in the editor with the Helper's draft?" / "… with «<name>»?" | **Cancel** keeps your edits; **Replace** opens the draft / the strategy |
+| "This draft is no longer available (drafts last as long as the chat, at most 7 days)." | Ask the Helper to draft it again |
+| "«<name>» has vN now — saving would create vN+1. Ask the Helper to prepare the save again." | The strategy changed after the Helper prepared the save; nothing was saved |
+| "Nothing was saved. Ask the Helper to fix it, or open the draft and fix it yourself." | The draft is not valid (the line above says where); **Open draft in Constructor** to fix it |
+| "Not saved (cancelled)." / "This confirmation expired …" | Nothing was saved; ask again to save |
+| "The Helper can't do that yet: …" | The action (optimize, screen tickers, delete…) is yours to do; the answer says where |
+| "This card can't be shown in this version …" | The app is older than the Helper's answer; reload the page |
 
 #### Translated guide pages
 

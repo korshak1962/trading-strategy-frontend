@@ -5,6 +5,8 @@
 // useHashRoute applies them to window.location / history.
 //
 //   #/backtest
+//   #/backtest?run=AR-20261213-0007    (Helper run: fill the form, run once - then replaced by #/backtest)
+//   #/backtest?case=321                 (Helper chat: load a saved case; nothing runs)
 //   #/channels?ticker=AAPL&tf=DAY&from=2020-01-01&to=2026-10-28&view=FULL
 //   #/channels?ticker=AAPL&tf=DAY&from=2020-01-01&to=2026-10-28&view=FULL&ch=0   (Indicators Chart
 //                                       without the channels overlay; no `ch` = with channels, as
@@ -16,6 +18,8 @@
 //   #/watchlist
 //   #/constructor                       (strategy constructor: the list)
 //   #/constructor?id=12                 (… with strategy 12 open in the editor)
+//   #/constructor?id=12&version=3       (… the Helper talked about v3: a note when it is not current)
+//   #/constructor?draft=45              (the Helper's draft 45 as an unsaved strategy)
 //
 // The URL of a Channels entry holds only the readable part of the request; the full request
 // (detector params, lastActualChannelsOnly) travels in history.state.channelsRequest. Without it
@@ -31,6 +35,7 @@ const CHANNEL_TFS = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
 const CHANNEL_VIEWS = ['FULL', 'INCREMENTAL'];
 const DETECTOR_PARAM_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAnnualYieldPct', 'maxAnnualYieldPct'];
 const TICKER_RE = /^[A-Z0-9.^=_-]{1,20}$/;
+const RUN_ID_RE = /^AR-\d{8}-\d+$/;
 // A bare day, or a day with a time (the Screener sends the end of the basis day: ...T23:59:59).
 const DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?)?$/;
 
@@ -101,7 +106,8 @@ const sameReadable = (a, b) => !!a && !!b && a.ticker === b.ticker && a.from ===
 
 /**
  * Parses a location hash (with its history.state) into a route:
- * {tab, screener: {view, filterId, runId} | null, channels: request | null, constructed: {id} | null} (constructor tab).
+ * {tab, screener: {view, filterId, runId} | null, channels: request | null, constructed: {id, version,
+ * draftId} | null (constructor tab), backtest: {runId, caseId} | null (backtest tab, a Helper link)}.
  * Unknown tab or garbage → the default tab; invalid ids are dropped. The caller compares
  * formatHash(route) with the hash to canonicalise the URL.
  */
@@ -116,11 +122,14 @@ export const parseHash = (hash, state = null) => {
     const view = SCREENER_VIEWS.includes(segments[1]) ? segments[1] : 'filters';
     const filterId = view === 'results' ? parseId(query.get('filter')) : null;
     const runId = view === 'results' && filterId != null ? parseId(query.get('run')) : null;
-    return { tab, screener: { view, filterId, runId }, channels: null, constructed: null };
+    return { tab, screener: { view, filterId, runId }, channels: null, constructed: null, backtest: null };
   }
 
   if (tab === 'constructor') {
-    return { tab, screener: null, channels: null, constructed: { id: parseId(query.get('id')) } };
+    const draftId = parseId(query.get('draft'));
+    const id = draftId != null ? null : parseId(query.get('id'));
+    const version = id != null ? parseId(query.get('version')) : null;
+    return { tab, screener: null, channels: null, constructed: { id, version, draftId }, backtest: null };
   }
 
   if (tab === 'channels') {
@@ -136,10 +145,17 @@ export const parseHash = (hash, state = null) => {
     const fromState = normalizeChannelsRequest(state?.channelsRequest);
     const channels = fromState && (!fromUrl || sameReadable(fromState, fromUrl)) && query.get('ticker')
       ? fromState : fromUrl;
-    return { tab, screener: null, channels, constructed: null };
+    return { tab, screener: null, channels, constructed: null, backtest: null };
   }
 
-  return { tab, screener: null, channels: null, constructed: null };
+  if (tab === 'backtest') {
+    const run = query.get('run');
+    const runId = typeof run === 'string' && RUN_ID_RE.test(run) ? run : null;
+    const caseId = runId == null ? parseId(query.get('case')) : null;
+    return { tab, screener: null, channels: null, constructed: null, backtest: runId || caseId != null ? { runId, caseId } : null };
+  }
+
+  return { tab, screener: null, channels: null, constructed: null, backtest: null };
 };
 
 /** The canonical hash of a route. */
@@ -159,8 +175,10 @@ export const formatHash = (route) => {
     return `#/screener/results${qs ? `?${qs}` : ''}`;
   }
   if (tab === 'constructor') {
-    const id = route.constructed?.id;
-    return Number.isInteger(id) && id > 0 ? `#/constructor?id=${id}` : '#/constructor';
+    const { id, version, draftId } = route.constructed || {};
+    if (Number.isInteger(draftId) && draftId > 0) return `#/constructor?draft=${draftId}`;
+    if (!(Number.isInteger(id) && id > 0)) return '#/constructor';
+    return Number.isInteger(version) && version > 0 ? `#/constructor?id=${id}&version=${version}` : `#/constructor?id=${id}`;
   }
   if (tab === 'channels') {
     const r = normalizeChannelsRequest(route.channels);
@@ -168,6 +186,11 @@ export const formatHash = (route) => {
     const q = new URLSearchParams({ ticker: r.ticker, tf: r.timeframes.join(','), from: r.from, to: r.to, view: r.view });
     if (!r.withChannels) q.set('ch', '0');
     return `#/channels?${q.toString()}`;
+  }
+  if (tab === 'backtest') {
+    const b = route.backtest || {};
+    if (typeof b.runId === 'string' && RUN_ID_RE.test(b.runId)) return `#/backtest?run=${b.runId}`;
+    if (Number.isInteger(b.caseId) && b.caseId > 0) return `#/backtest?case=${b.caseId}`;
   }
   return `#/${tab}`;
 };

@@ -245,6 +245,10 @@
   /* Helper drawer (designer helper §8): the user's chat bubble */
   --helper-user-bg: #e0e7ff;
   --helper-user-fg: #1e3a8a;
+  /* Helper cards (assistant stage 2, designer_assistant_stage2_v1.md §8) */
+  --helper-pos: #15803d;
+  --helper-neg: #b91c1c;
+  --helper-card-bg: var(--tv-panel);
 }
 
 :root[data-theme="dark"] {
@@ -429,4 +433,7 @@
   --ws-level-zone-border: rgba(100, 149, 255, 0.55);
   --helper-user-bg: #1e293b;
   --helper-user-fg: #e2e8f0;
+  --helper-pos: #4ade80;
+  --helper-neg: #fc8181;
+  --helper-card-bg: var(--tv-panel);
 }

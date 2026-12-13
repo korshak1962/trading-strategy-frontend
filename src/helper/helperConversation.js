@@ -6,6 +6,8 @@
 // way) and the chat length limit (30 questions; a warning from 25). Pure functions; the storage is
 // passed in (tests) and every access is guarded.
 
+import { restoreBlocks } from './agentBlocks';
+
 export const STORAGE_KEY = 'helper.conversation.v1';
 export const STORAGE_MAX_CHARS = 200_000;
 export const HISTORY_MAX_PAIRS = 10;
@@ -42,8 +44,12 @@ export const loadConversation = (storage) => {
     if (!c || typeof c.conversationId !== 'string' || !Array.isArray(c.messages)) return emptyConversation();
     return {
       conversationId: c.conversationId,
-      messages: c.messages.filter(isMessage).map((m) => (m.status === 'streaming' || m.status === 'pending'
-        ? { ...m, status: 'stopped' } : m)),
+      // agent blocks (assistant stage 2) are stored with their message; a step still running at
+      // the reload reads "Interrupted (page reloaded)" (designer_assistant_stage2_v1.md §6.5)
+      messages: c.messages.filter(isMessage).map((m) => {
+        const r = m.status === 'streaming' || m.status === 'pending' ? { ...m, status: 'stopped' } : m;
+        return Array.isArray(r.blocks) ? { ...r, blocks: restoreBlocks(r.blocks) } : r;
+      }),
     };
   } catch {
     return emptyConversation();

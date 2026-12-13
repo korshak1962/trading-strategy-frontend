@@ -22,6 +22,12 @@ import { startersFor } from '../../helper/helperStarters';
 import { answerHref, findCitations, guideUrl } from '../../helper/guideIndex';
 import { guideLangForQuestion, rememberQuestionLanguage } from '../../helper/questionLanguage';
 import { loadGuideIndex } from '../../helper/guideFiles';
+import HelperBlocks from './HelperBlocks';
+import {
+  CHAT_RUNS_SHOW_FROM, CHAT_RUN_LIMIT, appendTextBlock, chatRunCount, hasAgentBlocks, stopRunningSteps, upsertBlock,
+} from '../../helper/agentBlocks';
+import { NAVIGATING } from '../../helper/showActions';
+import { deleteChatDrafts } from '../../api/agentApi';
 
 export const HELPER_WIDTH_DEFAULT = 400;
 const WIDTH_MIN = 340;
@@ -33,6 +39,8 @@ const PUSH_FROM = 1280;
 const BUSY_RETRY_MS = 5000;
 const FEEDBACK_ANSWER_MAX = 12000;
 const FEEDBACK_COMMENT_MAX = 1000;
+const SHEET_BELOW = 640; // the full-screen sheet closes after a show action (owner O-D4)
+const RUN_ONE_MORE_QUESTION = 'Run one more variant.';
 
 const storage = () => {
   try { return window.sessionStorage; } catch { return null; }
@@ -154,8 +162,10 @@ function Feedback({ msg, onRate, onComment }) {
  * @param {Object|null} props.status GET /api/helper/status (null while loading / unknown)
  * @param {() => void} props.onStatusRefresh
  * @param {{text: string, seq: number}|null} props.prefill an "Ask helper" pre-fill
+ * @param {(action: Object) => Promise<{ok: boolean, text?: string, mark?: string}>} [props.onShowAction]
+ *   applies a whitelisted show action (helper/showActions.js NAVIGATING) on the app's screens
  */
-export default function HelperPanel({ open, onClose, activeTab, status, onStatusRefresh, prefill }) {
+export default function HelperPanel({ open, onClose, activeTab, status, onStatusRefresh, prefill, onShowAction }) {
   const [conv, setConv] = useState(() => loadConversation(storage()));
   const [input, setInput] = useState('');
   const [share, setShare] = useState(true);
@@ -243,7 +253,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
   const lengthState = chatLengthState(messages);
   const blocked = !!sBlock || lengthState === 'full' || Date.now() < busyUntil;
 
-  const send = useCallback(async (raw, { baseMessages = null } = {}) => {
+  const send = useCallback(async (raw, { baseMessages = null, agentGrant = null } = {}) => {
     const question = String(raw ?? '').trim();
     if (!question || abortRef.current) return;
     const base = baseMessages ?? conv.messages;
@@ -252,7 +262,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     const history = historyForRequest(base);
     const user = { id: msgId(), role: 'user', text: question.slice(0, QUESTION_MAX_CHARS), context: ctx, at: Date.now() };
     rememberQuestionLanguage(user.text);
-    const answer = { id: msgId(), role: 'assistant', text: '', status: 'pending', requestId: null };
+    const answer = { id: msgId(), role: 'assistant', text: '', status: 'pending', requestId: null, blocks: [] };
     const { conversationId } = conv;
     setConv((c) => ({ ...c, messages: [...base, user, answer] }));
     setInput('');
@@ -263,9 +273,11 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     setBusy(true);
     try {
       const r = await askHelper({
-        question: user.text, history, context: ctx, conversationId, signal: ctrl.signal,
+        question: user.text, history, context: ctx, conversationId, agentGrant, signal: ctrl.signal,
         onStart: (d) => update(answer.id, { requestId: d.requestId ?? null }),
-        onDelta: (_t, all) => update(answer.id, { text: all, status: 'streaming' }),
+        onDelta: (t, all) => update(answer.id, (m) => ({ text: all, status: 'streaming', blocks: appendTextBlock(m.blocks, t) })),
+        // agent blocks (assistant stage 2): upsert by blockId, kept in stream order
+        onBlock: (ev) => update(answer.id, (m) => ({ blocks: upsertBlock(m.blocks, ev), status: 'streaming' })),
       });
       if (r.outcome === 'done') {
         const stop = r.done?.stopReason;
@@ -274,6 +286,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
         update(answer.id, {
           text, status: refusal ? 'refusal' : 'done', truncated: stop === 'MAX_TOKENS',
           requestId: r.done?.requestId ?? undefined,
+          agent: r.done?.agent && typeof r.done.agent === 'object' ? r.done.agent : undefined,
         });
         setAnnounce(text);
         if (!refusal && text) {
@@ -283,16 +296,17 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
         }
         if (status?.dailyCap) onStatusRefresh?.();
       } else if (r.outcome === 'error') {
-        update(answer.id, { text: r.text, status: 'error', errorText: helperStreamErrorText(r.error) });
+        update(answer.id, (m) => ({ text: r.text, status: 'error', errorText: helperStreamErrorText(r.error), blocks: stopRunningSteps(m.blocks) }));
       } else if (r.outcome === 'aborted') {
-        update(answer.id, { text: r.text, status: 'stopped' });
+        update(answer.id, (m) => ({ text: r.text, status: 'stopped', blocks: stopRunningSteps(m.blocks) }));
       } else {
-        update(answer.id, { text: r.text, status: 'interrupted' });
+        update(answer.id, (m) => ({ text: r.text, status: 'interrupted', blocks: stopRunningSteps(m.blocks, 'INTERRUPTED') }));
       }
     } catch (err) {
       const st = helperErrorState(err);
       // nothing was answered: no empty answer stays in the chat, the box below the question says why
-      setConv((c) => ({ ...c, messages: c.messages.filter((m) => m.id !== answer.id) }));
+      // (an answer that already shows cards stays: its buttons keep working)
+      setConv((c) => ({ ...c, messages: c.messages.filter((m) => m.id !== answer.id || hasAgentBlocks(m.blocks)) }));
       setBox(st);
       if (st?.kind === 'busy') setBusyUntil(Date.now() + BUSY_RETRY_MS);
       if (st?.kind === 'cap' || st?.kind === 'unavailable') onStatusRefresh?.();
@@ -316,6 +330,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
 
   const newChat = () => {
     abortRef.current?.abort();
+    deleteChatDrafts(conv.conversationId); // the chat's unsaved drafts go with it (best effort)
     clearConversation(storage());
     setConv(emptyConversation());
     setBox(null);
@@ -370,6 +385,40 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     update(msg.id, { commentOpen: false });
     submitFeedback(msg, 'DOWN', comment.trim());
   };
+
+  // ---- agent blocks (assistant stage 2): the buttons' handlers, per answer ----
+  const sendRef = useRef(send);
+  useEffect(() => { sendRef.current = send; });
+  /** A whitelisted action's click. → {ok, text?} (a failure shows under the button). */
+  const runAction = async (msg, action) => {
+    if (action.type === 'RUN_ONE_MORE') {
+      // owner Q4: a 4th variant only by this click - a new question carrying the one-use grant
+      if (abortRef.current) return { ok: false, text: 'Wait until the current answer ends.' };
+      sendRef.current(RUN_ONE_MORE_QUESTION, { agentGrant: action.payload.grantId });
+      return { ok: true };
+    }
+    if (!NAVIGATING.includes(action.type) || !onShowAction) return { ok: false, text: 'This button does not work on this screen.' };
+    const r = await onShowAction(action);
+    if (r?.ok && r.mark && action.type === 'OPEN_RUN') {
+      update(msg.id, (m) => ({ marks: { ...(m.marks || {}), [action.payload.runId]: r.mark } }));
+    }
+    if (r?.ok && window.innerWidth < SHEET_BELOW) onClose(); // the sheet covers the screen it opened
+    return r || { ok: true };
+  };
+  const ctxFor = (msg) => ({
+    onAction: (action) => runAction(msg, action),
+    onNewChat: askNewChat,
+    askBusy: busy,
+    guideLang: guideLangForQuestion(questionOf(msg), status),
+    onBlockData: (id, blockId, data) => update(id, (m) => ({
+      blocks: (m.blocks || []).map((b) => (b.id === blockId && b.type !== 'text' ? { ...b, data } : b)),
+    })),
+  });
+  const runsInChat = chatRunCount(messages);
+  const toolsRunning = busy && (() => {
+    const last = messages[messages.length - 1];
+    return hasAgentBlocks(last?.blocks);
+  })();
 
   // ---- resize by dragging the left edge ----
   const startResize = (e) => {
@@ -493,12 +542,12 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
             title="Close the helper (Esc). The chat is kept." aria-label="Close the helper" data-testid="helper-close">✕</button>
         </div>
       </div>
-      <p className="helper-notice">AI answers from the user guide — they can be wrong. Not investment advice.</p>
+      <p className="helper-notice">AI answers from the user guide and from runs it makes — they can be wrong. Not investment advice.</p>
 
       <div className="helper-list" ref={listRef} onScroll={onScroll} data-testid="helper-list">
         {empty && (
           <div className="helper-empty">
-            <p>Ask how to do something on this screen, what a word means, or why something failed.</p>
+            <p>Ask how to do something, what a word means, or let the Helper run a backtest or sketch a strategy for you.</p>
             {!sBlock && (
               <>
                 <p className="helper-muted">Try on {TAB_LABELS[activeTab] || 'this screen'}:</p>
@@ -525,12 +574,13 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
           <div key={m.id} className="helper-msg helper-msg--assistant" data-testid="helper-msg-assistant" data-status={m.status}>
             <div className="helper-who">Helper</div>
             {m.status === 'pending' && <div className="helper-thinking" data-testid="helper-thinking"><span className="helper-dots" aria-hidden="true">● ● ●</span> thinking…</div>}
-            {m.text && (
+            {hasAgentBlocks(m.blocks) && <HelperBlocks msg={m} ctx={ctxFor(m)} />}
+            {m.text && !hasAgentBlocks(m.blocks) && (
               <div className={m.status === 'streaming' ? 'helper-streaming' : ''}>
                 <HelperMarkdown text={m.text} compact linkHref={answerHref} linksInNewTab />
               </div>
             )}
-            {m.status === 'streaming' && (
+            {m.status === 'streaming' && !(hasAgentBlocks(m.blocks) && !m.text) && (
               <>
                 <span className="helper-caret" aria-hidden="true">▌</span>
                 <div className="helper-thinking" data-testid="helper-writing"><span className="helper-dots" aria-hidden="true">● ● ●</span> writing…</div>
@@ -541,13 +591,13 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
             {m.status === 'interrupted' && (
               <div className="helper-box helper-box--error" role="alert">
                 ⚠ The answer was cut off.
-                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title="Ask the last question again" disabled={busy || blocked}>Retry</button>}
+                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title={m.agent?.runIds?.length || hasAgentBlocks(m.blocks) ? 'Ask the last question again. Runs it makes are counted again.' : 'Ask the last question again'} disabled={busy || blocked}>Retry</button>}
               </div>
             )}
             {m.status === 'error' && (
               <div className="helper-box helper-box--error" role="alert">
                 ⚠ {m.errorText}
-                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title="Ask the last question again" disabled={busy || blocked}>Retry</button>}
+                {m.id === lastId && <button type="button" className="helper-btn helper-btn--small" onClick={retry} title={m.agent?.runIds?.length || hasAgentBlocks(m.blocks) ? 'Ask the last question again. Runs it makes are counted again.' : 'Ask the last question again'} disabled={busy || blocked}>Retry</button>}
               </div>
             )}
             {(m.status === 'done' || m.status === 'refusal') && (
@@ -588,10 +638,15 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
             <button type="button" className="helper-linkbtn" onClick={askNewChat}>↺ Start a new chat</button>
           </div>
         )}
+        {runsInChat >= CHAT_RUNS_SHOW_FROM && (
+          <div className="helper-muted helper-long" title={`The Helper runs at most ${CHAT_RUN_LIMIT} backtests per chat`} data-testid="helper-chat-runs">
+            Runs in this chat: {runsInChat} of {CHAT_RUN_LIMIT}
+          </div>
+        )}
         <details className="helper-ctx" open={ctxOpen} onToggle={(e) => setCtxOpen(e.currentTarget.open)}>
           <summary title="What the helper sees about this screen. It is sent with your question." data-testid="helper-ctx-summary">
             Screen info shared: {summarizeHelperContext(ctxNow)}
-            {' '}<span className="helper-ctx-i" title="Only these fields are sent — no results, trades or saved cases.">ⓘ</span>
+            {' '}<span className="helper-ctx-i" title="Only these fields are sent — no trade lists or saved cases.">ⓘ</span>
           </summary>
           <div className="helper-ctx-body" data-testid="helper-ctx-body">
             {share ? <ContextLines ctx={ctxNow} /> : <div className="helper-ctx-line">Only your question is sent.</div>}
@@ -619,7 +674,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
           />
           {busy ? (
             <button type="button" className="helper-btn helper-btn--primary" onClick={stop}
-              title="Stop the answer. The text so far is kept." data-testid="helper-stop">■ Stop</button>
+              title={toolsRunning ? 'Stop the Helper. Finished runs keep their cards.' : 'Stop the answer. The text so far is kept.'} data-testid="helper-stop">■ Stop</button>
           ) : (
             <button type="button" className="helper-btn helper-btn--primary" onClick={() => send(input)}
               disabled={!input.trim() || blocked || tooLong} title="Send (Enter). Shift+Enter for a new line." data-testid="helper-send">Send ➤</button>
