@@ -2,8 +2,8 @@
 //
 // The user guide (docs/user-guide/*.md), bundled at build time as raw text in its own lazy chunk:
 // nothing is loaded until the guide page opens or an answer is checked for citations. The same
-// files are the Helper's knowledge on the backend (helper.guide.dir), so a citation always points
-// at the text the answer came from (when the frontend build and the backend read one checkout).
+// files are the Helper's knowledge, served to the assistant as /guide-bundle.json
+// (vite-plugins/guideBundle.js), so a citation always points at the text the answer came from.
 
 import { buildGuideIndex } from './guideIndex';
 

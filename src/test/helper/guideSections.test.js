@@ -1,8 +1,9 @@
-// guide_translation T4 / T5 / §5: translation units of a guide file, the same rule as the backend's
-// GuideSectionSplitter. Parity with the backend is proven by the shared fixture
-// (src/test/fixtures/guide_units/guide_units_fixture.json, a copy of the backend's
-// src/test/resources/helper/guide_units_fixture.json, copied byte for byte: edit it in the backend,
-// copy it here). The parity test fails when the copy is missing.
+// guide_translation T4 / T5 / §5: translation units of a guide file, the same rule as the assistant
+// repo's GuideSectionSplitter. Parity with the assistant is proven by the shared fixture
+// (src/test/fixtures/guide_units/guide_units_fixture.json, a copy of the assistant repo's canonical
+// src/test/resources/helper/guide_units_fixture.json, copied byte for byte: edit it in the assistant
+// repo, copy it here, check with its scripts/check_fixture_parity.ps1). The parity test fails when
+// the copy is missing.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,7 +141,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = resolve(here, '../fixtures/guide_units/guide_units_fixture.json');
 const { cases } = JSON.parse(readFileSync(FIXTURE, 'utf8'));
 
-describe('shared fixture parity with the backend GuideSectionSplitter', () => {
+describe('shared fixture parity with the assistant GuideSectionSplitter', () => {
   it('has cases', () => {
     expect(cases.length).toBeGreaterThan(0);
   });

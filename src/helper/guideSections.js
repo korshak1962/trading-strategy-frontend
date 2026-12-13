@@ -1,7 +1,7 @@
 // src/helper/guideSections.js
 //
 // Translation units of a user-guide file (screener logs/agents/architect.md guide_translation T4,
-// T5): the same rule as the backend's GuideSectionSplitter, proven equal by the shared fixture
+// T5): the same rule as the assistant repo's GuideSectionSplitter, proven equal by the shared fixture
 // (src/test/fixtures/guide_units/guide_units_fixture.json).
 //
 //  - A unit starts at a heading of level 1-3 outside code fences and runs up to the next unit. Level
