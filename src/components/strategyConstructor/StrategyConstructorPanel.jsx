@@ -67,7 +67,7 @@ import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
 import AskHelperLink from '../helper/AskHelperLink';
 import { getAgentDraft } from '../../api/agentApi';
-import { helperDraftEditorState, helperDraftStripText } from '../../helper/helperDraftEditor';
+import { helperDraftEditorState, helperDraftStripText, routeOpenStep, takeHelperOpen } from '../../helper/helperDraftEditor';
 import {
   newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
@@ -149,7 +149,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // {draftId, revision, name, origin, base, lastPreview} - the normal Save carries it (helperDraft), so
   // the draft's previews become attempts of the saved version. null = not a Helper draft.
   const [helperDraft, setHelperDraft] = useState(null);
-  const [replaceAsk, setReplaceAsk] = useState(null);     // a Helper draft waiting for "Replace unsaved changes?"
+  // "Replace unsaved changes?" waiting: {kind: 'draft', dto} (OPEN_DRAFT) | {kind: 'strategy', id, version} (OPEN_STRATEGY)
+  const [replaceAsk, setReplaceAsk] = useState(null);
   const [helperDraftError, setHelperDraftError] = useState(null);
   const editorRef = useRef(null);
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
@@ -214,8 +215,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   useEffect(() => {
     if (routeId === undefined) return; // tab hidden
     if (routeDraftId != null) return; // a Helper draft link: the effect below applies it
-    if (routeId != null && routeId !== draft?.id) openStrategy(routeId);
-    if (routeId == null && draft?.id != null) { setDraft(null); setSaved(null); }
+    const fromHelper = takeHelperOpen(routeId);
+    const step = routeOpenStep({ routeId, currentId: draft?.id ?? null, askOnLeave, fromHelper });
+    if (step === 'open') openStrategy(routeId);
+    else if (step === 'ask') setReplaceAsk({ kind: 'strategy', id: routeId, version: routeVersion }); // designer §3.3: as for a draft
+    else if (step === 'close') { setDraft(null); setSaved(null); }
     // draft?.id only: the editor's own saves change the URL through onRouteChange
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, openStrategy]);
@@ -307,7 +311,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       .then((dto) => {
         if (seq !== helperDraftSeq.current) return;
         // a dirty editor asks first (designer §4.3); Cancel keeps the editor
-        if (askOnLeave) setReplaceAsk(dto);
+        if (askOnLeave) setReplaceAsk({ kind: 'draft', dto });
         else applyHelperDraft(dto);
       })
       .catch((err) => {
@@ -321,10 +325,15 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeDraftId]);
   const handleReplaceChoice = (choice) => {
-    const dto = replaceAsk;
+    const ask = replaceAsk;
     setReplaceAsk(null);
-    if (choice === 'discard' && dto) applyHelperDraft(dto);
+    if (choice === 'discard' && ask?.kind === 'draft') applyHelperDraft(ask.dto);
+    else if (choice === 'discard' && ask?.kind === 'strategy') openStrategy(ask.id);
     else onRouteChange(draft?.id ?? null, { replace: true });
+  };
+  const strategyNameOf = (id) => {
+    const name = (items || []).find((s) => s.id === id)?.name;
+    return name ? `«${name}»` : `strategy #${id}`;
   };
   // "The Helper talked about v2" when the link names a version other than the current one
   const versionNote = routeVersion != null && saved && saved.id === routeId && saved.version !== routeVersion
@@ -1026,7 +1035,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       {replaceAsk && (
         <UnsavedChangesDialog
           title="Replace unsaved changes?"
-          text="Replace the unsaved changes in the editor with the Helper's draft?"
+          text={replaceAsk.kind === 'strategy'
+            ? `Replace the unsaved changes in the editor with ${strategyNameOf(replaceAsk.id)}?`
+            : 'Replace the unsaved changes in the editor with the Helper\'s draft?'}
           keepLabel="Cancel"
           discardLabel="Replace"
           saveLabel={null}

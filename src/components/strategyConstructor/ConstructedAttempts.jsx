@@ -6,7 +6,7 @@
 // Signals tab are not counted. Read from GET /api/strategy/constructed/{id} (usage[]); a deleted
 // strategy (404) shows nothing but the note; an unreadable version (409, stage 3b-0) a short note.
 import { useEffect, useState } from 'react';
-import { getConstructed, UNREADABLE_CODE } from '../../api/constructedApi';
+import { getConstructedShared, UNREADABLE_CODE } from '../../api/constructedApi';
 import { parseConstructedKey } from './constructedFormat';
 
 /**
@@ -25,7 +25,7 @@ export default function ConstructedAttempts({ strategyKey, ticker, timeFrame, re
   useEffect(() => {
     if (id == null) return undefined;
     let alive = true;
-    getConstructed(id)
+    getConstructedShared(id)
       .then((dto) => { if (alive) setState({ dto }); })
       .catch((err) => {
         if (!alive) return;

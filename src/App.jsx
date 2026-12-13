@@ -70,6 +70,7 @@ import { useHelperScreenContext } from './hooks/useHelperScreenContext';
 import { recordWarnings, setHelperActiveTab } from './helper/helperContextStore';
 import { getAgentDraft, getRunBacktestConfig } from './api/agentApi';
 import { getConstructed } from './api/constructedApi';
+import { markHelperOpen } from './helper/helperDraftEditor';
 import { chartRequestOf, showErrorText } from './helper/showActions';
 import { cardMarkText, compareHelperRun, differsText, resultFigures } from './helper/helperRunCompare';
 import { warningEntries } from './utils/warningItems';
@@ -1196,6 +1197,7 @@ const App = () => {
         } catch (err) {
           return { ok: false, text: showErrorText(action, err) };
         }
+        markHelperOpen(p.strategyId); // a dirty editor asks "Replace unsaved changes?" (designer §3.3)
         navigate({ tab: 'constructor', constructed: { id: p.strategyId, version: p.version ?? null } });
         return { ok: true };
       case 'OPEN_DRAFT':

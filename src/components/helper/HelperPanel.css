@@ -421,6 +421,12 @@
 .helper-rule-counts { color: var(--chart-text-muted); font-variant-numeric: tabular-nums; }
 .helper-draft-rule { font-size: 12px; margin: 1px 0; }
 .helper-compare td, .helper-compare th { font-variant-numeric: tabular-nums; }
+/* all metric columns; a narrow panel scrolls the table inside its card (designer §6.6), the Run column stays */
+.helper-compare-wrap { max-width: 100%; }
+.helper-compare { font-size: 12px; }
+.helper-compare th, .helper-compare td:not(.helper-compare-run) { white-space: nowrap; }
+.helper-compare .helper-compare-run { position: sticky; left: 0; z-index: 1; background: var(--helper-card-bg); min-width: 96px; max-width: 160px; }
+.helper-compare th.helper-compare-run { background: var(--chart-btn-bg); }
 
 .helper-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; margin-top: 6px; }
 .helper-box .helper-actions .helper-btn, .helper-actions .helper-btn { margin-left: 0; }

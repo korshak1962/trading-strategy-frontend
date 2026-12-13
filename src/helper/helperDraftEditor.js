@@ -60,3 +60,30 @@ export const helperDraftStripText = (hd) => {
   }
   return `${text} Save it to keep it.`;
 };
+
+// ---- Open in Constructor from the Helper into a dirty editor (designer §3.3 / §4.3) ----
+// The App marks the strategy a Helper button is opening just before it changes the route; the
+// editor takes the mark when the route arrives. A Helper open asks "Replace unsaved changes?" like a
+// draft does; Back / Forward / a pasted link keep the route's existing behaviour (open at once).
+let helperOpenMark = null;
+
+/** The App: the next route to strategy `id` comes from a Helper button. */
+export const markHelperOpen = (id) => { helperOpenMark = id ?? null; };
+
+/** The editor: true (once) when the route to `id` came from a Helper button; any take clears the mark. */
+export const takeHelperOpen = (id) => {
+  const hit = helperOpenMark != null && helperOpenMark === id;
+  helperOpenMark = null;
+  return hit;
+};
+
+/**
+ * What the editor does when the route names strategy `routeId` (id route, not a draft link):
+ * 'none' (already open / tab hidden), 'open', 'ask' (a Helper open into unsaved changes), 'close'.
+ */
+export const routeOpenStep = ({ routeId, currentId, askOnLeave, fromHelper }) => {
+  if (routeId === undefined) return 'none';
+  if (routeId == null) return currentId != null ? 'close' : 'none';
+  if (routeId === currentId) return 'none';
+  return fromHelper && askOnLeave ? 'ask' : 'open';
+};

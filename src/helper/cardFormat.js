@@ -56,3 +56,29 @@ export const runKindView = (kind) => {
   if (kind === 'DRAFT_PREVIEW') return { text: 'DRAFT PREVIEW', title: 'A test run of the Helper\'s unsaved draft', draft: true };
   return { text: 'HELPER RUN', title: 'A backtest the Helper ran', draft: false };
 };
+
+/**
+ * The metric columns of a comparison card (designer §2.6), in this order; a row is the server's flat
+ * `{runId, label, version, params, closedTrades, longPnlPct, maxDdPct, annualYieldPct, vsBuyAndHoldPp,
+ * descriptiveOnly}`. `fmt` formats a row's value, `tone` gives its colour class (signed values only).
+ */
+export const COMPARE_COLUMNS = Object.freeze([
+  { key: 'longPnlPct', label: 'Long PnL %', title: 'Profit of the long trades, % of the first entry price', fmt: fmtSignedPct, signed: true },
+  { key: 'annualYieldPct', label: 'Yield / yr', title: 'Long yield, annualized over time in a long position (simple, not compounded)', fmt: fmtSignedPct, signed: true },
+  { key: 'vsBuyAndHoldPp', label: 'vs B&H', title: 'Long PnL % minus Buy & Hold PnL %, in percentage points', fmt: fmtPp, signed: true },
+  { key: 'maxDdPct', label: 'Max DD %', title: 'The deepest fall of the strategy\'s equity from a peak', fmt: fmtSignedPct, signed: false },
+  { key: 'closedTrades', label: 'Trades', title: 'Closed trades in the period', fmt: fmtCount, signed: false },
+]);
+
+/** One cell of a comparison row → {text, tone}. */
+export const compareCell = (row, col) => ({
+  text: col.fmt(row?.[col.key]),
+  tone: col.signed ? toneOf(row?.[col.key]) : '',
+});
+
+/** The muted second line of a comparison row: "MA 50 · v3 · $MaLength 100, $Gap 0". */
+export const compareRowSub = (row) => [
+  row?.label || null,
+  row?.version != null ? `v${row.version}` : null,
+  Array.isArray(row?.params) && row.params.length > 0 ? row.params.map((p) => `${p.name} ${p.value}`).join(', ') : null,
+].filter(Boolean).join(' · ');

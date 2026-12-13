@@ -8,7 +8,9 @@
 // once. The server is authoritative: the block re-reads its state on first render (a reload too).
 import { useEffect, useRef, useState } from 'react';
 import { cancelConfirm, getConfirm, saveConfirm } from '../../api/agentApi';
-import { confirmTargetLine, confirmView, localFailure, saveFailureOutcome } from '../../helper/confirmState';
+import {
+  confirmRereadStep, confirmTargetLine, confirmView, localFailure, saveFailureOutcome,
+} from '../../helper/confirmState';
 import { signalWord } from '../../helper/cardFormat';
 import { HelperActionRow } from './HelperActions';
 
@@ -30,12 +32,20 @@ export default function HelperConfirm({ data, ctx, onData }) {
     onDataRef.current?.(next);
   };
 
-  // first render: the server's current state
+  // first render: the server's current state (a final state is not re-read; a long-expired one, as
+  // in a chat restored days later, shows expired without a request); an unknown id (404) → expired
   useEffect(() => {
+    const step = confirmRereadStep(dto);
+    if (step === 'expire') { apply({ ...dto, state: 'EXPIRED' }); return undefined; }
+    if (step !== 'read') return undefined;
     const ctrl = new AbortController();
     getConfirm(data.confirmId, { signal: ctrl.signal })
       .then((d) => { if (!ctrl.signal.aborted) apply(d); })
-      .catch((e) => { if (!ctrl.signal.aborted && e?.status === 404) apply({ ...data, state: 'EXPIRED' }); });
+      .catch((e) => {
+        if (ctrl.signal.aborted) return;
+        if (e?.status === 404) apply({ ...dto, state: 'EXPIRED' });
+        // other failures: the stored state stays; the save click reports its own error
+      });
     return () => ctrl.abort();
     // once per confirmation
     // eslint-disable-next-line react-hooks/exhaustive-deps

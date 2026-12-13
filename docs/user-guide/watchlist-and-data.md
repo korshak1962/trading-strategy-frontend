@@ -167,6 +167,9 @@ This applies to bar times, signal times, "Linked", notification times, download 
 - *Tries.* "Tries in this chat: N on <ticker> <TF>, this period." and "Attempts of vN on <ticker> <TF>: B backtests (H by Helper), O optimizations."
 - *Footnote.* "Historical simulation of one share, filled at the bar's close, no commissions or slippage. Past results do not predict future results. Not investment advice."
 - A replay adds "✓ Matches your screen: …" or "≠ Differs from your screen: …" and "Not counted as an attempt (same settings, same data)."
+- *Buttons.* **Open in Backtest**, **Open in Constructor** (the run's strategy; a draft preview has **Open draft in Constructor** instead) and **Open chart** (the run's ticker, timeframe and period).
+
+**The comparison card.** When the Helper compares runs, a **COMPARISON** card lists them in the order they ran, one row each: the run id (click it to jump to that run's card; **descriptive only** when the run had fewer than 30 closed trades), what changed, the version and the parameter values, then **Long PnL %**, **Yield / yr**, **vs B&H** (percentage points), **Max DD %** and **Trades**. Click a column title to sort the rows for reading; click it again for the run order. In a narrow Helper panel the table scrolls sideways inside the card, the **Run** column stays in place.
 
 **Buttons in the chat.** Nothing opens or runs until you click. The Helper chooses which buttons to show, but never what they say or do:
 
@@ -174,7 +177,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 |---|---|
 | **Open in Backtest** | Fills the Backtest form with exactly that run's settings, runs it once and shows the Summary tab. A note above the form says "Helper run AR-… — settings filled from the Helper's run." |
 | **Open case #ID** | Loads the saved case into the Backtest form, like **Load** in Saved cases. Nothing runs until you press **Run**. |
-| **Open in Constructor** | Opens the strategy in the Strategy Constructor. |
+| **Open in Constructor** | Opens the strategy in the Strategy Constructor. If the editor holds unsaved changes, the app first asks **Replace unsaved changes?** (**Cancel** keeps your edits, **Replace** opens the strategy). |
 | **Open draft in Constructor** | Opens the Helper's draft as an unsaved strategy (always its latest revision). |
 | **Open chart** | Opens the ticker and period on the Indicators Chart. |
 | **Download <TICKER> <TF>** | Starts a download of exactly that ticker and timeframe for its full available history, like the Downloader; the chat shows its progress. |
@@ -211,7 +214,7 @@ While a button works it reads "Opening…". If it cannot open, the reason appear
 | "This Helper run is no longer available (older than 90 days)." | Ask the Helper to run it again |
 | "Numbers differ from the Helper's run: data changed since (last bar … → …)." | Prices were updated after the Helper's run; the screen shows the current result |
 | "A run is in progress in the Strategy Backtester — wait for it to finish, then open the Helper run again." | Wait for the Backtest or Optimize run to end, then click again |
-| "Replace the unsaved changes in the editor with the Helper's draft?" | **Cancel** keeps your edits; **Replace** opens the draft |
+| "Replace the unsaved changes in the editor with the Helper's draft?" / "… with «<name>»?" | **Cancel** keeps your edits; **Replace** opens the draft / the strategy |
 | "This draft is no longer available (drafts last as long as the chat, at most 7 days)." | Ask the Helper to draft it again |
 | "«<name>» has vN now — saving would create vN+1. Ask the Helper to prepare the save again." | The strategy changed after the Helper prepared the save; nothing was saved |
 | "Nothing was saved. Ask the Helper to fix it, or open the draft and fix it yourself." | The draft is not valid (the line above says where); **Open draft in Constructor** to fix it |

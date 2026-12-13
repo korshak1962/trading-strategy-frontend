@@ -12,7 +12,9 @@ import HelperConfirm from './HelperConfirm';
 import { HelperActionRow } from './HelperActions';
 import { BLOCK_TYPES, activitySummary, blockIsReadable, fallbackRunId, fmtClock, stepText } from '../../helper/agentBlocks';
 import { normalizeActions } from '../../helper/showActions';
-import { dayOf, fmtCount, fmtSignedPct, signalWord, toneOf } from '../../helper/cardFormat';
+import {
+  COMPARE_COLUMNS, compareCell, compareRowSub, dayOf, fmtSignedPct, signalWord, toneOf,
+} from '../../helper/cardFormat';
 import { answerHref, guideUrl } from '../../helper/guideIndex';
 
 const LONG_RUN_MS = 3000;
@@ -87,12 +89,6 @@ function ActivityBlock({ data, live }) {
 
 // ---- comparison (§2.6) ----
 
-const COMPARE_COLS = [
-  { key: 'longPnlPct', label: 'Long PnL %' },
-  { key: 'maxDdPct', label: 'Max DD %' },
-  { key: 'closedTrades', label: 'Trades' },
-];
-
 function CompareCard({ data }) {
   const [sort, setSort] = useState(null);
   const rows = useMemo(() => {
@@ -110,14 +106,14 @@ function CompareCard({ data }) {
         <div className="helper-card-sub">
           {data.sameData !== false ? `All ${data.rows.length} runs of this chat on this data (in-sample)` : (data.note || 'The runs use different data; compare with care.')}
         </div>
-        <div className="helper-md-table-wrap">
+        <div className="helper-md-table-wrap helper-compare-wrap">
           <table className="helper-md-table helper-compare">
             <thead>
               <tr>
-                <th title="Rows in run order">Run</th>
-                {COMPARE_COLS.map((c) => (
-                  <th key={c.key}>
-                    <button type="button" className="helper-linkbtn" title="Sort for reading (the order resets with the chat)"
+                <th className="helper-compare-run" title="Rows in run order">Run</th>
+                {COMPARE_COLUMNS.map((c) => (
+                  <th key={c.key} title={c.title}>
+                    <button type="button" className="helper-linkbtn" title={`${c.title}. Click to sort for reading (the order resets with the chat)`}
                       onClick={() => setSort((s) => (s === c.key ? null : c.key))}>{c.label}{sort === c.key ? ' ▼' : ''}</button>
                   </th>
                 ))}
@@ -126,18 +122,19 @@ function CompareCard({ data }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={`${r.runId}-${r.i}`}>
-                  <td>
+                  <td className="helper-compare-run">
                     <button type="button" className="helper-linkbtn" title={r.runId} onClick={() => scrollToRun(r.runId)}>
                       {r.runId ? `AR-…${String(r.runId).slice(-4)}` : '—'}
                     </button>
-                    <div className="helper-muted">
-                      {r.label}
-                      {Array.isArray(r.params) && r.params.length > 0 && ` · ${r.params.map((p) => `${p.name} ${p.value}`).join(', ')}`}
-                    </div>
+                    {r.descriptiveOnly && (
+                      <span className="helper-muted" title="Fewer than 30 closed trades: describes this period only, does not prove the strategy"> · descriptive only</span>
+                    )}
+                    <div className="helper-muted">{compareRowSub(r)}</div>
                   </td>
-                  <td className={toneOf(r.longPnlPct)}>{fmtSignedPct(r.longPnlPct)}</td>
-                  <td>{fmtSignedPct(r.maxDdPct)}</td>
-                  <td>{fmtCount(r.closedTrades)}</td>
+                  {COMPARE_COLUMNS.map((c) => {
+                    const cell = compareCell(r, c);
+                    return <td key={c.key} className={cell.tone} data-col={c.key}>{cell.text}</td>;
+                  })}
                 </tr>
               ))}
             </tbody>

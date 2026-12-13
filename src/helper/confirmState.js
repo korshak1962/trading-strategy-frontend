@@ -117,3 +117,19 @@ export const localFailure = (dto, err) => {
   if (err?.status === 404) return { ...dto, state: 'EXPIRED' };
   return dto;
 };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * On first render (a restored chat too): 'read' = re-read the server's state; 'skip' = the stored
+ * state is final (only a PENDING one can still change); 'expire' = a PENDING one more than a day past
+ * its `expiresAt` (server local time; the day's margin covers any time-zone difference): the server
+ * has forgotten it, so it shows as expired without asking (no 404 in the console).
+ */
+export const confirmRereadStep = (dto, now = Date.now()) => {
+  if (!dto || dto.confirmId == null) return 'skip';
+  if (SERVER_STATES.includes(dto.state) && dto.state !== 'PENDING') return 'skip';
+  const exp = typeof dto.expiresAt === 'string' ? Date.parse(dto.expiresAt) : NaN;
+  if (Number.isFinite(exp) && now - exp > DAY_MS) return 'expire';
+  return 'read';
+};

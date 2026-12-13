@@ -143,3 +143,30 @@ export const showErrorText = (action, err) => {
   }
   return err?.detail || err?.message || `Could not open it (error ${status}).`;
 };
+
+/**
+ * The buttons of a run card (designer §2.1 / §3.1): the server's own (a run card carries only
+ * `{type: OPEN_RUN, runId}`) plus the ones derived here from the card's data, all through the same
+ * whitelist - Open in Constructor (the run's strategy and version; a draft preview: Open draft in
+ * Constructor) and Open chart (the run's ticker, TF and period). One button per type, in the order
+ * Backtest · Constructor · chart.
+ */
+export const runCardActions = (d) => {
+  if (!isObj(d)) return [];
+  const base = `${d.runId || 'run'}-a`;
+  const derived = [];
+  if (d.kind === 'DRAFT_PREVIEW') {
+    if (d.draft?.id != null) derived.push({ type: 'OPEN_DRAFT', draftId: d.draft.id });
+  } else if (d.strategy?.id != null) {
+    derived.push({ type: 'OPEN_STRATEGY', strategyId: d.strategy.id, version: d.strategy.version ?? null });
+  }
+  if (d.ticker && d.timeframe) {
+    const p = isObj(d.period) ? d.period : {};
+    derived.push({ type: 'SHOW_CHART', ticker: d.ticker, timeframe: d.timeframe, from: p.start ?? null, to: p.endOpen ? null : (p.end ?? null) });
+  }
+  const all = [...normalizeActions(d.actions, base), ...normalizeActions(derived, `${base}-d`)];
+  const order = ['OPEN_RUN', 'OPEN_STRATEGY', 'OPEN_DRAFT', 'SHOW_CHART'];
+  const seen = new Set();
+  return all.filter((a) => (seen.has(a.type) ? false : (seen.add(a.type), true)))
+    .sort((a, b) => (order.indexOf(a.type) + 1 || 99) - (order.indexOf(b.type) + 1 || 99));
+};

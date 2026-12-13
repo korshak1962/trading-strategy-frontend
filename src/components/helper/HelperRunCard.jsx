@@ -3,14 +3,15 @@
 // The facts card of a Helper run (screener designer_assistant_stage2_v1.md §2.1-§2.5, architect
 // §5.1 `runCard`, §6): every number comes from the block's data (screener's AgentRunDTO: facts,
 // stamp, period), labels reuse the Summary tab's. Kinds: HELPER RUN (BACKTEST), REPLAY OF YOUR
-// BACKTEST, DRAFT PREVIEW. The buttons are the whitelisted ones of the card (Open in Backtest /
-// Open draft in Constructor).
+// BACKTEST, DRAFT PREVIEW. The buttons are the whitelisted ones of the card (Open in Backtest, plus
+// Open in Constructor / Open draft in Constructor and Open chart derived from the card's data:
+// helper/showActions.js runCardActions).
 import { useState } from 'react';
 import {
   RUN_FOOTNOTE, buyAndHoldOf, dayOf, fmtCount, fmtPp, fmtSharePct, fmtSignedNum, fmtSignedPct, marketLabel,
   runKindView, signalWord, timeOf, toneOf,
 } from '../../helper/cardFormat';
-import { normalizeActions } from '../../helper/showActions';
+import { runCardActions } from '../../helper/showActions';
 import { HelperActionRow } from './HelperActions';
 
 function Tile({ label, title, value, tone = '', sub = null }) {
@@ -83,7 +84,7 @@ export default function HelperRunCard({ data: d, mark = null, ctx }) {
   const chosenByHelper = period.chosenBy === 'HELPER' || f.periodChosenBy === 'HELPER';
   const market = marketLabel(d.market, d.currency);
   const warnings = (Array.isArray(f.warnings) ? f.warnings : []).map((w) => (typeof w === 'string' ? w : w?.message)).filter(Boolean);
-  const actions = normalizeActions(d.actions, `${d.runId}-a`);
+  const actions = runCardActions(d);
   const match = d.screenMatch;
   const trials = trialsLines(d);
   const short = f.short && typeof f.short === 'object' ? f.short : null;
@@ -202,7 +203,7 @@ export default function HelperRunCard({ data: d, mark = null, ctx }) {
         ))}
 
         <div className="helper-card-foot">{RUN_FOOTNOTE}</div>
-        {actions.length > 0 && <HelperActionRow actions={actions} ctx={ctx} />}
+        {actions.length > 0 && <HelperActionRow actions={actions} ctx={{ ...ctx, nameOf: () => d.strategy?.displayName || null }} />}
       </div>
     </div>
   );
