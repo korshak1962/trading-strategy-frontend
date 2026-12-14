@@ -220,11 +220,11 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 
 | Run timeframe | Allowed operands |
 |---|---|
-| **DAY** | Run TF, Day, Week. A Week value at Bars back 0 is the **forming week** (built from the days up to this day): provisional, it changes until the week closes. A Week value at −1 is the last complete week. |
-| **WEEK** | Run TF and Week. Day values are refused ("the condition reads day values, which are finer than the week bars of this run"). |
+| **DAY** | Run TF, Day, Week. A Week value at Bars back 0 is the **forming week** (built from the days up to this day): provisional, it changes until the week closes. A Week value at −1 is the last complete week. **Month** only inside a value of your open long (X of **Value at entry** / **Highest since entry** / **Lowest since entry**), with **Bars back** −1 or earlier: see [From my open long](#position). |
+| **WEEK** | Run TF and Week. Day values are refused ("the condition reads day values, which are finer than the week bars of this run"). **Month** only inside a value of your open long, with **Bars back** −1 or earlier. |
 | **HOUR, MIN5, MONTH** | Only **Run TF** operands with **Bars back 0**, and numbers. Other timeframes are disabled with "On HOUR only Run TF operands with Bars back 0 are allowed". Channel, Levels, Within / event functions and position operands do not run here at all. On MIN5 only bar fields, SMA and numbers work. |
 
-Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(only RUN operands at [0]: any TF)".
+Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(a position operand reads a Week value at Bars back 0: WEEK only)"; "(a position operand reads a Day value: DAY only)"; "(only RUN operands at [0]: any TF)".
 
 Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30, 16:00] exchange time (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
 
@@ -377,6 +377,8 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - Trailing stop: close **is below** Highest since entry(close, skip 1) with Tolerance % −8.
 - Trailing stop in ATRs: close **is below** Trailing ATR stop (**Highest close**, **Multiple k** 2, **ATR length** 14, **ATR timeframe** **Day**), in a **Sell (close long)** rule.
 - Level stop: close **is below** Value at entry(Levels **Stop if bought here**).
+- Below last week's low: close **is below** Value at entry(low, **Week**, **Bars back** −1) — sell when the daily close falls under the low of the week before you bought.
+- Below last month's low: close **is below** Value at entry(low, **Month**, **Bars back** −1) — sell when the close falls under the low of the month before you bought.
 
 <a id="trailing-atr"></a>
 ### Trailing ATR stop
@@ -409,7 +411,12 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - **Not in "Cover short" rules**: "Not in "Cover short" rules: a value from your open long has no meaning while covering a short." The **Cover short** option is disabled for such a rule.
 - A **Buy** or **Block long entry** rule that reads the trade changes nothing (in a long an open is ignored): the editor warns "R2 LongOpen reads the trade (LONG only): in a long an open is ignored, so the rule changes nothing."
 - The rule gets the purple badge **uses my open long**; the strategy becomes **position-dependent** (PD badge): its rules are evaluated against the actual combined position, so in a Backtest with other strategies it reacts to trades opened by them too. The preview runs it alone (solo) and says so.
-- Runs on DAY / WEEK only. X must read the run timeframe; if X is a fixed DAY operand the strategy runs on DAY only.
+- Runs on DAY / WEEK only (values of your open long work on **Day** and **Week** runs only; the **Run TF** list marks the timeframes your conditions do not support).
+- **Which timeframe X reads.** X reads the run timeframe or a *longer* one: on a **Day** run a **Week** or a **Month**, on a **Week** run a **Month**. A longer timeframe must be a *closed* period: set **Bars back** to −1 or earlier (picking **Week** or **Month** for X sets −1 for you; on a Week run you can set a **Week** value back to 0 by hand, it is then the run's own bar). A shorter timeframe (a day value on a Week run) is not allowed. Levels values and values from the last event inside read the run timeframe. **Month** is offered for bar fields and for indicators that run on monthly bars.
+- "Value at entry(low, Week, −1)" is the low of the calendar week *before* the week you bought in — on a Monday, a Wednesday or a Friday buy alike (a Friday buy does not count its own week). "Value at entry(low, Month, −1)" is the low of the calendar month *before* the month you bought in — on the first, a middle or the last trading day of the month alike. On a Week run the month of a week is the month of its last trading day (a week from April 29 to May 3 belongs to May); for the current, unfinished week of a watch it is the month of its last day so far. The value is known when you buy and stays fixed for the whole trade, so the next-bar estimate gives the exact trigger price.
+- The week or month you bought in (**Bars back** 0) is still forming and cannot be used here: "A month value of your open long must be a closed month: set Bars back to −1 or earlier." (the same for a week on a Day run).
+- With **Highest since entry** / **Lowest since entry** each bar after the buy adds the week or month its **Bars back** points to, so "Lowest since entry(low, Week, −1)" steps only when a new week starts (with Month, when a new month starts). After a buy in the middle of the period the line starts with the period before the buy; after a buy on the last trading day of the period it starts with the buy's own period. **Skip last bars** counts bars of the run (days on a Day run). With **Skip last bars** 0 and a Week or Month value the next-bar estimate is not available for that rule.
+- If that week or month has no data for the stock (first weeks / months of its history, a missing period) the value is empty and the rule stays silent for the whole trade.
 - If X needs more history than the bars before the entry, the rule stays silent for the whole trade (warning "… needs N bars of history. On an entry before that it has no value, and the rule stays silent for the whole trade.").
 - Position operands cannot be used inside functions, in Within, in a screener filter, or with a number as X.
 

@@ -803,7 +803,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 )}
               </div>
               <div className="text-sm text-gray-600" data-testid="constructed-run-tfs">
-                Runs on <b>{runTfs.join(' or ')}</b>
+                Runs on <b>{runTfs.length ? runTfs.join(' or ') : 'no timeframe'}</b>
                 <span className="ml-1 text-xs text-gray-500">
                   {runTfsHint(runTfs, draft.rules)} · request key{' '}
                   <code>{saved?.key || 'assigned on save'}</code>

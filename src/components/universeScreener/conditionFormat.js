@@ -9,7 +9,7 @@ import {
 } from '../../api/screenerApi';
 import {
   getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, operandTfsOf, CONST_KIND,
-  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind,
+  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
 import { unitClashText, SCREENER_MODE } from '../../utils/displayLabels';
@@ -170,8 +170,12 @@ export const unitMismatchHint = (message, reason = null) => {
 /** The TF "the run's TF" of a constructed strategy's operand (never in a screener filter). */
 export const RUN_TF = 'RUN';
 
-/** Errors of one plain operand (field / indicator / CONST); also the constructor's brick X (stage 4b). */
-export const validateOperand = (o, side, allowRun) => {
+/**
+ * Errors of one plain operand (field / indicator / CONST); also the constructor's brick X (stage 4b).
+ * `extraTfs`: TFs accepted beyond RUN / DAY / WEEK for a kind that runs on them (at_entry_higher_tf: MONTH in a
+ * position operand's X only).
+ */
+export const validateOperand = (o, side, allowRun, extraTfs = null) => {
   const errs = [];
   const { kinds } = getIndicatorCatalog();
   if (side === 'left' && o?.kind === CONST_KIND) {
@@ -187,7 +191,9 @@ export const validateOperand = (o, side, allowRun) => {
     return errs;
   }
   if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
-  else if (!SCREEN_TFS.includes(o.tf) && o.tf !== RUN_TF) errs.push(`${side} TF must be ${allowRun ? 'RUN, DAY or WEEK' : 'DAY or WEEK'}`);
+  else if ((extraTfs || []).includes(o.tf)) {
+    if (!runsOn(o.kind, o.tf)) errs.push(`${kindName(o.kind)} does not take the TF ${o.tf}`);
+  } else if (!SCREEN_TFS.includes(o.tf) && o.tf !== RUN_TF) errs.push(`${side} TF must be ${allowRun ? 'RUN, DAY or WEEK' : 'DAY or WEEK'}`);
   else if (!operandTfsOf(o.kind, [RUN_TF, ...SCREEN_TFS]).includes(o.tf)) errs.push(`${kindName(o.kind)} does not take the TF ${o.tf}`);
   const off = Number(o.offset);
   if (!Number.isInteger(off) || off < OFFSET_MIN || off > OFFSET_MAX) {

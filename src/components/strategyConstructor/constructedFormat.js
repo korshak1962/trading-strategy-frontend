@@ -1139,13 +1139,14 @@ const runTfsByOperandsOf = (rules) => {
   let anyWeek = false;
   let runOffset = false;
   let staged = false;
-  let posXTf = null; // stage 4c-1: a fixed TF of a position operand's X (it must equal the run TF)
+  let posAllowed = null; // run TFs the position operands' X allow (intersection); null = no restriction
   const walkOp = (o) => {
     if (!o || o.kind === 'CONST') return;
     if (isPositionOperand(o)) {
       staged = true;
-      if (o.x?.tf === 'DAY' || o.x?.tf === 'WEEK') posXTf = posXTf === 'DAY' ? 'DAY' : o.x.tf;
-      walkOp(o.x);
+      const allowed = positionXRunTfs(o.x);
+      if (allowed) posAllowed = posAllowed ? posAllowed.filter((tf) => allowed.includes(tf)) : allowed;
+      if (o.x?.tf !== 'MONTH') walkOp(o.x); // a MONTH X only restricts through positionXRunTfs
       return;
     }
     if (isStagedOperand(o)) { // stage 4b: Levels / bricks run on DAY / WEEK; walk X and the anchor
@@ -1170,11 +1171,40 @@ const runTfsByOperandsOf = (rules) => {
     [c.left, c.right].forEach(walkOp);
   };
   (rules || []).forEach((r) => (r.conditions || []).forEach(({ condition }) => walkCond(condition)));
-  if (posXTf) return [posXTf]; // X of a position operand reads the run TF: DAY X → DAY runs, WEEK X → WEEK runs
-  if (anyDay) return ['DAY'];
-  if (anyWeek || runOffset || staged) return [...CHANNEL_RUN_TFS];
-  return [...CONSTRUCTED_TFS];
+  let out;
+  if (anyDay) out = ['DAY'];
+  else if (anyWeek || runOffset || staged) out = [...CHANNEL_RUN_TFS];
+  else out = [...CONSTRUCTED_TFS];
+  return posAllowed ? out.filter((tf) => posAllowed.includes(tf)) : out;
 };
+
+/**
+ * Run TFs a position operand's X allows (task at_entry_higher_tf, architect §3): X's TF must be ≥ the run
+ * TF, and a longer TF than the run's needs Bars back −1 or earlier (a closed period before the bar's):
+ * DAY X → DAY; WEEK at 0 → WEEK (WEEK[0] is the run bar); WEEK ≤ −1 → DAY / WEEK; MONTH ≤ −1 → DAY / WEEK;
+ * MONTH at 0 → none (the period is still forming; the save refuses it). RUN / LEVEL / a brick → null (no
+ * restriction beyond the position operands' own DAY / WEEK).
+ */
+export const positionXRunTfs = (x) => {
+  if (!x || x.tf == null || x.tf === RUN_TF || isStagedOperand(x)) return null;
+  const back = (Number(x.offset) || 0) !== 0;
+  if (x.tf === 'DAY') return ['DAY'];
+  if (x.tf === 'WEEK') return back ? ['DAY', 'WEEK'] : ['WEEK'];
+  if (x.tf === 'MONTH') return back ? ['DAY', 'WEEK'] : [];
+  return null;
+};
+
+/**
+ * A position operand's X after an edit (owner Q-A3): switched to Week / Month at Bars back 0 → −1 (the closed
+ * period before the bar's). Week 0 stays possible by hand (valid on a WEEK run).
+ */
+export const withClosedPeriod = (prev, next) => {
+  if (!next || next.tf === prev?.tf || !['WEEK', 'MONTH'].includes(next.tf)) return next;
+  return (Number(next.offset) || 0) === 0 ? { ...next, offset: -1 } : next;
+};
+
+/** The position operands' X of a draft's rules (for the hints). */
+const positionXsOf = (rules) => operandsOf(rules).filter((o) => isPositionOperand(o) && o.x).map((o) => o.x);
 
 /** true when a rule of the draft has a channel condition. */
 export const hasChannelCondition = (rules) => (rules || [])
@@ -1198,7 +1228,12 @@ export const runTfsHint = (runTfs, rules = null) => {
     const l = linked.filterLinks[0];
     return `(rule ${linked.id != null ? `R${linked.id}` : '(new)'}'s linked filter «${l.name || `#${l.filterId}`}» uses fixed timeframes)`;
   }
-  if (runTfs.length === 1 && rules && usesPosition(rules)) return `(a position operand reads X on the run TF: X is ${runTfs[0]})`;
+  if (runTfs.length <= 1 && rules && usesPosition(rules)) {
+    const xs = positionXsOf(rules);
+    if (xs.some((x) => x.tf === 'MONTH' && !(Number(x.offset) || 0))) return '(a position operand reads a Month value at Bars back 0: set −1 or earlier)';
+    if (runTfs[0] === 'WEEK' && xs.some((x) => x.tf === 'WEEK' && !(Number(x.offset) || 0))) return '(a position operand reads a Week value at Bars back 0: WEEK only)';
+    if (runTfs[0] === 'DAY' && xs.some((x) => x.tf === 'DAY')) return '(a position operand reads a Day value: DAY only)';
+  }
   if (runTfs.length === 1) return '(it has DAY conditions)';
   if (runTfs.length === 2 && rules && usesPosition(rules)) return '(position operands run on DAY / WEEK)';
   if (runTfs.length === 2 && rules && hasStagedCondition(rules)) return '(level conditions and sequence bricks run on DAY / WEEK)';
@@ -1590,7 +1625,8 @@ export const validateStagedCondition = (c, ctx = {}) => {
   /**
    * Stage 4c-1: AT_ENTRY(X) / MAX_SINCE_ENTRY(X, lag) / MIN_SINCE_ENTRY(X, lag) on a side of a rule
    * condition (FilterValidator.positionOperand): tf RUN, no offset, lag on the windows only (0..lagMax),
-   * X a market operand (a bar field, an indicator, LEVEL or a brick; no constant, no position operand).
+   * X a market operand (a bar field, an indicator, LEVEL or a brick; no constant, no position operand); a bar
+   * field / indicator X may read MONTH at Bars back −1 or earlier (at_entry_higher_tf).
    */
   const checkPosition = (o, path) => {
     if (o.tf != null && o.tf !== '' && o.tf !== RUN_TF) errs.push(`${at(`${path}.tf`)}: position operands read the run timeframe (tf RUN)`);
@@ -1621,7 +1657,13 @@ export const validateStagedCondition = (c, ctx = {}) => {
     }
     if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
     else if (isBrickOperand(x)) checkSide(x, 'left', `${path}.x`, true, false);
-    else errs.push(...validateOperand(x, 'left', true).map((e) => `${at(`${path}.x`)}: ${e}`));
+    else {
+      // at_entry_higher_tf: a bar field / indicator X may read MONTH, a closed month only (POSITION_PERIOD_FORMING)
+      errs.push(...validateOperand(x, 'left', true, ['MONTH']).map((e) => `${at(`${path}.x`)}: ${e}`));
+      if (x.tf === 'MONTH' && (Number(x.offset) || 0) === 0) {
+        errs.push(`${at(`${path}.x.offset`)}: a Month value at Bars back 0 is the month still forming: set Bars back −1 or earlier (the month before)`);
+      }
+    }
   };
   const checkSide = (o, side, path, bricksAllowed, positionAllowed = bricksAllowed) => {
     if (!o) { errs.push(`${at(path)}: missing ${side} operand`); return; }
@@ -1824,8 +1866,17 @@ export const runTfError = (rules, tf) => {
   if (!POSITION_RUN_TFS.includes(tf) && usesPosition(rules)) {
     return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
   }
-  if (usesPosition(rules) && runTfsOf(rules).length === 1) {
-    return `A position operand reads X on the run timeframe: its X is a ${runTfsOf(rules)[0]} operand, so run on ${runTfsOf(rules)[0]} (or use RUN inside AT_ENTRY / *_SINCE_ENTRY)`;
+  if (usesPosition(rules) && runTfsOf(rules).length <= 1) {
+    const xs = positionXsOf(rules);
+    if (xs.some((x) => x.tf === 'MONTH' && !(Number(x.offset) || 0))) {
+      return 'A position operand reads a Month value at Bars back 0: that month is still forming. Set Bars back −1 or earlier (the month before)';
+    }
+    if (tf === 'DAY' && xs.some((x) => x.tf === 'WEEK' && !(Number(x.offset) || 0))) {
+      return 'A position operand reads a Week value at Bars back 0: on a DAY run that week is still forming. Set Bars back −1 (the week before) or run on WEEK';
+    }
+    if (tf === 'WEEK' && xs.some((x) => x.tf === 'DAY')) {
+      return 'A position operand reads a Day value: X cannot read a shorter timeframe than the run, so run on DAY (or use RUN, Week or Month inside AT_ENTRY / *_SINCE_ENTRY)';
+    }
   }
   if (!LEVELS_RUN_TFS.includes(tf) && hasStagedCondition(rules)) {
     return `Level conditions and sequence bricks run on DAY / WEEK in stage 4: run this strategy on DAY or WEEK, not ${tf}`;
@@ -1855,7 +1906,8 @@ const HINT = Object.freeze({
   channelDetector: 'Channel detector params: coverage in (0.5, 1], min bars 2..1000, min width in [0, 1), min age 0..500 bars.',
   positionShortClose: 'Position operands read a LONG position. A ShortClose rule with them could only cancel this bar’s long signals: '
     + 'use LongClose for an exit from the long.',
-  positionRunTf: 'AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY run on DAY or WEEK, and their X reads the run timeframe (use RUN operands inside).',
+  positionRunTf: 'AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY run on DAY or WEEK. '
+    + 'Their X reads the run timeframe, or (a bar field or an indicator) a longer one with Bars back −1 or earlier; Levels values and bricks inside read the run timeframe.',
   positionPlacement: 'A position operand stands only on a side of a rule’s comparison: not inside a brick, not in WITHIN’s event, not in a screener filter.',
   positionX: 'The X of AT_ENTRY / *_SINCE_ENTRY is a market operand (a bar field, an indicator, a Levels value or a brick), not a constant.',
   positionOffset: 'A position operand has no offset; MAX_SINCE_ENTRY / MIN_SINCE_ENTRY shift their window with lag (lag 1 = the line as of the previous bar), AT_ENTRY has none.',
@@ -1925,6 +1977,9 @@ export const REASON_ADVICE = Object.freeze({
   BRICK_ANCHOR: HINT.brickAnchor,
   BRICK_OFFSET: HINT.brickOffset,
   POSITION_RUN_TF: HINT.positionRunTf,
+  // at_entry_higher_tf: a reason with no master message (no CONSTRUCTED_HINTS entry / regex)
+  POSITION_PERIOD_FORMING: 'Inside a value of your open long, a Week or Month value longer than the run’s bars needs Bars back −1 or earlier: '
+    + 'Bars back 0 is the period still forming. −1 = the closed week / month before the one of the bar (e.g. the low of the week before the buy).',
   POSITION_SHORT_CLOSE: HINT.positionShortClose,
   POSITION_PLACEMENT: HINT.positionPlacement,
   POSITION_X: HINT.positionX,

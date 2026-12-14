@@ -376,7 +376,8 @@ export const isBrickOperand = (o) => !!o && BRICK_OPERAND_KINDS.includes(o.kind)
 /**
  * Stage 4c-1 position operands (constructed strategy rules only, LONG only): AT_ENTRY(X) = X on the
  * entry bar of the open long; MAX_SINCE_ENTRY / MIN_SINCE_ENTRY(X, lag) = the extreme of X over
- * (entry, t − lag]. X is a market operand of the run TF (a bar field, an indicator, LEVEL or a brick).
+ * (entry, t − lag]. X is a market operand (a bar field, an indicator, LEVEL or a brick) of the run TF; a bar field /
+ * indicator X may read a longer TF with offset ≤ −1 (at_entry_higher_tf: WEEK / MONTH on DAY, MONTH on WEEK).
  */
 export const POSITION_KINDS = Object.freeze(['AT_ENTRY', 'MAX_SINCE_ENTRY', 'MIN_SINCE_ENTRY', 'STICKY_SINCE_ENTRY',
   'TRAIL_ATR_SINCE_ENTRY']);
