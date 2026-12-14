@@ -49,6 +49,7 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  *   Backtest from a preview row of a filter with strategy conditions (D-S5)
  * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
  * @param {React.ReactNode} [props.backtestNotice] the Backtest transition's message
+ * @param {(dirty: boolean) => void} [props.onDirtyChange] the draft differs from the one opened (Helper screen context)
  */
 /**
  * Stage 4d: each strategy condition carries the filter's strategyStatus entry of its index
@@ -65,8 +66,12 @@ const withPinStatus = (d) => ({
 
 export default function FilterEditor({
   initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker, onBacktest = null, busyTicker = null, backtestNotice = null,
+  onDirtyChange = null,
 }) {
   const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
+  // Helper access P1: tell the panel whether the draft differs from what was opened (the Helper reads the saved version)
+  const [initialSig] = useState(() => JSON.stringify(withPinStatus(initialDraft)));
+  useEffect(() => { onDirtyChange?.(JSON.stringify(draft) !== initialSig); }, [draft, initialSig, onDirtyChange]);
   // stage 4d: the live constructed strategies (strategy condition rows)
   const [strategies, setStrategies] = useState(null);
   const [strategiesError, setStrategiesError] = useState(null);

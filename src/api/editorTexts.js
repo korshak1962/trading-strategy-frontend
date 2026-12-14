@@ -207,6 +207,9 @@ export const POSITION_TEXTS = Object.freeze({
   MIN_SINCE_ENTRY: { label: 'Lowest since entry', tooltip: 'The lowest X since entry (the entry bar excluded), skipping the last n bars.' },
   // R5 v2 F1
   STICKY_SINCE_ENTRY: { label: 'Sticky support since entry', tooltip: 'Exit line of the Levels sticky support, from your entry; never moves down.' },
+  // Helper access P1 S0 (backend EditorHelpTexts)
+  TRAIL_ATR_SINCE_ENTRY: { label: 'Trailing ATR stop',
+    tooltip: 'The highest close (or high) since entry minus k × ATR, with the ATR of the last day / week closed by the previous bar; never moves down. Sell when the close is below it.' },
 });
 
 export const POSITION_HELP = Object.freeze({
@@ -215,6 +218,11 @@ export const POSITION_HELP = Object.freeze({
   x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event) on the run TF.',
   lag: 'Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.',
   levels: "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
+  // Helper access P1 S0: the trailing ATR stop's fields (backend EditorHelpTexts.positionHelp)
+  trailX: 'Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.',
+  trailK: "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
+  trailN: 'ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.',
+  trailAtrTf: "ATR timeframe: Day or Week. The ATR of the last day / week closed by the previous bar's close. On a weekly run the stop is checked at week closes only.",
   badge: 'uses my open long',
   badgeTooltip: 'This rule reads your open long, so the strategy depends on the position.',
   noLong: 'Without an open long the condition is false.',

@@ -186,6 +186,33 @@ function CaseList({ data, ctx }) {
 
 const DRAFT_RULES_SHOWN = 4;
 
+/**
+ * Helper access P1 S3: how the buy rule came from a screener filter (`filterImport {requestedMode, mode,
+ * refusedReason?, skipped?: [{condition, reason}], converted?: [{from, condition}]}`, plain texts from the server).
+ */
+export function FilterImportLine({ fi, filterName = null }) {
+  if (!fi || typeof fi !== 'object') return null;
+  const of = filterName ? ` «${filterName}»` : '';
+  const copied = fi.mode === 'COPY';
+  const head = copied
+    ? (fi.requestedMode === 'LINK' ? `Link refused${fi.refusedReason ? `: ${fi.refusedReason}` : ''}. Buy rule copied from the filter${of}.`
+      : `Buy rule copied from the filter${of}.`)
+    : `Buy rule linked to the filter${of}: it follows the saved filter version.`;
+  const skipped = Array.isArray(fi.skipped) ? fi.skipped : [];
+  const converted = Array.isArray(fi.converted) ? fi.converted : [];
+  return (
+    <div className={copied && fi.requestedMode === 'LINK' ? 'helper-card-warn' : 'helper-card-sub'} data-testid="helper-draft-filter-import">
+      <div>{head}</div>
+      {skipped.map((s, i) => (
+        <div key={`s${i}`} data-testid="helper-draft-filter-skipped">Left out: {s?.condition || '?'}{s?.reason ? ` (${s.reason})` : ''}</div>
+      ))}
+      {converted.map((c, i) => (
+        <div key={`c${i}`} data-testid="helper-draft-filter-converted">Converted: {c?.from || '?'} → {c?.condition || '?'}</div>
+      ))}
+    </div>
+  );
+}
+
 function DraftCard({ data, ctx }) {
   const [all, setAll] = useState(false);
   const rules = Array.isArray(data.rules) ? data.rules : [];
@@ -205,6 +232,7 @@ function DraftCard({ data, ctx }) {
         <div className="helper-card-title">{data.name}</div>
         {o.templateName && <div className="helper-card-sub">From the template «{o.templateName}»</div>}
         {o.strategyName && <div className="helper-card-sub">Changes «{o.strategyName}»{o.version != null ? ` v${o.version}` : ''}</div>}
+        <FilterImportLine fi={data.filterImport} filterName={o.filterName || null} />
         {data.base?.newerExists && (
           <div className="helper-card-warn">Based on v{data.base.version}; the strategy has v{data.base.currentVersion} now.</div>
         )}

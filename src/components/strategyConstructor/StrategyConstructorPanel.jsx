@@ -72,7 +72,7 @@ import {
   newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
-  usesPosition, positionRuleWarnings,
+  usesPosition, positionRuleWarnings, syncTrailAxis,
 } from './constructedFormat';
 
 const input = 'w-full p-2 border rounded';
@@ -411,8 +411,16 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   }, [editorOpen, editorSession]);
 
   // ---- rules ----
-  const setRule = (i, rule) => setDraft((d) => ({ ...d, rules: d.rules.map((r, j) => (j === i ? rule : r)) }));
-  const removeRule = (i) => setDraft((d) => ({ ...d, rules: d.rules.filter((_, j) => j !== i) }));
+  // P1 S0 (A-7): after a rule edit the trailing stop's `$TrailK` axis is created when the stop becomes the only
+  // exit, and folded back to a fixed multiple (with a note) when an edit breaks that rule
+  const editRules = (fn) => {
+    if (!draft) return;
+    const { draft: next, note } = syncTrailAxis(draft, fn(draft), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+    setDraft(next);
+    if (note) setNotice(note);
+  };
+  const setRule = (i, rule) => editRules((d) => ({ ...d, rules: d.rules.map((r, j) => (j === i ? rule : r)) }));
+  const removeRule = (i) => editRules((d) => ({ ...d, rules: d.rules.filter((_, j) => j !== i) }));
   const moveRule = (i, delta) => setDraft((d) => {
     const rs = [...d.rules];
     const j = i + delta;
@@ -420,7 +428,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     [rs[i], rs[j]] = [rs[j], rs[i]];
     return { ...d, rules: rs };
   });
-  const addRule = () => setDraft((d) => ({ ...d, rules: [...d.rules, newRule(meta.signalTypes[0] || 'LongOpen')] }));
+  const addRule = () => editRules((d) => ({ ...d, rules: [...d.rules, newRule(meta.signalTypes[0] || 'LongOpen')] }));
 
   // ---- axes (stage 3a) ----
   const mapConditions = (d, fn) => ({

@@ -59,6 +59,7 @@ import {
   DEFAULT_INDICATORS, normalizeIndicator, hasLength, setIndicatorCatalog, setLevelOutputUnits,
   LEVEL_KIND, ANCHORED_KINDS, BRICK_OPERAND_KINDS, isStagedOperand, isBrickOperand,
   POSITION_KINDS, POSITION_WINDOW_KINDS, POSITION_LEVELS_KINDS, isPositionOperand, isPositionLevelsOperand,
+  TRAIL_ATR_KIND, isTrailAtrOperand,
 } from './indicatorCatalog';
 import {
   LEVEL_EVENT_TEXTS, LEVEL_OUTPUT_TEXTS, LEVELS_PARAM_TEXTS, LEVELS_FIXED_TEXTS, LEVELS_HELP, LEVELS_GROUPS,
@@ -69,6 +70,7 @@ import {
 export {
   LEVEL_KIND, ANCHORED_KINDS, BRICK_OPERAND_KINDS, isStagedOperand, isBrickOperand,
   POSITION_KINDS, POSITION_WINDOW_KINDS, POSITION_LEVELS_KINDS, isPositionOperand, isPositionLevelsOperand,
+  TRAIL_ATR_KIND, isTrailAtrOperand,
 };
 
 export { DEFAULT_INDICATORS };
@@ -301,13 +303,55 @@ export const POSITION_KIND_META = Object.freeze(withTexts(POSITION_TEXTS, [
   { name: 'MIN_SINCE_ENTRY', form: 'WINDOW' },
   // R5 v2 F1: form LEVELS - no X / lag, its own `levels`
   { name: 'STICKY_SINCE_ENTRY', form: 'LEVELS' },
+  // Helper access P1 S0: the trailing ATR stop - X CLOSE / HIGH, k, n, atrTf
+  { name: TRAIL_ATR_KIND, form: 'TRAIL_ATR' },
 ]));
 export const POSITION_RUN_TFS = Object.freeze(['DAY', 'WEEK']);
 export const POSITION_REFUSED_IN = Object.freeze(['ShortClose']);
+/**
+ * Fallback of meta.position.trailAtr (backend PositionMetaDTO.TrailAtr): X, the multiple k (editor default 2.0),
+ * the ATR length n (never an axis), the ATR timeframe (DAY / WEEK, never an axis) and the default `$TrailK` axis
+ * (CONST, step 0.5, bounds 0.5..5; created only while the stop is the strategy's only exit).
+ */
+export const TRAIL_ATR_META = Object.freeze({
+  x: Object.freeze(['CLOSE', 'HIGH']), xDefault: 'CLOSE',
+  k: Object.freeze({ min: 0.5, max: 5, step: 0.1, defaultValue: 2 }),
+  n: Object.freeze({ min: 2, max: 100, step: 1, defaultValue: 14 }),
+  atrTf: Object.freeze(['DAY', 'WEEK']), atrTfDefault: 'DAY',
+  axis: Object.freeze({ name: '$TrailK', kind: 'CONST', min: 0.5, max: 1.5, step: 0.5, lo: 0.5, hi: 5, note: 'trailing stop multiple' }),
+});
 export const DEFAULT_POSITION_META = Object.freeze({
   kinds: POSITION_KIND_META, lagMax: LAG_MAX, runTimeframes: POSITION_RUN_TFS, side: 'LONG',
-  refusedInRules: POSITION_REFUSED_IN, help: helpMap(null, POSITION_HELP),
+  refusedInRules: POSITION_REFUSED_IN, help: helpMap(null, POSITION_HELP), trailAtr: TRAIL_ATR_META,
 });
+
+const rangeOr = (r, f) => (r && typeof r === 'object' ? {
+  min: finiteOr(r.min, f.min), max: finiteOr(r.max, f.max), step: finiteOr(r.step, f.step),
+  defaultValue: finiteOr(r.defaultValue, f.defaultValue),
+} : f);
+const listOr = (l, f) => (Array.isArray(l) && l.length ? l.filter((x) => typeof x === 'string') : [...f]);
+
+/** meta.position.trailAtr merged over TRAIL_ATR_META. */
+export const normalizeTrailAtrMeta = (t) => {
+  const f = TRAIL_ATR_META;
+  if (!t || typeof t !== 'object') return f;
+  const a = t.axis && typeof t.axis === 'object' ? t.axis : {};
+  return {
+    x: listOr(t.x, f.x),
+    xDefault: typeof t.xDefault === 'string' && t.xDefault ? t.xDefault : f.xDefault,
+    k: rangeOr(t.k, f.k),
+    n: rangeOr(t.n, f.n),
+    atrTf: listOr(t.atrTf, f.atrTf),
+    atrTfDefault: typeof t.atrTfDefault === 'string' && t.atrTfDefault ? t.atrTfDefault : f.atrTfDefault,
+    axis: {
+      name: typeof a.name === 'string' && a.name ? a.name : f.axis.name,
+      kind: typeof a.kind === 'string' && a.kind ? a.kind : f.axis.kind,
+      min: finiteOr(a.min, f.axis.min), max: finiteOr(a.max, f.axis.max), step: finiteOr(a.step, f.axis.step),
+      lo: finiteOr(a.lo, f.axis.lo), hi: finiteOr(a.hi, f.axis.hi),
+      note: typeof a.note === 'string' && a.note ? a.note : f.axis.note,
+    },
+  };
+};
 
 /** meta.position (PositionMetaDTO) merged over the fallbacks. */
 export const normalizePositionMeta = (m) => {
@@ -322,6 +366,7 @@ export const normalizePositionMeta = (m) => {
     side: typeof m.side === 'string' && m.side ? m.side : 'LONG',
     refusedInRules: Array.isArray(m.refusedInRules) ? m.refusedInRules.filter((x) => typeof x === 'string') : [...POSITION_REFUSED_IN],
     help: helpMap(m.help, POSITION_HELP),
+    trailAtr: normalizeTrailAtrMeta(m.trailAtr),
   };
 };
 
@@ -559,6 +604,8 @@ const fromLinkExpr = (x) => {
 const LEVELS_PATH_RE = /^(?:(?:(?:left|right)(?:\.x)?(?:\.[xa])?|of)\.)?levels\.([A-Za-z]+)$/;
 /** The X length paths: a brick's / position operand's X (`right.x.n`), a brick X of a position operand (`right.x.x.n`). */
 const X_LENGTH_PATHS = Object.freeze(['left.x.n', 'right.x.n', 'left.x.x.n', 'right.x.x.n']);
+/** The multiple of a trailing ATR stop (`P.k`, backend StagedThresholds.TRAIL_K): CONST, 0.5..5. */
+export const TRAIL_K_PATHS = Object.freeze(['left.k', 'right.k']);
 
 /**
  * The axis kind a threshold suffix links to, null for an unknown suffix: the stage 3a / 4a suffixes
@@ -570,6 +617,7 @@ export const linkSuffixKind = (suffix) => {
   if (LINK_SUFFIX_KIND[suffix]) return LINK_SUFFIX_KIND[suffix];
   if (suffix === 'strength' || suffix === 'bars' || suffix === 'of.strength') return 'CONST';
   if (X_LENGTH_PATHS.includes(suffix)) return 'LENGTH';
+  if (TRAIL_K_PATHS.includes(suffix)) return 'CONST'; // the trailing stop's multiple (only-exit rule)
   const m = LEVELS_PATH_RE.exec(suffix);
   return m && LEVEL_FIELDS.includes(m[1]) ? 'CONST' : null;
 };
@@ -740,8 +788,10 @@ export const linkableSuffixes = (condition) => {
   }
   if (!condition || condition.type !== 'COMPARE') return [];
   const out = [];
-  if (hasLength(condition.left?.kind, condition.left?.n)) out.push('left.n');
-  if (hasLength(condition.right?.kind, condition.right?.n)) out.push('right.n');
+  // the trailing stop's ATR length `n` is never an axis; its multiple `P.k` is (only-exit rule, checked per draft)
+  if (!isTrailAtrOperand(condition.left) && hasLength(condition.left?.kind, condition.left?.n)) out.push('left.n');
+  if (!isTrailAtrOperand(condition.right) && hasLength(condition.right?.kind, condition.right?.n)) out.push('right.n');
+  ['left', 'right'].forEach((s) => { if (isTrailAtrOperand(condition[s])) out.push(`${s}.k`); });
   if (condition.right?.kind === 'CONST') out.push('right.const');
   out.push('tolerancePct');
   ['left', 'right'].forEach((s) => {
@@ -799,6 +849,12 @@ const toAnyOperandDTO = (o) => {
   if (POSITION_LEVELS_KINDS.includes(o.kind)) { // R5 v2 F1: no X / lag / output, its own levels
     return { kind: o.kind, tf: o.tf || RUN_TF, offset: Number(o.offset) || 0, levels: toLevelsDTO(o.levels) };
   }
+  if (isTrailAtrOperand(o)) { // Helper access P1 S0: X CLOSE / HIGH, k, n, atrTf (always written in full)
+    return {
+      kind: o.kind, tf: o.tf || RUN_TF, offset: Number(o.offset) || 0, x: toAnyOperandDTO(o.x),
+      k: numOr(o.k), n: numOr(o.n), atrTf: o.atrTf || TRAIL_ATR_META.atrTfDefault,
+    };
+  }
   if (POSITION_KINDS.includes(o.kind)) { // stage 4c-1: no anchor, `lag` only on the windows
     const out = { kind: o.kind, tf: o.tf || RUN_TF, offset: Number(o.offset) || 0, x: toAnyOperandDTO(o.x) };
     if (POSITION_WINDOW_KINDS.includes(o.kind)) out.lag = numOr(o.lag, 0);
@@ -834,6 +890,12 @@ const fromAnyOperandDTO = (o) => {
   const base = { kind: o.kind, n: null, tf: o.tf || RUN_TF, offset: o.offset ?? 0, value: '' };
   if (o.kind === LEVEL_KIND) return { ...base, output: o.output || 'SUPPORT_LINE', levels: fromLevelsDTO(o.levels) };
   if (POSITION_LEVELS_KINDS.includes(o.kind)) return { ...base, levels: fromLevelsDTO(o.levels), lag: '' }; // R5 v2 F1
+  if (isTrailAtrOperand(o)) { // an absent atrTf reads as DAY
+    return {
+      ...base, x: fromAnyOperandDTO(o.x), lag: '', k: o.k ?? '', n: o.n ?? TRAIL_ATR_META.n.defaultValue,
+      atrTf: o.atrTf || TRAIL_ATR_META.atrTfDefault,
+    };
+  }
   if (POSITION_KINDS.includes(o.kind)) {
     return { ...base, x: fromAnyOperandDTO(o.x), lag: POSITION_WINDOW_KINDS.includes(o.kind) ? (o.lag ?? 0) : '' };
   }
