@@ -291,6 +291,11 @@ export const operandText = (o, opts) => {
       if (x.output === 'OPEN_STOP') return `the entry's stop${tagOf(x.levels)}`;
       if (x.output === 'OPEN_LINE') return `the entry's support line${tagOf(x.levels)}`;
     }
+    // LOWEST / HIGHEST at −1: "the lowest low of the 3 weeks before entry" (backend DisplayLabels D7)
+    if (RANGE_WORDS[x?.kind] && (toNum(x.offset) || 0) === -1) {
+      const r = rangeText(x, optsOf(opts).mode);
+      if (r != null) return `${r} entry`;
+    }
     return `${operandText(x, opts)} at entry`;
   }
   if (POSITION_WINDOW_KINDS.includes(k)) {

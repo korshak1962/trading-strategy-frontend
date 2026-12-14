@@ -166,6 +166,42 @@
     } ],
     "menuLabel" : "Kairi — distance from MA",
     "tooltip" : "Kairi Relative Index: how far the close is from its simple moving average of Length bars. % (default): (close − SMA) / SMA × 100; Ratio: close / SMA; ATR: (close − SMA) / ATR(14)."
+  }, {
+    "name" : "LOWEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Lowest of N bars",
+    "tooltip" : "The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
+  }, {
+    "name" : "HIGHEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Highest of N bars",
+    "tooltip" : "The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
   } ],
   "levels" : {
     "events" : [ {
@@ -603,6 +639,42 @@
     } ],
     "menuLabel" : "Kairi — distance from MA",
     "tooltip" : "Kairi Relative Index: how far the close is from its simple moving average of Length bars. % (default): (close − SMA) / SMA × 100; Ratio: close / SMA; ATR: (close − SMA) / ATR(14)."
+  }, {
+    "name" : "LOWEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Lowest of N bars",
+    "tooltip" : "The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
+  }, {
+    "name" : "HIGHEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Highest of N bars",
+    "tooltip" : "The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
   } ]
 }
 == screener
@@ -676,6 +748,42 @@
     } ],
     "menuLabel" : "Kairi — distance from MA",
     "tooltip" : "Kairi Relative Index: how far the close is from its simple moving average of Length bars. % (default): (close − SMA) / SMA × 100; Ratio: close / SMA; ATR: (close − SMA) / ATR(14)."
+  }, {
+    "name" : "LOWEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Lowest of N bars",
+    "tooltip" : "The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
+  }, {
+    "name" : "HIGHEST",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Low",
+        "value" : "LOW"
+      }, {
+        "label" : "High",
+        "value" : "HIGH"
+      }, {
+        "label" : "Close",
+        "value" : "CLOSE"
+      } ],
+      "label" : "Price"
+    } ],
+    "menuLabel" : "Highest of N bars",
+    "tooltip" : "The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
   } ],
   "metricHelp" : [ {
     "label" : "Width, % of price",

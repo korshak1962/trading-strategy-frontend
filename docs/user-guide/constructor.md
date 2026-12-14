@@ -669,7 +669,7 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 - "R1 (LongClose) is not evaluated on n of m bars: on those bars it does not exit.";
 - channel block without an "exists = 0" rule; Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
 - "The chart shows the zones of the first Levels set of … only";
-- "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a breakout above Highest of N bars, or below Lowest of N bars, at **Bars back** 0; also on saving a screener filter);
+- "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a price **is above** Highest of N bars, or **is below** Lowest of N bars, at **Bars back** 0 where it can never happen: on the same timeframe; across timeframes only a **Day** price against a **Week** Highest of highs or Lowest of lows. "is at or above" / "is at or below" never warn. A screener filter shows the same warning on saving);
 - "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
 
 ---

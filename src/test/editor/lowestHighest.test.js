@@ -97,7 +97,8 @@ describe('display phrase (D7)', () => {
   });
 
   it('inside a position operand', () => {
-    expect(operandText({ kind: 'AT_ENTRY', x: lo() }, { mode: EDITOR_MODE })).toBe('the lowest low of the 3 weeks before at entry');
+    expect(operandText({ kind: 'AT_ENTRY', x: lo() }, { mode: EDITOR_MODE })).toBe('the lowest low of the 3 weeks before entry');
+    expect(operandText({ kind: 'AT_ENTRY', x: lo({ offset: 0 }) }, { mode: EDITOR_MODE })).toBe('the lowest low of the last 3 weeks at entry');
   });
 
   it('an unknown field shows the code caption', () => {
