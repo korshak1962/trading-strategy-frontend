@@ -98,7 +98,7 @@ Each indicator goes to a pane that fits its scale:
 
 | Pane | Indicators |
 |---|---|
-| Price pane (on the candles) | SMA |
+| Price pane (on the candles) | SMA, Lowest, Highest |
 | 0 to 1 | IBS, Efficiency ratio (shared pane) |
 | 0 to 100 | RSI |
 | −1 to 1 | Corr |
@@ -143,13 +143,16 @@ All indicators are computed on the bars of the chart's timeframe, the same way a
 | **RSI** | Relative strength index (Wilder) of the close over n bars, 0–100, smoothed from the first bar of the ticker's history. | RSI length in bars (14; 2–100) | Hour, Day, Week, Month | n bars from the start of history |
 | **Corr** | Pearson correlation of the bar returns (close to close) of the ticker with a benchmark ETF over n common bars (bars where both have data). −1 to 1. | Correlation length in bars (60; 20–250, step 5) and the benchmark: **S&P 500 (SPY)** (default) or **Nasdaq-100 (QQQ)** | Day, Week; US tickers only | n + 1 bars common with the benchmark |
 | **Kairi** | Kairi relative index: the distance of the close from SMA(n) of its timeframe, in one of three forms: **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**; **ATR(14) multiples**: (close − SMA) / ATR(14). | SMA length in bars (20; 5–250, step 5) and the form | Hour, Day, Week, Month | n − 1 bars (ATR form: at least 13) |
+| **Lowest** | The lowest low (or close / high, **Price**) of the last n bars, the window ending at the drawn bar and including it. Drawn on the price pane. With **Highest** it forms the Donchian channel. | Number of bars in the window (10; 1–250) and the price: **Low** (default), **High**, **Close** | Hour, Day, Week, Month | n − 1 bars |
+| **Highest** | The highest high (or close / low) of the last n bars, as **Lowest**. | Number of bars in the window (10; 1–250) and the price: **High** (default), **Low**, **Close** | Hour, Day, Week, Month | n − 1 bars |
 
 Notes:
 - Only **SMA** runs on **5 Min**; on 5 Min every other indicator is greyed out ("not supported on MIN5 yet"). **Corr** runs on **Day** and **Week** only.
 - **Corr** on a MOEX ticker is unavailable: "Corr needs a benchmark of the MOEX market; there is none yet". If you saved a Corr chip and then load a MOEX ticker, the chip shows that reason and draws nothing.
 - **Kairi** does not need a stored SMA (it computes the mean itself); **SMA** and **SMA tilt** do.
+- **Lowest** / **Highest** at a bar include that bar, so the close never breaks the line of its own bar. A breakout (as a strategy with **Bars back** −1 sees it) is a close above the **Highest** line of the *previous* bar.
 - RSI and ATR start their smoothing at the first bar of the ticker's whole history, so their values on your chart do not depend on **From**.
-- A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**.
+- A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**, **Highest(20, CLOSE)** (the default price is not written: **Lowest(10)**).
 
 ### 3.4 Warm-up and the From date
 

@@ -55,6 +55,8 @@ export const INDICATOR_TEXTS = Object.freeze({
   IBS: { menuLabel: 'Close position in bar (IBS)', tooltip: 'Where the close sits in the bar\'s range: 0 = at the low, 1 = at the high.' },
   CORR: { menuLabel: 'Correlation with a benchmark', tooltip: 'Pearson correlation of daily (weekly) returns with SPY or QQQ over Length bars: 1 = moves with the market, 0 = its own way, below 0 = against it.' }, // fallback synced with meta_help.txt (R5 S17)
   KAIRI: { menuLabel: 'Kairi — distance from MA', tooltip: 'Kairi Relative Index: how far the close is from its simple moving average of Length bars. % (default): (close − SMA) / SMA × 100; Ratio: close / SMA; ATR: (close − SMA) / ATR(14).' }, // architect KAIRI v1 §3.1; re-sync with the backend's meta_help.txt
+  LOWEST: { menuLabel: 'Lowest of N bars', tooltip: 'The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' }, // architect lowest_highest_n v1 §2 item 6; re-sync with meta_help.txt
+  HIGHEST: { menuLabel: 'Highest of N bars', tooltip: 'The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' },
 });
 
 /** Comparison operators: `menuLabel` beside the caption symbol `label` (unchanged). */

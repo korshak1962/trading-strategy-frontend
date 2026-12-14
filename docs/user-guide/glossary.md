@@ -113,6 +113,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Long PnL** — Sum of the long trades' profit per one share, including an open position valued at the last close. → [backtest.md](backtest.md#42-summary-tab)
 - **Long Yield (Actual Yield)** — Long P&L as a percent of the first entry price, annualised over the time spent in the position; simple, not compounded. → [backtest.md](backtest.md#42-summary-tab)
 - **LongOpen / LongClose / LongBlock / ShortOpen / ShortClose** — The five signal types; see *Signal type*.
+- **Lowest / Highest of N bars (Donchian channel)** — The lowest low (or highest high, or the lowest / highest close) over the last N bars of a timeframe. The two lines together form the Donchian channel; a close above the highest high of the previous N bars is a range breakout. → [constructor.md](constructor.md#indicators)
 
 ## M
 

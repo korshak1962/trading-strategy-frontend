@@ -183,12 +183,15 @@ Examples: "near the lower line of a rising channel" = DAY · Current · Slope �
 | **Length** | Bars the indicator uses (each indicator has its own range; hover the box). | indicator default |
 | **Benchmark** | For correlation: the ETF it is correlated with (US benchmarks: SPY, QQQ). | SPY |
 | **Form** | For Kairi: % of SMA, close / SMA, or ATR(14) multiples. | % of SMA |
+| **Price** | For Lowest / Highest of N bars: **Low**, **High** or **Close** of each bar. | Low / High |
 | **Bars back** | 0 = the basis bar, −1 = the bar before, ... on the value's own timeframe. | 0; −100 to 0 |
 | **Value** | For Number: the constant. Fits any unit. | — |
 
 The unit of the value is shown next to it (price, price range, %, ratio, volume). Both sides must have the same unit; a number fits any side. The right-side menu disables sources of another unit.
 
-**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA. In the screener SMA lengths are 5–200.
+**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars. In the screener SMA lengths are 5–200.
+
+*Example — near a 52-week high:* close (Day) **is above** Highest of N bars (high, **Week**, Length 52, **Bars back** −1) finds tickers that closed above the highest weekly high of the 52 weeks before the current week. With **Bars back** 0 the window includes the basis bar and a close can never be above it; saving such a filter shows a warning.
 
 **Op.** **is above (>)**, **is at or above (≥)**, **is below (<)**, **is at or below (≤)**.
 
