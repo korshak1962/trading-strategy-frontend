@@ -62,6 +62,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Event rule** — A rule that fires only on the bar where something changes, usually by comparing this bar with the previous one (**Bars back** −1). Compare *State rule*. → [constructor.md](constructor.md#rules)
 - **Exchange-local time (ET / MSK)** — Every time in the app is shown in the exchange's own clock: New York for US tickers, Moscow for MOEX tickers, never converted to your time zone. → [watchlist-and-data.md](watchlist-and-data.md#16-time-zones-you-see)
 - **Executed / not executed signal** — A signal that changed the merged position, versus one vetoed by a stronger signal or one that changed nothing (an entry while already long). → [backtest.md](backtest.md#5-signals-mode)
+- **Exit proposed by Helper** — The sell rule the Helper offers for a draft built from a screener filter when you did not name one: a trailing stop at 1.2 × the daily ATR (14 days) below the highest close since the buy. Used only if you accept it; ask to change it at any time. → [watchlist-and-data.md](watchlist-and-data.md#18-help-assistant-helper)
 
 ## F
 
@@ -70,7 +71,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Fit half / Check half** — The first and second half (by bars) of a channel in **Parameter stability by channel**: parameters are chosen on the Fit half and checked on the Check half. → [backtest.md](backtest.md#36-parameter-stability-by-channel-optimize-only)
 - **Fixed parameter** — A parameter with Min = Max; the optimizer does not sweep it. → [backtest.md](backtest.md#24-strategies-and-parameters)
 - **Forward-only update** — A scheduled download that only adds new bars after the stored history and never backfills. → [watchlist-and-data.md](watchlist-and-data.md#34-scheduled-jobs)
-- **From my open long (position operands)** — **Value at entry**, **Highest / Lowest since entry**, **Sticky support since entry**: values taken from your open long. LONG only; false while flat or short. → [constructor.md](constructor.md#position)
+- **From my open long (position operands)** — **Value at entry**, **Highest / Lowest since entry**, **Sticky support since entry**, **Trailing ATR stop**: values taken from your open long. LONG only; false while flat or short. → [constructor.md](constructor.md#position)
 - **From the last event** — **Value at last event**, **Highest / Lowest since event**, **Bars since event**: values remembered since a market event last happened (not your trade). → [constructor.md](constructor.md#within-and-from-the-last-event)
 - **Frozen setup (watch snapshot)** — The copy of a case taken when a watch is created; later edits or deletion of the case do not change the watch. → [watchlist-and-data.md](watchlist-and-data.md#22-the-watch-this-case-dialog)
 
@@ -216,6 +217,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Trade start** — The first day on which positions may open; the bars before it are warm-up. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
 - **Trades per threshold (T/K)** — Trades of a run divided by the number of swept thresholds / axes; below 10 the best values are likely fitted to noise. → [constructor.md](constructor.md#run-in-backtest)
 - **Trading window** — Trade start .. **End Date**: the only period where positions, P&L, drawdown, buy-and-hold and the objective are counted. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
+- **Trailing ATR stop** — An exit line of a long: the highest close (or high) since entry minus k × ATR of the last closed day or week; it never moves down, and the rule sells at the close of a bar that closes below it. Its multiple k can be optimized only while it is the strategy's only exit. → [constructor.md](constructor.md#trailing-atr)
 - **Trigger line** — One line of a next-bar estimate, e.g. "BUY if close > 780.00" or "stop: SELL if low < 649.01". → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)
 - **Turn fixed parameters into plain numbers** — Unpack option: a parameter with min = max becomes its number in the copied rules; signals do not change and it frees an axis. → [constructor.md](constructor.md#unpack)
 - **Tries in this chat** — How many runs the Helper made in one chat on the same ticker, timeframe and period; shown on every card as a reminder that many tries on one period overfit. → [watchlist-and-data.md](watchlist-and-data.md#runs-made-by-the-helper)

@@ -30,6 +30,7 @@ import {
   LEVEL_FIELDS, LEVELS_KEYS, LEVELS_DEFAULTS, LEVELS_PARAMS, LEVELS_RUN_TFS, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
   LEVEL_KIND, ANCHORED_KINDS, isStagedOperand, isBrickOperand, rearmOf, LEVELS_REARM_DEFAULT,
   POSITION_KINDS, POSITION_WINDOW_KINDS, isPositionOperand, isPositionLevelsOperand, DEFAULT_POSITION_META, POSITION_RUN_TFS,
+  TRAIL_ATR_KIND, TRAIL_ATR_META, TRAIL_K_PATHS, isTrailAtrOperand,
 } from '../../api/constructedApi';
 import {
   conditionCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
@@ -704,6 +705,11 @@ export const anyOperandCaption = (o, evalTf, opts = {}) => {
   if (o.kind === 'AT_ENTRY') return `AT_ENTRY(${anyOperandCaption(o.x, evalTf, arg)})`;
   // R5 v2 F1: `STICKY_SINCE_ENTRY@L1` (the backend's StickySinceEntry.label: the spec only as a tag)
   if (isPositionLevelsOperand(o)) return `STICKY_SINCE_ENTRY${tagText(o.levels, opts)}`;
+  // P1 S0: `TRAIL_ATR_SINCE_ENTRY(close, 1.2 × ATR(14, DAY))` (the backend's TrailAtrSinceEntry.label)
+  if (isTrailAtrOperand(o)) {
+    const x = String(o.x?.kind || 'CLOSE').toLowerCase();
+    return `${TRAIL_ATR_KIND}(${x}, ${finite(o.k) ? fmtNum(o.k) : '?'} × ATR(${finite(o.n) ? Number(o.n) : '?'}, ${o.atrTf || 'DAY'}))`;
+  }
   if (POSITION_WINDOW_KINDS.includes(o.kind)) {
     return `${o.kind}(${anyOperandCaption(o.x, evalTf, arg)}, lag ${finite(o.lag) ? Number(o.lag) : 0})`;
   }
@@ -866,6 +872,25 @@ export const newPositionOperand = (kind, prev = null, spec = LEVELS_DEFAULTS) =>
       : (isPositionOperand(prev) && prev.x?.kind === LEVEL_KIND ? prev.x.levels : spec);
     return { kind, tf: RUN_TF, offset: 0, n: null, value: '', lag: '', levels: { ...levelsSpecOf(from) } };
   }
+  if (kind === TRAIL_ATR_KIND) return newTrailAtrOperand(prev);
+  return newWindowOrEntryOperand(kind, prev);
+};
+
+/**
+ * Helper access P1 S0: a new trailing ATR stop - X close (a previous position operand's close / high is kept),
+ * k = the editor default (2.0), n 14, ATR timeframe DAY (meta.position.trailAtr).
+ */
+export const newTrailAtrOperand = (prev = null, meta = TRAIL_ATR_META) => {
+  const px = isPositionOperand(prev) ? prev.x?.kind : null;
+  const xKind = meta.x.includes(px) ? px : meta.xDefault;
+  return {
+    kind: TRAIL_ATR_KIND, tf: RUN_TF, offset: 0, value: '', lag: '',
+    x: { ...newPlainOperand(), kind: xKind },
+    k: meta.k.defaultValue, n: meta.n.defaultValue, atrTf: meta.atrTfDefault,
+  };
+};
+
+const newWindowOrEntryOperand = (kind, prev) => {
   const out = { kind, tf: RUN_TF, offset: 0, n: null, value: '', x: isPositionOperand(prev) && prev.x ? prev.x : newPlainOperand() };
   out.lag = POSITION_WINDOW_KINDS.includes(kind) ? (isPositionOperand(prev) && finite(prev.lag) ? prev.lag : 1) : '';
   return out;
@@ -902,6 +927,171 @@ export const positionRuleWarnings = (rules) => (rules || []).flatMap((r, i) => {
   const name = r.id != null ? `R${r.id}` : `rule #${i + 1}`;
   return [`${name} ${r.signalType} reads the trade (LONG only): in a long an open is ignored, so the rule changes nothing.`];
 });
+
+// ---- the trailing ATR stop (Helper access P1 S0, screener architect_assistant_access_p1_v2 §1 A-1 / A-7) ----
+
+const TF_TITLE = Object.freeze({ MIN5: 'Min5', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' });
+const orList = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
+
+/**
+ * The field errors of a trailing ATR stop `[{field, text}]` (client copy of the backend's checks): X the close or
+ * the high of the run TF, k in [0.5, 5] (TRAIL_ATR_RANGE), n an integer in [2, 100] (LENGTH_RANGE), the ATR
+ * timeframe Day or Week (TRAIL_ATR_TF), no lag.
+ */
+export const trailAtrErrors = (o, meta = TRAIL_ATR_META) => {
+  const errs = [];
+  const x = o?.x;
+  if (!x || !meta.x.includes(x.kind) || (x.tf && x.tf !== RUN_TF) || (Number(x.offset) || 0) !== 0) {
+    errs.push({ field: 'x', text: `the trailing stop reads the ${meta.x.map((k) => k.toLowerCase()).join(' or ')} of the run timeframe` });
+  }
+  const k = Number(o?.k);
+  if (!finite(o?.k) || k < meta.k.min || k > meta.k.max) {
+    errs.push({ field: 'k', text: `the multiple must be from ${fmtNum(meta.k.min)} to ${fmtNum(meta.k.max)}` });
+  }
+  const n = Number(o?.n);
+  if (!finite(o?.n) || !Number.isInteger(n) || n < meta.n.min || n > meta.n.max) {
+    errs.push({ field: 'n', text: `the ATR length must be a whole number from ${meta.n.min} to ${meta.n.max}` });
+  }
+  if (!meta.atrTf.includes(o?.atrTf)) {
+    errs.push({ field: 'atrTf', text: `ATR timeframe: ${TF_TITLE[o?.atrTf] || o?.atrTf || '(none)'} is not available. Pick ${orList(meta.atrTf.map((t) => TF_TITLE[t] || t))}.` });
+  }
+  if (finite(o?.lag) && Number(o.lag) !== 0) errs.push({ field: 'lag', text: 'the trailing stop has no lag (its line is set by the previous bar)' });
+  return errs;
+};
+
+const TRAIL_EXIT_TYPES = Object.freeze(['LongClose', 'ShortOpen']);
+
+/** Does the condition read a trailing ATR stop (on a side or inside WITHIN's event). */
+const usesTrailAtr = (c) => {
+  if (!c) return false;
+  if (isWithin(c)) return usesTrailAtr(c.of);
+  return c.type === 'COMPARE' && (isTrailAtrOperand(c.left) || isTrailAtrOperand(c.right));
+};
+
+const isMarketSide = (o) => !!o && !!o.kind && !isPositionOperand(o) && o.kind !== CONST_KIND;
+
+/** The side (`left` / `right`) of the stop in one own COMPARE of a market value with a trailing stop; null otherwise. */
+const stopSideOf = (rc) => {
+  if (!rc || rc.fromFilter != null) return null;
+  const c = rc.condition;
+  if (c?.type !== 'COMPARE') return null;
+  if (isTrailAtrOperand(c.right) && isMarketSide(c.left)) return 'right';
+  if (isTrailAtrOperand(c.left) && isMarketSide(c.right)) return 'left';
+  return null;
+};
+
+const ruleName = (r, i) => (r.id != null ? `R${r.id}` : `rule #${i + 1}`);
+
+/**
+ * Why the rules are not *trail-only-exit* (mirror of the backend TrailAtrAxisRule.problem), null when they are:
+ * 1. exactly one rule can end a long (one LongClose / ShortOpen rule, no other of either type);
+ * 2. it has exactly one condition, its own: a market value compared with a trailing ATR stop;
+ * 3. the trailing stop appears nowhere else. LongOpen / LongBlock rules do not matter.
+ */
+export const trailOnlyExitProblem = (rules) => {
+  const list = rules || [];
+  const exits = list.map((r, i) => ({ r, i })).filter(({ r }) => TRAIL_EXIT_TYPES.includes(r.signalType));
+  if (!exits.length) return 'Fix the multiple: no sell rule reads the trailing stop.';
+  const stop = exits.find(({ r }) => (r.conditions || []).length === 1 && stopSideOf(r.conditions[0]) != null);
+  if (!stop) return 'Fix the multiple, or make the trailing stop the only condition of its sell rule.';
+  const other = exits.find((e) => e !== stop);
+  if (other) return `Fix the multiple, or remove the other sell rule ${ruleName(other.r, other.i)}.`;
+  const elsewhere = list.map((r, i) => ({ r, i }))
+    .find(({ r }) => r !== stop.r && (r.conditions || []).some((rc) => usesTrailAtr(rc?.condition)));
+  if (elsewhere) return `Fix the multiple, or remove the trailing stop from ${ruleName(elsewhere.r, elsewhere.i)}.`;
+  return null;
+};
+
+/** true when the trailing stop is the strategy's only exit: its multiple may be an axis (`$TrailK`). */
+export const trailAtrOnlyExit = (rules) => trailOnlyExitProblem(rules) == null;
+
+const round6 = (v) => Math.round(v * 1e6) / 1e6;
+
+/**
+ * The default axis of a trailing stop's multiple (backend TrailAtrAxisRule.defaultAxis; owner Q-v2-3: the grid
+ * includes the current k): CONST, value k, step 0.5, bounds 0.5..5, the grid anchored on k from the lowest
+ * k − 0.5·i ≥ 0.5 to the first k + 0.5·i ≥ 1.5 (k 2.0: 0.5..2.0; k 1.2: 0.7 / 1.2 / 1.7). Name `$TrailK`, `$TrailK2`, …
+ */
+export const trailAtrDefaultAxis = (k, axes = [], meta = TRAIL_ATR_META) => {
+  const a = meta.axis;
+  const v = Number(k);
+  const eps = 1e-9;
+  const down = Math.floor((v - a.min) / a.step + eps);
+  const up = Math.ceil((a.max - v) / a.step - eps);
+  const min = round6(v - Math.max(0, down) * a.step);
+  const max = Math.min(round6(v + Math.max(0, up) * a.step), a.hi);
+  return {
+    name: freeAxisName(axes, String(a.name).replace(/^\$/, '')), kind: a.kind, value: v, min, max, step: a.step,
+    lo: a.lo, hi: a.hi, note: a.note,
+  };
+};
+
+/**
+ * The automatic `$TrailK` axis of the editor (A-7, owner Q-v2-1), applied after every rule edit:
+ * - the edit makes the draft trail-only-exit (it was not): the stop's multiple gets a new `$TrailK` axis (value =
+ *   its k) and the link - unless it is linked already or the draft has `maxAxes` axes;
+ * - the draft is not trail-only-exit: every link on a stop's multiple is folded (k = the linked value, link
+ *   removed; an axis no longer used goes with its constraints), note "Multiple fixed at 2.0: …".
+ * A hand unlink while the rule holds stays (nothing is re-created). Returns `{draft, note}`; `note` null = nothing done.
+ */
+export const syncTrailAxis = (prev, next, { maxAxes = MAX_AXES, meta = TRAIL_ATR_META } = {}) => {
+  if (!next || !Array.isArray(next.rules)) return { draft: next, note: null };
+  const axes = next.axes || [];
+  if (!trailAtrOnlyExit(next.rules)) {
+    const folded = [];
+    const dropped = new Set();
+    const rules = next.rules.map((r) => {
+      let changed = false;
+      const conditions = (r.conditions || []).map((rc) => {
+        const ks = TRAIL_K_PATHS.filter((s) => Array.isArray(rc.links?.[s]) && rc.links[s].length);
+        if (!ks.length) return rc;
+        changed = true;
+        let condition = rc.condition;
+        const links = { ...rc.links };
+        ks.forEach((s) => {
+          const v = linkValue(links[s], axes);
+          if (v != null) { condition = updateAtPath(condition, s, () => v); folded.push(v); }
+          links[s].forEach((t) => dropped.add(t.axis));
+          delete links[s];
+        });
+        return { ...rc, condition, links };
+      });
+      return changed ? { ...r, conditions } : r;
+    });
+    if (!dropped.size) return { draft: next, note: null };
+    const used = axisUsage(rules);
+    const gone = new Set([...dropped].filter((n) => !used[n]));
+    const draft = {
+      ...next,
+      rules,
+      axes: axes.filter((a) => !gone.has(a.name)),
+      constraints: (next.constraints || []).filter((c) => !gone.has(c.left) && !gone.has(c.right)),
+    };
+    const v = folded.length ? fmtNum(folded[0]) : '?';
+    return { draft, note: `Multiple fixed at ${v}: the trailing stop is no longer the only exit.` };
+  }
+  if (prev && Array.isArray(prev.rules) && trailAtrOnlyExit(prev.rules)) return { draft: next, note: null };
+  const ri = next.rules.findIndex((r) => TRAIL_EXIT_TYPES.includes(r.signalType));
+  const rc = next.rules[ri]?.conditions?.[0];
+  const side = stopSideOf(rc);
+  if (!side) return { draft: next, note: null };
+  const suffix = `${side}.k`;
+  if (Array.isArray(rc.links?.[suffix]) && rc.links[suffix].length) return { draft: next, note: null };
+  const k = rc.condition[side]?.k;
+  if (!finite(k) || Number(k) < meta.k.min || Number(k) > meta.k.max) return { draft: next, note: null };
+  if (axes.length >= maxAxes) {
+    return { draft: next, note: `The trailing stop's multiple stays fixed: at most ${maxAxes} axes per strategy.` };
+  }
+  const axis = trailAtrDefaultAxis(k, axes, meta);
+  const rules = next.rules.map((r, i) => (i !== ri ? r : {
+    ...r,
+    conditions: r.conditions.map((c, j) => (j !== 0 ? c : { ...c, links: { ...(c.links || {}), [suffix]: [{ sign: 1, axis: axis.name }] } })),
+  }));
+  return {
+    draft: { ...next, rules, axes: [...axes, axis] },
+    note: `${axis.name} added: the trailing stop is the only exit, so Optimize can try its multiple from ${fmtNum(axis.min)} to ${fmtNum(axis.max)}.`,
+  };
+};
 
 export const newRuleLevelCondition = (spec) => ({ id: null, condition: newLevelCondition(spec), links: {} });
 export const newRuleWithinCondition = (spec) => ({ id: null, condition: newWithinCondition(spec), links: {} });
@@ -1119,6 +1309,10 @@ const stagedPathError = (suffix, v, { levelsParams = LEVELS_PARAMS, strengthMax 
     return v > 0 && v <= strengthMax ? null : `a strength must be in (0, ${fmtNum(strengthMax)}]`;
   }
   if (suffix === 'bars') return Number.isInteger(v) && v >= 1 && v <= kMax ? null : `must be an integer in [1, ${kMax}]`;
+  if (TRAIL_K_PATHS.includes(suffix)) {
+    const km = TRAIL_ATR_META.k;
+    return v >= km.min && v <= km.max ? null : `the trailing stop's multiple must be from ${fmtNum(km.min)} to ${fmtNum(km.max)}`;
+  }
   const m = /(?:^|\.)levels\.([A-Za-z]+)$/.exec(suffix);
   if (m) return levelsRangeError(m[1], v, levelsParams);
   return null;
@@ -1168,7 +1362,8 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
     if (suffix === 'right.x.x.n') return condition?.right?.x?.x?.kind;
     return null;
   };
-  const isStagedPath = (suffix) => suffix === 'strength' || suffix === 'bars' || suffix === 'of.strength' || /(^|\.)levels\./.test(suffix);
+  const isStagedPath = (suffix) => suffix === 'strength' || suffix === 'bars' || suffix === 'of.strength' || /(^|\.)levels\./.test(suffix)
+    || TRAIL_K_PATHS.includes(suffix);
   const byName = new Map(axes.map((a) => [a.name, a]));
   Object.entries(links || {}).forEach(([suffix, terms]) => {
     const kind = suffixKind(suffix);
@@ -1408,6 +1603,10 @@ export const validateStagedCondition = (c, ctx = {}) => {
       else checkSpec(o.levels, `${path}.`);
       return;
     }
+    if (isTrailAtrOperand(o)) { // P1 S0 (ConstructedDefinitionValidator: TRAIL_ATR_RANGE, LENGTH_RANGE, TRAIL_ATR_TF)
+      errs.push(...trailAtrErrors(o, pm.trailAtr || TRAIL_ATR_META).map((e) => `${at(`${path}.${e.field}`)}: ${e.text}`));
+      return;
+    }
     if (POSITION_WINDOW_KINDS.includes(o.kind)) {
       const lag = Number(o.lag);
       if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= pm.lagMax)) errs.push(`${at(`${path}.lag`)} must be an integer in [0, ${pm.lagMax}]`);
@@ -1512,6 +1711,11 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   const constraintCheck = validateConstraints(draft.constraints, axes);
   general.push(...constraintCheck.general);
   const boundWarnings = [];
+  let trailProblemMemo;
+  const trailProblem = () => {
+    if (trailProblemMemo === undefined) trailProblemMemo = trailOnlyExitProblem(rules);
+    return trailProblemMemo;
+  };
   const ruleErrors = rules.map((r) => {
     const g = [];
     if (!allowedTypes.includes(r.signalType)) g.push(`Signal type ${r.signalType} is not available`);
@@ -1540,9 +1744,13 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
       }
       if (isStagedCondition(condition)) {
         // stage 4b: Levels conditions / operands and sequence bricks
+        // P1 S0 (A-7, TRAIL_ATR_AXIS): the stop's multiple is an axis only while the stop is the only exit
+        const trailAxisErrs = TRAIL_K_PATHS.filter((s) => live[s]).map((s) => `${where}.${s}: The multiple can be optimized only `
+          + `when this trailing stop is the strategy's only exit. ${trailProblem() || ''}`.trim());
         return [
           ...validateStagedCondition(applyLinks(condition, live, axes), { where, levelsMeta, bricksMeta, channelMeta, positionMeta }),
           ...validateLinks(live, axes, where, condition, stagedOpts),
+          ...(trailProblem() ? trailAxisErrs : []),
         ];
       }
       return [...validateCondition(applyLinks(condition, live, axes), { allowRun: true }), ...validateLinks(live, axes, where, condition)];
@@ -1614,7 +1822,7 @@ export const runTfError = (rules, tf) => {
   const linked = linkedRunTfProblem(rules, tf); // stage 4c-2b: name the linked filter's condition
   if (linked) return linked.text;
   if (!POSITION_RUN_TFS.includes(tf) && usesPosition(rules)) {
-    return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
+    return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
   }
   if (usesPosition(rules) && runTfsOf(rules).length === 1) {
     return `A position operand reads X on the run timeframe: its X is a ${runTfsOf(rules)[0]} operand, so run on ${runTfsOf(rules)[0]} (or use RUN inside AT_ENTRY / *_SINCE_ENTRY)`;
@@ -1647,7 +1855,7 @@ const HINT = Object.freeze({
   channelDetector: 'Channel detector params: coverage in (0.5, 1], min bars 2..1000, min width in [0, 1), min age 0..500 bars.',
   positionShortClose: 'Position operands read a LONG position. A ShortClose rule with them could only cancel this bar’s long signals: '
     + 'use LongClose for an exit from the long.',
-  positionRunTf: 'AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY run on DAY or WEEK, and their X reads the run timeframe (use RUN operands inside).',
+  positionRunTf: 'AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY run on DAY or WEEK, and their X reads the run timeframe (use RUN operands inside).',
   positionPlacement: 'A position operand stands only on a side of a rule’s comparison: not inside a brick, not in WITHIN’s event, not in a screener filter.',
   positionX: 'The X of AT_ENTRY / *_SINCE_ENTRY is a market operand (a bar field, an indicator, a Levels value or a brick), not a constant.',
   positionOffset: 'A position operand has no offset; MAX_SINCE_ENTRY / MIN_SINCE_ENTRY shift their window with lag (lag 1 = the line as of the previous bar), AT_ENTRY has none.',
@@ -1766,6 +1974,10 @@ export const REASON_ADVICE = Object.freeze({
   STRATEGY_ANCHOR: null,
   STRATEGY_LIMIT: null,
   STRATEGY_DELETED: null,
+  // Helper access P1 S0 (trailing ATR stop): the plain message names the field and the fix
+  TRAIL_ATR_TF: null,
+  TRAIL_ATR_AXIS: null,
+  TRAIL_ATR_RANGE: null,
 });
 
 /** The hint texts, for the test proving each one is still reachable through a reason. */

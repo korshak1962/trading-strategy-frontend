@@ -28,7 +28,7 @@ import {
 import {
   newRuleCondition, newRuleChannelCondition, newRuleLevelCondition, newRuleWithinCondition, ruleCaption, ruleConditionCaption,
   linkedThresholdValue, isChannelCondition, withTemplateLinks, SIGNAL_TYPE_CLASS, SIGNAL_TYPE_HINT, levelsCaptionOpts,
-  ruleUsesPosition, channelSpecOf, sameChannelSpec,
+  ruleUsesPosition, channelSpecOf, sameChannelSpec, trailAtrOnlyExit,
 } from './constructedFormat';
 import LinkPicker from './LinkPicker';
 import ChannelConditionRow from './ChannelConditionRow';
@@ -92,6 +92,7 @@ export default function RuleEditor({
   const set = (patch) => onChange({ ...rule, ...patch });
   // Short labels (re-arm round): a Levels caption carries no spec, `@L2` when the strategy has several specs
   const capOpts = levelsCaptionOpts(allRules || [rule], axes, levelsMeta?.defaults);
+  const trailOnlyExit = trailAtrOnlyExit(allRules || [rule]);
   // Stage B (B2): the plain-English captions (`[Levels set 2]` tags over all rules); the code caption in the ⓘ
   const dOpts = displayOpts(allRules || [rule], axes, EDITOR_MODE);
   const ruleBody = ruleBodyText(rule, axes, dOpts);
@@ -269,6 +270,7 @@ export default function RuleEditor({
           const ctx = {
             levelsMeta, bricksMeta, channelMeta, positionMeta, evalTf, disabled, allRules: allRules || [rule],
             signalType: rule.signalType, // Stage A: "From my open long" is refused in a Cover short rule
+            trailOnlyExit, // P1 S0 (A-7): the trailing stop's multiple may be linked to an axis
             levelsSpec: levelsTemplate?.spec,
             renderLink: rest.renderLink,
             linkedValue: rest.linkedValue,

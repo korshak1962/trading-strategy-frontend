@@ -98,17 +98,31 @@ function ScreenerPanel({
   const runSeq = useRef(0);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; runSeq.current += 1; }; }, []);
-  // What the Helper is told about this tab (fields visible on screen only)
+  // Helper access P1 (architect_assistant_access_p1_v2 §5): the filter editor's unsaved changes and the result row
+  // the user last opened (ticker link, backtest, duplicates toggle)
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [selectedTicker, setSelectedTicker] = useState(null);
+  useEffect(() => { setSelectedTicker(null); }, [runId]);
+  useEffect(() => { if (!editorDraft) setEditorDirty(false); }, [editorDraft]);
+  // What the Helper is told about this tab (fields visible on screen only). P1: the ids it reads the filter /
+  // run with (the saved version: the Helper never sees unsaved editor changes, `unsavedChanges` tells it so)
   useHelperScreenContext('screener', () => {
     const resultsFilter = view === 'results' && resultsFilterId != null
       ? (filters || []).find((f) => f.id === resultsFilterId) : null;
+    const inEditor = view === 'filters' && !!editorDraft;
+    const results = view === 'results';
     return {
       view: editorDraft ? 'filter editor' : view,
       filterName: editorDraft?.name ?? resultsFilter?.name ?? null,
       filterCount: Array.isArray(filters) ? filters.length : null,
-      basis: view === 'results' && run?.basisDay ? fmtDay(run.basisDay) : null,
-      runStatus: view === 'results' ? (run?.status ?? null) : null,
-      passCount: view === 'results' ? (run?.passCount ?? null) : null,
+      basis: results && run?.basisDay ? fmtDay(run.basisDay) : null,
+      runStatus: results ? (run?.status ?? null) : null,
+      passCount: results ? (run?.passCount ?? null) : null,
+      filterId: inEditor ? (editorDraft.id ?? null) : (results ? (resultsFilter?.id ?? null) : null),
+      filterVersion: inEditor ? (editorDraft.version ?? null) : (results ? (run?.filterVersion ?? resultsFilter?.version ?? null) : null),
+      unsavedChanges: inEditor ? editorDirty : null,
+      runId: results ? (run?.id ?? runId ?? null) : null,
+      selectedTicker: results ? selectedTicker : null,
     };
   });
 
@@ -606,6 +620,7 @@ function ScreenerPanel({
           schedules={schedules}
           onSaved={handleSaved}
           onCancel={() => setEditorDraft(null)}
+          onDirtyChange={setEditorDirty}
           onOpenTicker={openInChannels}
           onBacktest={onOpenStrategyBacktest ? (row, i, previewId) => handleBacktest(row, i, { kind: 'preview', id: previewId }) : null}
           busyTicker={backtestBusy}
@@ -688,8 +703,9 @@ function ScreenerPanel({
               labels={run.conditionLabels}
               displayLabels={run.conditionDisplayLabels}
               evalTf={run.evalTf || evalTfOf(resultsDraft?.conditions || [])}
-              onOpenTicker={(row) => openInChannels(row, run, resultsDraft)}
-              onBacktest={(row, i) => handleBacktest(row, i, { kind: 'run', id: run.id ?? runId })}
+              onOpenTicker={(row) => { setSelectedTicker(row?.ticker ?? null); openInChannels(row, run, resultsDraft); }}
+              onBacktest={(row, i) => { setSelectedTicker(row?.ticker ?? null); handleBacktest(row, i, { kind: 'run', id: run.id ?? runId }); }}
+              onSelectTicker={setSelectedTicker}
               busyTicker={backtestBusy}
               filterStart={resultsDraft?.startDate || null}
               smaPrep={smaPrep}

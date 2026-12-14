@@ -369,12 +369,38 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 | **Highest since entry** | Highest X since entry (entry bar excluded), skipping the last n bars: a trailing line. | Value X, **Skip last bars** 0..10 (not optimizable) |
 | **Lowest since entry** | Lowest X since entry (entry bar excluded), skipping the last n bars. | Value X, Skip last bars |
 | **Sticky support since entry** | The sticky-support exit line of your trade, from the entry; it never moves down. No X and no skip: it has its own **Levels settings**. | Levels settings |
+| **Trailing ATR stop** | The highest close (or high) since entry minus k × ATR; it never moves down. See [Trailing ATR stop](#trailing-atr) below. | **Stop settings**: **Reference**, **Multiple k**, **ATR length**, **ATR timeframe** |
 
 **Recipes**
 - "In a long": Value at entry(close) **is above** 0.
 - 5 % stop: close **is below** Value at entry(close), **Tolerance %** −5. Measured from the entry bar's close.
 - Trailing stop: close **is below** Highest since entry(close, skip 1) with Tolerance % −8.
+- Trailing stop in ATRs: close **is below** Trailing ATR stop (**Highest close**, **Multiple k** 2, **ATR length** 14, **ATR timeframe** **Day**), in a **Sell (close long)** rule.
 - Level stop: close **is below** Value at entry(Levels **Stop if bought here**).
+
+<a id="trailing-atr"></a>
+### Trailing ATR stop
+
+**Purpose.** A trailing stop whose distance follows the stock's volatility: sell when the close falls more than k average true ranges (ATR) below the highest close since you bought.
+
+**How to**
+1. In a **Sell (close long)** rule, add a comparison: left side **Price bar** close, operator **is below**.
+2. On the right side open **Source** and pick **Trailing ATR stop** (group **From my open long**). A purple block **Trailing ATR stop — LONG only** opens with **Stop settings**:
+   - **Reference**: **Highest close** (default) or **Highest high** since entry;
+   - **Multiple k**: how many ATRs below the reference, 0.5 to 5 (default 2);
+   - **ATR length**: 2 to 100 bars of the ATR timeframe (default 14);
+   - **ATR timeframe**: **Day** (default) or **Week**.
+3. Save. The rule reads, for example, "close is below the trailing stop 2 × ATR(14, day) below the highest close since entry".
+
+**Behavior**
+- **The line.** On each bar after the buy, the line is the highest close (or high) from the buy bar up to the previous bar, minus k × the ATR. The line *never moves down* during a trade: when the ATR widens it stays where it was. The rule sells at the close of the first bar that closes below the line (the usual fill at the close; there is no intraday stop).
+- **Which ATR.** The ATR of the last day (or week) that had closed by the previous bar's close, with the length you set. A weekly ATR on a daily run is the week of the previous day if that day ended the week, otherwise the week before. The bar being judged never moves its own line, so the next-bar estimate gives the exact trigger price ("sells if the close is below …").
+- **No exit on the buy bar.** On the bar you buy there is no line yet; it exists from the next bar.
+- **History.** While the ATR still lacks enough bars, the line keeps its last value; with no value yet the stop cannot sell.
+- **Weekly runs** check the stop at week closes only. A daily ATR is small for weekly closes (a week usually moves about two daily ATRs), so expect frequent exits with a small multiple.
+- **The multiple as an Optimize parameter.** While this stop is the strategy's *only* exit — one **Sell (close long)** (or **Open short**) rule, with this comparison as its only own condition, and the stop used nowhere else — the editor links **Multiple k** to a constant axis **$TrailK** automatically ("$TrailK added: the trailing stop is the only exit, so Optimize can try its multiple from 0.5 to 2."). Its value is your multiple (Backtest and Preview use it); the default sweep is 0.5 to 1.5 in steps of 0.5, stretched to include your multiple (2 gives 0.5 / 1 / 1.5 / 2; 1.2 gives 0.7 / 1.2 / 1.7). You may unlink it to keep the multiple fixed; it is not linked again.
+- When an edit adds another way out (a second sell rule, a second condition in the stop's rule), the multiple is fixed again at the axis value and the axis is removed: "Multiple fixed at 1.2: the trailing stop is no longer the only exit." Under the field: "The multiple is fixed: Optimize can try it only while this stop is the strategy's only exit." The **ATR length** and **ATR timeframe** are never optimized. [Unpacking](#unpack) a strategy with this axis into one that has another exit fixes the multiple the same way, and the dialog warns about it.
+- Errors: "Trailing stop, ATR timeframe: Month is not available. Pick Day or Week." (only Day and Week); "The multiple can be optimized only when this trailing stop is the strategy's only exit. …" (the message names the other sell rule); "The ATR length is fixed (14 by default); it cannot be an axis."
 
 **Behavior**
 - **LONG only.** While flat or short, the condition fails (**not in a long**). A run without "long only" can hold a hidden short (a ShortOpen rule): position operands fail there too.

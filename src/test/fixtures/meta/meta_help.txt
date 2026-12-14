@@ -475,6 +475,10 @@
       "x" : "Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event) on the run TF.",
       "lag" : "Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.",
       "levels" : "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
+      "trailX" : "Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.",
+      "trailK" : "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
+      "trailN" : "ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.",
+      "trailAtrTf" : "ATR timeframe: Day or Week. The ATR of the last day / week closed by the previous bar's close. On a weekly run the stop is checked at week closes only.",
       "badge" : "uses my open long",
       "badgeTooltip" : "This rule reads your open long, so the strategy depends on the position.",
       "noLong" : "Without an open long the condition is false.",
@@ -496,6 +500,10 @@
       "name" : "STICKY_SINCE_ENTRY",
       "label" : "Sticky support since entry",
       "tooltip" : "Exit line of the Levels sticky support, from your entry; never moves down."
+    }, {
+      "name" : "TRAIL_ATR_SINCE_ENTRY",
+      "label" : "Trailing ATR stop",
+      "tooltip" : "The highest close (or high) since entry minus k × ATR, with the ATR of the last day / week closed by the previous bar; never moves down. Sell when the close is below it."
     } ]
   },
   "signalTypeHelp" : [ {
@@ -790,5 +798,24 @@
       "name" : "WEEK",
       "tooltip" : "The WEEK bar. On a DAY run the forming week (provisional)."
     } ]
-  }
+  },
+  "strategyStates" : [ {
+    "label" : "Bought on the basis bar",
+    "tooltip" : "The strategy opened a long on the basis bar (it was not long before it)."
+  }, {
+    "label" : "Sold on the basis bar",
+    "tooltip" : "The strategy closed its long on the basis bar."
+  }, {
+    "label" : "Is in a long",
+    "tooltip" : "The strategy holds a long after the basis bar."
+  }, {
+    "label" : "Has no long",
+    "tooltip" : "The strategy holds no long after the basis bar."
+  }, {
+    "label" : "Bought within the last N bars",
+    "tooltip" : "The strategy opened a long on one of the last N bars (the basis bar included) and is still long."
+  }, {
+    "label" : "A rule holds",
+    "tooltip" : "The chosen rule of the strategy passes on the basis bar, whatever the position."
+  } ]
 }

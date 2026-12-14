@@ -17,14 +17,86 @@ import OperandPicker from '../universeScreener/OperandPicker';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
 import {
-  DEFAULT_LEVELS_META, DEFAULT_POSITION_META, POSITION_WINDOW_KINDS, isPositionLevelsOperand,
+  DEFAULT_LEVELS_META, DEFAULT_POSITION_META, POSITION_WINDOW_KINDS, isPositionLevelsOperand, TRAIL_ATR_META,
+  isTrailAtrOperand,
 } from '../../api/constructedApi';
 import { unitLabel, unitHintOf, operandUnitOf } from '../../api/indicatorCatalog';
 import { POSITION_HELP } from '../../api/editorTexts';
+import { fmtNum } from '../universeScreener/conditionFormat';
 import { newPlainOperand } from './constructedFormat';
 import LevelsSpecEditor from './LevelsSpecEditor';
 
 const pathId = (p) => p.replace(/\.$/, '').replace(/\./g, '-');
+const sel = 'p-1 border rounded text-sm bg-white';
+const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono';
+const X_LABEL = Object.freeze({ CLOSE: 'Highest close', HIGH: 'Highest high' });
+const TF_LABEL = Object.freeze({ HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month', MIN5: 'Min5' });
+const numOrBlank = (v) => (v === '' ? '' : Number(v));
+
+/**
+ * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1 A-1 / A-7): the trailing ATR stop's fields -
+ * Reference (highest close / high since entry), Multiple k (linkable as `P.k` only while the stop is the strategy's
+ * only exit: `ctx.trailOnlyExit`), ATR length n and ATR timeframe (Day / Week; never axes).
+ */
+function TrailAtrFields({ value, onChange, prefix, linkable, ctx, help, meta, tid }) {
+  const set = (patch) => onChange({ ...value, ...patch });
+  const kPath = `${prefix}k`;
+  const kLinked = linkable && ctx.linkedValue ? ctx.linkedValue(kPath) : null;
+  const canLink = linkable && ctx.renderLink && (ctx.trailOnlyExit || kLinked != null);
+  const xKind = value.x?.kind || meta.xDefault;
+  const xs = meta.x.includes(xKind) ? meta.x : [...meta.x, xKind];
+  const tfs = meta.atrTf.includes(value.atrTf) ? meta.atrTf : [...meta.atrTf, value.atrTf];
+  return (
+    <div className="flex flex-col gap-0.5" data-testid={`position-trail-${pathId(prefix)}`}>
+      <span className="text-xs font-semibold text-gray-600 border-b border-gray-200">
+        Stop settings
+        <InfoTooltip text={help.trailX || POSITION_HELP.trailX} editor align="left" />
+      </span>
+      <div className="flex flex-wrap items-end gap-x-2 gap-y-1">
+        <FieldLabel label="Reference" tooltip={help.trailX || POSITION_HELP.trailX} testId={`info-${tid}-trail-x`}>
+          <select className={sel} value={xKind} disabled={ctx.disabled} aria-label="trailing stop reference"
+            data-testid={`${tid}-trail-x`}
+            onChange={(e) => set({ x: { ...newPlainOperand(), kind: e.target.value } })}>
+            {xs.map((k) => <option key={k} value={k}>{X_LABEL[k] || k}</option>)}
+          </select>
+        </FieldLabel>
+        <FieldLabel label="Multiple k" tooltip={help.trailK || POSITION_HELP.trailK} testId={`info-${tid}-trail-k`}>
+          <span className="inline-flex items-center gap-1">
+            {kLinked != null ? (
+              <span className={linkedBox} title="Linked: the value comes from the axes" data-testid={`${tid}-trail-k-linked`}>{fmtNum(kLinked)}</span>
+            ) : (
+              <input type="number" min={meta.k.min} max={meta.k.max} step={meta.k.step} className="p-1 border rounded text-sm w-16"
+                value={value.k ?? ''} disabled={ctx.disabled} aria-label="trailing stop multiple" data-testid={`${tid}-trail-k`}
+                onChange={(e) => set({ k: numOrBlank(e.target.value) })} />
+            )}
+            {canLink && ctx.renderLink(kPath)}
+          </span>
+        </FieldLabel>
+        <span className="text-xs text-gray-500 pb-1">× ATR</span>
+        <FieldLabel label="ATR length" tooltip={help.trailN || POSITION_HELP.trailN} testId={`info-${tid}-trail-n`}>
+          <input type="number" min={meta.n.min} max={meta.n.max} step={1} className="p-1 border rounded text-sm w-14"
+            value={value.n ?? ''} disabled={ctx.disabled} aria-label="trailing stop ATR length" data-testid={`${tid}-trail-n`}
+            onChange={(e) => set({ n: e.target.value === '' ? '' : parseInt(e.target.value, 10) })} />
+        </FieldLabel>
+        <FieldLabel label="ATR timeframe" tooltip={help.trailAtrTf || POSITION_HELP.trailAtrTf} testId={`info-${tid}-trail-tf`}>
+          <select className={sel} value={value.atrTf || meta.atrTfDefault} disabled={ctx.disabled} aria-label="trailing stop ATR timeframe"
+            data-testid={`${tid}-trail-tf`} onChange={(e) => set({ atrTf: e.target.value })}>
+            {tfs.map((t) => (
+              <option key={t} value={t} disabled={!meta.atrTf.includes(t)}>
+                {TF_LABEL[t] || t}{meta.atrTf.includes(t) ? '' : ' (not available)'}
+              </option>
+            ))}
+          </select>
+        </FieldLabel>
+      </div>
+      {!ctx.trailOnlyExit && kLinked == null && (
+        <span className="text-[11px] text-gray-500" data-testid={`${tid}-trail-k-fixed`}>
+          The multiple is fixed: Optimize can try it only while this stop is the strategy&apos;s only exit.
+        </span>
+      )}
+    </div>
+  );
+}
 
 /**
  * @param {Object} props
@@ -42,6 +114,7 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
   const kindMeta = pm.kinds.find((k) => k.name === value.kind) || null;
   const isWindow = POSITION_WINDOW_KINDS.includes(value.kind);
   const isLevelsForm = isPositionLevelsOperand(value);
+  const isTrail = isTrailAtrOperand(value);
   const xPrefix = `${prefix}x.`;
   const tid = `side-${pathId(prefix)}`;
   const x = value.x || newPlainOperand();
@@ -88,7 +161,9 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
           </div>
         </div>
       )}
-      {!isLevelsForm && (
+      {isTrail && <TrailAtrFields value={value} onChange={onChange} prefix={prefix} linkable={linkable} ctx={ctx} help={help}
+        meta={pm.trailAtr || TRAIL_ATR_META} tid={tid} />}
+      {!isLevelsForm && !isTrail && (
       <div className="flex flex-col gap-0.5">
         <span className="text-xs font-semibold text-gray-600 border-b border-gray-200">
           Value X

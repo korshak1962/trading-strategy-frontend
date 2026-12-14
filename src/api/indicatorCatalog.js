@@ -378,7 +378,15 @@ export const isBrickOperand = (o) => !!o && BRICK_OPERAND_KINDS.includes(o.kind)
  * entry bar of the open long; MAX_SINCE_ENTRY / MIN_SINCE_ENTRY(X, lag) = the extreme of X over
  * (entry, t − lag]. X is a market operand of the run TF (a bar field, an indicator, LEVEL or a brick).
  */
-export const POSITION_KINDS = Object.freeze(['AT_ENTRY', 'MAX_SINCE_ENTRY', 'MIN_SINCE_ENTRY', 'STICKY_SINCE_ENTRY']);
+export const POSITION_KINDS = Object.freeze(['AT_ENTRY', 'MAX_SINCE_ENTRY', 'MIN_SINCE_ENTRY', 'STICKY_SINCE_ENTRY',
+  'TRAIL_ATR_SINCE_ENTRY']);
+/**
+ * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1): the trailing ATR stop, form TRAIL_ATR -
+ * `{kind, x: CLOSE|HIGH (RUN), k, n, atrTf: DAY|WEEK}`: the highest X since entry minus k × ATR(n) of the last
+ * closed atrTf bar, never moving down. Unit PRICE (X's).
+ */
+export const TRAIL_ATR_KIND = 'TRAIL_ATR_SINCE_ENTRY';
+export const isTrailAtrOperand = (o) => !!o && o.kind === TRAIL_ATR_KIND;
 /** The position kinds with a window (and a lag). */
 export const POSITION_WINDOW_KINDS = Object.freeze(['MAX_SINCE_ENTRY', 'MIN_SINCE_ENTRY']);
 /**

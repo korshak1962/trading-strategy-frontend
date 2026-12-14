@@ -271,6 +271,12 @@ export const operandText = (o, opts) => {
     return `the ${word} ${bare(operandText(o.x, opts))} since entry${lagWords(o.lag)}`;
   }
   if (k === 'STICKY_SINCE_ENTRY') return `the entry's sticky support${tagOf(o.levels)}`;
+  // P1 S0 (backend DisplayLabels): "the trailing stop 1.2 × ATR(14, day) below the highest close since entry"
+  if (k === 'TRAIL_ATR_SINCE_ENTRY') {
+    const atrTf = String(o.atrTf || 'DAY').toLowerCase();
+    const x = String(o.x?.kind || 'CLOSE').toLowerCase();
+    return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
+  }
   const ind = indicatorWords(o);
   return ind == null ? unknownOperand(o) : offsetWords(ind, o.offset) + tfWord(o.tf, mode);
 };

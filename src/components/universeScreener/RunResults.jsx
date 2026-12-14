@@ -121,6 +121,7 @@ function TickerChips({ title, tickers, tone, onOpen, testId }) {
  *   an older backend): the header tooltip shows it first, the code label after a blank line
  * @param {string} props.evalTf DAY | WEEK
  * @param {(row: Object) => void} props.onOpenTicker → Channel Explorer
+ * @param {(ticker: string) => void} [props.onSelectTicker] the row the user opened (Helper screen context)
  * @param {(row: Object) => void} [props.onBacktest] → Backtest (with "Prepare for strategies" first)
  * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
  */
@@ -197,6 +198,7 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
 
 export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
+  onSelectTicker = null,
   strategyStatus = [], filterStart = null, smaPrep = null, smaPrepFinished = false,
 }) {
   const [statusFilter, setStatusFilter] = useState('PASS');
@@ -281,7 +283,8 @@ export default function RunResults({
   const extraCols = contextOn ? ctxGroups.filter(Boolean).length * CONTEXT_COLUMNS.length : 0;
 
   const toggleSort = (key) => setSort((s) => (s.key === key ? { key, dir: -s.dir } : { key, dir: key === 'ticker' || key === 'name' ? 1 : -1 }));
-  const toggleExpanded = (t) => setExpanded((prev) => {
+  const toggleExpanded = (t) => { onSelectTicker?.(t); setExpandedOf(t); };
+  const setExpandedOf = (t) => setExpanded((prev) => {
     const next = new Set(prev);
     if (next.has(t)) next.delete(t); else next.add(t);
     return next;
