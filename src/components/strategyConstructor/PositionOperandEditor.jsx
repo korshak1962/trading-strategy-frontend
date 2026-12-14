@@ -13,6 +13,9 @@
 // R5 v2 F1 (screener architect_r5_migration_v2.md §6): STICKY_SINCE_ENTRY(levels), form LEVELS - the
 // Levels sticky-support exit line of the open long. No X and no lag: the block shows its own Levels
 // settings (the shared LevelsSpecEditor, links `P.levels.<field>`) instead of "Value X".
+// at_entry_higher_tf (screener architect_at_entry_higher_tf_v1 §3 + owner Q-A3): a bar field / indicator X may
+// read a longer TF than the run with Bars back −1 or earlier; the X picker offers Month too (kinds that run on
+// MONTH) and switching X to Week or Month with Bars back 0 sets −1 (Week 0 stays valid on a WEEK run by hand).
 import OperandPicker from '../universeScreener/OperandPicker';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
@@ -23,7 +26,7 @@ import {
 import { unitLabel, unitHintOf, operandUnitOf } from '../../api/indicatorCatalog';
 import { POSITION_HELP } from '../../api/editorTexts';
 import { fmtNum } from '../universeScreener/conditionFormat';
-import { newPlainOperand } from './constructedFormat';
+import { newPlainOperand, withClosedPeriod } from './constructedFormat';
 import LevelsSpecEditor from './LevelsSpecEditor';
 
 const pathId = (p) => p.replace(/\.$/, '').replace(/\./g, '-');
@@ -32,6 +35,7 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 const X_LABEL = Object.freeze({ CLOSE: 'Highest close', HIGH: 'Highest high' });
 const TF_LABEL = Object.freeze({ HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month', MIN5: 'Min5' });
 const numOrBlank = (v) => (v === '' ? '' : Number(v));
+const X_EXTRA_TFS = Object.freeze(['MONTH']);
 
 /**
  * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1 A-1 / A-7): the trailing ATR stop's fields -
@@ -119,10 +123,11 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
   const tid = `side-${pathId(prefix)}`;
   const x = value.x || newPlainOperand();
   const unit = operandUnitOf(value);
+  const setX = (nx) => onChange({ ...value, x: withClosedPeriod(x, nx) });
   // X's plain form: the screener's operand picker (no constant), its length linkable as `P.x.n`
   const xPicker = (
-    <OperandPicker side="left" value={x} onChange={(nx) => onChange({ ...value, x: nx })} evalTf={ctx.evalTf}
-      disabled={ctx.disabled} allowRun runTf={ctx.evalTf}
+    <OperandPicker side="left" value={x} onChange={setX} evalTf={ctx.evalTf}
+      disabled={ctx.disabled} allowRun runTf={ctx.evalTf} extraTfs={X_EXTRA_TFS}
       linkSlot={linkable && ctx.renderLink ? (field) => ctx.renderLink(`${xPrefix}${field}`) : null}
       linkedValue={linkable && ctx.linkedValue ? (field) => ctx.linkedValue(`${xPrefix}${field}`) : null}
       testId={`position-x-${pathId(prefix)}-op`} />
@@ -171,7 +176,7 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
         </span>
         <div className="flex flex-col items-start gap-1">
           <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`position-x-${pathId(prefix)}`}>
-            <SideEditor side="left" value={x} onChange={(nx) => onChange({ ...value, x: nx })} picker={xPicker}
+            <SideEditor side="left" value={x} onChange={setX} picker={xPicker}
               prefix={xPrefix} allowBricks allowPosition={false} linkable={linkable} ctx={ctx} />
           </span>
           {isWindow && (

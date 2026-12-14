@@ -70,6 +70,8 @@ export const TIMEFRAME_TEXTS = Object.freeze({
   RUN: { label: 'Run TF', tooltip: 'The backtest\'s own timeframe.' },
   DAY: { label: 'Day', tooltip: 'The DAY bar. On a DAY run the same as Run TF.' },
   WEEK: { label: 'Week', tooltip: 'The WEEK bar. On a DAY run the forming week (provisional).' },
+  // at_entry_higher_tf: offered only in the X picker of a value of your open long (backend EditorHelpTexts)
+  MONTH: { label: 'Month', tooltip: 'The MONTH bar. Only inside a value of your open long, with Bars back −1 or earlier (a closed month).' },
 });
 
 /** Help of the operand / comparison controls (meta.operandHelp.help). */
@@ -77,7 +79,7 @@ export const OPERAND_HELP = Object.freeze({
   leftValue: 'The value tested on each bar.',
   rightValue: 'The value the left value is compared with.',
   source: 'Where the value comes from: the price bar, an indicator, a number, the level tracker or a value remembered since an event or since your entry.',
-  tf: 'Where the value is read. Run TF = the backtest\'s own timeframe. On HOUR / MIN5 / MONTH only Run TF with Bars back 0. WEEK on a DAY run = the forming week (provisional).',
+  tf: 'Where the value is read. Run TF = the backtest\'s own timeframe. On HOUR / MIN5 / MONTH only Run TF with Bars back 0. WEEK on a DAY run = the forming week (provisional). Month only inside a value of your open long, Bars back −1 or earlier.',
   field: 'Which price of the bar: open, high, low, close or volume.',
   n: 'Bars the indicator uses. Linkable.',
   const: 'The number to compare with. Linkable.',
@@ -202,7 +204,7 @@ export const BRICKS_HELP = Object.freeze({
 
 export const POSITION_TEXTS = Object.freeze({
   AT_ENTRY: { label: 'Value at entry',
-    tooltip: 'X on your long\'s entry bar (a seeded watch: the seed bar). Close at entry above 0 = "in a long"; close below close at entry with tolerance −5 = a 5 % stop.' },
+    tooltip: 'X on your long\'s entry bar (a seeded watch: the seed bar). Close at entry above 0 = "in a long"; close below close at entry with tolerance −5 = a 5 % stop. Low, Week, −1 on a Day run = the low of the week before the week you bought in.' },
   MAX_SINCE_ENTRY: { label: 'Highest since entry', tooltip: 'The highest X since entry (the entry bar excluded), skipping the last n bars: a trailing line.' },
   MIN_SINCE_ENTRY: { label: 'Lowest since entry', tooltip: 'The lowest X since entry (the entry bar excluded), skipping the last n bars.' },
   // R5 v2 F1
@@ -215,7 +217,7 @@ export const POSITION_TEXTS = Object.freeze({
 export const POSITION_HELP = Object.freeze({
   groupLabel: 'From my open long',
   group: 'A value from your open long. Without one the condition is false. Not in "Cover short" rules.',
-  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event) on the run TF.',
+  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run (Week or Month on a Day run, Month on a Week run) with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.',
   lag: 'Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.',
   levels: "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
   // Helper access P1 S0: the trailing ATR stop's fields (backend EditorHelpTexts.positionHelp)

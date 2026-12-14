@@ -38,14 +38,14 @@
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
-  operandUnitOf, unitLabel, unitHintOf, runTfNotSupportedText, runTfAdviceOf, operandTfsOf, CONST_KIND,
+  operandUnitOf, unitLabel, unitHintOf, runTfNotSupportedText, runTfAdviceOf, CONST_KIND,
   benchmarkParamOf, modeParamOf,
 } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
 import { isProvisionalOperand, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
 import SourcePicker, { TimeframeField } from './SourcePicker';
-import { baseTfsOf, plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
+import { pickerTfsOf, plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const num = 'p-1 border rounded text-sm w-16';
@@ -53,13 +53,14 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 
 export default function OperandPicker({
   value, onChange, side, evalTf, disabled = false, testId,
-  allowRun = false, linkSlot = null, linkedValue = null, runTf = null, otherUnit = null, sourceCtx = null,
+  allowRun = false, linkSlot = null, linkedValue = null, runTf = null, otherUnit = null, sourceCtx = null, extraTfs = null,
 }) {
   useIndicatorCatalog();
   const help = useEditorHelp().operand;
   const set = (patch) => onChange({ ...value, ...patch });
   const provisional = isProvisionalOperand(value, evalTf);
-  const tfs = operandTfsOf(value.kind, baseTfsOf(allowRun));
+  // extraTfs (at_entry_higher_tf: MONTH in a position operand's X only) appended after WEEK, for a kind that runs on it
+  const tfs = pickerTfsOf(value.kind, allowRun, extraTfs);
   const linked = (field) => (linkedValue ? linkedValue(field) : null);
   const constLinked = linked('const');
   const nLinked = linked('n');

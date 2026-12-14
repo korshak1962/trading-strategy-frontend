@@ -16,6 +16,7 @@
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
   operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, getIndicatorCatalog, unitsOfKind, modeForUnit,
+  runsOn,
 } from '../../api/indicatorCatalog';
 import { SCREEN_TFS } from '../../api/screenerApi';
 import { unitsClash, RUN_TF } from '../universeScreener/conditionFormat';
@@ -51,6 +52,15 @@ export const isStagedSource = (source) => STAGED_SOURCES.includes(source);
 
 /** The TF codes a plain operand may take (legacy OperandPicker: RUN only with allowRun). */
 export const baseTfsOf = (allowRun) => (allowRun ? [RUN_TF, ...SCREEN_TFS] : [...SCREEN_TFS]);
+
+/**
+ * The Timeframe options of OperandPicker: the kind's TFs of baseTfsOf, then `extraTfs` (at_entry_higher_tf: MONTH
+ * in a position operand's X only) that the kind runs on (descriptor runTimeframes; bar fields run on every TF).
+ */
+export const pickerTfsOf = (kind, allowRun, extraTfs = null) => [
+  ...operandTfsOf(kind, baseTfsOf(allowRun)),
+  ...(extraTfs || []).filter((tf) => runsOn(kind, tf)),
+];
 
 /**
  * Legacy OperandPicker.changeKind: a new kind takes its own default length and an allowed TF; CONST
