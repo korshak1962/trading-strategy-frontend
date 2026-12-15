@@ -119,7 +119,10 @@ const detailAt = (details, bar) => {
   return hit ? hit[1] : null;
 };
 
-const ruleFired = (rule, signals) => (signals || []).some((s) => s?.type === rule.signalType
+// A signal carries no strategy key, only its type and the "R<n> " comment prefix: with two
+// constructed strategies that share a rule label, B's R1 signal would also match A's R1. A rule can
+// only have fired on a bar where it passed, so a rule that did not pass is never marked fired.
+const ruleFired = (rule, code, signals) => code === 'P' && (signals || []).some((s) => s?.type === rule.signalType
   && typeof s.comment === 'string' && s.comment.startsWith(`${rule.rule} `));
 
 /**
@@ -161,7 +164,7 @@ export const checklistAt = (model, ms, signals = []) => {
         signalType: r.signalType,
         code: run?.code || null,
         reason: reasonText(run?.reason),
-        fired: ruleFired(r, signals),
+        fired: ruleFired(r, run?.code, signals),
         provisional: Number.isInteger(r.provisionalFrom) && bar >= r.provisionalFrom,
         conditions,
       };

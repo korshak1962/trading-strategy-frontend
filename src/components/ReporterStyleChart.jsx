@@ -131,6 +131,12 @@ const Y_MIN_SPAN_RATIO = 0.01;
 const Y_MAX_SPAN_RATIO = 50;
 // Price-only fullscreen: smallest price pane height.
 const MIN_PRICE_ONLY_PANE_PX = 200;
+// Fullscreen with two or more sub-panes (rule panes): smallest price pane height.
+const MIN_FIT_MULTI_PANE_PRICE_PX = 320;
+// ... and smallest sub-pane height there (4 panes in the 400 px minimum budget got 36 px each).
+const MIN_FIT_SUB_PANE_PX = 60;
+// Sub-panes lower than this drop the rotated axis title and, except the lowest, the date labels.
+const SMALL_SUB_PANE_PX = 100;
 
 // The zone settings (N, "Show weak zones") are stored; only `allStrong` ("All strong zones") is
 // session-only: never read from nor written to storage (B4).
@@ -289,7 +295,10 @@ const ReporterStyleChart = ({
   // Constructed rule series: PRICE pane ones join the price overlays, the others one sub-pane per pane
   // key (legacy indicators first, at most MAX_SUB_PANES; the rest are named in a note).
   const priceSeries = useMemo(() => visibleSeries.filter(isPricePaneSeries), [visibleSeries]);
-  const subPanes = useMemo(() => buildSubPanes(visibleSeries), [visibleSeries]);
+  // A legacy sub series with no value at all (e.g. a run with rule panes only) gets no pane: no
+  // empty "No indicator data" block under the rule panes.
+  const subPanes = useMemo(() => buildSubPanes(visibleSeries, undefined, (series) => (data?.indicators?.[series.name] || [])
+    .some((point) => typeof point?.value === 'number' && Number.isFinite(point.value))), [visibleSeries, data]);
   // Rule checklist of the hovered bar (constructed strategies), read from the result
   const checklistModel = useMemo(() => buildChecklistModel(data, ruleBarPrices), [data, ruleBarPrices]);
 
@@ -561,14 +570,21 @@ const ReporterStyleChart = ({
   const pnlChartHeight = paneBudget * 0.15;
   const cumulativeChartHeight = paneBudget * 0.15;
   // One sub-pane: as before. More (rule panes): fullscreen keeps the block inside `height` - the
-  // sub-panes share at most 36 % and the price pane gives up the rest; otherwise each keeps 15 %.
+  // sub-panes share at most 36 % (each at least MIN_FIT_SUB_PANE_PX) and the price pane gives up
+  // the rest; otherwise each keeps 15 %.
   const singleSubShare = fullPanes ? 0.15 : 0.25;
   const indicatorChartHeight = subPaneCount <= 1 || !fitHeight
     ? paneBudget * singleSubShare
-    : paneBudget * Math.min(singleSubShare * subPaneCount, 0.36) / subPaneCount;
+    : Math.max(MIN_FIT_SUB_PANE_PX, paneBudget * Math.min(singleSubShare * subPaneCount, 0.36) / subPaneCount);
+  // Fullscreen with several sub-panes: the price pane keeps at least MIN_FIT_MULTI_PANE_PRICE_PX
+  // (3 rule panes squeezed it to ~136 px); the stack may then outgrow the screen and the fullscreen
+  // container scrolls to the lower panes.
   const priceChartHeightFit = fitHeight && subPaneCount > 1 && fullPanes && !priceOnly
-    ? Math.max(paneBudget * 0.3, paneBudget * (1 - 0.30) - indicatorChartHeight * subPaneCount)
+    ? Math.max(MIN_FIT_MULTI_PANE_PRICE_PX, paneBudget * 0.3, paneBudget * (1 - 0.30) - indicatorChartHeight * subPaneCount)
     : null;
+  // Short sub-panes (< SMALL_SUB_PANE_PX): no rotated axis title (the pane title / legend names
+  // it) and the date labels only on the lowest one - in ~80 px they were clipped and crowded.
+  const smallSubPanes = indicatorChartHeight < SMALL_SUB_PANE_PX;
   
   // Store data for tooltip
   const chartData = useRef({
@@ -1786,7 +1802,7 @@ const ReporterStyleChart = ({
       
       {/* Sub-panes - only while some sub series is selected in the picker: the legacy indicator
           pane, then one per constructed rule pane key (at most MAX_SUB_PANES, the rest named below) */}
-      {subPanes.shown.map((pane) => (
+      {subPanes.shown.map((pane, paneIndex) => (
         <div key={pane.key} className="sub-pane" data-testid={pane.key === LEGACY_PANE ? 'indicator-pane' : 'rule-pane'}>
           <h3 className="chart-title" title={pane.title}>{pane.title}</h3>
           <div className="chart-wrapper position-relative">
@@ -1798,6 +1814,8 @@ const ReporterStyleChart = ({
               subSeries={pane.series}
               preWindowSpan={warmupSpan}
               paneKey={pane.key}
+              showAxisTitle={!smallSubPanes}
+              showDateAxis={!smallSubPanes || paneIndex === subPanes.shown.length - 1}
             />
             <Crosshair
               show={showCrosshair}

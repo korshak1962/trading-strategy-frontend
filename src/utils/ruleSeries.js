@@ -136,14 +136,19 @@ const PANE_UNIT_WORDS = Object.freeze({
 /**
  * The sub-panes of the visible series: one per pane key, in first-appearance order (rule order),
  * the legacy indicator pane first. At most MAX_SUB_PANES are shown, the rest are hidden.
+ * A legacy series without any value (legacyHasData false) gets no pane: the legacy pane is only
+ * drawn when one of its series has something to draw, never as an empty "no data" block.
  * @param {Array} visibleSeries
+ * @param {number} [max]
+ * @param {(series: Object) => boolean} [legacyHasData] - default: every legacy series counts
  * @returns {{shown: Array<{key, title, series}>, hidden: Array<{key, title, series}>}}
  */
-export const buildSubPanes = (visibleSeries, max = MAX_SUB_PANES) => {
+export const buildSubPanes = (visibleSeries, max = MAX_SUB_PANES, legacyHasData = null) => {
   const byKey = new Map();
   (visibleSeries || []).forEach((s) => {
     const key = subPaneKeyOf(s);
     if (!key) return;
+    if (key === LEGACY_PANE && legacyHasData && !legacyHasData(s)) return;
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(s);
   });

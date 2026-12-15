@@ -34,9 +34,14 @@ import { useTheme } from '../../theme/useTheme';
  *   IndicatorPicker); values come from data.indicators[name].
  * @param {{endMs: number}|null} [props.preWindowSpan] - warm-up before tradeStart to shade
  * @param {string|null} [props.paneKey] - the pane key (rule panes), set as the canvas' data-pane
+ * @param {boolean} [props.showAxisTitle] - draw the rotated value-axis title (off on short panes)
+ * @param {boolean} [props.showDateAxis] - draw the date labels (short panes: only the lowest one)
  * @returns {JSX.Element}
  */
-const IndicatorChart = ({ data, width, height, dateRange, subSeries = [], preWindowSpan = null, paneKey = null }) => {
+const IndicatorChart = ({
+  data, width, height, dateRange, subSeries = [], preWindowSpan = null, paneKey = null,
+  showAxisTitle = true, showDateAxis = true,
+}) => {
   const canvasRef = useRef(null);
   // Colours are read from the theme tokens at draw time: redraw on a theme switch
   const { theme } = useTheme();
@@ -168,8 +173,8 @@ const IndicatorChart = ({ data, width, height, dateRange, subSeries = [], preWin
           }
         });
         // Axes last, so their labels sit on top of the lines
-        drawDateAxis(ctx, chartDateRange, width, height);
-        drawIndicatorAxis(ctx, minMaxIndicator, width, height, axisLabel);
+        if (showDateAxis) drawDateAxis(ctx, chartDateRange, width, height);
+        drawIndicatorAxis(ctx, minMaxIndicator, width, height, showAxisTitle ? axisLabel : null);
       } else {
         drawNoDataMessage(ctx, width, height, "No indicator data in current range");
       }
@@ -184,7 +189,7 @@ const IndicatorChart = ({ data, width, height, dateRange, subSeries = [], preWin
         ctx.clearRect(0, 0, width, height);
       }
     };
-  }, [data, width, height, dateRange, subSeries, preWindowSpan, theme]);
+  }, [data, width, height, dateRange, subSeries, preWindowSpan, theme, showAxisTitle, showDateAxis]);
 
   return (
     <div className="chart-wrapper">

@@ -119,6 +119,14 @@ describe('rule series entries', () => {
     expect(hidden.map((p) => p.key)).toEqual(['PERCENT:D', 'PERCENT:E']);
     expect(shown[1].title).toBe('A (%)');
   });
+
+  it('no legacy pane when no legacy sub series has data', () => {
+    const series = [{ kind: 'sub', name: 'long PnL' }, { kind: 'rule', pane: 'PERCENT:A', label: 'A' }];
+    const none = buildSubPanes(series, MAX_SUB_PANES, () => false);
+    expect(none.shown.map((p) => p.key)).toEqual(['PERCENT:A']);
+    const some = buildSubPanes(series, MAX_SUB_PANES, (s) => s.name === 'long PnL');
+    expect(some.shown.map((p) => p.key)).toEqual(['legacy', 'PERCENT:A']);
+  });
 });
 
 describe('references never rescale the axis', () => {
@@ -184,6 +192,29 @@ describe('rule checklist', () => {
     expect(conditionLine(early.rules[1].conditions[0])).toBe('✗ Close is below the lowest low of the 10 bars before entry: not in a position');
     expect(early.rules[0].conditions[2].detail).toBeNull();
     expect(checklistAt(model, ms(30), [])).toEqual([]);
+  });
+
+  it('two constructed strategies with the same rule label: only the one that passed is marked fired', () => {
+    const rule = (runs) => ({ rule: 'R1', signalType: 'LongOpen', label: 'R1 Buy', runs, conditions: [] });
+    const two = {
+      prices,
+      ruleChecklist: [
+        { strategyKey: 'Constructed:63@1', strategyName: 'A', rules: [rule([[0, 'F']])] },
+        { strategyKey: 'Constructed:70@2', strategyName: 'B', rules: [rule([[0, 'F'], [4, 'P']])] },
+      ],
+    };
+    const model = buildChecklistModel(two);
+    // B's R1 emitted on bar 4 ("R1 " prefix, no strategy key on the signal): A's R1 failed there
+    const [a, b] = checklistAt(model, ms(13), [{ type: 'LongOpen', comment: 'R1 LongOpen: ...' }]);
+    expect(a.rules[0].fired).toBe(false);
+    expect(ruleHead(a.rules[0])).toBe('R1 Buy: fail');
+    expect(b.rules[0].fired).toBe(true);
+    // both passed: both read as fired (the signal cannot tell them apart)
+    const both = { ...two, ruleChecklist: two.ruleChecklist.map((s) => ({ ...s, rules: [rule([[0, 'P']])] })) };
+    const marks = checklistAt(buildChecklistModel(both), ms(13), [{ type: 'LongOpen', comment: 'R1 LongOpen: ...' }]);
+    expect(marks.map((s) => s.rules[0].fired)).toEqual([true, true]);
+    // a passing rule of the other signal type is not fired
+    expect(checklistAt(model, ms(13), [{ type: 'LongClose', comment: 'R1 LongClose: ...' }])[1].rules[0].fired).toBe(false);
   });
 
   it('formats values', () => {
