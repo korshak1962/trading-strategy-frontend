@@ -1,5 +1,5 @@
 // src/components/ReporterStyleChart.jsx
-import { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import './ReporterStyleChart.css';
 import PriceChart from './charts/PriceChart';
 import PnLChart from './charts/PnLChart';
@@ -132,6 +132,23 @@ const loadLevelZoneSettings = () => {
   }
 };
 
+// The chart controls help row: open / closed is kept across reloads (shared by every chart).
+const CHART_HELP_STORAGE_KEY = 'reporterChart.helpOpen';
+const loadChartHelpOpen = () => {
+  try {
+    return window.localStorage.getItem(CHART_HELP_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const saveChartHelpOpen = (open) => {
+  try {
+    window.localStorage.setItem(CHART_HELP_STORAGE_KEY, open ? '1' : '0');
+  } catch {
+    // storage unavailable - the help just starts collapsed next time
+  }
+};
+
 const saveLevelZoneSettings = (settings) => {
   try {
     window.localStorage.setItem(LEVEL_ZONES_STORAGE_KEY, levelZoneSettingsToStore(settings));
@@ -176,7 +193,8 @@ const FOCUS_BARS_AFTER = 5;
  *   shading (signalPanes.js normalizePositionSpans); null = no position shading
  * @param {boolean} [props.longOnly] - Signals mode: labels the ShortOpen vote as a long exit
  * @param {import('react').ReactNode} [props.priceTitle] - title left of the price legend
- * @param {boolean} [props.showInstructions=true] - the zoom / pan help text in the controls row
+ * @param {boolean} [props.showInstructions=true] - the "ⓘ Chart controls" toggle in the controls row and
+ *   the zoom / pan help row it opens (false: no help at all)
  * @param {string|null} [props.windowStart] - first bar of the trading window (screener tradeStart;
  *   StrategyResultDTO / SignalChartsDTO.windowStart). When it is after the first bar, the warm-up
  *   before it is shaded on every pane, and (own zoom only) a new result opens zoomed on the window
@@ -579,6 +597,11 @@ const ReporterStyleChart = ({
   // Next-bar triggers: on the last bar when it is after the basis bar (the bar in progress), else
   // in one extra empty slot after the last bar - only while the window reaches the last bar.
   const [showTriggerInfo, setShowTriggerInfo] = useState(false);
+  // The zoom / pan help row (collapsed by default; open / closed kept in localStorage).
+  const [helpOpen, setHelpOpen] = useState(loadChartHelpOpen);
+  const helpId = useId();
+  useEffect(() => { saveChartHelpOpen(helpOpen); }, [helpOpen]);
+  const toggleHelp = useCallback(() => setHelpOpen(prev => !prev), []);
   const lastBarMs = sliderRows.length > 0 ? sliderRows[sliderRows.length - 1].ms : null;
   const placement = useMemo(() => triggerPlacement(nextTriggers, lastBarMs), [nextTriggers, lastBarMs]);
   // reserveNextBarSlot: a Signals pane without lines of its own keeps the slot of the other panes,
@@ -1391,13 +1414,17 @@ const ReporterStyleChart = ({
             Reset Zoom
           </button>
           {showInstructions && (
-          <div className="zoom-instructions">
-            Click and drag horizontally to zoom in on a specific time range, use the mouse wheel to zoom in/out,
-            or drag the slider below the price chart (its handles resize the window, its middle pans it).
-            Price axis: drag the price labels up/down (or use the wheel over them), or Shift/Ctrl + wheel over
-            the price chart, to zoom vertically; Shift + drag pans it; double-click the labels to auto-fit.
-            Click a signal to reveal the channels that produced it, at whatever zoom you're currently at.
-          </div>
+            <button
+              type="button"
+              className={`zoom-reset-btn chart-help-toggle-btn${helpOpen ? ' chart-help-toggle-btn--open' : ''}`}
+              onClick={toggleHelp}
+              aria-expanded={helpOpen}
+              aria-controls={helpId}
+              title={helpOpen ? 'Hide the chart controls help' : 'Show how to zoom and pan the chart'}
+              data-testid="chart-help-toggle"
+            >
+              ⓘ Chart controls
+            </button>
           )}
         </div>
 
@@ -1447,6 +1474,18 @@ const ReporterStyleChart = ({
           ⛶ Price chart only
         </button>
       </div>
+
+      {/* The zoom / pan help: a full-width row under the controls, collapsed by default (its
+          long text in the controls row squeezed into a narrow column and made the row very tall). */}
+      {showInstructions && helpOpen && (
+        <div className="chart-help-box" id={helpId} data-testid="chart-help-text">
+          Click and drag horizontally to zoom in on a specific time range, use the mouse wheel to zoom in/out,
+          or drag the slider below the price chart (its handles resize the window, its middle pans it).
+          Price axis: drag the price labels up/down (or use the wheel over them), or Shift/Ctrl + wheel over
+          the price chart, to zoom vertically; Shift + drag pans it; double-click the labels to auto-fit.
+          Click a signal to reveal the channels that produced it, at whatever zoom you&apos;re currently at.
+        </div>
+      )}
 
       {showLevelZoneControls && (
         <div className="level-zones-controls" data-testid="level-zones-controls">
