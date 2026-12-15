@@ -2,6 +2,15 @@
 import './IndicatorPicker.css';
 import { getIndicatorTooltip } from '../utils/indicatorDescriptions';
 import { seriesLabel, truncateLabel, SERIES_GROUP_LABELS } from '../utils/indicatorSeries';
+import { isRuleGroup, RULE_KIND, PRICE_PANE } from '../utils/ruleSeries';
+
+/** Chip tooltip of a constructed rule value: its words, its code, where it is drawn, its rules. */
+const ruleChipTitle = (series) => {
+  const where = (series.pane || PRICE_PANE) === PRICE_PANE ? 'on the price chart' : 'in its own pane';
+  const rules = [series.rule, ...(series.alsoRules || [])].filter(Boolean).join(', ');
+  return `${seriesLabel(series)}${series.codeLabel ? `\n${series.codeLabel}` : ''}\n\n`
+    + `The value the rule${(series.alsoRules || []).length > 0 ? 's' : ''} ${rules} compared on each bar, drawn ${where}.`;
+};
 
 const GROUP_TITLES = Object.freeze({
   details: 'Details: the inputs of the drawn lines. Hidden by default; this box turns the whole group on or off.',
@@ -15,7 +24,9 @@ const GROUP_TITLES = Object.freeze({
  *        tooltip that describes the series (indicatorDescriptions.js). Chips are disabled (but keep
  *        their checked state) while the master toggle is off. Grouped series (SERIES_STYLE `group`,
  *        e.g. "Details") follow the ungrouped ones in their own box, led by a group checkbox that
- *        turns all of them on or off (`onToggleGroup`).
+ *        turns all of them on or off (`onToggleGroup`). The rule values of a constructed strategy
+ *        (kind 'rule') come in one box per strategy (its checkbox turns them all on / off), listed
+ *        per rule ("R1 Buy"); a value read by several rules is listed under the first, "also R3".
  *
  * Used twice with the same shared selection state: in the toolbar above the chart (default
  * variant) and as the legend next to the price pane (`variant="legend"`: compact, transparent,
@@ -61,6 +72,7 @@ const IndicatorPicker = ({
 
   const renderChip = (series) => {
     const checked = selectedIds.has(series.id);
+    const isRule = series.kind === RULE_KIND;
     // m7: a long name (a constructed rule line, up to 64 characters) is cut at ~40; the full text is in the title
     const label = seriesLabel(series);
     const short = truncateLabel(label);
@@ -68,7 +80,8 @@ const IndicatorPicker = ({
       <label
         key={series.id}
         className={`indicator-chip${checked ? ' indicator-chip--checked' : ''}`}
-        title={getIndicatorTooltip(series)}
+        title={isRule ? ruleChipTitle(series) : getIndicatorTooltip(series)}
+        data-testid={isRule ? 'rule-chip' : undefined}
       >
         <input
           type="checkbox"
@@ -84,7 +97,10 @@ const IndicatorPicker = ({
             : { backgroundColor: series.color }}
         />
         <span className="indicator-chip__name" data-full-label={short !== label ? label : undefined}>{short}</span>
-        <span className="indicator-chip__kind">({series.kind})</span>
+        {isRule
+          ? (series.alsoRules || []).length > 0 && (
+            <span className="indicator-chip__kind">also {series.alsoRules.join(', ')}</span>)
+          : <span className="indicator-chip__kind">({series.kind})</span>}
       </label>
     );
   };
@@ -112,6 +128,35 @@ const IndicatorPicker = ({
           {groups.map(([group, members]) => {
             const onCount = members.filter(series => selectedIds.has(series.id)).length;
             const allOn = onCount === members.length;
+            if (isRuleGroup(group)) {
+              // One constructed strategy: its rule values, per rule (first rule that reads each)
+              const byRule = new Map();
+              members.forEach(series => {
+                const key = series.ruleLabel || series.rule || '';
+                if (!byRule.has(key)) byRule.set(key, []);
+                byRule.get(key).push(series);
+              });
+              return (
+                <span key={group} className="indicator-group indicator-group--rules" data-testid="rule-values-group">
+                  <label className="indicator-group__toggle" title="The values the rules of this constructed strategy compared. This box turns all of them on or off.">
+                    <input
+                      type="checkbox"
+                      checked={allOn}
+                      ref={(el) => { if (el) el.indeterminate = onCount > 0 && !allOn; }}
+                      disabled={readOnly || !onToggleGroup || !showIndicators}
+                      onChange={() => onToggleGroup?.(group, !allOn)}
+                    />
+                    <span>{members[0].strategyName || 'Rule values'}</span>
+                  </label>
+                  {Array.from(byRule.entries()).map(([ruleLabel, chips]) => (
+                    <span key={ruleLabel} className="indicator-rule">
+                      {ruleLabel && <span className="indicator-rule__label">{ruleLabel}:</span>}
+                      {chips.map(renderChip)}
+                    </span>
+                  ))}
+                </span>
+              );
+            }
             return (
               <span key={group} className="indicator-group" data-testid={`indicator-group-${group}`}>
                 <label className="indicator-group__toggle" title={GROUP_TITLES[group] || undefined}>

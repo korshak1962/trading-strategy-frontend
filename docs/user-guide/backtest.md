@@ -305,6 +305,7 @@ The header reads **Results for TICKER** (or **Optimization Results for TICKER**)
 - **Individual Trade PnL**: one bar per closed trade.
 - **Cumulative PnL (closed trades…)**: running total of closed trades.
 - **Indicator Chart**: only when a sub-pane indicator is selected.
+- Rule value panes (constructed strategies): one pane per kind of value (for example "Position in the current day channel", "Slope of the current day channel (%/yr)"), titled with the values it draws. At most 4 lower value panes are drawn at once; with more selected, a note under the last one ("+2 panes hidden (…)") names the hidden panes: turn some values off to see them.
 - Toolbar: indicator picker (**Show indicators** plus one chip per series; groups can be toggled as a whole), **⛶ Fullscreen** / **⤢ Exit Fullscreen**, **⛶ Price chart only**, **Reset Zoom**, **ⓘ Chart controls**, **Auto-fit price axis**.
 - Zoom (**ⓘ Chart controls** shows this help under the toolbar; click it again to hide it, the choice is remembered): drag horizontally on a chart, mouse wheel, or the slider under the price chart. Price axis: drag the price labels, wheel over them, or Shift/Ctrl + wheel; Shift + drag pans; double-click the labels to auto-fit.
 - **Channels** layer (only when a channel strategy, or a constructed strategy with channel conditions, is in the run): checkbox **Channels** (followed by the channel picture's name, e.g. **Channels (ChannelQuartile)** or **Channels (ChannelDayBuyWeek · Day · default settings)**) and two views: **A · as seen today** (full detection over the data window; past channels drawn knowing later bars, "A knows the future — the strategy saw B") and **B · as the strategy saw them** (the bar-by-bar view the strategy traded on; judge trades by eye only here). Legend: confirmed, draft (redrawn every bar), current. A channel strategy opens in **A**, a constructed strategy in **B**.
@@ -318,6 +319,28 @@ The header reads **Results for TICKER** (or **Optimization Results for TICKER**)
 - Different channel settings (timeframe, detector settings) in one strategy are separate channel pictures; pick one in the layer's list. Depth and **Min age** choose which channel of the picture a condition reads, so a trade channel can be a parent channel.
 - Optimize does not change channel settings (they are never swept), so every combination reads the same channels; the chart shows the trades of the best combination.
 - Saved cases keep no chart: run the case to see its channels. The Signals mode has no channel layer.
+
+#### Rule values and the rule checklist (constructed strategies)
+
+How-to:
+- In the indicator picker, every strategy from the Strategy Constructor in the run has its own box, named after the strategy, listed per rule ("R1 Buy:", "R2 Sell:", …). Each chip is one value a condition compared. A value read by several rules is listed under the first rule with "also R3". The box's checkbox turns all values of the strategy on or off; each chip toggles one value. The legend above the price chart lists the values drawn on the price chart.
+- Values in price are lines on the price chart; the others are drawn in their own panes under the PnL panes (see "Rule value panes" above). A fixed bound of a condition is a thin dashed horizontal line labelled with it ("≥ 12", "≤ 0.25"). A bound outside the visible range never squeezes the chart: it is shown as a label with an arrow at the top or bottom edge of the pane ("▼ > 0").
+- Hover any bar: the tooltip lists the drawn values on that bar, then **Rule checklist:** per rule ("R1 Buy: pass · fired" — "fired" marks the rule that gave the signal on that bar) and per condition: ✓ passed, ✗ failed, – not evaluated, with the reason in words ("not in a position", "warming up", "no channel on this bar") and the values compared ("398.47 vs 389.25"). A level event shows what was confirmed, for example "level confirmed: retest, zone 344.90–351.95". With several constructed strategies the checklist is grouped by strategy.
+- A value tooltip row may add "week so far (to Wed 2023-01-11)" or "not closed yet".
+- A stored result computed before this feature shows "Re-run to see the values the rules read" above the chart.
+
+Behavior:
+- The chart can show every number the rules of a strategy from the Strategy Constructor compared, on every bar, exactly as the strategy saw it at that bar's close.
+- A condition with a tolerance ("close above SMA 100 + 2 %") shows the line the close was really compared with, "SMA 100 + 2 %"; the plain SMA 100 is in the list, off. With a tolerance of 0 there is just the plain line.
+- The bar's own close, high and low are the candle itself and are not drawn again; their values are in the checklist.
+- "The previous bar" and "the last closed week" are drawn on the bar that used them: on a buy bar you see the previous high the high broke. Weekly values on a daily chart are flat through the week and change on the first trading day of the next week.
+- A value of the *current* week on a daily chart ("week so far") changes day by day: on Wednesday the rule saw the week from Monday to Wednesday, not the finished week. The line shows exactly that. A dashed end means the bar or the week is not closed yet and will still change.
+- Values that exist only in a position (stop at entry, the highest price since entry) are drawn only while the strategy holds a long position, starting on the bar after the entry; each new position starts a new line.
+- No value is shown where the rule had none: at the start of history (the indicator is still collecting bars), on missing data, or outside a position. Hover a gap to see why in the checklist.
+- Conditions without a number (a level event, "no current channel") appear only in the checklist.
+- By default the values on the price chart are on (except a plain value behind a tolerance), and the first 3 lower panes in rule order.
+- After Optimize, the chart shows the values and thresholds of the best combination. They were chosen on this same history: a line that "fits" the chart perfectly is not evidence the rule will work on new data.
+- The chart shows at most 40 rule values; if there are more, a note above the chart lists the hidden ones. On very long intraday runs the checklist may show only the status of each rule ("Only rule status is shown for this period").
 - **Level zones** (only for strategies trading support / resistance levels): **N nearest**, **Show weak zones**, **All strong zones (faint)**; legend strong zone, weak zone, resistance trigger zone. See [indicators-chart.md](indicators-chart.md#6-levels-level-zones) for levels.
 - **next-bar triggers** (Backtest results): short line segments after the last bar showing the prices at which the model would act on the next bar (green BUY, red SELL; dashed = acts on the close, dotted = conditional, solid = intrabar stop). Details on the Summary tab.
 

@@ -50,6 +50,7 @@ import {
 } from './utils/dates';
 import { DEFAULT_OBJECTIVE, OBJECTIVES, normalizeObjective } from './utils/objectives';
 import ChannelLayerControl from './components/charts/ChannelLayerControl';
+import { ruleChecklistMissing } from './utils/ruleChecklist';
 import { useStrategyChannelLayer } from './hooks/useStrategyChannelLayer';
 import {
   resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
@@ -405,6 +406,19 @@ const App = () => {
     () => (mode === 'signals' ? [] : resultTradeChannels(results)), [results, mode]);
   const tradeChannelsAbsent = useMemo(
     () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
+  // Constructed chart layers Part 2: a stored result without the rule values (computed before they
+  // existed) -> "Re-run to see the values the rules read"; the backend's cap notes as sent.
+  const ruleValuesNotes = useMemo(() => {
+    if (!results || mode === 'signals') return [];
+    const cfg = mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current;
+    const notes = [];
+    if (ruleChecklistMissing(results, cfg)) notes.push({ key: 'missing', text: 'Re-run to see the values the rules read', warn: true });
+    const chart = results.chartDataDTO;
+    if (chart?.ruleSeriesNote?.message) notes.push({ key: 'capped', text: chart.ruleSeriesNote.message });
+    if (chart?.ruleChecklistNote?.message) notes.push({ key: 'reduced', text: chart.ruleChecklistNote.message });
+    return notes;
+    // The refs are set together with `results` (they are not render state)
+  }, [results, mode]);
 
   // One object per selection change (not per App render), so the chart's legend memos keyed on it
   // only recompute when the selection actually changes.
@@ -2103,6 +2117,14 @@ const App = () => {
                       {isFullscreen ? '⤢ Exit Fullscreen' : '⛶ Fullscreen'}
                     </button>
                   </div>
+
+                  {ruleValuesNotes.length > 0 && (
+                    <div className="mb-2 text-xs" data-testid="rule-values-notes">
+                      {ruleValuesNotes.map((n) => (
+                        <div key={n.key} className={n.warn ? 'text-amber-700' : 'text-gray-600'} data-testid={`rule-values-note-${n.key}`}>{n.text}</div>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Chart */}
                   <div className="mb-6">

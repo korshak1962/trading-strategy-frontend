@@ -10,9 +10,13 @@
 // legend). The vote strip under the price pane shows what the strategy emits on each bar, or one
 // rule's fired bars ("Show on the chart"); the selector never changes the trades or a PnL number.
 // Not counted as an attempt (O3). Without `backtest` (an older backend) the signals-only view of
-// before is drawn.
+// before is drawn. The indicator list above the chart (as the Backtest's) carries the rule values
+// of the strategy (constructed chart layers Part 2: bar indices of PreviewDTO.prices) and the bar
+// tooltip its rule checklist.
 import { useMemo, useState } from 'react';
 import ReporterStyleChart from '../ReporterStyleChart';
+import IndicatorPicker from '../IndicatorPicker';
+import { useIndicatorSelection } from '../../hooks/useIndicatorSelection';
 import StrategyResults from '../StrategyResults';
 import TickerCombobox from '../TickerCombobox';
 import { barGeometry, normalizeVotes } from '../signals/signalPanes';
@@ -149,6 +153,19 @@ export default function ConstructedPreview({
   const geometry = useMemo(() => barGeometry(prices), [prices]);
   const selectedRule = ruleFilter === 'all' ? null : (preview?.rules || []).find((r) => String(r.ruleId) === ruleFilter) || null;
   const backtest = preview?.backtest || null;
+
+  // Indicator list of the preview chart: the strategy's lines and rule values (bar indices refer to
+  // PreviewDTO.prices), reset per preview run as on the Backtest
+  const selection = useIndicatorSelection(backtest?.chartDataDTO, prices);
+  const indicatorSelection = useMemo(() => ({
+    seriesList: selection.seriesList,
+    showIndicators: selection.showIndicators,
+    setShowIndicators: selection.setShowIndicators,
+    selectedIds: selection.selectedIds,
+    toggleSeries: selection.toggleSeries,
+    toggleGroup: selection.toggleGroup,
+  }), [selection.seriesList, selection.showIndicators, selection.setShowIndicators, selection.selectedIds,
+    selection.toggleSeries, selection.toggleGroup]);
 
   // Fullscreen: the chart and the tabs below it, as the Backtest (App.jsx)
   const [areaNode, setAreaNode] = useState(null);
@@ -350,7 +367,15 @@ export default function ConstructedPreview({
               )}
               {/* The Backtest's results area: toolbar, chart, tabs (fullscreened together) */}
               <div ref={setAreaNode} className={isFullscreen ? 'chart-fullscreen-active' : ''}>
-                <div ref={setToolbarNode} className="chart-toolbar">
+                <div ref={setToolbarNode} className="chart-toolbar chart-toolbar--wrap">
+                  <IndicatorPicker
+                    seriesList={selection.seriesList}
+                    showIndicators={selection.showIndicators}
+                    onToggleShow={selection.setShowIndicators}
+                    selectedIds={selection.selectedIds}
+                    onToggleSeries={selection.toggleSeries}
+                    onToggleGroup={selection.toggleGroup}
+                  />
                   {ruleSelector}
                   <button type="button" className="fullscreen-toggle-btn" onClick={toggleFullscreen}
                     title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} data-testid="preview-fullscreen">
@@ -369,6 +394,9 @@ export default function ConstructedPreview({
                     longLegOnly={backtest.longOnly !== true && backtest.chartDataDTO?.includesShortSignals !== true}
                     windowStart={backtest.windowStart ?? null}
                     nextTriggers={triggers}
+                    visibleSeries={selection.visibleSeries}
+                    indicatorSelection={indicatorSelection}
+                    ruleBarPrices={prices}
                   />
                 </div>
                 <StrategyResults

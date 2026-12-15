@@ -24,6 +24,8 @@ export const INDICATOR_PALETTE = [
   'var(--chart-series-8)', // olive
 ];
 
+import { buildRuleSeriesEntries } from './ruleSeries';
+
 export const seriesId = (kind, name) => `${kind}:${name}`;
 
 /** Group of the series that are hidden by default and toggled together ("Details"). */
@@ -81,8 +83,12 @@ const numericAwareCompare = (a, b) =>
  * @returns {Array<{id: string, name: string, kind: 'price'|'sub', color: string, label: string,
  *   stepped: boolean, dashed: boolean, defaultHidden: boolean, group: string|null}>}
  */
-export const buildSeriesList = (chartDataDTO) => {
+export const buildSeriesList = (chartDataDTO, alignPrices = null) => {
   if (!chartDataDTO) return [];
+  // Constructed chart layers Part 2: the rule series (kind 'rule'), after the legacy entries. A
+  // legacy price line the backend says is the same line (`priceIndicatorKey`) is left out.
+  const ruleEntries = buildRuleSeriesEntries(chartDataDTO, alignPrices);
+  const claimed = new Set(ruleEntries.map(entry => entry.priceIndicatorKey).filter(Boolean));
   const priceNames = Object.keys(chartDataDTO.priceIndicators || {}).sort(numericAwareCompare);
   const subNames = Object.keys(chartDataDTO.indicators || {}).sort(numericAwareCompare);
 
@@ -104,8 +110,9 @@ export const buildSeriesList = (chartDataDTO) => {
   const twinOf = (entry) => (entry.kind === 'price' && typeof labels[entry.name] === 'string' && labels[entry.name]
     ? labels[entry.name] : null);
 
-  return list.map((entry, index) => {
+  const legacy = list.map((entry, index) => {
     if (redundant(entry)) return null; // after the palette index is taken, so colours do not shift
+    if (entry.kind === 'price' && claimed.has(entry.name)) return null; // drawn as a rule series
     const style = SERIES_STYLE[entry.name] || {};
     return {
       id: seriesId(entry.kind, entry.name),
@@ -119,6 +126,11 @@ export const buildSeriesList = (chartDataDTO) => {
       group: style.group || null,
     };
   }).filter(Boolean);
+  const rules = ruleEntries.map((entry, index) => ({
+    ...entry,
+    color: INDICATOR_PALETTE[(list.length + index) % INDICATOR_PALETTE.length],
+  }));
+  return legacy.concat(rules);
 };
 
 /** Display name of a series entry (legend, chips, tooltip). */
@@ -145,6 +157,7 @@ export const defaultSelectedIds = (seriesList) =>
  */
 export const pointsForSeries = (chartDataDTO, series) => {
   if (!chartDataDTO || !series) return [];
+  if (Array.isArray(series.points)) return series.points; // rule series: {ms, bar, value}
   const source = series.kind === 'price'
     ? (chartDataDTO.priceIndicators || {})
     : (chartDataDTO.indicators || {});

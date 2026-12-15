@@ -5,6 +5,7 @@ import { fmtExchangeIntl } from '../../utils/dates';
 import { voteText, VOTE_COLORS, blockedByText } from '../signals/signalPanes';
 import { truncateLabel } from '../../utils/indicatorSeries';
 import { tradeChannelTitle } from '../../utils/channelLayer';
+import { conditionLine, ruleHead } from '../../utils/ruleChecklist';
 
 // m7: a signal comment (a constructed rule's text) is cut to this many characters in the tooltip.
 const COMMENT_MAX = 160;
@@ -233,6 +234,37 @@ const VoteTooltipBody = ({ vote, longOnly }) => {
 };
 
 // Gap between the cursor and the tooltip, px.
+/**
+ * Rule checklist of the hovered bar (constructed strategies, utils/ruleChecklist.js checklistAt):
+ * per strategy (named when there are several), per rule "R1 Buy: pass · fired", then per condition
+ * "✓ Close is above SMA 50: 412.30 vs 401.80" / "– …: not evaluated: warming up".
+ */
+const ChecklistSections = ({ checklist }) => {
+  if (!Array.isArray(checklist) || checklist.length === 0) return null;
+  const named = checklist.length > 1;
+  return (
+    <div className="chart-tooltip-checklist" data-testid="rule-checklist">
+      <div style={{ fontWeight: 'bold' }}>Rule checklist:</div>
+      {checklist.map((s) => (
+        <div key={s.strategyKey}>
+          {named && <div className="chart-tooltip-checklist__strategy">{s.strategyName}</div>}
+          {s.rules.map((r) => (
+            <div key={r.rule} className={`chart-tooltip-checklist__rule${r.fired ? ' chart-tooltip-checklist__rule--fired' : ''}`}>
+              <div className={`chart-tooltip-checklist__head chart-tooltip-checklist--${r.code || 'none'}`}>{ruleHead(r)}</div>
+              {r.conditions.map((c) => (
+                <div key={c.index} className={`chart-tooltip-checklist__cond chart-tooltip-checklist--${c.code || 'none'}`}>
+                  {conditionLine(c)}
+                  {c.fromFilter && <span className="chart-tooltip-muted"> (from filter {c.fromFilter})</span>}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const TOOLTIP_OFFSET_PX = 15;
 
 /**
@@ -293,7 +325,8 @@ const ChartTooltip = ({ tooltipData }) => {
   };
   const hasZones = Array.isArray(zones) && zones.length > 0;
   const hasTradeChannels = Array.isArray(tooltipData.tradeChannels) && tooltipData.tradeChannels.length > 0;
-  const className = `chart-tooltip${hasZones || hasTradeChannels ? ' chart-tooltip--zones' : ''}`;
+  const hasChecklist = Array.isArray(tooltipData.checklist) && tooltipData.checklist.length > 0;
+  const className = `chart-tooltip${hasZones || hasTradeChannels || hasChecklist ? ' chart-tooltip--zones' : ''}${hasChecklist ? ' chart-tooltip--checklist' : ''}`;
 
   if (kind === 'trade') {
     return (
@@ -340,7 +373,7 @@ const ChartTooltip = ({ tooltipData }) => {
       <ZoneSections zones={zones} />
 
       {/* Visible indicator values, each with the same colour dot as its line / picker chip */}
-      {(indicators || []).map(({ name, value, color }, index) => (
+      {(indicators || []).map(({ name, value, color, note, title }, index) => (
         <div key={`${name}-${index}`}>
           <span
             style={{
@@ -353,7 +386,9 @@ const ChartTooltip = ({ tooltipData }) => {
               verticalAlign: 'middle'
             }}
           />
-          <span title={name}>{truncateLabel(name)}</span>: <span style={{ float: 'right' }}>{Number(value).toFixed(2)}</span>
+          <span title={title || name}>{truncateLabel(name)}</span>: <span style={{ float: 'right' }}>{Number(value).toFixed(2)}</span>
+          {/* Constructed rule value: week so far / not closed yet */}
+          {note && <div className="chart-tooltip-muted" style={{ paddingLeft: 13 }}>{note}</div>}
         </div>
       ))}
 
@@ -390,6 +425,9 @@ const ChartTooltip = ({ tooltipData }) => {
           ))}
         </div>
       )}
+
+      {/* Rule checklist of the constructed strategies on this bar */}
+      <ChecklistSections checklist={tooltipData.checklist} />
 
       {/* Trade channels read on this bar (constructed strategy with channel conditions) */}
       <TradeChannelSections tradeChannels={tooltipData.tradeChannels} withStrategy={tooltipData.tradeChannelStrategyNames} />

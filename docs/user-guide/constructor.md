@@ -595,6 +595,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 **Results**
 - Summary line: ticker · TF · bars · signals (per type) · trades · "thresholds in sweep: n" · "long only" · the **position-dependent** badge.
 - Warnings box (amber), then the Backtest's own chart (price with trades and next-bar lines, individual trade PnL, cumulative PnL) and tabs (Summary, Performance, Trades — see [backtest.md](backtest.md)) plus a **Rules** tab.
+- Above the chart, the indicator picker (**Show indicators**) lists the strategy's rule values per rule: each value a condition compared, drawn on the price chart or in its own pane, and hovering a bar shows the **Rule checklist:** of every rule and condition. See [Rule values and the rule checklist](backtest.md#rule-values-and-the-rule-checklist-constructed-strategies).
 - **Show on the chart**: "the strategy's signals (one per bar)" or "R2 Sell: every bar it fired". This only changes the strip under the price chart (what the strategy emits per bar; Block long entry shows only there), never the trades or PnL.
 - **Rules** tab: per rule **Fired**, **Not met**, **Not evaluated** ("n of m bars (x %)") with the reasons of not-evaluated bars, the **state rule** chip, rule warnings, and the Levels legend. A "⚠ n" chip on the tab counts rules with warnings.
 - After a preview each saved rule card shows "Last preview: fired n of m bars".
