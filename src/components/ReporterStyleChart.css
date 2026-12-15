@@ -189,6 +189,13 @@
 /* The backend's own reason text for a clicked signal (plus a note when the channel that produced
    it ends well before the signal itself) - see ReporterStyleChart's getSignalReasonText. Neutral
    info styling, not a warning: this shows for every selection, not just unusual ones. */
+/* Too many trade channels in the visible window (constructed chart layers): zoom-in hint */
+.trade-channels-cap-note {
+  font-size: 0.75rem;
+  color: var(--chart-text-muted);
+  margin-bottom: 0.5rem;
+}
+
 .signal-reason-note {
   font-size: 0.8rem;
   color: var(--chart-heading);

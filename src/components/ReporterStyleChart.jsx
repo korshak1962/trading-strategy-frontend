@@ -29,6 +29,7 @@ import {
   describeZone, levelZoneSettingsFromStored, levelZoneSettingsToStore
 } from '../utils/levelZones';
 import InfoTooltip from './common/InfoTooltip';
+import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
 
 // Pane canvases, top to bottom - used to tell which pane the cursor is over.
 const PANE_CANVASES = [
@@ -221,6 +222,10 @@ const FOCUS_BARS_AFTER = 5;
  *   on the node plus 10 % of its length on the left. null = unchanged drawing.
  * @param {Array|null} [props.channelTree] - channel tree layer of a result with a channel strategy
  *   (utils/channelLayer.js, A or B view), drawn on the price pane; null = none (as before)
+ * @param {Array|null} [props.tradeChannels] - chartDataDTO.tradeChannels of a constructed strategy
+ *   with channel conditions, when the Trade channels checkbox is on: drawn on the trade bars of the
+ *   visible window (at most TRADE_CHANNELS_MAX_DRAWN, else the clicked trade's), listed in the bar
+ *   tooltip; null = none
  * @returns {JSX.Element}
  */
 const ReporterStyleChart = ({
@@ -229,7 +234,7 @@ const ReporterStyleChart = ({
   showRangeSlider = true, votes = null, positionSpans = null, longOnly = false,
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
-  channelTree = null
+  channelTree = null, tradeChannels = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -449,6 +454,13 @@ const ReporterStyleChart = ({
   const [selectedTradeIndex, setSelectedTradeIndex] = useState(null);
   const [selectedSignalReason, setSelectedSignalReason] = useState(null);
   const signalTradeIndexMap = useMemo(() => deriveSignalTradeIndex(data?.signals), [data]);
+  // Trade channels in the visible window (capped: only the clicked trade's, plus a zoom hint)
+  const tradeChannelView = useMemo(
+    () => visibleTradeChannels(tradeChannels, dateRange, selectedTradeIndex, parseExchangeTs),
+    [tradeChannels, dateRange, selectedTradeIndex]);
+  // Several constructed strategies with trade channels: the tooltip names the strategy
+  const tradeChannelStrategies = useMemo(
+    () => new Set((tradeChannels || []).map((tc) => tc.strategyKey)).size, [tradeChannels]);
   const [originalDateRange, setOriginalDateRange] = useState(null);
 
   // Drawable width of the chart wrappers (container content box minus the wrapper border).
@@ -950,18 +962,26 @@ const ReporterStyleChart = ({
         }
       });
 
+      // Trade channels read on this bar (the Trade channels checkbox on)
+      const barTradeChannels = pane === 'price' ? tradeChannelsAt(tradeChannels, closestMs, parseExchangeTs) : [];
+
       setTooltipData({
         kind: 'price',
         price: closestPrice,
         signals,
         indicators: indicatorValues,
         zones,
-        ...zonePlacement(zones)
+        tradeChannels: barTradeChannels,
+        tradeChannelStrategyNames: tradeChannelStrategies > 1,
+        // A tooltip with trade channel blocks is as wide as one with zones: flip as early
+        ...(barTradeChannels.length > 0
+          ? { ...placement, flip: tooltipPos.x > containerWidth - TOOLTIP_FLIP_MARGIN_ZONES_PX }
+          : zonePlacement(zones))
       });
     }
   }, [
     data, dateRange, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix,
-    seriesValueIndex, findZonesAt, describeZones, votes, longOnly
+    seriesValueIndex, findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies
   ]);
 
   // The signals at the clicked point (nearest first), or null when the click missed every signal.
@@ -1530,6 +1550,12 @@ const ReporterStyleChart = ({
         </div>
       )}
 
+      {tradeChannelView.capped && (
+        <div className="trade-channels-cap-note" data-testid="trade-channels-cap">
+          {tradeChannelView.inView} trade channels in view (more than {TRADE_CHANNELS_MAX_DRAWN}): zoom in to see every trade channel, or click a signal to see its own.
+        </div>
+      )}
+
       {selectedSignalReason && (
         <div className="signal-reason-note">
           {selectedSignalReason.length === 1 ? (
@@ -1624,6 +1650,7 @@ const ReporterStyleChart = ({
           extraSlots={triggerSlots}
           stabilityBand={stabilitySpan}
           channelTree={channelTree}
+          tradeChannels={tradeChannelView.shown.length > 0 ? tradeChannelView.shown : null}
         />
         <Crosshair 
           show={showCrosshair} 

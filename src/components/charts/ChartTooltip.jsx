@@ -4,6 +4,7 @@ import { formatDate, formatSigned, formatSignedPercent } from '../../utils/forma
 import { fmtExchangeIntl } from '../../utils/dates';
 import { voteText, VOTE_COLORS, blockedByText } from '../signals/signalPanes';
 import { truncateLabel } from '../../utils/indicatorSeries';
+import { tradeChannelTitle } from '../../utils/channelLayer';
 
 // m7: a signal comment (a constructed rule's text) is cut to this many characters in the tooltip.
 const COMMENT_MAX = 160;
@@ -157,6 +158,64 @@ const ZoneSections = ({ zones }) => {
   );
 };
 
+// Constructed chart layers: "Entry" / "Exit" of a trade channel, by leg.
+const TRADE_CHANNEL_SIDE = Object.freeze({ ENTRY: 'Entry', EXIT: 'Exit' });
+
+/**
+ * The trade channels read on the hovered bar (chartDataDTO.tradeChannels): per entry the side and
+ * rules, the channel (TF, level, start), every value the rule compared with its bound (the
+ * backend's displayText, exactly as evaluated) and the note (no channel condition / no channel).
+ */
+const tradeChannelHead = (tc) => {
+  const side = TRADE_CHANNEL_SIDE[tc.side] || tc.side || '';
+  const leg = tc.leg === 'SHORT' ? ' short' : '';
+  const rules = Array.isArray(tc.rules) && tc.rules.length > 0 ? ` · ${tc.rules.join(', ')}` : '';
+  return `${side}${leg}${rules}`;
+};
+
+// A reversal bar carries the same channel twice (long exit + short entry, or the mirror): one
+// block, both heads.
+const sameChannelRead = (a, b) => a.strategyKey === b.strategyKey && a.channelTf === b.channelTf
+  && a.depth === b.depth && a.startDate === b.startDate && a.note?.code === b.note?.code
+  && JSON.stringify((a.values || []).map((v) => v.displayText)) === JSON.stringify((b.values || []).map((v) => v.displayText));
+
+const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
+  if (!tradeChannels || tradeChannels.length === 0) return null;
+  const groups = [];
+  tradeChannels.forEach((tc) => {
+    const g = groups.find((x) => sameChannelRead(x.tc, tc));
+    if (g) g.heads.push(tradeChannelHead(tc));
+    else groups.push({ tc, heads: [tradeChannelHead(tc)] });
+  });
+  return groups.map(({ tc, heads }, index) => {
+    const hasLines = Array.isArray(tc.upper) && tc.upper.length > 1;
+    return (
+      <div key={`tc-${index}`} className="chart-tooltip-section" data-testid="tooltip-trade-channel">
+        <div style={{ fontWeight: 'bold' }}>
+          Trade channel: {heads.join(' / ')}
+        </div>
+        {withStrategy && tc.strategyName && <div className="chart-tooltip-muted">{tc.strategyName}</div>}
+        {hasLines && <div>{tradeChannelTitle(tc)}</div>}
+        {hasLines && tc.parentUsed && (
+          <div className="chart-tooltip-muted">a deeper channel was younger than Min age</div>
+        )}
+        {hasLines && tc.startDate && (
+          <div className="chart-tooltip-muted">
+            started {String(tc.startDate).slice(0, 10)}{tc.startedBeforeWindow ? ' (before the window)' : ''}
+          </div>
+        )}
+        {(tc.values || []).map((v, i) => (
+          <div key={`v-${i}`}>
+            {(tc.rules || []).length > 1 && v.rule ? `${v.rule}: ` : ''}{v.displayText} ✓
+            {v.provisional && <span className="chart-tooltip-muted"> (bar not closed yet)</span>}
+          </div>
+        ))}
+        {tc.note?.text && <div className="chart-tooltip-muted">{tc.note.text}</div>}
+      </div>
+    );
+  });
+};
+
 /** Signals mode vote strip: the vote run under the cursor and its bar range. */
 const VoteTooltipBody = ({ vote, longOnly }) => {
   if (!vote) return <div className="chart-tooltip-muted">No vote here (warm-up)</div>;
@@ -233,7 +292,8 @@ const ChartTooltip = ({ tooltipData }) => {
     transform: flip ? 'translateX(-100%)' : undefined
   };
   const hasZones = Array.isArray(zones) && zones.length > 0;
-  const className = `chart-tooltip${hasZones ? ' chart-tooltip--zones' : ''}`;
+  const hasTradeChannels = Array.isArray(tooltipData.tradeChannels) && tooltipData.tradeChannels.length > 0;
+  const className = `chart-tooltip${hasZones || hasTradeChannels ? ' chart-tooltip--zones' : ''}`;
 
   if (kind === 'trade') {
     return (
@@ -330,6 +390,9 @@ const ChartTooltip = ({ tooltipData }) => {
           ))}
         </div>
       )}
+
+      {/* Trade channels read on this bar (constructed strategy with channel conditions) */}
+      <TradeChannelSections tradeChannels={tooltipData.tradeChannels} withStrategy={tooltipData.tradeChannelStrategyNames} />
     </div>
   );
 };

@@ -3,10 +3,15 @@
 // Toolbar control of the channel tree layer on the strategy result chart (utils/channelLayer.js):
 // on / off, the A / B view, the load state and a small legend. Shown only for a result whose
 // config contains a channel strategy. Light theme, like the rest of the strategy screen.
+// Constructed chart layers (Part 1): a source list when the run has several channel sources
+// (class strategies and every channel TF + detector of a constructed strategy), the
+// **Trade channels** checkbox when the result carries trade channels, and the note "Re-run to see
+// the channels the trades used" on a stored result without them.
 
 import { CHANNEL_VIEW } from '../../api/channelApi';
 import { CHANNEL_TREE_COLORS, CHANNEL_TREE_DASH } from '../../utils/ChartDrawingUtils';
 import { formatBarDate } from '../channelExplorer/format';
+import { isConstructedSource } from '../../utils/channelLayer';
 
 const VIEWS = [
   { value: CHANNEL_VIEW.FULL, label: 'A · as seen today',
@@ -15,7 +20,6 @@ const VIEWS = [
     title: 'The bar-by-bar replay the strategy traded on (same data window and structural params). Judge the trades by eye only here.' },
 ];
 
-const STRATEGY_SHORT = { ChannelQuartileStrategy: 'ChannelQuartile', CausalChannelBreakoutStrategy: 'CausalChannelBreakout' };
 
 const Swatch = ({ dashed = false, thick = false, faint = false }) => (
   <svg width="22" height="8" aria-hidden="true" className="inline-block align-middle mr-1">
@@ -31,29 +35,72 @@ const Swatch = ({ dashed = false, thick = false, faint = false }) => (
 
 /**
  * @param {Object} props
- * @param {Object} props.source resolveChannelSource result (non-null: the caller hides the control otherwise)
+ * @param {Object} props.source the selected channel source (resolveChannelSources entry; non-null:
+ *   the caller hides the control otherwise)
+ * @param {Array} [props.sources] every channel source of the result; a list is shown when > 1
+ * @param {number} [props.selectedIndex] index of `source` in `sources`
+ * @param {(index: number) => void} [props.onSelectSource]
+ * @param {{count: number, on: boolean, onToggle: (on: boolean) => void}|null} [props.tradeChannels]
+ *   the Trade channels checkbox (null = the result carries none)
+ * @param {boolean} [props.tradeChannelsMissing] a constructed source but no trade channels (stored result)
  * @param {boolean} props.enabled
  * @param {(on: boolean) => void} props.onToggle
  * @param {'FULL'|'INCREMENTAL'} props.view
  * @param {(view: string) => void} props.onViewChange
  * @param {{channels: Array, viewInfo: Object|null, loading: boolean, error: string|null}} props.layer
  */
-const ChannelLayerControl = ({ source, enabled, onToggle, view, onViewChange, layer }) => {
+const ChannelLayerControl = ({
+  source, enabled, onToggle, view, onViewChange, layer,
+  sources = null, selectedIndex = 0, onSelectSource = null, tradeChannels = null, tradeChannelsMissing = false,
+}) => {
+  const several = Array.isArray(sources) && sources.length > 1 && onSelectSource;
+  const constructed = isConstructedSource(source);
   const info = layer?.viewInfo || null;
   const count = layer?.channels?.length ?? 0;
   const drafts = (layer?.channels || []).filter((c) => c.status === 'PROVISIONAL').length;
   return (
     <div className="channel-layer-row text-xs text-gray-700 border border-gray-200 rounded px-2 py-1 bg-white" data-testid="channel-layer-control">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex items-center gap-1 font-medium" title={`Channel tree of ${source.strategy || 'the first channel strategy'} (its structural params and yield filter)`}>
+        {tradeChannels && (
+          <label
+            className="inline-flex items-center gap-1 font-medium"
+            title="On each buy or sell fired by a rule with a channel condition: the channel that condition read on that bar (as known at the previous bar). Hover the signal bar for the values."
+          >
+            <input
+              type="checkbox"
+              checked={tradeChannels.on}
+              onChange={(e) => tradeChannels.onToggle(e.target.checked)}
+              data-testid="trade-channels-toggle"
+            />
+            Trade channels
+          </label>
+        )}
+        <label
+          className="inline-flex items-center gap-1 font-medium"
+          title={constructed
+            ? `Channel picture of ${source.label}: the channel history its channel conditions read`
+            : `Channel tree of ${source.label || source.strategy || 'the first channel strategy'} (its structural params and yield filter)`}
+        >
           <input
             type="checkbox"
             checked={enabled}
             onChange={(e) => onToggle(e.target.checked)}
             data-testid="channel-layer-toggle"
           />
-          Channels{source.strategy ? ` (${STRATEGY_SHORT[source.strategy] || source.strategy})` : ''}
+          Channels{!several && source.label ? ` (${source.label})` : ''}
         </label>
+        {several && (
+          <select
+            className="border border-gray-300 rounded px-1 py-0.5 bg-white text-gray-700"
+            value={selectedIndex}
+            onChange={(e) => onSelectSource(Number(e.target.value))}
+            aria-label="Channel source"
+            title="Which channel picture to draw: one per channel strategy, and one per channel timeframe and detector settings of a constructed strategy"
+            data-testid="channel-layer-source"
+          >
+            {sources.map((s, i) => <option key={i} value={i}>{s.label}</option>)}
+          </select>
+        )}
         <div className="inline-flex" role="group" aria-label="Channels view">
           {VIEWS.map((v, i) => (
             <button
@@ -72,6 +119,9 @@ const ChannelLayerControl = ({ source, enabled, onToggle, view, onViewChange, la
             </button>
           ))}
         </div>
+        {tradeChannelsMissing && (
+          <span className="text-amber-700" data-testid="trade-channels-missing">Re-run to see the channels the trades used</span>
+        )}
         {enabled && (
           <span className="text-gray-500" data-testid="channel-layer-status">
             {layer?.loading
@@ -88,6 +138,9 @@ const ChannelLayerControl = ({ source, enabled, onToggle, view, onViewChange, la
           <span><Swatch dashed faint /> draft (redrawn every bar)</span>
           <span><Swatch thick /> current</span>
           {view === CHANNEL_VIEW.FULL && <span className="text-amber-700">A knows the future — the strategy saw B</span>}
+          {view === CHANNEL_VIEW.INCREMENTAL && constructed && (
+            <span>from the ticker&apos;s first day of data, as the conditions read it</span>
+          )}
           {view === CHANNEL_VIEW.INCREMENTAL && info?.lastProcessedBarDate && (
             <span>after {formatBarDate(info.lastProcessedBarDate)}{info.formingBarDate ? ` · forming bar ${formatBarDate(info.formingBarDate)} not processed` : ''}</span>
           )}

@@ -5,13 +5,15 @@
 // freshest leaves + their ancestor chains, which always contains the whole visible frontier:
 // confirmed ancestors, the current channel and the drafts), in the A or B view.
 //
-// Responses are cached per (source, view) for the life of the hook's owner, so flipping A <-> B
+// Responses are cached per (source incl. its bar set and channel TF, view) for the life of the hook's owner, so flipping A <-> B
 // back and forth does not refetch. A response that arrives after the source / view changed is
 // dropped.
 
 import { useEffect, useRef, useState } from 'react';
 import { detectChannels, normalizeViewInfo, CHANNEL_VIEW } from '../api/channelApi';
-import { channelSourceKey, detectParamsFromSource } from '../utils/channelLayer';
+import {
+  channelSourceKey, detectParamsFromSource, channelFetchTimeFrame, isConstructedSource, BAR_SET,
+} from '../utils/channelLayer';
 
 const IDLE = { channels: [], viewInfo: null, loading: false, error: null };
 
@@ -27,7 +29,10 @@ export function useStrategyChannelLayer(source, { enabled, view = CHANNEL_VIEW.F
 
   useEffect(() => {
     if (!enabled || !source) { setState(IDLE); return undefined; }
-    const tf = source.timeFrame || 'DAY';
+    // A constructed source is detected on its channel TF (Day / Week), on the conditions' own bars
+    // in view B; its view A is the plain full detection over the same data window.
+    const tf = channelFetchTimeFrame(source);
+    const barSet = isConstructedSource(source) && view === CHANNEL_VIEW.INCREMENTAL ? BAR_SET.CONSTRUCTED : null;
     const key = `${sourceKey}|${view}`;
     const hit = cache.current.get(key);
     if (hit) { setState({ ...hit, loading: false, error: null }); return undefined; }
@@ -35,7 +40,7 @@ export function useStrategyChannelLayer(source, { enabled, view = CHANNEL_VIEW.F
     let cancelled = false;
     setState((prev) => ({ ...prev, loading: true, error: null }));
     detectChannels(
-      source.ticker, source.startDate, source.endDate, [tf], detectParamsFromSource(source), true, view
+      source.ticker, source.startDate, source.endDate, [tf], detectParamsFromSource(source), true, view, { barSet }
     )
       .then((data) => {
         if (cancelled) return;

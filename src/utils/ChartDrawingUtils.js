@@ -943,6 +943,66 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.restore();
   };
 
+  // Trade channels of a constructed strategy (constructed chart layers, Part 1; utils/channelLayer.js
+  // visibleTradeChannels picks the ones of the visible window, at most 60): on each trade bar the
+  // channel its channel condition read - the node as known at the previous bar, lines from the
+  // node's start to the signal bar - ending in a tick across the channel on the signal bar. Colour
+  // per trade (as the per-trade channels of CausalChannelBreakout); a Week channel on a daily run
+  // is thicker (as "Also detect on" in the Indicators Chart). With a clicked trade, its channels
+  // are emphasized and the others dimmed. Lines before the first drawn bar run off the plot's left
+  // edge (clipped by the canvas).
+  export const drawTradeChannels = (ctx, tradeChannels, dateRange, minMax, width, height, highlightTradeIndex = null) => {
+    if (!tradeChannels || tradeChannels.length === 0) return;
+    if (!dateRange || !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) return;
+    const { min, max } = minMax;
+    if (!(max > min)) return;
+
+    const toXY = (point) => ({
+      x: timeToX(parseExchangeTs(point.date).getTime(), dateRange, width),
+      y: height - ((point.price - min) / (max - min)) * height,
+    });
+    const drawPolyline = (points) => {
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const { x, y } = toXY(p);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    };
+
+    ctx.save();
+    // The selected trade's channels last, on top
+    const selected = (tc) => highlightTradeIndex !== null && tc.tradeIndex === highlightTradeIndex;
+    [...tradeChannels].sort((a, b) => Number(selected(a)) - Number(selected(b))).forEach((tc) => {
+      if (!Array.isArray(tc.upper) || tc.upper.length < 2 || !Array.isArray(tc.lower) || tc.lower.length < 2) return;
+      const isSelected = selected(tc);
+      const dimmed = highlightTradeIndex !== null && !isSelected;
+      const weekOnDay = tc.channelTf === 'WEEK' && tc.weekAsOfPrevious;
+      const base = weekOnDay ? 2.5 : 1.5;
+      ctx.strokeStyle = colorForTradeIndex(tc.tradeIndex ?? 0, dimmed ? 0.25 : isSelected ? 1 : 0.8);
+      ctx.lineWidth = isSelected ? base + 1 : base;
+      ctx.setLineDash(tc.side === 'EXIT' ? [5, 3] : []);
+      drawPolyline(tc.upper);
+      drawPolyline(tc.lower);
+      // Marker: a tick across the channel on the signal bar (the lines' last point)
+      const top = toXY(tc.upper[tc.upper.length - 1]);
+      const bottom = toXY(tc.lower[tc.lower.length - 1]);
+      ctx.setLineDash([]);
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bottom.x, bottom.y);
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      [top, bottom].forEach(({ x, y }) => {
+        ctx.beginPath();
+        ctx.arc(x, y, isSelected ? 3.5 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    });
+    ctx.restore();
+  };
+
   // Level zone bands (a result's levelZones[], see utils/levelZones.js). Strong zones get a medium
   // fill, weak ones a pale fill with no border; the zone the breakout line comes from (segment
   // flag `trigger`, its tracker is ARMED) gets a dashed line along its upper edge - the edge the

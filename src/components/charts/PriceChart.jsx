@@ -9,6 +9,7 @@ import {
   drawPriceCandlesticks,
   drawChannels,
   drawChannelTree,
+  drawTradeChannels,
   drawLevelZones,
   drawPriceOverlays,
   drawSignals,
@@ -60,13 +61,15 @@ const EMPTY_RUNS = [];
  *   selected chain node's Fit / Check halves (ChartDataUtils.stabilityBandSpan); null = nothing drawn
  * @param {Array|null} [props.channelTree] - the channel tree layer (utils/channelLayer.js, A or B
  *   view): Channel objects drawn always, under the per-trade channels; null = nothing drawn
+ * @param {Array|null} [props.tradeChannels] - trade channels of a constructed strategy to draw
+ *   (already picked for the visible window, utils/channelLayer.js visibleTradeChannels); null = none
  * @returns {JSX.Element}
  */
 const PriceChart = ({
   data, width, height, dateRange, visibleRange = null, highlightTradeIndex = null, signalTradeIndex = null,
   priceSeries = [], levelZoneRuns = EMPTY_RUNS, priceRange = null,
   positionSpans = null, preWindowSpan = null,
-  nextBarTriggers = null, extraSlots = 0, stabilityBand = null, channelTree = null
+  nextBarTriggers = null, extraSlots = 0, stabilityBand = null, channelTree = null, tradeChannels = null
 }) => {
   const canvasRef = useRef(null);
   // Colours are read from the theme tokens at draw time: redraw on a theme switch
@@ -205,6 +208,9 @@ const PriceChart = ({
     // Channel tree layer (when on) under the per-trade channels
     drawChannelTree(ctx, channelTree, chartDateRange, minMaxPrice, width, height);
 
+    // Trade channels of a constructed strategy (when on): over the tree, under the signal markers
+    drawTradeChannels(ctx, tradeChannels, chartDateRange, minMaxPrice, width, height, highlightTradeIndex);
+
     // Draw channel lines (if any) behind signal markers, in front of candlesticks
     drawChannels(ctx, channels, chartDateRange, minMaxPrice, width, height, highlightTradeIndex);
 
@@ -253,7 +259,7 @@ const PriceChart = ({
     };
   }, [data, width, height, dateRange, visibleRange, highlightTradeIndex, signalTradeIndex, priceSeries, levelZoneRuns, priceRange,
     positionSpans, preWindowSpan, nextBarTriggers, extraSlots, stabilityBand, channelTree,
-    theme]);
+    tradeChannels, theme]);
 
   return (
     <div className="chart-wrapper">
