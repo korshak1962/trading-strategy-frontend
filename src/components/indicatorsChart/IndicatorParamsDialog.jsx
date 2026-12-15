@@ -235,7 +235,7 @@ export default function IndicatorParamsDialog({
               const known = p.choices.find(c => c.value === cur) || null;
               return (
                 <label key={p.name} className="ic-dialog__field">
-                  <span className="ic-dialog__label">{p.description || p.name}</span>
+                  <span className="ic-dialog__label" title={p.label ? p.description || undefined : undefined}>{p.label || p.description || p.name}</span>
                   <select
                     value={cur ?? ''}
                     onChange={e => setValues(v => ({ ...v, [p.name]: e.target.value }))}

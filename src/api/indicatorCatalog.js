@@ -75,6 +75,8 @@ export function normalizeChoiceParams(raw) {
       ? p.defaultValue : (choices[0]?.value ?? null);
     return {
       name: p.name,
+      // LOWEST / HIGHEST: the param's own user-visible name ("Price"); null for KAIRI / CORR
+      label: typeof p.label === 'string' && p.label ? p.label : null,
       description: typeof p.description === 'string' ? p.description : '',
       defaultValue: dflt,
       defaultOmitted: p.defaultOmitted === true,

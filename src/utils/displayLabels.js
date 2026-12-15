@@ -53,6 +53,10 @@ const KAIRI_WORDS = Object.freeze({
   ATR: 'distance from SMA {n} (ATR)',
 });
 
+// LOWEST / HIGHEST (architect lowest_highest_n v1 §2 item 7): `the lowest low of the last 3 weeks`
+const RANGE_WORDS = Object.freeze({ LOWEST: { word: 'lowest', field: 'LOW' }, HIGHEST: { word: 'highest', field: 'HIGH' } });
+const RANGE_FIELDS = Object.freeze({ LOW: 'low', HIGH: 'high', CLOSE: 'close' });
+
 const OP_WORDS = Object.freeze({ GT: 'is above', GTE: 'is at or above', LT: 'is below', LTE: 'is at or below' });
 
 const SIGNAL_WORDS = Object.freeze({
@@ -239,6 +243,29 @@ const indicatorWords = (o) => {
   return pattern.replace('{n}', nText).replace('{b}', benchmark);
 };
 
+/**
+ * LOWEST / HIGHEST: the window in its own words, no trailing ` (week)`: the unit is `bar` for RUN
+ * (and the run's own TF in run mode), else the TF word (`week`), plural unless the count is 1. Offset 0 `the lowest low of the last 3
+ * weeks`; −1 `the lowest low of the 3 weeks before`; −k `the lowest low of 3 weeks, ending k weeks
+ * back`. null for a field this version does not know.
+ */
+const rangeText = (o, mode) => {
+  const r = RANGE_WORDS[o.kind];
+  const fieldCode = typeof o.mode === 'string' && o.mode ? o.mode : r.field;
+  const field = RANGE_FIELDS[fieldCode];
+  if (!field) return null;
+  const n = toNum(o.n);
+  const nText = n == null ? '?' : String(n);
+  const tf = o.tf || RUN_TF;
+  const unit = tf === RUN_TF || (mode?.kind === 'run' && tf === mode.runTf) ? 'bar' : tfWordOf(tf);
+  const units = (count) => (count === 1 ? unit : `${unit}s`);
+  const off = Math.abs(toNum(o.offset) || 0);
+  const head = `the ${r.word} ${field} of`;
+  if (off === 0) return `${head} the last ${nText} ${units(n)}`;
+  if (off === 1) return `${head} the ${nText} ${units(n)} before`;
+  return `${head} ${nText} ${units(n)}, ending ${off} ${units(off)} back`;
+};
+
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
 
 /** The phrase of an operand: `close`, `the previous SMA 10 (week)`, `the entry's stop`, … */
@@ -264,6 +291,11 @@ export const operandText = (o, opts) => {
       if (x.output === 'OPEN_STOP') return `the entry's stop${tagOf(x.levels)}`;
       if (x.output === 'OPEN_LINE') return `the entry's support line${tagOf(x.levels)}`;
     }
+    // LOWEST / HIGHEST at −1: "the lowest low of the 3 weeks before entry" (backend DisplayLabels D7)
+    if (RANGE_WORDS[x?.kind] && (toNum(x.offset) || 0) === -1) {
+      const r = rangeText(x, optsOf(opts).mode);
+      if (r != null) return `${r} entry`;
+    }
     return `${operandText(x, opts)} at entry`;
   }
   if (POSITION_WINDOW_KINDS.includes(k)) {
@@ -277,6 +309,7 @@ export const operandText = (o, opts) => {
     const x = String(o.x?.kind || 'CLOSE').toLowerCase();
     return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
   }
+  if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
   const ind = indicatorWords(o);
   return ind == null ? unknownOperand(o) : offsetWords(ind, o.offset) + tfWord(o.tf, mode);
 };

@@ -39438,6 +39438,353 @@
      ]
     }
    }
+  },
+  {
+   "id" : "lowest-highest",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGHEST",
+          "n" : 20,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGHEST",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "AT_ENTRY",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "x" : {
+           "kind" : "LOWEST",
+           "n" : 3,
+           "offset" : -1,
+           "tf" : "WEEK",
+           "value" : null
+          }
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     },
+     {
+      "id" : 3,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "LOWEST",
+          "n" : 10,
+          "offset" : -3,
+          "tf" : "DAY",
+          "value" : null,
+          "mode" : "CLOSE"
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "LOWEST",
+          "n" : 1,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "HIGHEST",
+          "n" : 5,
+          "offset" : -2,
+          "tf" : "RUN",
+          "value" : null,
+          "mode" : "CLOSE"
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
+      "R2 Sell: close is below the lowest low of the 3 weeks before entry",
+      "R3 Sell: close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+     ],
+     "conditions" : [
+      [
+       "close is above the highest high of the 20 bars before",
+       "close is above the highest high of the last 20 bars"
+      ],
+      [
+       "close is below the lowest low of the 3 weeks before entry"
+      ],
+      [
+       "close is below the lowest close of 10 days, ending 3 days back",
+       "close is below the lowest low of the last 1 week",
+       "the highest close of 5 bars, ending 2 bars back is above close"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
+       "R2 Sell: close is below the lowest low of the 3 weeks before entry",
+       "R3 Sell: close is below the lowest close of 10 bars, ending 3 bars back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+      ],
+      "conditions" : [
+       [
+        "close is above the highest high of the 20 bars before",
+        "close is above the highest high of the last 20 bars"
+       ],
+       [
+        "close is below the lowest low of the 3 weeks before entry"
+       ],
+       [
+        "close is below the lowest close of 10 bars, ending 3 bars back",
+        "close is below the lowest low of the last 1 week",
+        "the highest close of 5 bars, ending 2 bars back is above close"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
+       "close is below the lowest low of the 3 weeks before entry",
+       "close is below the lowest close of 10 bars, ending 3 bars back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
+       "R2 Sell: close is below the lowest low of the 3 bars before entry",
+       "R3 Sell: close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
+      ],
+      "conditions" : [
+       [
+        "close is above the highest high of the 20 bars before",
+        "close is above the highest high of the last 20 bars"
+       ],
+       [
+        "close is below the lowest low of the 3 bars before entry"
+       ],
+       [
+        "close is below the lowest close of 10 days, ending 3 days back",
+        "close is below the lowest low of the last 1 bar",
+        "the highest close of 5 bars, ending 2 bars back is above close"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
+       "close is below the lowest low of the 3 bars before entry",
+       "close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
+      ],
+      "legend" : [ ]
+     }
+    }
+   }
+  },
+  {
+   "id" : "screener-lowest-highest",
+   "filter" : {
+    "conditions" : [
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "CLOSE",
+       "n" : null,
+       "offset" : 0,
+       "tf" : "DAY",
+       "value" : null
+      },
+      "op" : "GT",
+      "right" : {
+       "kind" : "HIGHEST",
+       "n" : 52,
+       "offset" : -1,
+       "tf" : "WEEK",
+       "value" : null
+      },
+      "tolerancePct" : 0
+     },
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "CLOSE",
+       "n" : null,
+       "offset" : 0,
+       "tf" : "DAY",
+       "value" : null
+      },
+      "op" : "LT",
+      "right" : {
+       "kind" : "LOWEST",
+       "n" : 20,
+       "offset" : 0,
+       "tf" : "DAY",
+       "value" : null,
+       "mode" : "CLOSE"
+      },
+      "tolerancePct" : 0
+     }
+    ]
+   },
+   "expect" : {
+    "screener" : {
+     "conditions" : [
+      "close (day) is above the highest high of the 52 weeks before",
+      "close (day) is below the lowest close of the last 20 days"
+     ]
+    }
+   }
   }
  ]
 }

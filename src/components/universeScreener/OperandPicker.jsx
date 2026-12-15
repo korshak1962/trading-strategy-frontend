@@ -35,6 +35,8 @@
 // the descriptor's choices ("% of SMA" / "close / SMA" / "ATR(14) multiples"); the form sets the
 // operand's unit (shown next to it). The default form is written as the choice's value in the editor
 // and left out of the JSON by screenerApi.toOperand (`defaultOmitted`).
+// LOWEST / HIGHEST reuse the `mode` param for the price field (LOW / HIGH / CLOSE); its own `label`
+// ("Price") replaces "Form" and its description is the tooltip.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
@@ -176,9 +178,11 @@ export default function OperandPicker({
         </FieldLabel>
       )}
       {mp && (
-        <FieldLabel label="Form" tooltip={help.help.mode || mp.description || 'How the distance is measured'}
+        <FieldLabel label={mp.label || 'Form'}
+          tooltip={mp.label ? (mp.description || mp.label) : (help.help.mode || mp.description || 'How the distance is measured')}
           testId={tid('info-mode')}>
-          <select className={sel} value={modeValue} disabled={disabled} aria-label={`${side} ${kindName(value.kind)} form`}
+          <select className={sel} value={modeValue} disabled={disabled}
+            aria-label={`${side} ${kindName(value.kind)} ${(mp.label || 'form').toLowerCase()}`}
             data-testid={tid('mode')}
             title={mp.choices.find((c) => c.value === modeValue)?.label || mp.description || undefined}
             onChange={(e) => set({ mode: e.target.value })}>

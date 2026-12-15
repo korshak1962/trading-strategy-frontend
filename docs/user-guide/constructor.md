@@ -161,6 +161,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
 | **Benchmark** (Correlation) | SPY or QQQ. Not optimizable. | SPY | — |
 | **Form** (Kairi) | **% of SMA**, **close / SMA**, **ATR(14) multiples**. Not optimizable; changes the unit. | % of SMA | — |
+| **Price** (Lowest / Highest of N bars) | Which price of each bar the window takes: **Low**, **High** or **Close**. Not optimizable. | Low (Lowest), High (Highest) | — |
 | **Value** (Number) | The number to compare with. Fits any unit. Linkable. | — | Parameter `R1.C1.right.const`. |
 | **Bars back** | 0 = this bar, −1 = the bar before, on the value's own timeframe. | 0; −100..0 | — |
 | **Op** | **is above (>)**, **is at or above (≥)**, **is below (<)**, **is at or below (≤)**. | is above | — |
@@ -171,7 +172,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 | Unit (grey label) | Values | Compared with |
 |---|---|---|
-| price | open / high / low / close, SMA, Levels price lines (Support line, Setup stop …), Sticky support since entry | another price or a number |
+| price | open / high / low / close, SMA, Lowest / Highest of N bars, Levels price lines (Support line, Setup stop …), Sticky support since entry | another price or a number |
 | price range | ATR | only ATR or a number (for a % threshold use ATR %) |
 | volume | volume | volume or a number |
 | % | ATR %, RSI, SMA slope, Kairi (% form) | another % value or a number |
@@ -202,10 +203,17 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 | **Close position in bar (IBS)** | IBS | (close − low) / (high − low): 0 = closed at the low, 1 = at the high. No length. | — | ratio 0..1 | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Correlation with a benchmark** | CORR | Pearson correlation of bar returns (close to close) of the ticker and the benchmark (SPY or QQQ) over Length return pairs. 1 = moves with the market, 0 = its own way, below 0 = against it. | 60; 20..250 (step 5) | ratio −1..1 | Run TF, Day, Week | DAY, WEEK only |
 | **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
 - **Kairi works without stored SMA.** It uses the stored SMA where it exists and otherwise averages the closes itself, so it works on any ticker. `Kairi (% form) > k` is the same as `close > SMA × (1 + k / 100)`.
+- **Lowest / Highest of N bars.** On a **Day** strategy you can read days or weeks: "Highest of N bars (high, **Week**, Length 20, **Bars back** −1)" is the highest weekly high of the 20 finished weeks before this week. With **Bars back** 0 on a week, the current week counts *so far*.
+  - *Breakout:* close **is above** Highest of N bars (high, Length 20, **Bars back** −1) — the classic Donchian breakout. With Bars back 0 it can never happen (today's high is never below today's close); the Preview warns you (see [Errors and warnings](#errors)).
+  - *Breakdown / stop:* close **is below** Lowest of N bars (low, Length 10, **Bars back** −1).
+  - Bars are the stock's own trading bars: a short holiday week is one week; days without trading are not counted. The rule stays silent until the stock has Length bars of history (**not enough history**).
+  - Length can be optimized like any length; every extra optimized value raises the risk of fitting the past. Try the classic 20 or 55 first.
 - **RSI and ATR start at the ticker's first bar,** so their values do not depend on the From date of your run.
 - **Correlation uses common bars.** Only dates where both the ticker and the benchmark have a bar count; a date present in only one series is dropped for both. If the benchmark has no bar on the ticker's bar date, the value is not evaluated (**benchmark bar missing**), never carried over. A ticker of another market (MOEX) against SPY / QQQ is refused when you run it. Short windows are noisy (noise ≈ 1 / √Length).
 - **Zero division** (IBS on a bar with high = low, ER on flat closes, correlation on flat returns, Kairi with SMA or ATR = 0) → not evaluated (**zero range**).
@@ -379,6 +387,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - Level stop: close **is below** Value at entry(Levels **Stop if bought here**).
 - Below last week's low: close **is below** Value at entry(low, **Week**, **Bars back** −1) — sell when the daily close falls under the low of the week before you bought.
 - Below last month's low: close **is below** Value at entry(low, **Month**, **Bars back** −1) — sell when the close falls under the low of the month before you bought.
+- Below the lowest low of the weeks before the buy: close **is below** Value at entry(Lowest of N bars (low, **Week**, Length 3, **Bars back** −1)) — the lowest weekly low of the 3 weeks before the week you bought in. With Length 1 it is the same as Value at entry(low, **Week**, −1). A larger Length gives a wider stop; after a gap the lowest low can be far below your buy price.
 
 <a id="trailing-atr"></a>
 ### Trailing ATR stop
@@ -626,7 +635,7 @@ Fail reasons (counted as **Not met**): "no current (confirmed, visible) channel"
 <a id="next-bar"></a>
 ## Next-bar estimates
 
-The Preview and Backtest chart can show the prices of the next bar's close at which the strategy would buy or sell (what the lines, quality badges such as **≈ solved from SMA**, **conditional** and **partial** mean, and how to act on them, is described once in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)). For a constructed rule an estimate exists when every condition compares the close at Bars back 0, an SMA of the run timeframe at 0, numbers, or any run-timeframe value at Bars back −1 or earlier (already known). Position operands: Value at entry and Highest / Lowest since entry with Skip last bars ≥ 1 give exact lines.
+The Preview and Backtest chart can show the prices of the next bar's close at which the strategy would buy or sell (what the lines, quality badges such as **≈ solved from SMA**, **conditional** and **partial** mean, and how to act on them, is described once in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)). For a constructed rule an estimate exists when every condition compares the close at Bars back 0, an SMA of the run timeframe at 0, numbers, or any run-timeframe value at Bars back −1 or earlier (already known). Position operands: Value at entry and Highest / Lowest since entry with Skip last bars ≥ 1 give exact lines. **Lowest / Highest of N bars** gives an exact price when its window ends before the current bar on the strategy's own timeframe (**Bars back** −1 or earlier) or inside **Value at entry**; with Bars back 0 or another timeframe the rule is not estimated.
 
 Otherwise the rule is **not estimated**, with the reason prefixed by the rule, for example:
 - "Rule R2: Levels conditions and sequence bricks have no next-bar price yet"
@@ -660,6 +669,7 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 - "R1 (LongClose) is not evaluated on n of m bars: on those bars it does not exit.";
 - channel block without an "exists = 0" rule; Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
 - "The chart shows the zones of the first Levels set of … only";
+- "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a price **is above** Highest of N bars, or **is below** Lowest of N bars, at **Bars back** 0 where it can never happen: on the same timeframe; across timeframes only a **Day** price against a **Week** Highest of highs or Lowest of lows. "is at or above" / "is at or below" never warn. A screener filter shows the same warning on saving);
 - "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
 
 ---
