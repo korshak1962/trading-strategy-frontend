@@ -154,8 +154,14 @@
   cursor: not-allowed;
 }
 
-/* The help row opened by "ⓘ Chart controls": full width, under the controls row. */
 .zoom-instructions {
+  font-size: 0.8rem;
+  color: var(--chart-text-muted);
+  font-style: italic;
+}
+
+/* The help row opened by "ⓘ Chart controls": full width, under the controls row. */
+.chart-help-box {
   font-size: 0.8rem;
   line-height: 1.4;
   color: var(--chart-text-muted);

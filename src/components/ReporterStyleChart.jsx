@@ -600,12 +600,8 @@ const ReporterStyleChart = ({
   // The zoom / pan help row (collapsed by default; open / closed kept in localStorage).
   const [helpOpen, setHelpOpen] = useState(loadChartHelpOpen);
   const helpId = useId();
-  const toggleHelp = useCallback(() => {
-    setHelpOpen(prev => {
-      saveChartHelpOpen(!prev);
-      return !prev;
-    });
-  }, []);
+  useEffect(() => { saveChartHelpOpen(helpOpen); }, [helpOpen]);
+  const toggleHelp = useCallback(() => setHelpOpen(prev => !prev), []);
   const lastBarMs = sliderRows.length > 0 ? sliderRows[sliderRows.length - 1].ms : null;
   const placement = useMemo(() => triggerPlacement(nextTriggers, lastBarMs), [nextTriggers, lastBarMs]);
   // reserveNextBarSlot: a Signals pane without lines of its own keeps the slot of the other panes,
@@ -1482,7 +1478,7 @@ const ReporterStyleChart = ({
       {/* The zoom / pan help: a full-width row under the controls, collapsed by default (its
           long text in the controls row squeezed into a narrow column and made the row very tall). */}
       {showInstructions && helpOpen && (
-        <div className="zoom-instructions" id={helpId} data-testid="chart-help-text">
+        <div className="chart-help-box" id={helpId} data-testid="chart-help-text">
           Click and drag horizontally to zoom in on a specific time range, use the mouse wheel to zoom in/out,
           or drag the slider below the price chart (its handles resize the window, its middle pans it).
           Price axis: drag the price labels up/down (or use the wheel over them), or Shift/Ctrl + wheel over
