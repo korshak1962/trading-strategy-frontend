@@ -14,6 +14,10 @@ import {
   timeToX, xToTime, timeToZoomCoord, zoomCoordToTime
 } from '../utils/ChartDrawingUtils';
 import { pointsForSeries, seriesLabel } from '../utils/indicatorSeries';
+import {
+  isPricePaneSeries, buildSubPanes, ruleValueAtMs, isProvisionalAtMs, RULE_KIND, LEGACY_PANE
+} from '../utils/ruleSeries';
+import { buildChecklistModel, checklistAt } from '../utils/ruleChecklist';
 import { LEVEL_ZONE_DESCRIPTIONS, NEXT_BAR_DESCRIPTIONS } from '../utils/indicatorDescriptions';
 import './nextTriggers/nextBarCard.css';
 import { triggerPlacement } from './nextTriggers/nextTriggersAdapter';
@@ -29,6 +33,7 @@ import {
   describeZone, levelZoneSettingsFromStored, levelZoneSettingsToStore
 } from '../utils/levelZones';
 import InfoTooltip from './common/InfoTooltip';
+import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
 
 // Pane canvases, top to bottom - used to tell which pane the cursor is over.
 const PANE_CANVASES = [
@@ -36,8 +41,13 @@ const PANE_CANVASES = [
   { pane: 'votes', selector: '.vote-strip-canvas' },
   { pane: 'trade', selector: '.pnl-chart-canvas' },
   { pane: 'cumulative', selector: '.cumulative-pnl-chart-canvas' },
-  { pane: 'indicator', selector: '.indicator-chart-canvas' },
+  // Every sub-pane (legacy indicators + one per rule pane key): pane `indicator:<data-pane>`
+  { pane: 'indicator', selector: '.indicator-chart-canvas', many: true },
 ];
+
+// "Wed 2023-01-11" of a bar time (exchange-local fields carried as UTC, utils/dates).
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekdayDate = (date) => `${WEEKDAYS[date.getUTCDay()]} ${date.toISOString().slice(0, 10)}`;
 
 // Extra hit width (px, each side) around a trade bar - a 1-2 bar trade is only a few px wide.
 const TRADE_HIT_SLOP_PX = 4;
@@ -121,6 +131,12 @@ const Y_MIN_SPAN_RATIO = 0.01;
 const Y_MAX_SPAN_RATIO = 50;
 // Price-only fullscreen: smallest price pane height.
 const MIN_PRICE_ONLY_PANE_PX = 200;
+// Fullscreen with two or more sub-panes (rule panes): smallest price pane height.
+const MIN_FIT_MULTI_PANE_PRICE_PX = 320;
+// ... and smallest sub-pane height there (4 panes in the 400 px minimum budget got 36 px each).
+const MIN_FIT_SUB_PANE_PX = 60;
+// Sub-panes lower than this drop the rotated axis title and, except the lowest, the date labels.
+const SMALL_SUB_PANE_PX = 100;
 
 // The zone settings (N, "Show weak zones") are stored; only `allStrong` ("All strong zones") is
 // session-only: never read from nor written to storage (B4).
@@ -221,6 +237,15 @@ const FOCUS_BARS_AFTER = 5;
  *   on the node plus 10 % of its length on the left. null = unchanged drawing.
  * @param {Array|null} [props.channelTree] - channel tree layer of a result with a channel strategy
  *   (utils/channelLayer.js, A or B view), drawn on the price pane; null = none (as before)
+ * @param {Array|null} [props.tradeChannels] - chartDataDTO.tradeChannels of a constructed strategy
+ *   with channel conditions, when the Trade channels checkbox is on: drawn on the trade bars of the
+ *   visible window (at most TRADE_CHANNELS_MAX_DRAWN, else the clicked trade's), listed in the bar
+ *   tooltip; null = none
+ * @param {Array|null} [props.ruleBarPrices] - the price list the rule series / rule checklist bar
+ *   indices refer to (constructor preview: PreviewDTO.prices); null = data.prices. Constructed rule
+ *   series (visibleSeries of kind 'rule') are drawn on the price pane (pane PRICE) or one sub-pane per
+ *   pane key (at most MAX_SUB_PANES, then a "+N panes hidden" note); the bar tooltip lists their values
+ *   and the rule checklist (data.ruleChecklist).
  * @returns {JSX.Element}
  */
 const ReporterStyleChart = ({
@@ -229,7 +254,7 @@ const ReporterStyleChart = ({
   showRangeSlider = true, votes = null, positionSpans = null, longOnly = false,
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
-  channelTree = null
+  channelTree = null, tradeChannels = null, ruleBarPrices = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -267,8 +292,15 @@ const ReporterStyleChart = ({
   }, [data, trades]);
 
   // Split once per selection change - PriceChart / IndicatorChart key their draw effects on these.
-  const priceSeries = useMemo(() => visibleSeries.filter(series => series.kind === 'price'), [visibleSeries]);
-  const subSeries = useMemo(() => visibleSeries.filter(series => series.kind === 'sub'), [visibleSeries]);
+  // Constructed rule series: PRICE pane ones join the price overlays, the others one sub-pane per pane
+  // key (legacy indicators first, at most MAX_SUB_PANES; the rest are named in a note).
+  const priceSeries = useMemo(() => visibleSeries.filter(isPricePaneSeries), [visibleSeries]);
+  // A legacy sub series with no value at all (e.g. a run with rule panes only) gets no pane: no
+  // empty "No indicator data" block under the rule panes.
+  const subPanes = useMemo(() => buildSubPanes(visibleSeries, undefined, (series) => (data?.indicators?.[series.name] || [])
+    .some((point) => typeof point?.value === 'number' && Number.isFinite(point.value))), [visibleSeries, data]);
+  // Rule checklist of the hovered bar (constructed strategies), read from the result
+  const checklistModel = useMemo(() => buildChecklistModel(data, ruleBarPrices), [data, ruleBarPrices]);
 
   // Legend next to the price pane: the shared selection (App's useIndicatorSelection) - or, without
   // one, a read-only list of the drawn series.
@@ -329,7 +361,7 @@ const ReporterStyleChart = ({
   // series ("long PnL", "current PnL", RSI, ...) change nothing there and are toggled from the
   // toolbar IndicatorPicker above the chart (also present in App's fullscreen).
   const legendSeriesList = useMemo(
-    () => (legendSelection.seriesList || []).filter(series => series.kind === 'price'),
+    () => (legendSelection.seriesList || []).filter(isPricePaneSeries),
     [legendSelection]
   );
   const [pricePaneNode, setPricePaneNode] = useState(null);
@@ -449,6 +481,13 @@ const ReporterStyleChart = ({
   const [selectedTradeIndex, setSelectedTradeIndex] = useState(null);
   const [selectedSignalReason, setSelectedSignalReason] = useState(null);
   const signalTradeIndexMap = useMemo(() => deriveSignalTradeIndex(data?.signals), [data]);
+  // Trade channels in the visible window (capped: only the clicked trade's, plus a zoom hint)
+  const tradeChannelView = useMemo(
+    () => visibleTradeChannels(tradeChannels, dateRange, selectedTradeIndex, parseExchangeTs),
+    [tradeChannels, dateRange, selectedTradeIndex]);
+  // Several constructed strategies with trade channels: the tooltip names the strategy
+  const tradeChannelStrategies = useMemo(
+    () => new Set((tradeChannels || []).map((tc) => tc.strategyKey)).size, [tradeChannels]);
   const [originalDateRange, setOriginalDateRange] = useState(null);
 
   // Drawable width of the chart wrappers (container content box minus the wrapper border).
@@ -490,10 +529,8 @@ const ReporterStyleChart = ({
   const measureFitChrome = useCallback(() => {
     const el = containerRef.current;
     if (!el || priceOnlyRef.current) return; // price-only lays out the price pane by flex instead
-    const panes = PANE_CANVASES.reduce((sum, { selector }) => {
-      const canvas = el.querySelector(selector);
-      return sum + (canvas ? canvas.getBoundingClientRect().height : 0);
-    }, 0);
+    const panes = PANE_CANVASES.reduce((sum, { selector }) => sum + Array.from(el.querySelectorAll(selector))
+      .reduce((h, canvas) => h + canvas.getBoundingClientRect().height, 0), 0);
     if (panes <= 0) return;
     const chrome = Math.ceil(el.getBoundingClientRect().height - panes - RANGE_SLIDER_BLOCK_PX);
     if (chrome > 0) setFitChromePx(prev => (Math.abs(chrome - prev) > 1 ? chrome : prev));
@@ -519,7 +556,8 @@ const ReporterStyleChart = ({
     fitHeight ? MIN_FIT_PANE_BUDGET_PX : 200,
     height - (sliderShown ? RANGE_SLIDER_BLOCK_PX : 0) - (fitHeight ? fitChromePx : 0)
   );
-  const hasIndicatorPane = subSeries.length > 0;
+  const subPaneCount = subPanes.shown.length;
+  const hasIndicatorPane = subPaneCount > 0;
   const hasVoteStrip = Array.isArray(votes);
   // Price-only fullscreen: the price pane's wrapper takes the remaining viewport height (flex), and
   // the canvas is sized to it.
@@ -531,7 +569,22 @@ const ReporterStyleChart = ({
       : paneBudget * (fitHeight && !hasIndicatorPane ? 0.70 : 0.55);
   const pnlChartHeight = paneBudget * 0.15;
   const cumulativeChartHeight = paneBudget * 0.15;
-  const indicatorChartHeight = paneBudget * (fullPanes ? 0.15 : 0.25);
+  // One sub-pane: as before. More (rule panes): fullscreen keeps the block inside `height` - the
+  // sub-panes share at most 36 % (each at least MIN_FIT_SUB_PANE_PX) and the price pane gives up
+  // the rest; otherwise each keeps 15 %.
+  const singleSubShare = fullPanes ? 0.15 : 0.25;
+  const indicatorChartHeight = subPaneCount <= 1 || !fitHeight
+    ? paneBudget * singleSubShare
+    : Math.max(MIN_FIT_SUB_PANE_PX, paneBudget * Math.min(singleSubShare * subPaneCount, 0.36) / subPaneCount);
+  // Fullscreen with several sub-panes: the price pane keeps at least MIN_FIT_MULTI_PANE_PRICE_PX
+  // (3 rule panes squeezed it to ~136 px); the stack may then outgrow the screen and the fullscreen
+  // container scrolls to the lower panes.
+  const priceChartHeightFit = fitHeight && subPaneCount > 1 && fullPanes && !priceOnly
+    ? Math.max(MIN_FIT_MULTI_PANE_PRICE_PX, paneBudget * 0.3, paneBudget * (1 - 0.30) - indicatorChartHeight * subPaneCount)
+    : null;
+  // Short sub-panes (< SMALL_SUB_PANE_PX): no rotated axis title (the pane title / legend names
+  // it) and the date labels only on the lowest one - in ~80 px they were clipped and crowded.
+  const smallSubPanes = indicatorChartHeight < SMALL_SUB_PANE_PX;
   
   // Store data for tooltip
   const chartData = useRef({
@@ -728,11 +781,15 @@ const ReporterStyleChart = ({
   const getHoveredPane = useCallback((clientY) => {
     const container = containerRef.current;
     if (!container) return null;
-    for (const { pane, selector } of PANE_CANVASES) {
-      const canvas = container.querySelector(selector);
-      if (!canvas) continue;
-      const rect = canvas.getBoundingClientRect();
-      if (clientY >= rect.top && clientY <= rect.bottom) return { pane, y: clientY - rect.top };
+    for (const { pane, selector, many } of PANE_CANVASES) {
+      const canvases = many ? Array.from(container.querySelectorAll(selector)) : [container.querySelector(selector)];
+      for (const canvas of canvases) {
+        if (!canvas) continue;
+        const rect = canvas.getBoundingClientRect();
+        if (clientY >= rect.top && clientY <= rect.bottom) {
+          return { pane: many ? `${pane}:${canvas.dataset.pane || LEGACY_PANE}` : pane, y: clientY - rect.top };
+        }
+      }
     }
     return null;
   }, []);
@@ -941,6 +998,17 @@ const ReporterStyleChart = ({
       const closestMs = closestPrice.date.getTime();
       const indicatorValues = [];
       visibleSeries.forEach(series => {
+        if (series.kind === RULE_KIND) {
+          // Constructed rule value: the value the rule read on this bar, with its state
+          const value = ruleValueAtMs(series, closestMs);
+          if (value === null) return;
+          const notes = [];
+          if (series.partialPeriod === 'WEEK') notes.push(`week so far (to ${weekdayDate(closestPrice.date)})`);
+          if (isProvisionalAtMs(series, closestMs)) notes.push('not closed yet');
+          indicatorValues.push({ name: seriesLabel(series), value, color: series.color, note: notes.join(', ') || null,
+            title: series.codeLabel ? `${seriesLabel(series)} (${series.codeLabel})` : null });
+          return;
+        }
         const byMs = seriesValueIndex.get(series.id);
         const value = byMs
           ? byMs.get(closestMs)
@@ -950,18 +1018,31 @@ const ReporterStyleChart = ({
         }
       });
 
+      // Trade channels read on this bar (the Trade channels checkbox on)
+      const barTradeChannels = pane === 'price' ? tradeChannelsAt(tradeChannels, closestMs, parseExchangeTs) : [];
+
+      // Rule checklist of the constructed strategies on this bar (per rule and condition)
+      const checklist = checklistAt(checklistModel, closestMs, signals);
+
       setTooltipData({
         kind: 'price',
         price: closestPrice,
         signals,
         indicators: indicatorValues,
+        checklist,
         zones,
-        ...zonePlacement(zones)
+        tradeChannels: barTradeChannels,
+        tradeChannelStrategyNames: tradeChannelStrategies > 1,
+        // A tooltip with trade channel blocks is as wide as one with zones: flip as early
+        ...(barTradeChannels.length > 0 || checklist.length > 0
+          ? { ...placement, flip: tooltipPos.x > containerWidth - TOOLTIP_FLIP_MARGIN_ZONES_PX }
+          : zonePlacement(zones))
       });
     }
   }, [
     data, dateRange, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix,
-    seriesValueIndex, findZonesAt, describeZones, votes, longOnly
+    seriesValueIndex, findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
+    checklistModel
   ]);
 
   // The signals at the clicked point (nearest first), or null when the click missed every signal.
@@ -1530,6 +1611,12 @@ const ReporterStyleChart = ({
         </div>
       )}
 
+      {tradeChannelView.capped && (
+        <div className="trade-channels-cap-note" data-testid="trade-channels-cap">
+          {tradeChannelView.inView} trade channels in view (more than {TRADE_CHANNELS_MAX_DRAWN}): zoom in to see every trade channel, or click a signal to see its own.
+        </div>
+      )}
+
       {selectedSignalReason && (
         <div className="signal-reason-note">
           {selectedSignalReason.length === 1 ? (
@@ -1610,7 +1697,7 @@ const ReporterStyleChart = ({
         <PriceChart
           data={data}
           width={getChartWidth()}
-          height={priceChartHeight}
+          height={priceChartHeightFit ?? priceChartHeight}
           dateRange={plotRange}
           visibleRange={dateRange}
           highlightTradeIndex={selectedTradeIndex}
@@ -1624,6 +1711,7 @@ const ReporterStyleChart = ({
           extraSlots={triggerSlots}
           stabilityBand={stabilitySpan}
           channelTree={channelTree}
+          tradeChannels={tradeChannelView.shown.length > 0 ? tradeChannelView.shown : null}
         />
         <Crosshair 
           show={showCrosshair} 
@@ -1712,27 +1800,38 @@ const ReporterStyleChart = ({
       </div>
       </>)}
       
-      {/* Sub-pane indicators - only while some sub series is selected in the picker */}
-      {hasIndicatorPane && (
-        <>
-          <h3 className="chart-title">Indicator Chart</h3>
+      {/* Sub-panes - only while some sub series is selected in the picker: the legacy indicator
+          pane, then one per constructed rule pane key (at most MAX_SUB_PANES, the rest named below) */}
+      {subPanes.shown.map((pane, paneIndex) => (
+        <div key={pane.key} className="sub-pane" data-testid={pane.key === LEGACY_PANE ? 'indicator-pane' : 'rule-pane'}>
+          <h3 className="chart-title" title={pane.title}>{pane.title}</h3>
           <div className="chart-wrapper position-relative">
-            <IndicatorChart 
-              data={data} 
-              width={getChartWidth()} 
-              height={indicatorChartHeight} 
+            <IndicatorChart
+              data={data}
+              width={getChartWidth()}
+              height={indicatorChartHeight}
               dateRange={plotRange}
-              subSeries={subSeries}
+              subSeries={pane.series}
               preWindowSpan={warmupSpan}
+              paneKey={pane.key}
+              showAxisTitle={!smallSubPanes}
+              showDateAxis={!smallSubPanes || paneIndex === subPanes.shown.length - 1}
             />
-            <Crosshair 
-              show={showCrosshair} 
-              position={crosshairPosition} 
-              horizontal={hoverPane === 'indicator'}
+            <Crosshair
+              show={showCrosshair}
+              position={crosshairPosition}
+              horizontal={hoverPane === `indicator:${pane.key}`}
               vertical={true}
             />
           </div>
-        </>
+        </div>
+      ))}
+      {subPanes.hidden.length > 0 && (
+        <p className="sub-panes-hidden-note" data-testid="sub-panes-hidden">
+          +{subPanes.hidden.length} {subPanes.hidden.length === 1 ? 'pane' : 'panes'} hidden
+          ({subPanes.hidden.map((pane) => pane.title).join('; ')}): at most {subPanes.shown.length} panes are drawn,
+          turn some values off in the indicator list to see them.
+        </p>
       )}
       </>)}
 

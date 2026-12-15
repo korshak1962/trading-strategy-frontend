@@ -260,6 +260,7 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 - **Blocking with channels.** A **Block long entry** rule with a channel condition blocks only while a channel exists; with no channel, entries are allowed. To also block when there is no channel, add a one-condition rule "Channel exists between 0 and 0 → Block long entry" with the same timeframe, depth and detector settings. The editor warns: "R3 blocks only while a channel exists: with no channel entries are allowed. Add a one-condition rule … EXISTS in [0, 0] → LongBlock (same channel params)."
 - Detector settings are not thresholds: they are fixed per condition and never swept by Optimize. Different settings mean a separate channel calculation.
 - Touch counts of channel lines (available in the screener) are not available in strategies.
+- On the Backtest result chart, **Trade channels** draws the channel each trade's channel condition read, with its values, and the **Channels** layer in **B** shows the same channel history the conditions read. See [backtest.md](backtest.md#41-chart).
 - How the channels themselves are detected is described in [indicators-chart.md](indicators-chart.md) (what each detector setting changes).
 
 ---
@@ -594,6 +595,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 **Results**
 - Summary line: ticker · TF · bars · signals (per type) · trades · "thresholds in sweep: n" · "long only" · the **position-dependent** badge.
 - Warnings box (amber), then the Backtest's own chart (price with trades and next-bar lines, individual trade PnL, cumulative PnL) and tabs (Summary, Performance, Trades — see [backtest.md](backtest.md)) plus a **Rules** tab.
+- Above the chart, the indicator picker (**Show indicators**) lists the strategy's rule values per rule: each value a condition compared, drawn on the price chart or in its own pane, and hovering a bar shows the **Rule checklist:** of every rule and condition. See [Rule values and the rule checklist](backtest.md#rule-values-and-the-rule-checklist-constructed-strategies).
 - **Show on the chart**: "the strategy's signals (one per bar)" or "R2 Sell: every bar it fired". This only changes the strip under the price chart (what the strategy emits per bar; Block long entry shows only there), never the trades or PnL.
 - **Rules** tab: per rule **Fired**, **Not met**, **Not evaluated** ("n of m bars (x %)") with the reasons of not-evaluated bars, the **state rule** chip, rule warnings, and the Levels legend. A "⚠ n" chip on the tab counts rules with warnings.
 - After a preview each saved rule card shows "Last preview: fired n of m bars".

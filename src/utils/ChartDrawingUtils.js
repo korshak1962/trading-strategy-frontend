@@ -1,5 +1,6 @@
 // src/utils/ChartDrawingUtils.js
 import { parseExchangeTs } from './dates';
+import { referencePlacement } from './ruleSeries';
 // Colours come from the theme tokens (src/theme/tokens.css, --chart-*), read at draw time: the
 // panes redraw on a theme switch (useTheme().theme in their effect dependencies).
 import { chartColor, resolveColor, withAlpha } from '../theme/theme';
@@ -596,63 +597,148 @@ export const findMinMaxPriceRange = (prices) => {
       y: height - ((value - min) / (max - min)) * height,
     });
 
+    const edgeSlots = { top: 0, bottom: 0 };
     series.forEach(entry => {
-      const points = priceIndicators[entry.name];
+      // Rule series of a constructed strategy carry their own points ({ms, bar, value})
+      const points = Array.isArray(entry.points) ? entry.points : priceIndicators[entry.name];
       if (!points || points.length === 0) return;
 
       // Keep the points inside dateRange plus one point of overhang on each side so the line
       // runs to the canvas edges instead of stopping at the first/last visible bar.
-      let firstVisible = -1;
-      let lastVisible = -1;
-      const timestamps = points.map(point => parseExchangeTs(point.date).getTime());
-      for (let i = 0; i < points.length; i++) {
-        const ms = timestamps[i];
-        if (ms >= startMs && ms <= endMs) {
-          if (firstVisible === -1) firstVisible = i;
-          lastVisible = i;
-        }
-      }
-      if (firstVisible === -1) return; // nothing of this series in view
-      const from = Math.max(0, firstVisible - 1);
-      const to = Math.min(points.length - 1, lastVisible + 1);
+      const timestamps = pointTimes(points);
+      const span = visibleSpan(timestamps, startMs, endMs);
+      if (!span) return; // nothing of this series in view
 
       ctx.save();
       ctx.strokeStyle = resolveColor(entry.color);
       // Dash state lives inside this save/restore, so it never leaks into the next series.
-      if (entry.dashed) {
-        ctx.setLineDash([5, 4]);
-        ctx.lineWidth = 1.25;
-      } else {
-        ctx.setLineDash([]);
-        ctx.lineWidth = 1.5;
-      }
-      ctx.beginPath();
-      let started = false;
-      let prevY = 0;
-      for (let i = from; i <= to; i++) {
-        const value = points[i].value;
-        if (typeof value !== 'number' || Number.isNaN(value) || Number.isNaN(timestamps[i])) {
-          started = false; // break the line across gaps
-          continue;
-        }
-        const { x, y } = toXY(timestamps[i], value);
-        if (!started) {
-          ctx.moveTo(x, y);
-          started = true;
-        } else if (entry.stepped) {
-          // Step-after: hold the previous value up to this bar, then jump (horizontal, then vertical)
-          ctx.lineTo(x, prevY);
-          ctx.lineTo(x, y);
-        } else {
-          ctx.lineTo(x, y);
-        }
-        prevY = y;
-      }
-      ctx.stroke();
+      ctx.lineWidth = entry.dashed ? 1.25 : 1.5;
+      drawSeriesPath(ctx, points, timestamps, span.from, span.to, toXY, entry);
       ctx.restore();
+      // Constructed rule series: the fixed thresholds of its conditions (never widen the axis)
+      if (Array.isArray(entry.references) && entry.references.length > 0) {
+        drawReferenceLines(ctx, entry.references, minMax, width, height, entry.color, edgeSlots);
+      }
     });
   };
-  
+
+  /** Bar time (ms) of every point: `ms` when set (rule series), else the parsed `date`. */
+  export const pointTimes = (points) => points.map(point => (Number.isFinite(point?.ms)
+    ? point.ms : parseExchangeTs(point.date).getTime()));
+
+  /** Index range of the points in [startMs, endMs] plus one point of overhang each side, or null. */
+  export const visibleSpan = (timestamps, startMs, endMs) => {
+    let firstVisible = -1;
+    let lastVisible = -1;
+    for (let i = 0; i < timestamps.length; i++) {
+      const ms = timestamps[i];
+      if (ms >= startMs && ms <= endMs) {
+        if (firstVisible === -1) firstVisible = i;
+        lastVisible = i;
+      }
+    }
+    if (firstVisible === -1) return null;
+    return { from: Math.max(0, firstVisible - 1), to: Math.min(timestamps.length - 1, lastVisible + 1) };
+  };
+
+  /**
+   * Strokes one value series over points[from..to] with the current stroke style / width.
+   * - null / NaN values break the line;
+   * - `entry.stepped`: step-after (hold the previous value up to this bar, then jump);
+   * - `entry.dashed`: the whole line dashed [5, 4];
+   * - `entry.segmentStarts` (Set of bar indices, constructed position operands): a new long episode
+   *   starts on that bar - the line breaks there even without a gap;
+   * - `entry.provisionalFrom` (bar index): from that bar on the value is read from a bar / week not
+   *   closed yet - that tail is dashed.
+   * Points of a rule series carry their bar index in `bar`.
+   */
+  export const drawSeriesPath = (ctx, points, timestamps, from, to, toXY, entry = {}) => {
+    const baseDash = entry.dashed ? [5, 4] : [];
+    const tailFrom = Number.isInteger(entry.provisionalFrom) ? entry.provisionalFrom : Infinity;
+    const breaks = entry.segmentStarts instanceof Set ? entry.segmentStarts : null;
+    let dashedTail = false;
+    let started = false;
+    let prev = null;
+    ctx.setLineDash(baseDash);
+    ctx.beginPath();
+    for (let i = from; i <= to; i++) {
+      const point = points[i];
+      const value = point?.value;
+      if (typeof value !== 'number' || Number.isNaN(value) || Number.isNaN(timestamps[i])) {
+        started = false; // break the line across gaps
+        continue;
+      }
+      const bar = Number.isInteger(point.bar) ? point.bar : i;
+      const { x, y } = toXY(timestamps[i], value);
+      const newSegment = breaks !== null && breaks.has(bar);
+      if (!dashedTail && bar >= tailFrom) {
+        // Not closed yet from here on: finish the solid part, continue dashed from the last point
+        ctx.stroke();
+        dashedTail = true;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        if (started && !newSegment) ctx.moveTo(prev.x, prev.y);
+      }
+      if (!started || newSegment) {
+        ctx.moveTo(x, y);
+        started = true;
+      } else if (entry.stepped) {
+        ctx.lineTo(x, prev.y);
+        ctx.lineTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+      prev = { x, y };
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  };
+
+  /**
+   * Fixed thresholds of a constructed rule series (`references: [{value, label}]`): a thin dashed
+   * horizontal line with its label at the right, in the series colour. References never take part
+   * in the axis range: one outside the visible range is drawn as its label with an arrow pinned at
+   * the pane's top / bottom edge ("▲ > 0"). `edgeSlots` ({top, bottom} px used so far from the right)
+   * keeps several edge labels of one pane from overlapping.
+   */
+  export const drawReferenceLines = (ctx, references, minMax, width, height, color, edgeSlots = { top: 0, bottom: 0 }) => {
+    if (!Array.isArray(references) || references.length === 0) return;
+    const resolved = resolveColor(color);
+    ctx.save();
+    ctx.font = '11px Arial';
+    ctx.textBaseline = 'middle';
+    references.forEach(ref => {
+      const place = referencePlacement(Number(ref.value), minMax, height);
+      if (!place) return;
+      const label = String(ref.label || ref.value);
+      if (place.edge === null) {
+        ctx.strokeStyle = resolved;
+        ctx.globalAlpha = 0.75;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(0, place.y);
+        ctx.lineTo(width, place.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1;
+        const textWidth = ctx.measureText(label).width;
+        ctx.fillStyle = resolved;
+        ctx.fillText(label, width - textWidth - 6, Math.max(7, Math.min(height - 7, place.y - 7)));
+        return;
+      }
+      const text = `${place.edge === 'top' ? '▲' : '▼'} ${label}`;
+      const textWidth = ctx.measureText(text).width;
+      const used = edgeSlots[place.edge] || 0;
+      const x = width - textWidth - 6 - used;
+      edgeSlots[place.edge] = used + textWidth + 10;
+      const y = place.edge === 'top' ? 8 : height - 26; // above the date-axis labels
+      ctx.fillStyle = resolved;
+      ctx.fillText(text, x, y);
+    });
+    ctx.restore();
+  };
+
   // Identifies a signal for the {@link signalTradeIndex}/click-hit-testing maps - date+type+price
   // is specific enough that two distinct signals should never collide.
   export const signalKey = (signal) => `${signal.date}|${signal.type}|${signal.price}`;
@@ -939,6 +1025,66 @@ export const findMinMaxPriceRange = (prices) => {
       ctx.setLineDash(provisional ? CHANNEL_TREE_DASH : []);
       drawPolyline(ch.upperPoints);
       drawPolyline(ch.lowerPoints);
+    });
+    ctx.restore();
+  };
+
+  // Trade channels of a constructed strategy (constructed chart layers, Part 1; utils/channelLayer.js
+  // visibleTradeChannels picks the ones of the visible window, at most 60): on each trade bar the
+  // channel its channel condition read - the node as known at the previous bar, lines from the
+  // node's start to the signal bar - ending in a tick across the channel on the signal bar. Colour
+  // per trade (as the per-trade channels of CausalChannelBreakout); a Week channel on a daily run
+  // is thicker (as "Also detect on" in the Indicators Chart). With a clicked trade, its channels
+  // are emphasized and the others dimmed. Lines before the first drawn bar run off the plot's left
+  // edge (clipped by the canvas).
+  export const drawTradeChannels = (ctx, tradeChannels, dateRange, minMax, width, height, highlightTradeIndex = null) => {
+    if (!tradeChannels || tradeChannels.length === 0) return;
+    if (!dateRange || !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) return;
+    const { min, max } = minMax;
+    if (!(max > min)) return;
+
+    const toXY = (point) => ({
+      x: timeToX(parseExchangeTs(point.date).getTime(), dateRange, width),
+      y: height - ((point.price - min) / (max - min)) * height,
+    });
+    const drawPolyline = (points) => {
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const { x, y } = toXY(p);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    };
+
+    ctx.save();
+    // The selected trade's channels last, on top
+    const selected = (tc) => highlightTradeIndex !== null && tc.tradeIndex === highlightTradeIndex;
+    [...tradeChannels].sort((a, b) => Number(selected(a)) - Number(selected(b))).forEach((tc) => {
+      if (!Array.isArray(tc.upper) || tc.upper.length < 2 || !Array.isArray(tc.lower) || tc.lower.length < 2) return;
+      const isSelected = selected(tc);
+      const dimmed = highlightTradeIndex !== null && !isSelected;
+      const weekOnDay = tc.channelTf === 'WEEK' && tc.weekAsOfPrevious;
+      const base = weekOnDay ? 2.5 : 1.5;
+      ctx.strokeStyle = colorForTradeIndex(tc.tradeIndex ?? 0, dimmed ? 0.25 : isSelected ? 1 : 0.8);
+      ctx.lineWidth = isSelected ? base + 1 : base;
+      ctx.setLineDash(tc.side === 'EXIT' ? [5, 3] : []);
+      drawPolyline(tc.upper);
+      drawPolyline(tc.lower);
+      // Marker: a tick across the channel on the signal bar (the lines' last point)
+      const top = toXY(tc.upper[tc.upper.length - 1]);
+      const bottom = toXY(tc.lower[tc.lower.length - 1]);
+      ctx.setLineDash([]);
+      ctx.lineWidth = isSelected ? 2.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bottom.x, bottom.y);
+      ctx.stroke();
+      ctx.fillStyle = ctx.strokeStyle;
+      [top, bottom].forEach(({ x, y }) => {
+        ctx.beginPath();
+        ctx.arc(x, y, isSelected ? 3.5 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
     });
     ctx.restore();
   };

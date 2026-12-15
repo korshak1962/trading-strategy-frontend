@@ -104,6 +104,34 @@
   max-width: 320px;
 }
 
+/* Constructed rule checklist (ChartTooltip ChecklistSections): the widest tooltip, one line per
+   condition. */
+.chart-tooltip--checklist {
+  max-width: 400px;
+}
+.chart-tooltip-checklist {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--chart-divider);
+  font-size: 11.5px;
+}
+.chart-tooltip-checklist__strategy { font-weight: 600; margin-top: 3px; }
+.chart-tooltip-checklist__rule { margin-top: 2px; }
+.chart-tooltip-checklist__head { font-weight: 600; }
+.chart-tooltip-checklist__rule--fired .chart-tooltip-checklist__head { text-decoration: underline; }
+.chart-tooltip-checklist__cond { padding-left: 10px; }
+.chart-tooltip-checklist--P { color: var(--fg-green-700); }
+.chart-tooltip-checklist--F { color: var(--fg-red-600); }
+.chart-tooltip-checklist--N,
+.chart-tooltip-checklist--none { color: var(--chart-text-muted); }
+
+/* Sub-panes hidden beyond the pane limit (constructed rule values) */
+.sub-panes-hidden-note {
+  margin: 0.25rem 0 0.5rem;
+  font-size: 12px;
+  color: var(--chart-text-muted);
+}
+
 .chart-tooltip-zone > div {
   margin-bottom: 1px;
 }
@@ -189,6 +217,13 @@
 /* The backend's own reason text for a clicked signal (plus a note when the channel that produced
    it ends well before the signal itself) - see ReporterStyleChart's getSignalReasonText. Neutral
    info styling, not a warning: this shows for every selection, not just unusual ones. */
+/* Too many trade channels in the visible window (constructed chart layers): zoom-in hint */
+.trade-channels-cap-note {
+  font-size: 0.75rem;
+  color: var(--chart-text-muted);
+  margin-bottom: 0.5rem;
+}
+
 .signal-reason-note {
   font-size: 0.8rem;
   color: var(--chart-heading);

@@ -41,10 +41,12 @@ export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMEN
  */
 export const detectChannels = async (
   ticker, startDate, endDate, timeframes, params = null, lastActualChannelsOnly = false,
-  view = CHANNEL_VIEW.FULL
+  view = CHANNEL_VIEW.FULL, { barSet = null } = {}
 ) => {
   const body = { ticker, startDate: fmtDt(startDate), endDate: fmtDt(endDate, true), timeframes, params, lastActualChannelsOnly };
   if (view === CHANNEL_VIEW.INCREMENTAL) body.view = CHANNEL_VIEW.INCREMENTAL;
+  // A constructed strategy's own bars (view B, Day / Week only): absent = the strategies' bars
+  if (barSet) body.barSet = barSet;
   const res = await fetch(`${API_BASE_URL}/detect`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

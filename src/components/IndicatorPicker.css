@@ -109,6 +109,21 @@
   border-radius: 0.25rem;
 }
 
+/* Rule values of one constructed strategy: per rule ("R1 Buy:") a run of chips */
+.indicator-rule {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.indicator-rule__label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--fg-gray-600);
+  white-space: nowrap;
+}
+
 .indicator-group__toggle {
   display: inline-flex;
   align-items: center;

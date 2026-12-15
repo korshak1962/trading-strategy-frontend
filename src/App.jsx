@@ -50,8 +50,12 @@ import {
 } from './utils/dates';
 import { DEFAULT_OBJECTIVE, OBJECTIVES, normalizeObjective } from './utils/objectives';
 import ChannelLayerControl from './components/charts/ChannelLayerControl';
+import { ruleChecklistMissing } from './utils/ruleChecklist';
 import { useStrategyChannelLayer } from './hooks/useStrategyChannelLayer';
-import { resolveChannelSource, isChannelSemanticsWarning } from './utils/channelLayer';
+import {
+  resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
+  tradeChannelsMissing,
+} from './utils/channelLayer';
 import { CHANNEL_VIEW } from './api/channelApi';
 import StabilitySettings from './components/stability/StabilitySettings';
 import ChannelStabilityView from './components/stability/ChannelStabilityView';
@@ -372,15 +376,49 @@ const App = () => {
   // result whose config contains a channel strategy, built from the first one; A by default, B by
   // the toggle. The source is the backend's channelSource, else the request of the result (the
   // recorded backtest config / optimize job request with the best values).
+  // Constructed chart layers (Part 1): every channel source of the run is listed (backend
+  // channelSources, else the single source of an older result); the selected one is drawn. A
+  // constructed source opens in B (owner Q2), a class strategy in A; a view the user picked holds
+  // for that source of that result only (a new run opens in the default view again). Trade channels (chartDataDTO.tradeChannels) have their own checkbox.
   const [channelLayerOn, setChannelLayerOn] = useState(true);
-  const [channelLayerView, setChannelLayerView] = useState(CHANNEL_VIEW.FULL);
-  const channelSource = useMemo(() => {
-    if (!results || mode === 'signals') return null;
+  const [channelViewChoice, setChannelViewChoice] = useState({ results: null, key: null, view: null });
+  const [channelSourcePick, setChannelSourcePick] = useState({ results: null, index: 0 });
+  const [tradeChannelsOn, setTradeChannelsOn] = useState(true);
+  const channelSources = useMemo(() => {
+    if (!results || mode === 'signals') return [];
     const cfg = mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current;
-    return resolveChannelSource(results, cfg);
+    return resolveChannelSources(results, cfg);
     // The refs are set together with `results` (they are not render state)
   }, [results, mode]);
+  // A new result starts from its first source (the first channel condition in rule order)
+  const channelSourceIndex = channelSourcePick.results === results
+    && channelSourcePick.index < channelSources.length ? channelSourcePick.index : 0;
+  const channelSource = channelSources[channelSourceIndex] || null;
+  const channelSourceId = channelSourceKey(channelSource);
+  const channelLayerView = channelSource && channelViewChoice.results === results && channelViewChoice.key === channelSourceId
+    ? channelViewChoice.view : (channelSource ? defaultChannelView(channelSource) : CHANNEL_VIEW.FULL);
+  const setChannelLayerView = useCallback(
+    (view) => setChannelViewChoice({ results, key: channelSourceId, view }), [results, channelSourceId]);
+  const selectChannelSource = useCallback(
+    (index) => setChannelSourcePick({ results, index }), [results]);
   const channelLayer = useStrategyChannelLayer(channelSource, { enabled: channelLayerOn, view: channelLayerView });
+  const tradeChannels = useMemo(
+    () => (mode === 'signals' ? [] : resultTradeChannels(results)), [results, mode]);
+  const tradeChannelsAbsent = useMemo(
+    () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
+  // Constructed chart layers Part 2: a stored result without the rule values (computed before they
+  // existed) -> "Re-run to see the values the rules read"; the backend's cap notes as sent.
+  const ruleValuesNotes = useMemo(() => {
+    if (!results || mode === 'signals') return [];
+    const cfg = mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current;
+    const notes = [];
+    if (ruleChecklistMissing(results, cfg)) notes.push({ key: 'missing', text: 'Re-run to see the values the rules read', warn: true });
+    const chart = results.chartDataDTO;
+    if (chart?.ruleSeriesNote?.message) notes.push({ key: 'capped', text: chart.ruleSeriesNote.message });
+    if (chart?.ruleChecklistNote?.message) notes.push({ key: 'reduced', text: chart.ruleChecklistNote.message });
+    return notes;
+    // The refs are set together with `results` (they are not render state)
+  }, [results, mode]);
 
   // One object per selection change (not per App render), so the chart's legend memos keyed on it
   // only recompute when the selection actually changes.
@@ -2057,6 +2095,12 @@ const App = () => {
                     {channelSource && (
                       <ChannelLayerControl
                         source={channelSource}
+                        sources={channelSources}
+                        selectedIndex={channelSourceIndex}
+                        onSelectSource={selectChannelSource}
+                        tradeChannels={tradeChannels.length > 0
+                          ? { count: tradeChannels.length, on: tradeChannelsOn, onToggle: setTradeChannelsOn } : null}
+                        tradeChannelsMissing={tradeChannelsAbsent}
                         enabled={channelLayerOn}
                         onToggle={setChannelLayerOn}
                         view={channelLayerView}
@@ -2074,6 +2118,14 @@ const App = () => {
                     </button>
                   </div>
 
+                  {ruleValuesNotes.length > 0 && (
+                    <div className="mb-2 text-xs" data-testid="rule-values-notes">
+                      {ruleValuesNotes.map((n) => (
+                        <div key={n.key} className={n.warn ? 'text-amber-700' : 'text-gray-600'} data-testid={`rule-values-note-${n.key}`}>{n.text}</div>
+                      ))}
+                    </div>
+                  )}
+
                   {/* Chart */}
                   <div className="mb-6">
                     <ReporterStyleChart
@@ -2088,6 +2140,7 @@ const App = () => {
                       focusDate={mode === 'backtest' && watchContext && !watchContext.edited ? watchContext.focusBarDate : null}
                       nextTriggers={resultTriggers}
                       channelTree={channelSource && channelLayerOn && channelLayer.channels.length > 0 ? channelLayer.channels : null}
+                      tradeChannels={tradeChannelsOn && tradeChannels.length > 0 ? tradeChannels : null}
                     />
                   </div>
 
