@@ -72,7 +72,7 @@ export default function RecursiveParamsPanel({ params, setParam, onReset, consta
         </div>
         <ParamInput
           label="Min Width (%)"
-          tooltip="Recursion stops splitting a channel once its envelope is this tight, as a percentage of price."
+          tooltip="Narrowest channel in the picture, % of price. Narrower channels are not shown and are never the current channel."
           value={params.minWidthPct}
           min={1} max={20} step={1}
           toDisplay={fractionToDisplayPct}

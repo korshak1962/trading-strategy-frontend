@@ -120,7 +120,7 @@ These are the same settings as the **Channels** overlay of the Indicators Chart 
 |---|---|---|
 | **Channel Coverage (%)** | Share of bars whose highs / lows the channel must contain; the rest are treated as outliers. Lower = tighter channels, more bars poke outside. The box shows a fraction (0.95 = 95 %). | 0.95; above 0.5 and up to 1 (slider 0.80–0.99) |
 | **Min Bars** | Shortest channel length, in bars. Larger = fewer, longer channels; smaller = more, shorter nested channels. | 5; whole number 2–1000 |
-| **Min Width (%)** | Narrowest channel, in % of price. Larger = fewer, wider channels; smaller = more fine, narrow nested channels. | 5 %; 0 to under 100 % |
+| **Min Width (%)** | The narrowest channel the picture may contain, in % of price. A narrower channel is not shown and is never "the current channel", so channel conditions never measure it; the parent and grandparent are at least this wide too. A young channel appears once it is at least Min width wide. The very first (widest) channel of the history is always kept. Larger = fewer, wider channels and a calmer current channel; smaller = fine nested channels, and the current channel reacts to every swing. | 5 %; 0 to under 100 % |
 | **Min Annual Yield (%)** | Hides channels falling faster than this per year. At or below −100 % = no limit. | effectively no limit; min must not exceed max |
 | **Max Annual Yield (%)** | Hides channels rising faster than this per year (e.g. 200 hides channels growing more than 200 %/year). | effectively no limit (the slider is 10–1000 %; touching it sets a real ceiling) |
 

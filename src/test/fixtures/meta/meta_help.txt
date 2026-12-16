@@ -63,7 +63,7 @@
       "detector" : "Settings of the channel detector for this condition. \"Default settings\" = the detector's defaults. Only changed fields are listed.",
       "coveragePct" : "Share of the bars that must lie inside the channel (as in the Channel Explorer and the screener detector).",
       "minBars" : "Minimum length of a channel, in bars.",
-      "minWidthPct" : "Recursion stops splitting a channel once it is this narrow, as a percentage of price.",
+      "minWidthPct" : "The narrowest channel in the picture, as a percentage of price: a narrower channel is not shown and no condition reads it.",
       "minAgeBars" : "Depth 0 = the deepest confirmed channel at least this many bars old (else its parent).",
       "applyToAll" : "Copy these detector settings into every channel condition of this strategy.",
       "field.coveragePct" : "Coverage, % of bars inside",
