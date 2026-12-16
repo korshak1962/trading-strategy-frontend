@@ -6,7 +6,7 @@
 const STRATEGY_PARAM_DESCRIPTIONS = {
   CausalChannelBreakoutStrategy: {
     MinBars: 'Minimum number of bars a channel segment must span. Splitting stops once a segment’s length drops to or below this.',
-    MinWidthPct: 'Minimum channel envelope width, as a fraction of price (e.g. 0.05 = 5%). Splitting stops once the envelope width drops to or below this.',
+    MinWidthPct: 'Narrowest channel in the picture, as a fraction of price (e.g. 0.05 = 5%). Narrower channels are not shown and are never the current channel; the widest (first) channel is always kept.',
     MinAnnualYieldPct: 'Lower bound on a channel’s annualized slope, as a fraction (e.g. -2.0 = -200%), not a percent. Channels declining steeper than this are rejected. Any value ≤ -1.0 (-100%) is a sentinel meaning "no floor", since an annualized decline can’t mathematically reach -100%.',
     MaxAnnualYieldPct: 'Upper bound on a channel’s annualized slope, as a fraction (e.g. 2.0 = 200%), not a percent. Channels rising steeper than this are rejected.',
     CoveragePct: 'Fraction of bars the channel’s upper/lower envelope must contain (e.g. 0.95 = 95% of bars fall inside the bounds).',

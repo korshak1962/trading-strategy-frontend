@@ -248,7 +248,7 @@ To change them later: **✎** on the **Channels** chip. The chip also has a quic
 | **Min Annual Yield (%)** | Hide channels falling faster than this per year. | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
 | **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
 | **Min Bars** | Shortest channel. | 5 (2 and up) | Higher = fewer, longer channels and fewer nested levels; lower = more short channels. |
-| **Min Width (%)** | Narrowest channel, as a percentage of price. | 5 (1–20) | Higher = fewer, coarser channels; lower = more fine, narrow nested channels. |
+| **Min Width (%)** | The narrowest channel the picture may contain, as a percentage of price. Every channel you see, and every channel a condition can read, is at least this wide; a narrower channel is not shown and is never "the current channel". | 5 (1–20) | Higher = fewer, wider channels and a calmer current channel; lower = fine nested channels, and the current channel reacts to every swing. Example: with 10, after a short dip the current channel stays the large rising channel instead of a young 5 % channel formed during the dip. A young channel appears once it is at least Min Width wide. The very first (widest) channel of the history is always kept, even when it is narrower. |
 | **Reset to defaults** | Restores the five parameters above. | | |
 
 Each parameter has a slider and a number box; hover **?** for its tooltip. Note under the panel: Min / Max Annual Yield are a display filter only: they hide channels, they do not change which channels exist, where they start or when they are confirmed.
@@ -393,7 +393,7 @@ A is one detection over the whole period with hindsight; B is the channels as kn
 **Show only last actual channels** is on. Turn it off in the Channels dialog to see every channel.
 
 **I get too many tiny channels. What do I change?**
-Increase **Min Bars** and / or **Min Width (%)**. To hide channels with extreme slopes, narrow **Min / Max Annual Yield (%)** (display filter only).
+Increase **Min Bars** and / or **Min Width (%)**. Channels narrower than **Min Width (%)** are not drawn at all (only the widest, first channel is always kept). To hide channels with extreme slopes, narrow **Min / Max Annual Yield (%)** (display filter only).
 
 **I deleted a channel with Delete. How do I get it back?**
 Reload (click **Load**) or change any channel parameter: deletion is visual only.
