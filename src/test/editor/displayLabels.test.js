@@ -97,6 +97,6 @@ describe('displayLabels.js helpers', () => {
 
   it('screener mode words every operand', () => {
     const c = { type: 'COMPARE', left: { kind: 'CLOSE', tf: 'DAY', offset: 0 }, op: 'GT', right: { kind: 'SMA', tf: 'DAY', offset: 0, n: 50 }, tolerancePct: 0 };
-    expect(screenerConditionText(c)).toBe('close (day) is above SMA 50 (day)');
+    expect(screenerConditionText(c)).toBe('the current day\'s close is above the current day\'s SMA 50');
   });
 });

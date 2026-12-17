@@ -1019,15 +1019,15 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: correlation 60 with QQQ (day) is below 0.3",
-      "R2 Sell: correlation 20 with SPY (day) is above 0.8"
+      "R1 Buy: the current day's correlation 60 with QQQ is below 0.3",
+      "R2 Sell: the current day's correlation 20 with SPY is above 0.8"
      ],
      "conditions" : [
       [
-       "correlation 60 with QQQ (day) is below 0.3"
+       "the current day's correlation 60 with QQQ is below 0.3"
       ],
       [
-       "correlation 20 with SPY (day) is above 0.8"
+       "the current day's correlation 20 with SPY is above 0.8"
       ]
      ]
     },
@@ -2324,28 +2324,28 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close is above the previous SMA 10 (week) and low 3 bars ago (week) is below low (day)"
+      "R1 Buy: the bar's close is above the previous week's SMA 10 and the low 3 weeks ago is below the current day's low"
      ],
      "conditions" : [
       [
-       "close is above the previous SMA 10 (week)",
-       "low 3 bars ago (week) is below low (day)"
+       "the bar's close is above the previous week's SMA 10",
+       "the low 3 weeks ago is below the current day's low"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: close is above the previous SMA 10 (week) and low 3 bars ago (week) is below low"
+       "R1 Buy: the bar's close is above the previous week's SMA 10 and the low 3 weeks ago is below the bar's low"
       ],
       "conditions" : [
        [
-        "close is above the previous SMA 10 (week)",
-        "low 3 bars ago (week) is below low"
+        "the bar's close is above the previous week's SMA 10",
+        "the low 3 weeks ago is below the bar's low"
        ]
       ],
       "rulesTab" : [
-       "close is above the previous SMA 10 (week) and low 3 bars ago (week) is below low"
+       "the bar's close is above the previous week's SMA 10 and the low 3 weeks ago is below the bar's low"
       ],
       "legend" : [ ]
      }
@@ -2399,11 +2399,11 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close (day) is above SMA 50 (day)"
+      "R1 Buy: the current day's close is above the current day's SMA 50"
      ],
      "conditions" : [
       [
-       "close (day) is above SMA 50 (day)"
+       "the current day's close is above the current day's SMA 50"
       ]
      ]
     },
@@ -7548,15 +7548,15 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close (day) is above SMA 50 (day)",
-      "R2 Block long entry: close (day) is at or below SMA 50 (day)"
+      "R1 Buy: the current day's close is above the current day's SMA 50",
+      "R2 Block long entry: the current day's close is at or below the current day's SMA 50"
      ],
      "conditions" : [
       [
-       "close (day) is above SMA 50 (day)"
+       "the current day's close is above the current day's SMA 50"
       ],
       [
-       "close (day) is at or below SMA 50 (day)"
+       "the current day's close is at or below the current day's SMA 50"
       ]
      ]
     },
@@ -7582,20 +7582,20 @@
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: close (day) is above SMA 50 (day)",
-       "R2 Block long entry: close (day) is at or below SMA 50 (day)"
+       "R1 Buy: the current day's close is above the current day's SMA 50",
+       "R2 Block long entry: the current day's close is at or below the current day's SMA 50"
       ],
       "conditions" : [
        [
-        "close (day) is above SMA 50 (day)"
+        "the current day's close is above the current day's SMA 50"
        ],
        [
-        "close (day) is at or below SMA 50 (day)"
+        "the current day's close is at or below the current day's SMA 50"
        ]
       ],
       "rulesTab" : [
-       "close (day) is above SMA 50 (day)",
-       "close (day) is at or below SMA 50 (day)"
+       "the current day's close is above the current day's SMA 50",
+       "the current day's close is at or below the current day's SMA 50"
       ],
       "legend" : [ ]
      }
@@ -8520,11 +8520,11 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close (day) is above SMA 20 (day)"
+      "R1 Buy: the current day's close is above the current day's SMA 20"
      ],
      "conditions" : [
       [
-       "close (day) is above SMA 20 (day)"
+       "the current day's close is above the current day's SMA 20"
       ]
      ]
     },
@@ -8545,15 +8545,15 @@
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: close (day) is above SMA 20 (day)"
+       "R1 Buy: the current day's close is above the current day's SMA 20"
       ],
       "conditions" : [
        [
-        "close (day) is above SMA 20 (day)"
+        "the current day's close is above the current day's SMA 20"
        ]
       ],
       "rulesTab" : [
-       "close (day) is above SMA 20 (day)"
+       "the current day's close is above the current day's SMA 20"
       ],
       "legend" : [ ]
      }
@@ -9815,15 +9815,15 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close (day) is above the previous SMA 20 (day)",
-      "R2 Sell: close (day) is below the previous SMA 20 (day)"
+      "R1 Buy: the current day's close is above the previous day's SMA 20",
+      "R2 Sell: the current day's close is below the previous day's SMA 20"
      ],
      "conditions" : [
       [
-       "close (day) is above the previous SMA 20 (day)"
+       "the current day's close is above the previous day's SMA 20"
       ],
       [
-       "close (day) is below the previous SMA 20 (day)"
+       "the current day's close is below the previous day's SMA 20"
       ]
      ]
     },
@@ -9849,20 +9849,20 @@
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: close (day) is above the previous SMA 20 (day)",
-       "R2 Sell: close (day) is below the previous SMA 20 (day)"
+       "R1 Buy: the current day's close is above the previous day's SMA 20",
+       "R2 Sell: the current day's close is below the previous day's SMA 20"
       ],
       "conditions" : [
        [
-        "close (day) is above the previous SMA 20 (day)"
+        "the current day's close is above the previous day's SMA 20"
        ],
        [
-        "close (day) is below the previous SMA 20 (day)"
+        "the current day's close is below the previous day's SMA 20"
        ]
       ],
       "rulesTab" : [
-       "close (day) is above the previous SMA 20 (day)",
-       "close (day) is below the previous SMA 20 (day)"
+       "the current day's close is above the previous day's SMA 20",
+       "the current day's close is below the previous day's SMA 20"
       ],
       "legend" : [ ]
      }
@@ -33745,67 +33745,67 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close (day) is above the previous close (week)",
-      "R2 Sell: close (day) is below 100.25 % of the previous low (week)",
-      "R3 Open short: high (week) is below high 2 bars ago (week)"
+      "R1 Buy: the current day's close is above the previous week's close",
+      "R2 Sell: the current day's close is below 100.25 % of the previous week's low",
+      "R3 Open short: the current week's high is below the high 2 weeks ago"
      ],
      "conditions" : [
       [
-       "close (day) is above the previous close (week)"
+       "the current day's close is above the previous week's close"
       ],
       [
-       "close (day) is below 100.25 % of the previous low (week)"
+       "the current day's close is below 100.25 % of the previous week's low"
       ],
       [
-       "high (week) is below high 2 bars ago (week)"
+       "the current week's high is below the high 2 weeks ago"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: close is above the previous close (week)",
-       "R2 Sell: close is below 100.25 % of the previous low (week)",
-       "R3 Open short: high (week) is below high 2 bars ago (week)"
+       "R1 Buy: the bar's close is above the previous week's close",
+       "R2 Sell: the bar's close is below 100.25 % of the previous week's low",
+       "R3 Open short: the current week's high (so far) is below the high 2 weeks ago"
       ],
       "conditions" : [
        [
-        "close is above the previous close (week)"
+        "the bar's close is above the previous week's close"
        ],
        [
-        "close is below 100.25 % of the previous low (week)"
+        "the bar's close is below 100.25 % of the previous week's low"
        ],
        [
-        "high (week) is below high 2 bars ago (week)"
+        "the current week's high (so far) is below the high 2 weeks ago"
        ]
       ],
       "rulesTab" : [
-       "close is above the previous close (week)",
-       "close is below 100.25 % of the previous low (week)",
-       "high (week) is below high 2 bars ago (week)"
+       "the bar's close is above the previous week's close",
+       "the bar's close is below 100.25 % of the previous week's low",
+       "the current week's high (so far) is below the high 2 weeks ago"
       ],
       "legend" : [ ]
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: close (day) is above the previous close",
-       "R2 Sell: close (day) is below 100.25 % of the previous low",
+       "R1 Buy: the current day's close is above the previous bar's close",
+       "R2 Sell: the current day's close is below 100.25 % of the previous bar's low",
        "R3 Open short: high is below high 2 bars ago"
       ],
       "conditions" : [
        [
-        "close (day) is above the previous close"
+        "the current day's close is above the previous bar's close"
        ],
        [
-        "close (day) is below 100.25 % of the previous low"
+        "the current day's close is below 100.25 % of the previous bar's low"
        ],
        [
         "high is below high 2 bars ago"
        ]
       ],
       "rulesTab" : [
-       "close (day) is above the previous close",
-       "close (day) is below 100.25 % of the previous low",
+       "the current day's close is above the previous bar's close",
+       "the current day's close is below 100.25 % of the previous bar's low",
        "high is below high 2 bars ago"
       ],
       "legend" : [ ]
@@ -34498,36 +34498,36 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: SMA 20 (day) is below close (day) and SMA 20 slope (day) is above 0",
-      "R2 Sell: the previous RSI 14 (day) is above 70",
-      "R3 Open short: IBS (day) is below 0.2",
-      "R4 Block long entry: ATR % 14 (day) is above 2.5",
-      "R5 Cover short: efficiency ratio 10 (day) is above 0.4",
-      "R6 Sell: ATR 14 (day) is above the previous ATR 5 (day)",
-      "R7 Buy: SMA 10 2 bars ago (day) is at or above 101.5 % of SMA 50 (day)"
+      "R1 Buy: the current day's SMA 20 is below the current day's close and the current day's SMA 20 slope is above 0",
+      "R2 Sell: the previous day's RSI 14 is above 70",
+      "R3 Open short: the current day's IBS is below 0.2",
+      "R4 Block long entry: the current day's ATR % 14 is above 2.5",
+      "R5 Cover short: the current day's efficiency ratio 10 is above 0.4",
+      "R6 Sell: the current day's ATR 14 is above the previous day's ATR 5",
+      "R7 Buy: the SMA 10 2 days ago is at or above 101.5 % of the current day's SMA 50"
      ],
      "conditions" : [
       [
-       "SMA 20 (day) is below close (day)",
-       "SMA 20 slope (day) is above 0"
+       "the current day's SMA 20 is below the current day's close",
+       "the current day's SMA 20 slope is above 0"
       ],
       [
-       "the previous RSI 14 (day) is above 70"
+       "the previous day's RSI 14 is above 70"
       ],
       [
-       "IBS (day) is below 0.2"
+       "the current day's IBS is below 0.2"
       ],
       [
-       "ATR % 14 (day) is above 2.5"
+       "the current day's ATR % 14 is above 2.5"
       ],
       [
-       "efficiency ratio 10 (day) is above 0.4"
+       "the current day's efficiency ratio 10 is above 0.4"
       ],
       [
-       "ATR 14 (day) is above the previous ATR 5 (day)"
+       "the current day's ATR 14 is above the previous day's ATR 5"
       ],
       [
-       "SMA 10 2 bars ago (day) is at or above 101.5 % of SMA 50 (day)"
+       "the SMA 10 2 days ago is at or above 101.5 % of the current day's SMA 50"
       ]
      ]
     },
@@ -34579,46 +34579,46 @@
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: SMA 20 (day) is below close (day) and SMA 20 slope (day) is above 0",
-       "R2 Sell: the previous RSI 14 (day) is above 70",
-       "R3 Open short: IBS (day) is below 0.2",
-       "R4 Block long entry: ATR % 14 (day) is above 2.5",
-       "R5 Cover short: efficiency ratio 10 (day) is above 0.4",
-       "R6 Sell: ATR 14 (day) is above the previous ATR 5 (day)",
-       "R7 Buy: SMA 10 2 bars ago (day) is at or above 101.5 % of SMA 50 (day)"
+       "R1 Buy: the current day's SMA 20 is below the current day's close and the current day's SMA 20 slope is above 0",
+       "R2 Sell: the previous day's RSI 14 is above 70",
+       "R3 Open short: the current day's IBS is below 0.2",
+       "R4 Block long entry: the current day's ATR % 14 is above 2.5",
+       "R5 Cover short: the current day's efficiency ratio 10 is above 0.4",
+       "R6 Sell: the current day's ATR 14 is above the previous day's ATR 5",
+       "R7 Buy: the SMA 10 2 days ago is at or above 101.5 % of the current day's SMA 50"
       ],
       "conditions" : [
        [
-        "SMA 20 (day) is below close (day)",
-        "SMA 20 slope (day) is above 0"
+        "the current day's SMA 20 is below the current day's close",
+        "the current day's SMA 20 slope is above 0"
        ],
        [
-        "the previous RSI 14 (day) is above 70"
+        "the previous day's RSI 14 is above 70"
        ],
        [
-        "IBS (day) is below 0.2"
+        "the current day's IBS is below 0.2"
        ],
        [
-        "ATR % 14 (day) is above 2.5"
+        "the current day's ATR % 14 is above 2.5"
        ],
        [
-        "efficiency ratio 10 (day) is above 0.4"
+        "the current day's efficiency ratio 10 is above 0.4"
        ],
        [
-        "ATR 14 (day) is above the previous ATR 5 (day)"
+        "the current day's ATR 14 is above the previous day's ATR 5"
        ],
        [
-        "SMA 10 2 bars ago (day) is at or above 101.5 % of SMA 50 (day)"
+        "the SMA 10 2 days ago is at or above 101.5 % of the current day's SMA 50"
        ]
       ],
       "rulesTab" : [
-       "SMA 20 (day) is below close (day) and SMA 20 slope (day) is above 0",
-       "the previous RSI 14 (day) is above 70",
-       "IBS (day) is below 0.2",
-       "ATR % 14 (day) is above 2.5",
-       "efficiency ratio 10 (day) is above 0.4",
-       "ATR 14 (day) is above the previous ATR 5 (day)",
-       "SMA 10 2 bars ago (day) is at or above 101.5 % of SMA 50 (day)"
+       "the current day's SMA 20 is below the current day's close and the current day's SMA 20 slope is above 0",
+       "the previous day's RSI 14 is above 70",
+       "the current day's IBS is below 0.2",
+       "the current day's ATR % 14 is above 2.5",
+       "the current day's efficiency ratio 10 is above 0.4",
+       "the current day's ATR 14 is above the previous day's ATR 5",
+       "the SMA 10 2 days ago is at or above 101.5 % of the current day's SMA 50"
       ],
       "legend" : [ ]
      }
@@ -34904,82 +34904,82 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: SMA 20 (week) is below close (week) and SMA 20 slope (week) is above 0",
-      "R2 Sell: the previous RSI 14 (week) is above 70",
-      "R3 Open short: IBS (week) is below 0.2",
-      "R4 Block long entry: ATR % 14 (week) is above 2.5",
-      "R5 Cover short: efficiency ratio 10 (week) is above 0.4",
-      "R6 Sell: ATR 14 (week) is above the previous ATR 5 (week)",
-      "R7 Buy: SMA 10 2 bars ago (week) is at or above 101.5 % of SMA 50 (week)"
+      "R1 Buy: the current week's SMA 20 is below the current week's close and the current week's SMA 20 slope is above 0",
+      "R2 Sell: the previous week's RSI 14 is above 70",
+      "R3 Open short: the current week's IBS is below 0.2",
+      "R4 Block long entry: the current week's ATR % 14 is above 2.5",
+      "R5 Cover short: the current week's efficiency ratio 10 is above 0.4",
+      "R6 Sell: the current week's ATR 14 is above the previous week's ATR 5",
+      "R7 Buy: the SMA 10 2 weeks ago is at or above 101.5 % of the current week's SMA 50"
      ],
      "conditions" : [
       [
-       "SMA 20 (week) is below close (week)",
-       "SMA 20 slope (week) is above 0"
+       "the current week's SMA 20 is below the current week's close",
+       "the current week's SMA 20 slope is above 0"
       ],
       [
-       "the previous RSI 14 (week) is above 70"
+       "the previous week's RSI 14 is above 70"
       ],
       [
-       "IBS (week) is below 0.2"
+       "the current week's IBS is below 0.2"
       ],
       [
-       "ATR % 14 (week) is above 2.5"
+       "the current week's ATR % 14 is above 2.5"
       ],
       [
-       "efficiency ratio 10 (week) is above 0.4"
+       "the current week's efficiency ratio 10 is above 0.4"
       ],
       [
-       "ATR 14 (week) is above the previous ATR 5 (week)"
+       "the current week's ATR 14 is above the previous week's ATR 5"
       ],
       [
-       "SMA 10 2 bars ago (week) is at or above 101.5 % of SMA 50 (week)"
+       "the SMA 10 2 weeks ago is at or above 101.5 % of the current week's SMA 50"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: SMA 20 (week) is below close (week) and SMA 20 slope (week) is above 0",
-       "R2 Sell: the previous RSI 14 (week) is above 70",
-       "R3 Open short: IBS (week) is below 0.2",
-       "R4 Block long entry: ATR % 14 (week) is above 2.5",
-       "R5 Cover short: efficiency ratio 10 (week) is above 0.4",
-       "R6 Sell: ATR 14 (week) is above the previous ATR 5 (week)",
-       "R7 Buy: SMA 10 2 bars ago (week) is at or above 101.5 % of SMA 50 (week)"
+       "R1 Buy: the current week's SMA 20 (so far) is below the current week's close (so far) and the current week's SMA 20 slope (so far) is above 0",
+       "R2 Sell: the previous week's RSI 14 is above 70",
+       "R3 Open short: the current week's IBS (so far) is below 0.2",
+       "R4 Block long entry: the current week's ATR % 14 (so far) is above 2.5",
+       "R5 Cover short: the current week's efficiency ratio 10 (so far) is above 0.4",
+       "R6 Sell: the current week's ATR 14 (so far) is above the previous week's ATR 5",
+       "R7 Buy: the SMA 10 2 weeks ago is at or above 101.5 % of the current week's SMA 50 (so far)"
       ],
       "conditions" : [
        [
-        "SMA 20 (week) is below close (week)",
-        "SMA 20 slope (week) is above 0"
+        "the current week's SMA 20 (so far) is below the current week's close (so far)",
+        "the current week's SMA 20 slope (so far) is above 0"
        ],
        [
-        "the previous RSI 14 (week) is above 70"
+        "the previous week's RSI 14 is above 70"
        ],
        [
-        "IBS (week) is below 0.2"
+        "the current week's IBS (so far) is below 0.2"
        ],
        [
-        "ATR % 14 (week) is above 2.5"
+        "the current week's ATR % 14 (so far) is above 2.5"
        ],
        [
-        "efficiency ratio 10 (week) is above 0.4"
+        "the current week's efficiency ratio 10 (so far) is above 0.4"
        ],
        [
-        "ATR 14 (week) is above the previous ATR 5 (week)"
+        "the current week's ATR 14 (so far) is above the previous week's ATR 5"
        ],
        [
-        "SMA 10 2 bars ago (week) is at or above 101.5 % of SMA 50 (week)"
+        "the SMA 10 2 weeks ago is at or above 101.5 % of the current week's SMA 50 (so far)"
        ]
       ],
       "rulesTab" : [
-       "SMA 20 (week) is below close (week) and SMA 20 slope (week) is above 0",
-       "the previous RSI 14 (week) is above 70",
-       "IBS (week) is below 0.2",
-       "ATR % 14 (week) is above 2.5",
-       "efficiency ratio 10 (week) is above 0.4",
-       "ATR 14 (week) is above the previous ATR 5 (week)",
-       "SMA 10 2 bars ago (week) is at or above 101.5 % of SMA 50 (week)"
+       "the current week's SMA 20 (so far) is below the current week's close (so far) and the current week's SMA 20 slope (so far) is above 0",
+       "the previous week's RSI 14 is above 70",
+       "the current week's IBS (so far) is below 0.2",
+       "the current week's ATR % 14 (so far) is above 2.5",
+       "the current week's efficiency ratio 10 (so far) is above 0.4",
+       "the current week's ATR 14 (so far) is above the previous week's ATR 5",
+       "the SMA 10 2 weeks ago is at or above 101.5 % of the current week's SMA 50 (so far)"
       ],
       "legend" : [ ]
      },
@@ -35140,37 +35140,37 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close is above SMA 10 (week) and the previous IBS (week) is below 0.5",
-      "R2 Sell: close is below the previous SMA 30 (week)"
+      "R1 Buy: the bar's close is above the current week's SMA 10 and the previous week's IBS is below 0.5",
+      "R2 Sell: the bar's close is below the previous week's SMA 30"
      ],
      "conditions" : [
       [
-       "close is above SMA 10 (week)",
-       "the previous IBS (week) is below 0.5"
+       "the bar's close is above the current week's SMA 10",
+       "the previous week's IBS is below 0.5"
       ],
       [
-       "close is below the previous SMA 30 (week)"
+       "the bar's close is below the previous week's SMA 30"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: close is above SMA 10 (week) and the previous IBS (week) is below 0.5",
-       "R2 Sell: close is below the previous SMA 30 (week)"
+       "R1 Buy: the bar's close is above the current week's SMA 10 (so far) and the previous week's IBS is below 0.5",
+       "R2 Sell: the bar's close is below the previous week's SMA 30"
       ],
       "conditions" : [
        [
-        "close is above SMA 10 (week)",
-        "the previous IBS (week) is below 0.5"
+        "the bar's close is above the current week's SMA 10 (so far)",
+        "the previous week's IBS is below 0.5"
        ],
        [
-        "close is below the previous SMA 30 (week)"
+        "the bar's close is below the previous week's SMA 30"
        ]
       ],
       "rulesTab" : [
-       "close is above SMA 10 (week) and the previous IBS (week) is below 0.5",
-       "close is below the previous SMA 30 (week)"
+       "the bar's close is above the current week's SMA 10 (so far) and the previous week's IBS is below 0.5",
+       "the bar's close is below the previous week's SMA 30"
       ],
       "legend" : [ ]
      },
@@ -38033,7 +38033,7 @@
       "day current channel: width (% of price) is between 10 and 100",
       "day current channel: position in channel is between −0.1 and 0.2",
       "day current channel: slope (% per year) is at least 10",
-      "high (week) is above 100.5 % of the previous high (week)"
+      "the current week's high is above 100.5 % of the previous week's high"
      ]
     }
    }
@@ -38134,8 +38134,8 @@
       "day current channel: width (% of price) is between 10 and 100",
       "day current channel: position in channel is between −0.1 and 0.2",
       "day current channel: slope (% per year) is at least 10",
-      "high (week) is above 100.5 % of the previous high (week)",
-      "low (week) is above 100.1 % of the previous low (week)"
+      "the current week's high is above 100.5 % of the previous week's high",
+      "the current week's low is above 100.1 % of the previous week's low"
      ]
     }
    }
@@ -38236,8 +38236,8 @@
       "week current channel: width (% of price) is at least 15",
       "week current channel: slope (% per year) is at least 20",
       "week current channel: position in channel is between −15 and 0.2",
-      "high (week) is above 100.1 % of the previous high (week)",
-      "low (week) is above 100.1 % of the previous low (week)"
+      "the current week's high is above 100.1 % of the previous week's high",
+      "the current week's low is above 100.1 % of the previous week's low"
      ]
     }
    }
@@ -38338,8 +38338,8 @@
       "week current channel: width (% of price) is at least 15",
       "week current channel: slope (% per year) is at least 20",
       "week current channel: position in channel is between −0.1 and 0.2",
-      "high (week) is above 100.1 % of the previous high (week)",
-      "low (week) is above 100.1 % of the previous low (week)"
+      "the current week's high is above 100.1 % of the previous week's high",
+      "the current week's low is above 100.1 % of the previous week's low"
      ]
     }
    }
@@ -38520,15 +38520,15 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2 and day current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+      "R1 Buy: filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2 and day current channel: slope (% per year) is at least 10 and the current week's high is above 100.5 % of the previous week's high and the current week's low is above 100.1 % of the previous week's low) and close is above SMA 50"
      ],
      "conditions" : [
       [
        "day current channel: width (% of price) is between 10 and 100",
        "day current channel: position in channel is between −0.1 and 0.2",
        "day current channel: slope (% per year) is at least 10",
-       "high (week) is above 100.5 % of the previous high (week)",
-       "low (week) is above 100.1 % of the previous low (week)",
+       "the current week's high is above 100.5 % of the previous week's high",
+       "the current week's low is above 100.1 % of the previous week's low",
        "close is above SMA 50"
       ]
      ]
@@ -38536,20 +38536,20 @@
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+       "R1 Buy: filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and the current week's high (so far) is above 100.5 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low) and close is above SMA 50"
       ],
       "conditions" : [
        [
         "current channel: width (% of price) is between 10 and 100",
         "current channel: position in channel is between −0.1 and 0.2",
         "current channel: slope (% per year) is at least 10",
-        "high (week) is above 100.5 % of the previous high (week)",
-        "low (week) is above 100.1 % of the previous low (week)",
+        "the current week's high (so far) is above 100.5 % of the previous week's high",
+        "the current week's low (so far) is above 100.1 % of the previous week's low",
         "close is above SMA 50"
        ]
       ],
       "rulesTab" : [
-       "filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and high (week) is above 100.5 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week)) and close is above SMA 50"
+       "filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2 and current channel: slope (% per year) is at least 10 and the current week's high (so far) is above 100.5 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low) and close is above SMA 50"
       ],
       "legend" : [ ]
      }
@@ -38760,7 +38760,7 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+      "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (day current channel: width (% of price) is between 10 and 100 and day current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (the current week's high is above 100.1 % of the previous week's high and the current week's low is above 100.1 % of the previous week's low)",
       "R2 Sell: close is below SMA 50"
      ],
      "conditions" : [
@@ -38768,8 +38768,8 @@
        "close is above SMA 20",
        "day current channel: width (% of price) is between 10 and 100",
        "day current channel: position in channel is between −0.1 and 0.2",
-       "high (week) is above 100.1 % of the previous high (week)",
-       "low (week) is above 100.1 % of the previous low (week)"
+       "the current week's high is above 100.1 % of the previous week's high",
+       "the current week's low is above 100.1 % of the previous week's low"
       ],
       [
        "close is below SMA 50"
@@ -38779,7 +38779,7 @@
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+       "R1 Buy: close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (the current week's high (so far) is above 100.1 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low)",
        "R2 Sell: close is below SMA 50"
       ],
       "conditions" : [
@@ -38787,15 +38787,15 @@
         "close is above SMA 20",
         "current channel: width (% of price) is between 10 and 100",
         "current channel: position in channel is between −0.1 and 0.2",
-        "high (week) is above 100.1 % of the previous high (week)",
-        "low (week) is above 100.1 % of the previous low (week)"
+        "the current week's high (so far) is above 100.1 % of the previous week's high",
+        "the current week's low (so far) is above 100.1 % of the previous week's low"
        ],
        [
         "close is below SMA 50"
        ]
       ],
       "rulesTab" : [
-       "close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))",
+       "close is above SMA 20 and filter «Rising channel, lower quarter» v2 (current channel: width (% of price) is between 10 and 100 and current channel: position in channel is between −0.1 and 0.2) and filter «Rising channel, lower quarter week» v2 (the current week's high (so far) is above 100.1 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low)",
        "close is below SMA 50"
       ],
       "legend" : [ ]
@@ -38975,34 +38975,34 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+      "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and the current week's high is above 100.1 % of the previous week's high and the current week's low is above 100.1 % of the previous week's low)"
      ],
      "conditions" : [
       [
        "week current channel: width (% of price) is at least 15",
        "week current channel: slope (% per year) is at least 20",
        "week current channel: position in channel is between −0.1 and 0.2",
-       "high (week) is above 100.1 % of the previous high (week)",
-       "low (week) is above 100.1 % of the previous low (week)"
+       "the current week's high is above 100.1 % of the previous week's high",
+       "the current week's low is above 100.1 % of the previous week's low"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+       "R1 Block long entry: filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and the current week's high (so far) is above 100.1 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low)"
       ],
       "conditions" : [
        [
         "week current channel: width (% of price) is at least 15",
         "week current channel: slope (% per year) is at least 20",
         "week current channel: position in channel is between −0.1 and 0.2",
-        "high (week) is above 100.1 % of the previous high (week)",
-        "low (week) is above 100.1 % of the previous low (week)"
+        "the current week's high (so far) is above 100.1 % of the previous week's high",
+        "the current week's low (so far) is above 100.1 % of the previous week's low"
        ]
       ],
       "rulesTab" : [
-       "filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and high (week) is above 100.1 % of the previous high (week) and low (week) is above 100.1 % of the previous low (week))"
+       "filter «Rising channel, lower quarter week» v2 (week current channel: width (% of price) is at least 15 and week current channel: slope (% per year) is at least 20 and week current channel: position in channel is between −0.1 and 0.2 and the current week's high (so far) is above 100.1 % of the previous week's high and the current week's low (so far) is above 100.1 % of the previous week's low)"
       ],
       "legend" : [ ]
      },
@@ -39169,11 +39169,11 @@
    "expect" : {
     "screener" : {
      "conditions" : [
-      "close (day) is above SMA 50 (day)",
-      "high (week) is above 100.5 % of the previous high (week)",
-      "the previous RSI 14 (week) is below 30",
-      "correlation 60 with QQQ (day) is below 0.3",
-      "distance from SMA 20 (ATR) (day) is below −2"
+      "the current day's close is above the current day's SMA 50",
+      "the current week's high is above 100.5 % of the previous week's high",
+      "the previous week's RSI 14 is below 30",
+      "the current day's correlation 60 with QQQ is below 0.3",
+      "the current day's distance from SMA 20 (ATR) is below −2"
      ]
     }
    }
@@ -39646,8 +39646,8 @@
     "editor" : {
      "rules" : [
       "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
-      "R2 Sell: close is below the lowest low of the 3 weeks before entry",
-      "R3 Sell: close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+      "R2 Sell: the bar's close is below the lowest low of the 3 weeks before entry",
+      "R3 Sell: the bar's close is below the lowest close of 10 days, ending 3 days back and the bar's close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
      ],
      "conditions" : [
       [
@@ -39655,11 +39655,11 @@
        "close is above the highest high of the last 20 bars"
       ],
       [
-       "close is below the lowest low of the 3 weeks before entry"
+       "the bar's close is below the lowest low of the 3 weeks before entry"
       ],
       [
-       "close is below the lowest close of 10 days, ending 3 days back",
-       "close is below the lowest low of the last 1 week",
+       "the bar's close is below the lowest close of 10 days, ending 3 days back",
+       "the bar's close is below the lowest low of the last 1 week",
        "the highest close of 5 bars, ending 2 bars back is above close"
       ]
      ]
@@ -39668,8 +39668,8 @@
      "DAY" : {
       "rules" : [
        "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
-       "R2 Sell: close is below the lowest low of the 3 weeks before entry",
-       "R3 Sell: close is below the lowest close of 10 bars, ending 3 bars back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+       "R2 Sell: the bar's close is below the lowest low of the 3 weeks before entry",
+       "R3 Sell: close is below the lowest close of 10 bars, ending 3 bars back and the bar's close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
       ],
       "conditions" : [
        [
@@ -39677,18 +39677,18 @@
         "close is above the highest high of the last 20 bars"
        ],
        [
-        "close is below the lowest low of the 3 weeks before entry"
+        "the bar's close is below the lowest low of the 3 weeks before entry"
        ],
        [
         "close is below the lowest close of 10 bars, ending 3 bars back",
-        "close is below the lowest low of the last 1 week",
+        "the bar's close is below the lowest low of the last 1 week",
         "the highest close of 5 bars, ending 2 bars back is above close"
        ]
       ],
       "rulesTab" : [
        "close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
-       "close is below the lowest low of the 3 weeks before entry",
-       "close is below the lowest close of 10 bars, ending 3 bars back and close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
+       "the bar's close is below the lowest low of the 3 weeks before entry",
+       "close is below the lowest close of 10 bars, ending 3 bars back and the bar's close is below the lowest low of the last 1 week and the highest close of 5 bars, ending 2 bars back is above close"
       ],
       "legend" : [ ]
      },
@@ -39696,7 +39696,7 @@
       "rules" : [
        "R1 Buy: close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
        "R2 Sell: close is below the lowest low of the 3 bars before entry",
-       "R3 Sell: close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
+       "R3 Sell: the bar's close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
       ],
       "conditions" : [
        [
@@ -39707,7 +39707,7 @@
         "close is below the lowest low of the 3 bars before entry"
        ],
        [
-        "close is below the lowest close of 10 days, ending 3 days back",
+        "the bar's close is below the lowest close of 10 days, ending 3 days back",
         "close is below the lowest low of the last 1 bar",
         "the highest close of 5 bars, ending 2 bars back is above close"
        ]
@@ -39715,7 +39715,7 @@
       "rulesTab" : [
        "close is above the highest high of the 20 bars before and close is above the highest high of the last 20 bars",
        "close is below the lowest low of the 3 bars before entry",
-       "close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
+       "the bar's close is below the lowest close of 10 days, ending 3 days back and close is below the lowest low of the last 1 bar and the highest close of 5 bars, ending 2 bars back is above close"
       ],
       "legend" : [ ]
      }
@@ -39780,9 +39780,427 @@
    "expect" : {
     "screener" : {
      "conditions" : [
-      "close (day) is above the highest high of the 52 weeks before",
-      "close (day) is below the lowest close of the last 20 days"
+      "the current day's close is above the highest high of the 52 weeks before",
+      "the current day's close is below the lowest close of the last 20 days"
      ]
+    }
+   }
+  },
+  {
+   "id" : "mixed-tf-compares",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -2,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : -3,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 10,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 1
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 10,
+          "offset" : -4,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "DAY",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 7,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 8,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : 100.0
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "MAX_SINCE_ENTRY",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "x" : {
+           "kind" : "LOW",
+           "n" : null,
+           "offset" : -1,
+           "tf" : "WEEK",
+           "value" : null
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "AT_ENTRY",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "x" : {
+           "kind" : "CLOSE",
+           "n" : null,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          }
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "HIGH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "HOUR",
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: the bar's close is above the previous week's high and the previous week's close is above the high 2 weeks ago and the previous bar's close is below the current week's low and the close 3 bars ago is above 101 % of the previous week's SMA 10 and the bar's SMA 20 is at or above the SMA 10 4 weeks ago and the current day's close is above the previous week's high and close is above the previous close and the current week's close is above 100",
+      "R2 Sell: the bar's close is below the highest previous week's low since entry and the bar's close at entry is above the previous week's high"
+     ],
+     "conditions" : [
+      [
+       "the bar's close is above the previous week's high",
+       "the previous week's close is above the high 2 weeks ago",
+       "the previous bar's close is below the current week's low",
+       "the close 3 bars ago is above 101 % of the previous week's SMA 10",
+       "the bar's SMA 20 is at or above the SMA 10 4 weeks ago",
+       "the current day's close is above the previous week's high",
+       "close is above the previous close",
+       "the current week's close is above 100"
+      ],
+      [
+       "the bar's close is below the highest previous week's low since entry",
+       "the bar's close at entry is above the previous week's high"
+      ]
+     ]
+    },
+    "run" : {
+     "HOUR" : {
+      "rules" : [
+       "R1 Buy: the bar's close is above the previous week's high and the previous week's close is above the high 2 weeks ago and the previous bar's close is below the current week's low (so far) and the close 3 bars ago is above 101 % of the previous week's SMA 10 and the bar's SMA 20 is at or above the SMA 10 4 weeks ago and the current day's close (so far) is above the previous week's high and close is above the previous close and the current week's close (so far) is above 100",
+       "R2 Sell: the bar's close is below the highest previous week's low since entry and the bar's close at entry is above the previous week's high"
+      ],
+      "conditions" : [
+       [
+        "the bar's close is above the previous week's high",
+        "the previous week's close is above the high 2 weeks ago",
+        "the previous bar's close is below the current week's low (so far)",
+        "the close 3 bars ago is above 101 % of the previous week's SMA 10",
+        "the bar's SMA 20 is at or above the SMA 10 4 weeks ago",
+        "the current day's close (so far) is above the previous week's high",
+        "close is above the previous close",
+        "the current week's close (so far) is above 100"
+       ],
+       [
+        "the bar's close is below the highest previous week's low since entry",
+        "the bar's close at entry is above the previous week's high"
+       ]
+      ],
+      "rulesTab" : [
+       "the bar's close is above the previous week's high and the previous week's close is above the high 2 weeks ago and the previous bar's close is below the current week's low (so far) and the close 3 bars ago is above 101 % of the previous week's SMA 10 and the bar's SMA 20 is at or above the SMA 10 4 weeks ago and the current day's close (so far) is above the previous week's high and close is above the previous close and the current week's close (so far) is above 100",
+       "the bar's close is below the highest previous week's low since entry and the bar's close at entry is above the previous week's high"
+      ],
+      "legend" : [ ]
+     },
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: the bar's close is above the previous week's high and the previous week's close is above the high 2 weeks ago and the previous bar's close is below the current week's low (so far) and the close 3 bars ago is above 101 % of the previous week's SMA 10 and the bar's SMA 20 is at or above the SMA 10 4 weeks ago and the bar's close is above the previous week's high and close is above the previous close and the current week's close (so far) is above 100",
+       "R2 Sell: the bar's close is below the highest previous week's low since entry and the bar's close at entry is above the previous week's high"
+      ],
+      "conditions" : [
+       [
+        "the bar's close is above the previous week's high",
+        "the previous week's close is above the high 2 weeks ago",
+        "the previous bar's close is below the current week's low (so far)",
+        "the close 3 bars ago is above 101 % of the previous week's SMA 10",
+        "the bar's SMA 20 is at or above the SMA 10 4 weeks ago",
+        "the bar's close is above the previous week's high",
+        "close is above the previous close",
+        "the current week's close (so far) is above 100"
+       ],
+       [
+        "the bar's close is below the highest previous week's low since entry",
+        "the bar's close at entry is above the previous week's high"
+       ]
+      ],
+      "rulesTab" : [
+       "the bar's close is above the previous week's high and the previous week's close is above the high 2 weeks ago and the previous bar's close is below the current week's low (so far) and the close 3 bars ago is above 101 % of the previous week's SMA 10 and the bar's SMA 20 is at or above the SMA 10 4 weeks ago and the bar's close is above the previous week's high and close is above the previous close and the current week's close (so far) is above 100",
+       "the bar's close is below the highest previous week's low since entry and the bar's close at entry is above the previous week's high"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: close is above the previous high and the previous close is above high 2 bars ago and the previous close is below low and close 3 bars ago is above 101 % of the previous SMA 10 and SMA 20 is at or above SMA 10 4 bars ago and the current day's close is above the previous bar's high and close is above the previous close and close is above 100",
+       "R2 Sell: close is below the highest previous low since entry and close at entry is above the previous high"
+      ],
+      "conditions" : [
+       [
+        "close is above the previous high",
+        "the previous close is above high 2 bars ago",
+        "the previous close is below low",
+        "close 3 bars ago is above 101 % of the previous SMA 10",
+        "SMA 20 is at or above SMA 10 4 bars ago",
+        "the current day's close is above the previous bar's high",
+        "close is above the previous close",
+        "close is above 100"
+       ],
+       [
+        "close is below the highest previous low since entry",
+        "close at entry is above the previous high"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the previous high and the previous close is above high 2 bars ago and the previous close is below low and close 3 bars ago is above 101 % of the previous SMA 10 and SMA 20 is at or above SMA 10 4 bars ago and the current day's close is above the previous bar's high and close is above the previous close and close is above 100",
+       "close is below the highest previous low since entry and close at entry is above the previous high"
+      ],
+      "legend" : [ ]
+     }
     }
    }
   }

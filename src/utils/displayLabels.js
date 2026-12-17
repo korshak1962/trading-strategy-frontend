@@ -11,9 +11,13 @@
 // so a drift fails `displayLabels.test.js` and the backend's `DisplayLabelsFixtureTest`.
 //
 // Modes (the timeframe word, owner Q1):
-//   {kind: 'editor'}          - no run known: RUN unworded, a fixed DAY / WEEK operand worded `(day)`;
+//   {kind: 'editor'}          - no run known: RUN unworded, a fixed DAY / WEEK operand worded;
 //   {kind: 'run', runTf}      - a fixed operand worded only when its TF differs from the run's;
-//   {kind: 'screener'}        - every operand worded (`close (day)`).
+//   {kind: 'screener'}        - every fixed operand worded.
+// A worded bar field / indicator is possessive (screener Problem 2b): `the current week's high`
+// (+ ` (so far)` on a run shorter than the week), `the previous week's high`, `the high 3 weeks ago`.
+// In a compare whose other side is worded, an unworded bar field / indicator is possessive of the
+// run's `bar` in every mode: `the bar's close is above the previous week's high`.
 // A kind this version does not know shows its code caption + " (not in this version)", never empty.
 
 import {
@@ -163,11 +167,17 @@ export const bare = (phrase) => (phrase.startsWith('the ') ? phrase.slice(4) : p
 
 const tfWordOf = (tf) => String(tf).toLowerCase();
 
-/** ` (week)` of an operand's TF in the mode, or ''. */
-const tfWord = (tf, mode) => {
-  if (!tf || tf === RUN_TF) return '';
-  if (mode?.kind === 'run' && tf === mode.runTf) return '';
-  return ` (${tfWordOf(tf)})`;
+/** Timeframe order (the backend TimeFrame enum): `(so far)` when the worded TF is longer than the run's. */
+const TF_ORDER = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
+
+/**
+ * The TF an operand is worded with in the mode, null when unworded (RUN: the run's own TF; a fixed
+ * TF equal to the run's in run mode).
+ */
+const wordedTf = (tf, mode) => {
+  if (!tf || tf === RUN_TF) return null;
+  if (mode?.kind === 'run' && tf === mode.runTf) return null;
+  return tf;
 };
 
 const specKey = (spec) => JSON.stringify(levelsSpecOf(spec, LEVELS_DEFAULTS));
@@ -199,6 +209,31 @@ const offsetWords = (phrase, offset) => {
   if (off === 0) return phrase;
   if (off === -1) return `the previous ${phrase}`;
   return `${phrase} ${Math.abs(off)} bars ago`;
+};
+
+/** `the current week's high` / `the previous week's high` / `the high 3 weeks ago` (unit `bar`: `the bar's close`). */
+const possessive = (phrase, offset, unit, head0, tail0) => {
+  const off = toNum(offset) || 0;
+  if (off === 0) return `${head0}${unit}'s ${phrase}${tail0}`;
+  if (off === -1) return `the previous ${unit}'s ${phrase}`;
+  const k = Math.abs(off);
+  return `the ${phrase} ${k} ${k === 1 ? unit : `${unit}s`} ago`;
+};
+
+/**
+ * A bar field / indicator phrase with its offset and TF (backend DisplayLabels.timed): worded →
+ * possessive of the TF word (` (so far)` at offset 0 on a shorter run); unworded and `runPossessive`
+ * → possessive of `bar`; otherwise offsetWords.
+ */
+const timed = (phrase, offset, tf, mode, runPossessive) => {
+  const w = wordedTf(tf, mode);
+  if (w != null) {
+    const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf)
+      ? ' (so far)' : '';
+    return possessive(phrase, offset, tfWordOf(w), 'the current ', soFar);
+  }
+  if (runPossessive) return possessive(phrase, offset, 'bar', 'the ', '');
+  return offsetWords(phrase, offset);
 };
 
 /** A Levels output's offset: ` of the previous bar` / ` n bars ago`. */
@@ -257,7 +292,8 @@ const rangeText = (o, mode) => {
   const n = toNum(o.n);
   const nText = n == null ? '?' : String(n);
   const tf = o.tf || RUN_TF;
-  const unit = tf === RUN_TF || (mode?.kind === 'run' && tf === mode.runTf) ? 'bar' : tfWordOf(tf);
+  const w = wordedTf(tf, mode);
+  const unit = w == null ? 'bar' : tfWordOf(w);
   const units = (count) => (count === 1 ? unit : `${unit}s`);
   const off = Math.abs(toNum(o.offset) || 0);
   const head = `the ${r.word} ${field} of`;
@@ -268,21 +304,40 @@ const rangeText = (o, mode) => {
 
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
 
-/** The phrase of an operand: `close`, `the previous SMA 10 (week)`, `the entry's stop`, … */
-export const operandText = (o, opts) => {
+const NEVER_SIDE_KINDS = Object.freeze([CONST_KIND, LEVEL_KIND, 'BARS_SINCE', 'STICKY_SINCE_ENTRY', 'TRAIL_ATR_SINCE_ENTRY']);
+const WRAPPER_KINDS = Object.freeze(['AT_LAST', ...ANCHORED_KINDS, 'AT_ENTRY', ...POSITION_WINDOW_KINDS]);
+
+/**
+ * Whether an operand's phrase names a TF other than the run's (`'worded'`), is a bar field /
+ * indicator on the run's own TF (`'unworded'`), or neither (CONST, Levels outputs, bars since,
+ * sticky / trailing stop, unknown kinds: null). A wrapper as its inner operand; LOWEST / HIGHEST
+ * are worded or neither (backend DisplayLabels.worded / unworded).
+ */
+const sideOf = (o, mode) => {
+  if (!o || !o.kind || NEVER_SIDE_KINDS.includes(o.kind)) return null;
+  if (WRAPPER_KINDS.includes(o.kind)) return sideOf(o.x, mode);
+  const isField = FIELD_KINDS.includes(o.kind);
+  if (!isField && !RANGE_WORDS[o.kind] && indicatorWords(o) == null) return null;
+  if (wordedTf(o.tf, mode) != null) return 'worded';
+  return RANGE_WORDS[o.kind] ? null : 'unworded';
+};
+
+/** The phrase of an operand: `close`, `the previous week's SMA 10`, `the entry's stop`, … */
+export const operandText = (o, opts, runPossessive = false) => {
   const { mode, tagOf } = optsOf(opts);
   if (!o || !o.kind) return '?';
   const k = o.kind;
-  if (FIELD_KINDS.includes(k)) return offsetWords(k.toLowerCase(), o.offset) + tfWord(o.tf, mode);
+  const rp = runPossessive;
+  if (FIELD_KINDS.includes(k)) return timed(k.toLowerCase(), o.offset, o.tf, mode, rp);
   if (k === CONST_KIND) return num(o.value);
   if (k === LEVEL_KIND) {
     const w = OUTPUT_WORDS[o.output];
     return w ? w + levelOffset(o.offset) + tagOf(o.levels) : unknownOperand(o);
   }
-  if (k === 'AT_LAST') return `${operandText(o.x, opts)} at ${anchorText(o.a, opts)}`;
+  if (k === 'AT_LAST') return `${operandText(o.x, opts, rp)} at ${anchorText(o.a, opts)}`;
   if (ANCHORED_KINDS.includes(k)) {
     const word = k === 'MAX_SINCE' ? 'highest' : 'lowest';
-    return `the ${word} ${bare(operandText(o.x, opts))} since ${anchorText(o.a, opts)}${lagWords(o.lag)}`;
+    return `the ${word} ${bare(operandText(o.x, opts, rp))} since ${anchorText(o.a, opts)}${lagWords(o.lag)}`;
   }
   if (k === 'BARS_SINCE') return `bars since ${anchorText(o.a, opts)}`;
   if (k === 'AT_ENTRY') {
@@ -296,11 +351,11 @@ export const operandText = (o, opts) => {
       const r = rangeText(x, optsOf(opts).mode);
       if (r != null) return `${r} entry`;
     }
-    return `${operandText(x, opts)} at entry`;
+    return `${operandText(x, opts, rp)} at entry`;
   }
   if (POSITION_WINDOW_KINDS.includes(k)) {
     const word = k === 'MAX_SINCE_ENTRY' ? 'highest' : 'lowest';
-    return `the ${word} ${bare(operandText(o.x, opts))} since entry${lagWords(o.lag)}`;
+    return `the ${word} ${bare(operandText(o.x, opts, rp))} since entry${lagWords(o.lag)}`;
   }
   if (k === 'STICKY_SINCE_ENTRY') return `the entry's sticky support${tagOf(o.levels)}`;
   // P1 S0 (backend DisplayLabels): "the trailing stop 1.2 × ATR(14, day) below the highest close since entry"
@@ -311,7 +366,7 @@ export const operandText = (o, opts) => {
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
   const ind = indicatorWords(o);
-  return ind == null ? unknownOperand(o) : offsetWords(ind, o.offset) + tfWord(o.tf, mode);
+  return ind == null ? unknownOperand(o) : timed(ind, o.offset, o.tf, mode, rp);
 };
 
 /** `the last confirmed breakout` / `the last time “close is above SMA 50”`. */
@@ -355,10 +410,13 @@ export const isLongFlag = (c) => c?.left?.kind === 'AT_ENTRY' && c.op === 'GT' &
 
 const compareText = (c, opts) => {
   if (isLongFlag(c)) return 'a long is open';
-  let right = operandText(c.right, opts);
+  const { mode } = optsOf(opts);
+  const ls = sideOf(c.left, mode);
+  const rs = sideOf(c.right, mode);
+  let right = operandText(c.right, opts, ls === 'worded' && rs === 'unworded');
   const tol = toNum(c.tolerancePct) || 0;
   if (tol !== 0) right = `${num(100 + tol)} % of ${right}`;
-  return `${operandText(c.left, opts)} ${OP_WORDS[c.op] || c.op || '?'} ${right}`;
+  return `${operandText(c.left, opts, rs === 'worded' && ls === 'unworded')} ${OP_WORDS[c.op] || c.op || '?'} ${right}`;
 };
 
 /** ` (coverage 90 %, min age 30 bars)`: the detector fields that differ from the default. */

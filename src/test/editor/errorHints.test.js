@@ -166,7 +166,7 @@ describe('client-side unit errors in plain words (F-B3a.4)', () => {
   it('screener filter: every operand worded, ATR advice kept', () => {
     const errs = validateCondition({ type: 'COMPARE', left: op('ATR', { n: 14 }), op: 'GT', right: op('CLOSE'), tolerancePct: 0 });
     const e = errs.find((x) => x.startsWith('Different units'));
-    expect(e).toBe('Different units: “ATR 14 (day)” is a price range, “close (day)” is a price — '
+    expect(e).toBe('Different units: “the current day\'s ATR 14” is a price range, “the current day\'s close” is a price — '
       + 'ATR compares only with ATR or a number (for a % threshold use ATR %)');
     expect(errs.join(' ')).not.toMatch(/UNIT_MISMATCH|PRICE_RANGE/);
   });
