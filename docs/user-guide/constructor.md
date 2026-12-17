@@ -98,7 +98,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 **Leaving the editor.** **Close ✕**, **Close**, **← Strategies** or the Escape key. A clean draft closes at once. A draft with unsaved changes opens the **Unsaved changes** dialog: "«Name» has changes that are not saved." (plus "Saving the rule changes creates vN." when rules changed) with **Keep editing**, **Discard changes** and **Save and close** (disabled with "Fix the errors in the rules first" while the draft has validation errors). A new draft nobody typed into closes without asking. The first Escape inside a text field only leaves the field; open dialogs and pop-ups close first.
 
-**Captions.** Every rule and condition shows a plain-English sentence ("R2 Sell: close is below the entry's stop"). The ⓘ next to it shows the code text of the same thing (`R2 LongClose: DAY close[0] < AT_ENTRY(OPEN_STOP)`), which is what appears in signal comments and chart keys.
+**Captions.** Every rule and condition shows a plain-English sentence ("R2 Sell: close is below the entry's stop"). A value of a fixed timeframe names it: "the current week's high", "the previous week's low", "the high 3 weeks ago"; on a run shorter than that timeframe the current one adds "(so far)" ("the current week's high (so far)" on a daily run: the week is not over yet). When one side of a comparison names a timeframe and the other is the run's own bar, that side says "bar": "the bar's close is above the previous week's high". The ⓘ next to it shows the code text of the same thing (`R2 LongClose: DAY close[0] < AT_ENTRY(OPEN_STOP)`), which is what appears in signal comments and chart keys.
 
 ---
 
@@ -108,7 +108,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 **Purpose.** A rule is "all conditions hold on bar t → signal on bar t". The strategy is the set of its rules.
 
 **How to**
-1. Press **+ Rule**. A new rule gets the first signal type (**Buy (open long)**) and one default comparison "close (Day) is above SMA 50 (Day)". Note the default uses the fixed **Day** timeframe; switch both sides to **Run TF** if the strategy should work on any timeframe.
+1. Press **+ Rule**. A new rule gets the first signal type (**Buy (open long)**) and one default comparison (close on **Day** **is above** SMA 50 on **Day**), captioned "the current day's close is above the current day's SMA 50". Note the default uses the fixed **Day** timeframe; switch both sides to **Run TF** if the strategy should work on any timeframe.
 2. Choose the **Signal type**.
 3. Add conditions with **+ Comparison**, **+ Channel**, **+ Level**, **+ Within** (all AND-ed).
 4. Optionally type a **Note** (your description; not used in the calculation).

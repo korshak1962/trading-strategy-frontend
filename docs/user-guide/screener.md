@@ -171,7 +171,7 @@ Examples: "near the lower line of a rising channel" = DAY 路 Current 路 Slope 鈮
 
 **Purpose.** Compare two values on the basis bar: price with an average, an indicator with a number, this week's close with last week's, and so on.
 
-**Layout.** **Left value** 路 **Op** 路 **Right value** 路 **Tolerance %**. A new row is "Close (day) is above SMA 50 (day)".
+**Layout.** **Left value** 路 **Op** 路 **Right value** 路 **Tolerance %**. A new row is Close (Day) **is above** SMA 50 (Day); its sentence reads "the current day's close is above the current day's SMA 50".
 
 **Value fields (each side).**
 

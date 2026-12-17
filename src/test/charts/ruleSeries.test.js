@@ -48,7 +48,7 @@ const chart = {
       { rule: 'R1', signalType: 'LongOpen', label: 'R1 Buy', runs: [[0, 'N', 'WARMUP'], [2, 'F'], [4, 'P']],
         conditions: [
           { index: 0, text: 'Current channel: slope (% per year) is at least 12', runs: [[0, 'P']], left: { series: `${KEY}|s1` }, min: 12 },
-          { index: 3, text: 'The previous close (week) is above high 2 bars ago (week)', runs: [[0, 'F'], [4, 'P']],
+          { index: 3, text: 'The previous week\'s close is above the high 2 weeks ago', runs: [[0, 'F'], [4, 'P']],
             left: { series: `${KEY}|s4` }, right: { const: 380 }, tolerancePct: 2 },
           { index: 4, text: 'Breakout confirmed (any way)', runs: [[0, 'F', 'WARMUP'], [4, 'P']], details: [[4, 'level confirmed: retest, zone 344.90–351.95']] },
         ] },
@@ -181,7 +181,7 @@ describe('rule checklist', () => {
     expect(r1.fired).toBe(true);
     expect(ruleHead(r1)).toBe('R1 Buy: pass · fired');
     expect(conditionLine(r1.conditions[0])).toBe('✓ Current channel: slope (% per year) is at least 12: 28');
-    expect(conditionLine(r1.conditions[1])).toBe('✓ The previous close (week) is above high 2 bars ago (week): 388.04 vs 387.60 (before tolerance 380)');
+    expect(conditionLine(r1.conditions[1])).toBe('✓ The previous week\'s close is above the high 2 weeks ago: 388.04 vs 387.60 (before tolerance 380)');
     expect(conditionLine(r1.conditions[2])).toBe('✓ Breakout confirmed (any way): level confirmed: retest, zone 344.90–351.95');
     expect(r2.fired).toBe(false);
     expect(conditionLine(r2.conditions[0])).toBe('✗ Close is below the lowest low of the 10 bars before entry: – vs 96');
