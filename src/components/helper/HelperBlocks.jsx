@@ -16,6 +16,7 @@ import {
   COMPARE_COLUMNS, compareCell, compareRowSub, dayOf, fmtSignedPct, signalWord, toneOf,
 } from '../../helper/cardFormat';
 import { answerHref, guideUrl } from '../../helper/guideIndex';
+import { ClearConfirm } from './HelperClearConfirm';
 
 const LONG_RUN_MS = 3000;
 
@@ -278,7 +279,13 @@ function NoticeBlock({ data, ctx }) {
         </>
       )}
       {data.kind === 'CHAT_RUN_LIMIT' && ctx?.onNewChat && (
-        <div><button type="button" className="helper-btn helper-btn--small" onClick={ctx.onNewChat}>↺ New chat</button></div>
+        <div>
+          {ctx.newChatConfirm ? (
+            <ClearConfirm onClear={ctx.newChatConfirm.onClear} onCancel={ctx.newChatConfirm.onCancel} where="block" />
+          ) : (
+            <button type="button" className="helper-btn helper-btn--small" onClick={ctx.onNewChat}>↺ New chat</button>
+          )}
+        </div>
       )}
       <HelperActionRow actions={actions} ctx={ctx} />
     </div>
@@ -298,7 +305,7 @@ function Fallback({ block, ctx }) {
 }
 
 /**
- * @param {{msg: Object, ctx: Object}} props  ctx: {onAction, onNewChat, guideLang, askBusy,
+ * @param {{msg: Object, ctx: Object}} props  ctx: {onAction, onNewChat, newChatConfirm, guideLang, askBusy,
  *   onBlockData(msgId, blockId, data)}
  */
 export default function HelperBlocks({ msg, ctx }) {
