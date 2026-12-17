@@ -23,6 +23,7 @@ import { answerHref, findCitations, guideUrl } from '../../helper/guideIndex';
 import { guideLangForQuestion, rememberQuestionLanguage } from '../../helper/questionLanguage';
 import { loadGuideIndex } from '../../helper/guideFiles';
 import HelperBlocks from './HelperBlocks';
+import { ClearConfirm, LongChatNote } from './HelperClearConfirm';
 import {
   CHAT_RUNS_SHOW_FROM, CHAT_RUN_LIMIT, appendTextBlock, chatRunCount, hasAgentBlocks, stopRunningSteps, upsertBlock,
 } from '../../helper/agentBlocks';
@@ -173,7 +174,10 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
   const [busy, setBusy] = useState(false);
   const [box, setBox] = useState(null);           // a failure of the last question / a short block
   const [busyUntil, setBusyUntil] = useState(0);
-  const [confirmClear, setConfirmClear] = useState(false);
+  // which trigger asked "Clear this chat?": null | 'head' | 'long' | 'block:<message id>'; only that spot shows it
+  const [confirmClear, setConfirmClear] = useState(null);
+  const headNewChatRef = useRef(null);
+  const longNewChatRef = useRef(null);
   const [width, setWidth] = useState(readWidth);
   const [atBottom, setAtBottom] = useState(true);
   const [announce, setAnnounce] = useState('');
@@ -334,15 +338,23 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
     clearConversation(storage());
     setConv(emptyConversation());
     setBox(null);
-    setConfirmClear(false);
+    setConfirmClear(null);
     setShare(true);
     setInput('');
     requestAnimationFrame(() => inputRef.current?.focus());
   };
 
-  const askNewChat = () => {
+  const askNewChat = (where) => {
     if (messages.length <= 2) newChat();
-    else setConfirmClear(true);
+    else setConfirmClear(where);
+  };
+
+  const cancelClear = () => {
+    const where = confirmClear;
+    setConfirmClear(null);
+    // focus goes back to the trigger that asked (a message's button: the input)
+    const back = where === 'head' ? headNewChatRef : where === 'long' ? longNewChatRef : inputRef;
+    requestAnimationFrame(() => back.current?.focus());
   };
 
   const rate = (msg, rating) => {
@@ -407,7 +419,8 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
   };
   const ctxFor = (msg) => ({
     onAction: (action) => runAction(msg, action),
-    onNewChat: askNewChat,
+    onNewChat: () => askNewChat(`block:${msg.id}`),
+    newChatConfirm: confirmClear === `block:${msg.id}` ? { onClear: newChat, onCancel: cancelClear } : null,
     askBusy: busy,
     guideLang: guideLangForQuestion(questionOf(msg), status),
     onBlockData: (id, blockId, data) => update(id, (m) => ({
@@ -453,7 +466,7 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
   const onKeyDown = (e) => {
     if (e.key === 'Escape' && !e.defaultPrevented) {
       e.preventDefault(); // the app's escape stack ignores a handled Escape
-      if (confirmClear) setConfirmClear(false);
+      if (confirmClear) cancelClear();
       else onClose();
     }
   };
@@ -528,15 +541,11 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
       <div className="helper-head">
         <h2 className="helper-title">Helper</h2>
         <div className="helper-head-actions">
-          {confirmClear ? (
-            <span className="helper-confirm" role="group" aria-label="Clear this chat?">
-              Clear this chat?
-              <button type="button" className="helper-btn helper-btn--small helper-btn--danger" onClick={newChat} data-testid="helper-clear-confirm">Clear</button>
-              <button type="button" className="helper-btn helper-btn--small helper-btn--ghost" onClick={() => setConfirmClear(false)}>Cancel</button>
-            </span>
+          {confirmClear === 'head' ? (
+            <ClearConfirm onClear={newChat} onCancel={cancelClear} where="head" />
           ) : (
-            <button type="button" className={`helper-btn helper-btn--ghost${lengthState === 'full' ? ' helper-btn--highlight' : ''}`}
-              onClick={askNewChat} title="Start a new chat. The current one is cleared." data-testid="helper-new-chat">↺ New chat</button>
+            <button ref={headNewChatRef} type="button" className={`helper-btn helper-btn--ghost${lengthState === 'full' ? ' helper-btn--highlight' : ''}`}
+              onClick={() => askNewChat('head')} title="Start a new chat. The current one is cleared." data-testid="helper-new-chat">↺ New chat</button>
           )}
           <button type="button" className="helper-btn helper-btn--ghost helper-close" onClick={onClose}
             title="Close the helper (Esc). The chat is kept." aria-label="Close the helper" data-testid="helper-close">✕</button>
@@ -632,11 +641,8 @@ export default function HelperPanel({ open, onClose, activeTab, status, onStatus
 
       <div className="helper-foot">
         {lengthState !== 'ok' && (
-          <div className="helper-muted helper-long" data-testid="helper-long-chat">
-            {lengthState === 'full' ? `This chat reached ${QUESTION_LIMIT} questions. ` : ''}
-            Long chats get slower and less precise.{' '}
-            <button type="button" className="helper-linkbtn" onClick={askNewChat}>↺ Start a new chat</button>
-          </div>
+          <LongChatNote lengthState={lengthState} questionLimit={QUESTION_LIMIT} confirming={confirmClear === 'long'}
+            onAsk={() => askNewChat('long')} onClear={newChat} onCancel={cancelClear} buttonRef={longNewChatRef} />
         )}
         {runsInChat >= CHAT_RUNS_SHOW_FROM && (
           <div className="helper-muted helper-long" title={`The Helper runs at most ${CHAT_RUN_LIMIT} backtests per chat`} data-testid="helper-chat-runs">
