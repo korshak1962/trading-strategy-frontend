@@ -27,7 +27,8 @@ import {
 import { FIELD_KINDS, CONST_KIND, descriptorOf } from '../api/indicatorCatalog';
 import { LEVELS_PARAM_TEXTS } from '../api/editorTexts';
 import { MARGIN_SIGN_SYMBOL } from './margin';
-import { levelsSpecsOf, levelsSpecOf, anyOperandCaption, anyConditionCaption } from '../components/strategyConstructor/constructedFormat';
+import { positionWord, readsChannel } from './channelOperand';
+import { levelsSpecsOf, levelsSpecOf, anyOperandCaption, anyConditionCaption, orderedLinkSuffixes } from '../components/strategyConstructor/constructedFormat';
 
 /** The Unicode minus of display numbers. */
 export const MINUS = '−';
@@ -303,6 +304,22 @@ const rangeText = (o, mode) => {
   return `${head} ${nText} ${units(n)}, ending ${off} ${units(off)} back`;
 };
 
+/**
+ * An operand that reads a channel: `the upper line of the current channel`, `the middle of the parent channel on the
+ * previous bar`, `the line 20 % above the upper line of the current week channel`; non-default detector settings
+ * follow in brackets, as in a channel condition.
+ */
+const channelLineText = (o, mode) => {
+  const word = positionWord(o.params?.position);
+  const line = /^(upper line|lower line|middle)$/.test(word) ? `the ${word}` : word ? `the line ${word}` : `the ${lowerFirst(descriptorOf(o.kind)?.displayName || o.kind)}`;
+  const level = toNum(o.level) ?? 0;
+  const w = wordedTf(o.tf, mode);
+  const unit = w == null ? 'bar' : tfWordOf(w);
+  const off = Math.abs(toNum(o.offset) || 0);
+  const when = off === 0 ? '' : off === 1 ? ` on the previous ${unit}` : `, ${off} ${unit}s ago`;
+  return `${line} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel)}`;
+};
+
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
 
 const NEVER_SIDE_KINDS = Object.freeze([CONST_KIND, LEVEL_KIND, 'BARS_SINCE', 'STICKY_SINCE_ENTRY', 'TRAIL_ATR_SINCE_ENTRY']);
@@ -317,6 +334,7 @@ const WRAPPER_KINDS = Object.freeze(['AT_LAST', ...ANCHORED_KINDS, 'AT_ENTRY', .
 const sideOf = (o, mode) => {
   if (!o || !o.kind || NEVER_SIDE_KINDS.includes(o.kind)) return null;
   if (WRAPPER_KINDS.includes(o.kind)) return sideOf(o.x, mode);
+  if (readsChannel(o)) return wordedTf(o.tf, mode) != null ? 'worded' : null;
   const isField = FIELD_KINDS.includes(o.kind);
   if (!isField && !RANGE_WORDS[o.kind] && indicatorWords(o) == null) return null;
   if (wordedTf(o.tf, mode) != null) return 'worded';
@@ -366,6 +384,7 @@ export const operandText = (o, opts, runPossessive = false) => {
     return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
+  if (readsChannel(o)) return channelLineText(o, mode);
   const ind = indicatorWords(o);
   return ind == null ? unknownOperand(o) : timed(ind, o.offset, o.tf, mode, rp);
 };
@@ -548,7 +567,6 @@ const appliedOf = (rc, axes) => applyLinks(rc?.condition, pruneLinks(rc?.conditi
 const isLevelsField = (suffix) => suffix.startsWith('levels.') || suffix.includes('.levels.');
 
 /** The order the backend compiles a condition's thresholds in (ConstructedThresholds.compile). */
-const NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'margin.k', 'margin.n', 'min', 'max'];
 
 /** `Gap = 2`, `−Gap = −2`, `Fast + Spread = 30` (no `$`). */
 const displayNote = (terms, axes) => {
@@ -564,8 +582,7 @@ const displayNote = (terms, axes) => {
 const otherNotes = (rc, axes) => {
   const links = pruneLinks(rc?.condition, rc?.links);
   const live = Object.keys(links).filter((s) => !isLevelsField(s));
-  const ordered = [...NOTE_ORDER.filter((s) => live.includes(s)), ...live.filter((s) => !NOTE_ORDER.includes(s))];
-  return ordered.map((s) => displayNote(links[s], axes));
+  return orderedLinkSuffixes(live).map((s) => displayNote(links[s], axes));
 };
 
 /** The sentence of one rule condition `{condition, links}` at the axes' values (no link notes). */

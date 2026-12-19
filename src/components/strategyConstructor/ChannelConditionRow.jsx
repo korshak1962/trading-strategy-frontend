@@ -9,54 +9,19 @@
 // Frame and style: the screener's RowShell (ConditionRows.jsx).
 // Editor UX Stage A (architect §3.2, §5.5; designer §4.6): headings Source "Channel" · Timeframe ·
 // Channel (Current (0) / Parent (1) / Grandparent (2)) · Metric · Min · Max with ⓘ; the detector is a
-// collapsed ParamBlock ("Channel detector: default settings" / "Min age 30 bars"), not linkable.
-import { useState } from 'react';
+// collapsed ChannelDetectorBlock ("Channel detector: default settings" / "Min age 30 bars"), not linkable.
 import { RowShell } from '../universeScreener/ConditionRows';
 import { fmtNum } from '../universeScreener/conditionFormat';
-import { DEFAULT_CHANNEL_META, CHANNEL_KEYS } from '../../api/constructedApi';
+import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 import { CHANNEL_HELP, firstSentence, RULE_TEXTS } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
-import ParamBlock from '../common/ParamBlock';
-import { CHANNEL_LEVEL_LABEL, channelMetricOf, channelSpecOf } from './constructedFormat';
+import ChannelDetectorBlock from './ChannelDetectorBlock';
+import { CHANNEL_LEVEL_LABEL, channelMetricOf } from './constructedFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const num = 'p-1 border rounded text-sm w-20';
 const UNIT_TEXT = Object.freeze({ RATIO: '', PERCENT: '%', BARS: 'bars', PRICE_RANGE: 'price', PRICE: 'price' });
 const TF_LABEL = Object.freeze({ RUN: 'Run TF', DAY: 'Day', WEEK: 'Week' });
-
-const toPct = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? String(v ?? '') : String(Number((Number(v) * 100).toFixed(6))));
-const fromPct = (t) => (t !== '' && Number.isFinite(Number(t)) ? Number((Number(t) / 100).toFixed(10)) : t);
-const pctText = (v) => String(Number((Number(v) * 100).toFixed(6)));
-
-/** Summary words of the four detector params (Stage A, designer §4.6). */
-const DETECTOR_FIELDS = Object.freeze({
-  coveragePct: { summaryLabel: 'Coverage', percent: true, unitSuffix: ' %', aria: 'channel coverage %' },
-  minBars: { summaryLabel: 'Min length', unitSuffix: ' bars', aria: 'channel min bars' },
-  minWidthPct: { summaryLabel: 'Min width', percent: true, unitSuffix: ' %', aria: 'channel min width %' },
-  minAgeBars: { summaryLabel: 'Min age', unitSuffix: ' bars', aria: 'channel min age bars' },
-});
-
-/**
- * A number box that shows a fraction as a percentage (0.95 ↔ 95) and keeps the typed text while
- * it is not a number yet ("95." on the way to "95.5").
- */
-function PercentInput({ value, onChange, disabled, label, testId }) {
-  const [text, setText] = useState(toPct(value));
-  const [seen, setSeen] = useState(value);
-  if (value !== seen) { // the value changed from outside (another condition copied, an undo): show it
-    setSeen(value);
-    setText(toPct(value));
-  }
-  return (
-    <input type="text" inputMode="decimal" className={num} value={text} disabled={disabled} aria-label={label} data-testid={testId}
-      onChange={(e) => {
-        const next = fromPct(e.target.value);
-        setText(e.target.value);
-        setSeen(next);
-        onChange(next);
-      }} />
-  );
-}
 
 /**
  * @param {Object} props
@@ -84,14 +49,11 @@ export default function ChannelConditionRow({
   const help = meta.help || CHANNEL_HELP;
   const tfHint = (tf) => help[`tf.${tf}`] || undefined;
   const set = (patch) => onChange({ ...condition, ...patch });
-  const spec = channelSpecOf(condition, meta.defaults);
-  const setSpec = (k, v) => onChange({ ...condition, channel: { ...spec, ...(condition.channel || {}), [k]: v } });
   const metric = channelMetricOf(condition.metric, meta.metrics);
   const metrics = meta.metrics.some((m) => m.name === condition.metric)
     ? meta.metrics
     : [...meta.metrics, { name: condition.metric, label: `${condition.metric} (not in semantics B)`, unit: null, tooltip: '' }];
   const unit = UNIT_TEXT[metric?.unit] ?? '';
-  const ch = condition.channel || {};
 
   const bound = (suffix) => {
     const linked = linkedValue ? linkedValue(suffix) : null;
@@ -111,39 +73,6 @@ export default function ChannelConditionRow({
       </FieldLabel>
     );
   };
-
-  const detectorFields = CHANNEL_KEYS.map((k) => {
-    const d = DETECTOR_FIELDS[k];
-    const r = meta.ranges?.[k] || {};
-    const control = d.percent ? (
-      <span className="inline-flex items-center gap-1">
-        <PercentInput value={ch[k] ?? spec[k]} disabled={shell.disabled} label={d.aria} onChange={(v) => setSpec(k, v)} testId={`channel-${k}`} />
-        %
-      </span>
-    ) : (
-      <input type="number" step="1" min="0" className={num} value={ch[k] ?? spec[k]} disabled={shell.disabled}
-        onChange={(e) => setSpec(k, e.target.value)} aria-label={d.aria} data-testid={`channel-${k}`} />
-    );
-    return {
-      key: k,
-      label: help[`field.${k}`] || k,
-      summaryLabel: d.summaryLabel,
-      unitSuffix: d.unitSuffix,
-      display: d.percent ? pctText : undefined,
-      tooltip: help[k],
-      value: ch[k] ?? spec[k],
-      defaultValue: meta.defaults?.[k],
-      min: r.min,
-      max: r.max,
-      minInclusive: !r.minExclusive,
-      maxExclusive: !!r.maxExclusive,
-      integer: !!r.integer,
-      linkedValue: null,
-      link: null,
-      render: () => control,
-      reset: () => setSpec(k, meta.defaults?.[k]),
-    };
-  });
 
   return (
     <RowShell {...shell} caption={caption} testId="channel-condition"
@@ -181,27 +110,8 @@ export default function ChannelConditionRow({
         <span className="text-xs text-gray-500 pb-1">0 = no channel, 1 = exists; Min 0 / Max 0 = “no channel”</span>
       )}
 
-      <ParamBlock
-        id="channel-detector"
-        legacyTestId="channel-detector"
-        title="Channel detector"
-        tooltip={help.detector}
-        defaultsText="default settings"
-        changedTitle="Changed from defaults"
-        fields={detectorFields}
-        sameAsPrevious={sameAsPrevious}
-        errorOpen={errorOpen}
-        onApplyToAll={onApplyToAll}
-        applyLabel="Apply to all channel conditions in this strategy"
-        applyTooltip={help.applyToAll}
-        disabled={shell.disabled}
-        footer={(
-          <span className="text-xs text-gray-500">
-            Not a threshold: these params are fixed, never swept. Bar t sees the channel tree built up to bar t−1, replayed from
-            the ticker&apos;s first stored DAY bar, so the strategy may show other channels than the Channel Explorer / screener on a short window.
-          </span>
-        )}
-      />
+      <ChannelDetectorBlock channel={condition.channel} onChange={(channel) => set({ channel })} channelMeta={meta}
+        sameAsPrevious={sameAsPrevious} errorOpen={errorOpen} onApplyToAll={onApplyToAll} disabled={shell.disabled} />
     </RowShell>
   );
 }

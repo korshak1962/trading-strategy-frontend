@@ -173,7 +173,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
   const isLevel = x?.kind === LEVEL_KIND;
   const linkSlot = linkable && ctx.renderLink ? (field) => ctx.renderLink(`${prefix}${field}`) : null;
   const linkedValue = linkable && ctx.linkedValue ? (field) => ctx.linkedValue(`${prefix}${field}`) : null;
-  const sourceCtx = { levels: true, levelsSpec: ctx.levelsSpec };
+  const sourceCtx = { levels: true, levelsSpec: ctx.levelsSpec, channelSpec: ctx.channelSpec };
   const value = x || newPlainOperand();
   return (
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`brick-x-${pathId(prefix)}`}>
@@ -187,7 +187,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
       ) : (
         <OperandPicker side="left" value={value} onChange={onChange} evalTf={ctx.evalTf} disabled={ctx.disabled}
           allowRun runTf={ctx.evalTf} linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
-          testId={`brick-x-${pathId(prefix)}-op`} />
+          channelCtx={ctx.channelCtxOf ? ctx.channelCtxOf(prefix) : null} testId={`brick-x-${pathId(prefix)}-op`} />
       )}
     </span>
   );
@@ -225,11 +225,13 @@ export default function BrickOperandEditor({
     refusedInRules: pm.refusedInRules,
     refusedText: positionRefusedText(),
     levelsSpec: ctx.levelsSpec,
+    channelSpec: ctx.channelSpec,
   };
 
   // a plain operand: the side's OperandPicker with the full Source menu
   if (!isStagedOperand(value)) {
-    return <span className="inline-flex flex-wrap items-end gap-1" data-testid={tid}>{cloneElement(picker, { sourceCtx })}</span>;
+    const channelCtx = ctx.channelCtxOf ? ctx.channelCtxOf(prefix) : null;
+    return <span className="inline-flex flex-wrap items-end gap-1" data-testid={tid}>{cloneElement(picker, { sourceCtx, channelCtx })}</span>;
   }
 
   const sourcePicker = (

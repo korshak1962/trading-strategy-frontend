@@ -10,6 +10,7 @@
 // Every read is a level counted from the deepest confirmed channel that is at least `minAge` bars
 // old: 0 = that channel, 1 = its parent, 2 = its grandparent.
 
+import { channelReadsOf } from './channelOperand';
 import { isConstructedSource, channelFetchTimeFrame, withBestValues } from './channelLayer';
 
 const AFTER_BAR_STRATEGY = 'CausalChannelBreakoutStrategy';
@@ -40,6 +41,26 @@ export const channelEndDate = (source, prices, barIndex) => {
   return prices[barIndex - 1]?.date ?? null;
 };
 
+const weekOf = (date) => {
+  const day = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
+  return Math.floor((day.getTime() / 86400000 + 3) / 7); // weeks from Monday
+};
+
+/**
+ * The bar whose channel a read with `offset` (-k) uses on bar `barIndex`: k channel bars back. For a week channel on a
+ * daily run, the last day of the week k weeks before. null = before the first bar.
+ */
+export const readBarIndex = (source, prices, barIndex, offset) => {
+  if (!offset) return barIndex;
+  if (channelFetchTimeFrame(source) !== 'WEEK' || source.timeFrame === 'WEEK') return barIndex + offset < 0 ? null : barIndex + offset;
+  let left = -offset;
+  for (let i = barIndex - 1; i >= 0; i -= 1) {
+    if (weekOf(prices[i].date) !== weekOf(prices[i + 1].date)) left -= 1;
+    if (left === 0) return i;
+  }
+  return null;
+};
+
 /** `Constructed:63@4` -> {id: 63, version: 4}; null for anything else (a draft, a class strategy). */
 export const parseConstructedKey = (key) => {
   const m = /^Constructed:(\d+)@(\d+)$/.exec(key || '');
@@ -51,11 +72,11 @@ const sameNumber = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
 const uniqueReads = (reads) => {
   const seen = new Set();
   return reads.filter((r) => {
-    const k = `${r.minAge}|${r.level}`;
+    const k = `${r.minAge}|${r.level}|${r.offset || 0}`;
     if (seen.has(k)) return false;
     seen.add(k);
     return true;
-  }).sort((a, b) => a.level - b.level || a.minAge - b.minAge);
+  }).sort((a, b) => (b.offset || 0) - (a.offset || 0) || a.level - b.level || a.minAge - b.minAge);
 };
 
 /** The reads of a constructed source without its definition: its depths, no minimum age. */
@@ -63,21 +84,22 @@ export const readsFromDepths = (source) => uniqueReads(
   (Array.isArray(source?.depths) && source.depths.length > 0 ? source.depths : [0]).map((level) => ({ level, minAge: 0 })));
 
 /**
- * The reads of a constructed source: the channel conditions of the strategy's rules on this source's
- * time frame and detector settings.
+ * The reads of a constructed source: the channel conditions and the channel lines in comparisons of the strategy's
+ * rules on this source's time frame and detector settings. A line with Bars back -k reads the channel of the bar k
+ * bars before: `offset: -k` (left out for 0).
  * @param {{rules: Array}|null} definition constructedApi getConstructedVersion
  */
 export const readsFromDefinition = (definition, source) => {
   const s = source?.structure || {};
   const reads = [];
-  (definition?.rules || []).forEach((rule) => (rule.conditions || []).forEach(({ condition: c }) => {
-    if (c?.type !== 'CHANNEL_METRIC') return;
+  (definition?.rules || []).forEach((rule) => (rule.conditions || []).forEach(({ condition }) => channelReadsOf(condition).forEach(({ at: c }) => {
     const tf = !c.tf || c.tf === 'RUN' ? source.timeFrame : c.tf;
     const ch = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0, ...(c.channel || {}) };
     if (tf !== channelFetchTimeFrame(source) || !sameNumber(ch.coveragePct, s.coveragePct)
       || !sameNumber(ch.minBars, s.minBars) || !sameNumber(ch.minWidthPct, s.minWidthPct)) return;
-    reads.push({ level: Number(c.level) || 0, minAge: Number(ch.minAgeBars) || 0 });
-  }));
+    const offset = Number(c.offset) || 0;
+    reads.push({ level: Number(c.level) || 0, minAge: Number(ch.minAgeBars) || 0, ...(offset ? { offset } : {}) });
+  })));
   return reads.length > 0 ? uniqueReads(reads) : readsFromDepths(source);
 };
 

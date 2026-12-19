@@ -37,16 +37,23 @@
 // and left out of the JSON by screenerApi.toOperand (`defaultOmitted`).
 // LOWEST / HIGHEST reuse the `mode` param for the price field (LOW / HIGH / CLOSE); its own `label`
 // ("Price") replaces "Form" and its description is the tooltip.
+//
+// Channel line (constructed strategies only): a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
+// "Channel detector" block under the fields; every decimal parameter of the descriptor (`numberParams`: Position)
+// is an input with a link slot named after it. `channelCtx` = {channelMeta, sameAsPrevious, errorOpen, onApplyToAll}.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
   operandUnitOf, unitLabel, unitHintOf, runTfNotSupportedText, runTfAdviceOf, CONST_KIND,
-  benchmarkParamOf, modeParamOf,
+  benchmarkParamOf, modeParamOf, descriptorOf, readsChannelKind,
 } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
 import { isProvisionalOperand, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
 import SourcePicker, { TimeframeField } from './SourcePicker';
+import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
+import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
+import { positionWord } from '../../utils/channelOperand';
 import { pickerTfsOf, plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -56,6 +63,7 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 export default function OperandPicker({
   value, onChange, side, evalTf, disabled = false, testId,
   allowRun = false, linkSlot = null, linkedValue = null, runTf = null, otherUnit = null, sourceCtx = null, extraTfs = null,
+  channelCtx = null,
 }) {
   useIndicatorCatalog();
   const help = useEditorHelp().operand;
@@ -76,6 +84,8 @@ export default function OperandPicker({
   const mp = modeParamOf(value.kind);
   const modeValue = mp ? (value.mode || mp.defaultValue || '') : '';
   const modeKnown = mp ? mp.choices.some((c) => c.value === modeValue) : false;
+  const channel = readsChannelKind(value.kind);
+  const channelMeta = channelCtx?.channelMeta || DEFAULT_CHANNEL_META;
   const unit = operandUnitOf(value);
   const notRunHere = runTfNotSupportedText(value.kind, runTf);
   const { source, field } = sourceOf(value);
@@ -201,6 +211,34 @@ export default function OperandPicker({
           </select>
         </FieldLabel>
       )}
+      {channel && (
+        <FieldLabel label="Channel" tooltip={channelMeta.help.level} testId={tid('info-level')}>
+          <select className={sel} value={value.level ?? 0} disabled={disabled} aria-label={`${side} channel level`} data-testid={tid('level')}
+            onChange={(e) => set({ level: parseInt(e.target.value, 10) })}>
+            {channelMeta.levels.map((l) => <option key={l} value={l}>{channelMeta.help[`level.${l}`] || l}</option>)}
+          </select>
+        </FieldLabel>
+      )}
+      {(descriptorOf(value.kind)?.numberParams || []).map((np) => {
+        const npLinked = linked(np.name);
+        const word = channel && np.name === 'position' ? positionWord(npLinked ?? value.params?.position) : '';
+        return (
+          <FieldLabel key={np.name} label={np.label} tooltip={np.description} testId={tid(`info-${np.name}`)}>
+            <span className="inline-flex items-center gap-1">
+              {npLinked != null ? (
+                <span className={linkedBox} title={`Linked: ${np.label} comes from the axes`} data-testid={`linked-${side}-${np.name}`}>{fmtNum(npLinked)}</span>
+              ) : (
+                <input type="number" className={num} min={np.min ?? undefined} max={np.max ?? undefined} step={np.step}
+                  value={value.params?.[np.name] ?? ''} disabled={disabled} aria-label={`${side} ${kindName(value.kind)} ${np.label.toLowerCase()}`}
+                  data-testid={tid(np.name)}
+                  onChange={(e) => set({ params: { ...value.params, [np.name]: e.target.value === '' ? '' : Number(e.target.value) } })} />
+              )}
+              {linkSlot?.(np.name)}
+              {word && <span className="text-xs text-gray-600" data-testid={tid(`${np.name}-word`)}>{word}</span>}
+            </span>
+          </FieldLabel>
+        );
+      })}
       <FieldLabel label="Bars back" tooltip={help.help.offset} testId={tid('info-offset')}>
         <input
           type="number"
@@ -236,6 +274,11 @@ export default function OperandPicker({
             </span>
           )}
         </span>
+      )}
+      {channel && (
+        <ChannelDetectorBlock channel={value.channel} onChange={(spec) => set({ channel: spec })} channelMeta={channelMeta} side={side}
+          sameAsPrevious={!!channelCtx?.sameAsPrevious} errorOpen={channelCtx?.errorOpen || false}
+          onApplyToAll={channelCtx?.onApplyToAll || null} disabled={disabled} />
       )}
     </span>
   );

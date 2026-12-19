@@ -22,7 +22,7 @@
 // above the rule's own conditions, collapsed by default; the condition counter counts both.
 import { CompareConditionRow } from '../universeScreener/ConditionRows';
 import {
-  pruneLinks, thresholdLiteral, isLevelEvent, isWithin, DEFAULT_CHANNEL_META, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
+  linkSuffixKind, pruneLinks, thresholdLiteral, isLevelEvent, isWithin, DEFAULT_CHANNEL_META, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
   DEFAULT_POSITION_META,
 } from '../../api/constructedApi';
 import {
@@ -42,6 +42,7 @@ import DisplayCaption from '../common/DisplayCaption';
 import { displayOpts, EDITOR_MODE, ruleHead, ruleBodyText, ruleConditionText } from '../../utils/displayLabels';
 import { blockErrorOf } from '../../utils/problemPath';
 import { useEditorHelp, OPERAND_HELP, POSITION_HELP, RULE_TEXTS, positionRefusedText } from '../../api/editorTexts';
+import { channelSettingsOf, hasChannelOperand, lastChannelSpec } from '../../utils/channelOperand';
 import { levelsBlockInfo, linkInfoOf } from '../common/paramBlockFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -70,6 +71,8 @@ const iconBtn = 'px-1.5 text-gray-500 hover:text-gray-800 disabled:text-gray-300
  * @param {Object} [props.bricksMeta] meta.bricks (stage 4b)
  * @param {{spec: Object, links: Object}|null} [props.levelsTemplate] the spec / field links a new Levels occurrence copies
  * @param {((condIndex: number, prefix: string) => void)|null} [props.onApplyLevelsToAll] "Apply to all Levels in this strategy"
+ * @param {((channel: Object) => void)|null} [props.onApplyChannelToAll] "Apply to all channel conditions in
+ *   this strategy"; offered while the strategy has a value that reads a channel (Channel line)
  * @param {Object} [props.positionMeta] meta.position (stage 4c-1)
  * @param {{condIndex: number|null, rest: string}|null} [props.problem] the last server error's `path`
  *   inside this rule (editor UX Stage B3, utils/problemPath.js): the rule (condIndex null) or that
@@ -86,7 +89,7 @@ export default function RuleEditor({
   rule, index, count, onChange, onRemove, onMove, signalTypes, maxConditions, evalTf, errors, stats, disabled,
   axes = [], onCreateAxis = null, channelMeta = DEFAULT_CHANNEL_META, allRules = null,
   levelsMeta = DEFAULT_LEVELS_META, bricksMeta = DEFAULT_BRICKS_META, levelsTemplate = null, onApplyLevelsToAll = null,
-  positionMeta = DEFAULT_POSITION_META, problem = null, highlight = false,
+  onApplyChannelToAll = null, positionMeta = DEFAULT_POSITION_META, problem = null, highlight = false,
   linkStatus = [], onLinkUpdate = null, onConvertLink = null, onRemoveLink = null,
 }) {
   const set = (patch) => onChange({ ...rule, ...patch });
@@ -138,16 +141,18 @@ export default function RuleEditor({
   const typeLabel = (t) => signalHelp[t]?.label || t;
   // Stage A ParamBlock: the previous channel condition of the strategy (for "same as above")
   const rulesInOrder = allRules || [rule];
-  const prevChannelOf = (condIndex) => {
-    let prev = null;
-    for (const r of rulesInOrder) {
-      const cs = r.conditions || [];
-      for (let j = 0; j < cs.length; j += 1) {
-        if (r === rule && j === condIndex) return prev;
-        if (isChannelCondition(cs[j].condition)) prev = cs[j].condition;
-      }
-    }
-    return prev;
+  const channelPlaces = channelSettingsOf(rulesInOrder);
+  // the detector block of the + Channel condition (path '') or of the channel operand at `path` of condition i
+  const channelBlock = (i, path) => {
+    const ri = rulesInOrder.indexOf(rule);
+    const at = channelPlaces.findIndex((p) => p.ruleIndex === ri && p.condIndex === i && p.path === path);
+    const spec = (p) => channelSpecOf(p.at, channelMeta?.defaults);
+    return {
+      channelMeta,
+      sameAsPrevious: at > 0 && sameChannelSpec(spec(channelPlaces[at - 1]), spec(channelPlaces[at])),
+      onApplyToAll: at >= 0 && onApplyChannelToAll && hasChannelOperand(rulesInOrder)
+        ? () => onApplyChannelToAll(spec(channelPlaces[at])) : null,
+    };
   };
   const condErrors = (i) => errors?.conditions?.[i] || [];
   // Stage B3: the server error's path (the rest after `R<id>.C<id>.`) when it names condition i;
@@ -250,7 +255,8 @@ export default function RuleEditor({
             caption: ruleConditionText(c, axes, dOpts),
             codeCaption: ruleConditionCaption(c, evalTf, axes, capOpts),
             linkedValue: (suffix) => linkedThresholdValue(c, suffix, axes),
-            renderLink: (suffix) => (
+            // a number that cannot be linked where it stands (the position of a Channel line inside a value X) has no button
+            renderLink: (suffix) => linkSuffixKind(suffix) && (
               <LinkPicker
                 suffix={suffix}
                 terms={c.links?.[suffix] || null}
@@ -272,6 +278,11 @@ export default function RuleEditor({
             signalType: rule.signalType, // Stage A: "From my open long" is refused in a Cover short rule
             trailOnlyExit, // P1 S0 (A-7): the trailing stop's multiple may be linked to an axis
             levelsSpec: levelsTemplate?.spec,
+            channelSpec: lastChannelSpec(rulesInOrder, channelMeta?.defaults), // a new channel operand starts from it
+            channelCtxOf: (prefix) => ({
+              ...channelBlock(i, prefix.replace(/\.$/, '')),
+              errorOpen: blockErrorOf(problemRest(i), prefix, 'channel') || condErrors(i).some((e) => e.includes('channel.')),
+            }),
             renderLink: rest.renderLink,
             linkedValue: rest.linkedValue,
             onApplyLevels: onApplyLevelsToAll ? (prefix) => onApplyLevelsToAll(i, prefix) : null,
@@ -288,10 +299,7 @@ export default function RuleEditor({
             const hasBound = (s) => c.condition[s] !== '' && c.condition[s] != null && Number.isFinite(Number(c.condition[s]));
             return (
               <ChannelConditionRow key={key} {...rest} channelMeta={channelMeta}
-                sameAsPrevious={(() => {
-                  const prev = prevChannelOf(i);
-                  return !!prev && sameChannelSpec(channelSpecOf(prev, channelMeta?.defaults), channelSpecOf(c.condition, channelMeta?.defaults));
-                })()}
+                sameAsPrevious={channelBlock(i, '').sameAsPrevious} onApplyToAll={channelBlock(i, '').onApplyToAll}
                 errorOpen={blockErrorOf(problemRest(i), '', 'channel') || condErrors(i).some((e) => /channel|coverage|minBars|minWidth|minAge/i.test(e))}
                 renderLink={(suffix) => (hasBound(suffix) || c.links?.[suffix] ? rest.renderLink(suffix) : null)} />
             );

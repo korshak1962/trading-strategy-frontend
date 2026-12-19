@@ -12,9 +12,9 @@ import { channelTfName, levelName, lineEnd, panelDate, readsAfterBar } from '../
 const px = (v) => (v === null ? '–' : v.toFixed(2));
 
 /** "Day channel · current channel: 398.20 – 431.75 on this bar, started 2025-04-08". */
-const ChannelLine = ({ title, upper, lower, startDate, endDate, note }) => (
+const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note }) => (
   <div>
-    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {endDate ? `at its end ${panelDate(endDate)}` : 'on this bar'}
+    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {endDate ? `at its end ${panelDate(endDate)}` : readDate ? `on ${panelDate(readDate)}` : 'on this bar'}
     {startDate && <span className="chart-tooltip-muted">, started {panelDate(startDate)}</span>}
     {note && <span className="chart-tooltip-muted"> ({note})</span>}
   </div>
@@ -32,13 +32,14 @@ const SourceLines = ({ result, runTimeFrame, named }) => {
       {(entries || []).map((e, i) => (e.channel ? (
         <ChannelLine
           key={i}
-          title={`${title} · ${levelName(e.level)}`}
+          title={`${title} · ${levelName(e.level)}${e.offset ? ` · Bars back −${-e.offset}` : ''}`}
           upper={e.upper}
           lower={e.lower}
           startDate={e.channel.startDate}
+          readDate={e.readDate}
           note={e.deeperTooYoung ? 'a deeper channel was younger than the strategy’s minimum' : null}
         />
-      ) : <div key={i}>{title}: {e.missing}</div>))}
+      ) : <div key={i}>{title}: {e.missing}{e.readDate ? ` (read on ${panelDate(e.readDate)})` : ''}</div>))}
       {asOf && (
         <div className="chart-tooltip-muted">
           as known after the close of {panelDate(asOf)}

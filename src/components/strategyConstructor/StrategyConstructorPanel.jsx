@@ -74,6 +74,7 @@ import {
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings, syncTrailAxis,
 } from './constructedFormat';
+import { applyChannelToAll } from '../../utils/channelOperand';
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
@@ -501,6 +502,12 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setNotice(`Levels params applied to ${count} Levels occurrence${count === 1 ? '' : 's'} of this strategy.`);
   };
 
+  const applyChannelEverywhere = (channel) => {
+    const { draft: next, count } = applyChannelToAll(draft, channel);
+    setDraft(next);
+    setNotice(`Channel detector settings applied to ${count} place${count === 1 ? '' : 's'} of this strategy.`);
+  };
+
   const handleTemplateCreated = async (dto) => {
     setTemplateOpen(false);
     setNotice(`Created «${dto.name}» v${dto.version} from the template.`);
@@ -900,6 +907,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                 bricksMeta={meta.bricks}
                 levelsTemplate={levelsTemplate}
                 positionMeta={meta.position}
+                onApplyChannelToAll={applyChannelEverywhere}
                 onApplyLevelsToAll={(ci, prefix) => applyLevelsEverywhere(i, ci, prefix)}
                 highlight={!!unpackFlash && i >= unpackFlash.from && i < unpackFlash.to}
                 linkStatus={saved?.filterLinkStatus || []}

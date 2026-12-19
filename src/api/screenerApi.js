@@ -11,6 +11,7 @@
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import {
   hasLength, hasBenchmark, defaultBenchmarkOf, setIndicatorCatalog, modeParamOf, descriptorOf, isFieldKind, MODE_PARAM,
+  numberParamNames, numberParamOf, readsChannelKind,
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
 import { warningEntries } from '../utils/warningItems';
@@ -92,6 +93,15 @@ export const toOperand = (o) => {
   } else if (mode && !descriptorOf(o.kind) && !isFieldKind(o.kind)) {
     out[MODE_PARAM] = mode;
   }
+  // Channel line: its decimal parameters by name, and the channel it reads. Other kinds have neither key.
+  const names = numberParamNames(o);
+  if (names.length) {
+    out.params = Object.fromEntries(names.map((k) => [k, numOrNull(o.params?.[k] ?? numberParamOf(o.kind, k)?.defaultValue)]));
+  }
+  if (readsChannelKind(o.kind) || (!descriptorOf(o.kind) && !isFieldKind(o.kind))) {
+    if (o.level != null) out.level = Number(o.level);
+    if (o.channel) out.channel = toChannelSpec(o.channel);
+  }
   return out;
 };
 
@@ -101,6 +111,9 @@ export const fromOperand = (o) => {
   const out = { kind: o.kind || 'CLOSE', n: o.n ?? null, tf: o.tf || 'DAY', offset: o.offset ?? 0, value: '' };
   if (typeof o.benchmark === 'string' && o.benchmark) out.benchmark = o.benchmark;
   if (typeof o.mode === 'string' && o.mode) out.mode = o.mode; // KAIRI: absent = the default form
+  if (o.params && typeof o.params === 'object' && Object.keys(o.params).length) out.params = { ...o.params };
+  if (o.level != null) out.level = o.level;
+  if (o.channel && typeof o.channel === 'object') out.channel = { ...o.channel };
   return out;
 };
 
@@ -113,6 +126,8 @@ const toMarginDTO = (m) => ({ sign: m.sign, k: numOrNull(m.k), of: toOperand(m.o
 const fromMarginDTO = (m) => ({ sign: m.sign || 'PLUS', k: m.k ?? '', of: fromOperand(m.of) });
 
 const CHANNEL_SPEC_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAgeBars'];
+/** The detector settings of a channel condition or of an operand that reads a channel, editor → wire. */
+const toChannelSpec = (c) => Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, numOrNull(c[k])]));
 
 // ---- stage 4d: the STRATEGY condition (screener architect_constructor_stage4d_v2.md §1.1) ----
 
@@ -209,7 +224,7 @@ export const toConditionDTO = (c) => {
       min: numOrNull(c.min), max: numOrNull(c.max),
     };
     if (c.channel && typeof c.channel === 'object') {
-      out.channel = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, numOrNull(c.channel[k])]));
+      out.channel = toChannelSpec(c.channel);
     }
     return out;
   }

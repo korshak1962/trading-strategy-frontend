@@ -5,12 +5,15 @@
 // authority: its 400 message is shown as is.
 
 import { marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
+import { channelOperandProblems, readsChannel, sameChannelSpec } from '../../utils/channelOperand';
 import {
   METRICS, OPERATORS, SCREEN_TFS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
 } from '../../api/screenerApi';
+import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import {
   getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, operandTfsOf, CONST_KIND,
-  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn,
+  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn, readsChannelKind,
+  numberParamProblem,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
 import { unitClashText, SCREENER_MODE } from '../../utils/displayLabels';
@@ -55,6 +58,10 @@ const modeOfCaption = (o) => {
  * Indicators are written with their kind code, as the backend's Operand.label() writes them (so a
  * caption reads like the server's messages); bar fields in lower case.
  */
+/** The detector settings in a caption: `0.9/10/0.05, age ≥ 30`. */
+export const channelSpecText = (spec, fmt = fmtNum) => `${fmt(spec.coveragePct)}/${fmt(spec.minBars)}/${fmt(spec.minWidthPct)}${
+  Number(spec.minAgeBars) > 0 ? `, age ≥ ${spec.minAgeBars}` : ''}`;
+
 const operandBody = (o) => {
   const off = Number(o.offset) || 0;
   const idx = off === 0 ? '[0]' : `[${MINUS}${Math.abs(off)}]`;
@@ -62,6 +69,11 @@ const operandBody = (o) => {
   if (hasBenchmark(o.kind, o.benchmark)) { // CORR(60, QQQ)[0], as the backend's IndicatorRef.label
     const n = hasLength(o.kind, o.n) ? `${isFiniteNum(o.n) ? Number(o.n) : '?'}, ` : '';
     return `${kind}(${n}${o.benchmark || defaultBenchmarkOf(o.kind) || '?'})${idx}`;
+  }
+  if (readsChannel(o)) { // CH_LINE(position=1, L0)[−1] {…}, as the backend's IndicatorRef.label
+    const params = Object.keys(o.params || {}).sort().map((k) => `${k}=${fmtNum(o.params[k])}`);
+    const spec = sameChannelSpec(o.channel, CHANNEL_DEFAULTS) ? '' : ` {${channelSpecText(o.channel)}}`;
+    return `${kind}(${[...params, `L${o.level ?? 0}`].join(', ')})${idx}${spec}`;
   }
   const mode = modeOfCaption(o);
   if (mode) { // KAIRI(20, ATR)[0], as the backend's IndicatorRef.label (the default form: KAIRI(20)[0])
@@ -197,6 +209,14 @@ export const validateOperand = (o, side, allowRun, extraTfs = null) => {
     if (!isFiniteNum(o.value)) errs.push('the constant must be a number');
     return errs;
   }
+  if (readsChannelKind(o.kind)) {
+    if (!allowRun) return [`${kindName(o.kind)} is for strategies: a filter cannot use it yet`];
+    errs.push(...channelOperandProblems(o));
+  }
+  (descriptorOf(o.kind)?.numberParams || []).forEach((p) => {
+    const e = numberParamProblem(p, o.params?.[p.name]);
+    if (e) errs.push(`${kindName(o.kind)}: ${e}`);
+  });
   if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
   else if ((extraTfs || []).includes(o.tf)) {
     if (!runsOn(o.kind, o.tf)) errs.push(`${kindName(o.kind)} does not take the TF ${o.tf}`);
