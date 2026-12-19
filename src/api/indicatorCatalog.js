@@ -180,7 +180,7 @@ const subscribe = (l) => {
 };
 
 /** The current catalog; the component re-renders when a meta registers a new one. */
-export const useIndicatorCatalog = () => useSyncExternalStore(subscribe, getIndicatorCatalog);
+export const useIndicatorCatalog = () => useSyncExternalStore(subscribe, getIndicatorCatalog, getIndicatorCatalog);
 
 // ---- per-kind rules ----
 

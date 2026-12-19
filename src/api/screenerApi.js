@@ -104,6 +104,14 @@ export const fromOperand = (o) => {
   return out;
 };
 
+/**
+ * A comparison's margin, editor → wire and back: `{sign: PLUS|MINUS, k, of: <operand>}` (the right value
+ * moved by k × an indicator). Only a comparison that has one carries the key, so the JSON of every
+ * other condition stays as it was.
+ */
+const toMarginDTO = (m) => ({ sign: m.sign, k: numOrNull(m.k), of: toOperand(m.of) });
+const fromMarginDTO = (m) => ({ sign: m.sign || 'PLUS', k: m.k ?? '', of: fromOperand(m.of) });
+
 const CHANNEL_SPEC_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAgeBars'];
 
 // ---- stage 4d: the STRATEGY condition (screener architect_constructor_stage4d_v2.md §1.1) ----
@@ -208,6 +216,7 @@ export const toConditionDTO = (c) => {
   return {
     type: 'COMPARE', left: toOperand(c.left), op: c.op, right: toOperand(c.right),
     tolerancePct: numOrNull(c.tolerancePct) ?? 0,
+    ...(c.margin ? { margin: toMarginDTO(c.margin) } : {}),
   };
 };
 
@@ -233,6 +242,7 @@ export const fromConditionDTO = (c) => {
     op: c?.op || 'GT',
     right: fromOperand(c?.right) || { kind: 'SMA', n: 50, tf: 'DAY', offset: 0, value: '' },
     tolerancePct: c?.tolerancePct ?? 0,
+    ...(c?.margin ? { margin: fromMarginDTO(c.margin) } : {}),
   };
 };
 
@@ -399,7 +409,8 @@ const normalizeOperandValue = (o) => (o
 /**
  * TickerResultDTO `{ticker, name, kind, indicatorSet, status, reason, provisional, lastBarDate, close,
  * flags[], primaryTicker, conditions[]}` → table row. `conditions` are in the filter's condition
- * order: `{label, status, reason, value, left, right, provisional, channel, missingDates, lastBar}`.
+ * order: `{label, status, reason, value, left, right, provisional, channel, missingDates, lastBar}`;
+ * a comparison with a margin also has `threshold`, the moved right value it was compared with (`right` is the plain one).
  */
 export const normalizeResult = (r) => ({
   ticker: r.ticker,
@@ -420,6 +431,7 @@ export const normalizeResult = (r) => ({
     value: isNum(c.value) ? c.value : null,
     left: normalizeOperandValue(c.left),
     right: normalizeOperandValue(c.right),
+    threshold: isNum(c.threshold) ? c.threshold : null,
     provisional: !!c.provisional,
     channel: c.channel ?? null,
     missingDates: c.missingDates ?? null,

@@ -26,6 +26,7 @@ import {
 } from '../api/constructedApi';
 import { FIELD_KINDS, CONST_KIND, descriptorOf } from '../api/indicatorCatalog';
 import { LEVELS_PARAM_TEXTS } from '../api/editorTexts';
+import { MARGIN_SIGN_SYMBOL } from './margin';
 import { levelsSpecsOf, levelsSpecOf, anyOperandCaption, anyConditionCaption } from '../components/strategyConstructor/constructedFormat';
 
 /** The Unicode minus of display numbers. */
@@ -369,6 +370,26 @@ export const operandText = (o, opts, runPossessive = false) => {
   return ind == null ? unknownOperand(o) : timed(ind, o.offset, o.tf, mode, rp);
 };
 
+/**
+ * The indicator of a margin: `ATR 14`, `ATR 14 of the previous bar`, `ATR 14 3 bars ago`; on a worded
+ * timeframe `ATR 14 of the current week` / `of the previous week`.
+ */
+const marginOfText = (o, mode) => {
+  const phrase = o ? indicatorWords(o) : null;
+  if (phrase == null) return o ? unknownOperand(o) : '?';
+  const w = wordedTf(o.tf, mode);
+  const unit = w == null ? 'bar' : tfWordOf(w);
+  const off = Math.abs(toNum(o.offset) || 0);
+  if (off === 1) return `${phrase} of the previous ${unit}`;
+  if (off > 1) return `${phrase}, ${off} ${unit}s ago`;
+  if (w == null) return phrase;
+  const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf) ? ' (so far)' : '';
+  return `${phrase} of the current ${unit}${soFar}`;
+};
+
+/** ` + 2 × ATR 14 of the previous bar`, '' without a margin. */
+const marginText = (m, mode) => (m ? ` ${MARGIN_SIGN_SYMBOL[m.sign] || '?'} ${num(m.k)} × ${marginOfText(m.of, mode)}` : '');
+
 /** `the last confirmed breakout` / `the last time “close is above SMA 50”`. */
 const anchorText = (a, opts) => {
   const { tagOf } = optsOf(opts);
@@ -404,9 +425,9 @@ export const unitClashText = (left, leftUnit, right, rightUnit, opts) => `Differ
 
 // ---- conditions ----
 
-/** `a long is open`: exactly `AT_ENTRY(any X) > 0`, tolerance 0 (owner Q2). */
+/** `a long is open`: exactly `AT_ENTRY(any X) > 0`, tolerance 0, no margin (owner Q2). */
 export const isLongFlag = (c) => c?.left?.kind === 'AT_ENTRY' && c.op === 'GT' && c.right?.kind === CONST_KIND
-  && toNum(c.right.value) === 0 && (toNum(c.tolerancePct) || 0) === 0;
+  && toNum(c.right.value) === 0 && (toNum(c.tolerancePct) || 0) === 0 && !c.margin;
 
 const compareText = (c, opts) => {
   if (isLongFlag(c)) return 'a long is open';
@@ -416,7 +437,7 @@ const compareText = (c, opts) => {
   let right = operandText(c.right, opts, ls === 'worded' && rs === 'unworded');
   const tol = toNum(c.tolerancePct) || 0;
   if (tol !== 0) right = `${num(100 + tol)} % of ${right}`;
-  return `${operandText(c.left, opts, rs === 'worded' && ls === 'unworded')} ${OP_WORDS[c.op] || c.op || '?'} ${right}`;
+  return `${operandText(c.left, opts, rs === 'worded' && ls === 'unworded')} ${OP_WORDS[c.op] || c.op || '?'} ${right}${marginText(c.margin, mode)}`;
 };
 
 /** ` (coverage 90 %, min age 30 bars)`: the detector fields that differ from the default. */
@@ -527,7 +548,7 @@ const appliedOf = (rc, axes) => applyLinks(rc?.condition, pruneLinks(rc?.conditi
 const isLevelsField = (suffix) => suffix.startsWith('levels.') || suffix.includes('.levels.');
 
 /** The order the backend compiles a condition's thresholds in (ConstructedThresholds.compile). */
-const NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'min', 'max'];
+const NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'margin.k', 'margin.n', 'min', 'max'];
 
 /** `Gap = 2`, `−Gap = −2`, `Fast + Spread = 30` (no `$`). */
 const displayNote = (terms, axes) => {

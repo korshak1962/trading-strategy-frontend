@@ -53,6 +53,8 @@ const expectLiveOperand = (op) => {
     });
   });
   Object.entries(liveOperand.help).forEach(([k, v]) => expect(op.help[k], `help.${k}`).toBe(v));
+  expect(op.margins).toBe(true);
+  Object.keys(T.MARGIN_HELP).forEach((k) => expect(op.marginHelp[k], `marginHelp.${k}`).toBe(liveOperand.help[k]));
 };
 
 describe('registry: live texts win over the fallbacks (R1)', () => {
@@ -144,7 +146,11 @@ const pairs = () => {
   items('BAR_FIELD_TEXTS', T.BAR_FIELD_TEXTS, c.operandHelp.barFields);
   items('OPERATOR_TEXTS', T.OPERATOR_TEXTS, c.operandHelp.operators, ['menuLabel', 'tooltip'], { menuLabel: 'label' });
   items('TIMEFRAME_TEXTS', T.TIMEFRAME_TEXTS, c.operandHelp.timeframes);
-  helpKeys('OPERAND_HELP', T.OPERAND_HELP, c.operandHelp.help);
+  // the margin texts are a list of their own here, but keys of the same backend map
+  const marginLive = Object.fromEntries(Object.entries(c.operandHelp.help).filter(([k]) => k.startsWith('margin')));
+  const operandLive = Object.fromEntries(Object.entries(c.operandHelp.help).filter(([k]) => !k.startsWith('margin')));
+  helpKeys('OPERAND_HELP', T.OPERAND_HELP, operandLive);
+  helpKeys('MARGIN_HELP', T.MARGIN_HELP, marginLive);
   items('INDICATOR_TEXTS', T.INDICATOR_TEXTS, c.indicators, ['menuLabel', 'tooltip']);
   items('LEVEL_EVENT_TEXTS', T.LEVEL_EVENT_TEXTS, c.levels.events);
   items('LEVEL_OUTPUT_TEXTS', T.LEVEL_OUTPUT_TEXTS, c.levels.outputs);

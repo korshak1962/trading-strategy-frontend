@@ -21,6 +21,7 @@
 // caption `STICKY_SINCE_ENTRY[@Ln]` (the backend's label), a new one takes the strategy's Levels
 // spec, the client checks (no X / lag / output / offset, tf RUN, `levels` in range).
 
+import { marginKProblem, marginProblems } from '../../utils/margin';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
@@ -33,7 +34,7 @@ import {
   TRAIL_ATR_KIND, TRAIL_ATR_META, TRAIL_K_PATHS, isTrailAtrOperand,
 } from '../../api/constructedApi';
 import {
-  conditionCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
+  conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
   validateOperand, opSymbol,
 } from '../universeScreener/conditionFormat';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
@@ -168,7 +169,7 @@ export const currentVersionOf = (key, availableStrategies = []) => {
 
 // ---- threshold names (D5) ----
 
-const THRESHOLD_RE = /^R(\d+)\.C(\d+)\.(tolerancePct|left\.n|right\.n|right\.const|min|max|strength|bars)$/;
+const THRESHOLD_RE = /^R(\d+)\.C(\d+)\.(tolerancePct|left\.n|right\.n|right\.const|min|max|strength|bars|margin\.k|margin\.n)$/;
 const FIELD_LABEL = {
   strength: 'event strength', // stage 4b: SUPPORT_BREAK / RESISTANCE_REACHED
   bars: 'within bars', // stage 4b: WITHIN(A, k)
@@ -178,6 +179,8 @@ const FIELD_LABEL = {
   'right.const': 'constant',
   min: 'channel min', // stage 4a: the bounds of a channel condition
   max: 'channel max',
+  'margin.k': 'margin multiple',
+  'margin.n': 'margin length',
 };
 
 /**
@@ -210,7 +213,7 @@ export const channelMetricsOf = (rules) => {
 };
 
 // Order of a condition's thresholds in the lists: min before max (a channel condition's bounds).
-const FIELD_ORDER = ['left.n', 'min', 'max', 'right.const', 'right.n', 'tolerancePct', 'strength', 'bars'];
+const FIELD_ORDER = ['left.n', 'min', 'max', 'right.const', 'right.n', 'tolerancePct', 'margin.k', 'margin.n', 'strength', 'bars'];
 
 /** Sort key of a threshold name: condition number, then FIELD_ORDER; null for other names. */
 const thresholdOrder = (name) => {
@@ -279,7 +282,7 @@ export const linkText = (terms) => (terms || []).map((t, i) => {
 }).join(' ');
 
 /** The order the backend writes a condition's link notes in (ConstructedThresholds.compile). */
-const LINK_NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'min', 'max'];
+const LINK_NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'margin.k', 'margin.n', 'min', 'max'];
 
 /**
  * One note per link of a condition, the same text as the backend's preview notes (reviewer #34):
@@ -339,6 +342,8 @@ export const axisHintFor = (suffix) => {
   }
   if (suffix === 'strength' || suffix === 'of.strength') return { base: 'Strength', step: 0.5 };
   if (suffix === 'bars') return { base: 'Bars', step: 1 };
+  if (suffix === 'margin.k') return { base: 'Margin', step: 0.1 };
+  if (suffix === 'margin.n') return { base: 'MarginLength', step: 1 };
   return null;
 };
 
@@ -733,7 +738,7 @@ export const anyConditionCaption = (c, evalTf, opts = {}) => {
   if (c.type === 'COMPARE' && (isStagedOperand(c.left) || isStagedOperand(c.right))) {
     const tol = Number(c.tolerancePct) || 0;
     const factor = tol === 0 ? '' : ` × ${fmtNum(1 + tol / 100, 6)}`;
-    return `${anyOperandCaption(c.left, evalTf, inner)} ${opSymbol(c.op)} ${anyOperandCaption(c.right, evalTf, inner)}${factor}`;
+    return `${anyOperandCaption(c.left, evalTf, inner)} ${opSymbol(c.op)} ${anyOperandCaption(c.right, evalTf, inner)}${factor}${marginCaption(c, evalTf)}`;
   }
   return conditionCaption(c, evalTf);
 };
@@ -1118,9 +1123,9 @@ export const ruleCaption = (rule, evalTf, axes = [], opts = {}) => {
   return `${head}: ${conds.length ? conds.join(' AND ') : '(no conditions)'}`;
 };
 
-/** The operands of a draft's rules (both sides of every condition, constants left out). */
+/** The operands of a draft's rules (both sides and the margin of every condition, constants left out). */
 const operandsOf = (rules) => (rules || []).flatMap((r) => (r.conditions || [])
-  .flatMap(({ condition: c }) => [c?.left, c?.right]))
+  .flatMap(({ condition: c }) => [c?.left, c?.right, c?.margin?.of]))
   .filter((o) => o && o.kind && o.kind !== CONST_KIND);
 
 /** The first operand kind of the rules that does not run on `tf` (a stage-3b indicator on MIN5); null when none. */
@@ -1168,7 +1173,7 @@ const runTfsByOperandsOf = (rules) => {
     }
     if (isLevelEvent(c)) { staged = true; return; }
     if (isWithin(c)) { staged = true; walkCond(c.of); return; }
-    [c.left, c.right].forEach(walkOp);
+    [c.left, c.right, c.margin?.of].forEach(walkOp);
   };
   (rules || []).forEach((r) => (r.conditions || []).forEach(({ condition }) => walkCond(condition)));
   let out;
@@ -1391,6 +1396,7 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
   const opKindOf = (suffix) => {
     if (suffix === 'left.n') return condition?.left?.kind;
     if (suffix === 'right.n') return condition?.right?.kind;
+    if (suffix === 'margin.n') return condition?.margin?.of?.kind;
     if (suffix === 'left.x.n') return condition?.left?.x?.kind; // stage 4b: a brick's X length
     if (suffix === 'right.x.n') return condition?.right?.x?.kind;
     if (suffix === 'left.x.x.n') return condition?.left?.x?.x?.kind; // stage 4c-1: a brick X of a position operand
@@ -1416,7 +1422,7 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
     const points = grids.length === 1 ? grids[0].map((v) => [v]) : grids[0].flatMap((v) => grids[1].map((w) => [v, w]));
     for (const pt of points) {
       const v = pt.reduce((s, x, i) => s + (terms[i].sign < 0 ? -x : x), 0);
-      const bad = isStagedPath(suffix)
+      const bad = suffix === 'margin.k' ? marginKProblem(Number(v.toFixed(10))) : isStagedPath(suffix)
         ? stagedPathError(suffix, Number(v.toFixed(10)), stagedOpts)
         : derivedError(kind, Number(v.toFixed(10)), opKindOf(suffix) || 'SMA');
       if (bad) {
@@ -1716,6 +1722,8 @@ export const validateStagedCondition = (c, ctx = {}) => {
     }
     if (!finite(x.tolerancePct)) errs.push(`${at(p('tolerancePct'))} must be a number`);
     else if (Math.abs(Number(x.tolerancePct)) >= SCREEN_TOLERANCE_LIMIT) errs.push(`${at(p('tolerancePct'))} must be in (−${SCREEN_TOLERANCE_LIMIT}, ${SCREEN_TOLERANCE_LIMIT})`);
+    errs.push(...marginProblems(x, (of) => validateOperand(of, 'margin', true))
+      .map((e) => `${at(p(e.field ? `margin.${e.field}` : 'margin'))}: ${e.text}`));
   };
   if (isLevelEvent(c)) checkLevelEvent(c, '');
   else if (isWithin(c)) {
@@ -1842,7 +1850,7 @@ export const linkedRunTfProblem = (rules, tf) => {
       if (isChannelCondition(c.condition) && !CHANNEL_RUN_TFS.includes(tf)) {
         reason = 'CHANNEL_RUN_TF';
         text = `${where}: channel conditions run on Day or Week only, not on ${TF_WORD[tf] || tf}. Run on Day or Week. ${cond}`;
-      } else if (tf === 'WEEK' && condTf === 'DAY') {
+      } else if (tf === 'WEEK' && (condTf === 'DAY' || c.condition?.margin?.of?.tf === 'DAY')) {
         reason = 'TF_NOT_ALLOWED';
         text = `${where}: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values. ${cond}`;
       } else {
@@ -1962,6 +1970,9 @@ export const REASON_ADVICE = Object.freeze({
   LENGTH_RANGE: HINT.lengthRange,
   OFFSET_RANGE: null,
   TOLERANCE_RANGE: null,
+  // the margin of a comparison: the message names the place, the problem and the fix
+  MARGIN_UNIT: null,
+  MARGIN_RANGE: null,
   CONST_NOT_FINITE: null,
   AXIS_OUT_OF_RANGE: HINT.axisOutOfRange,
   AXIS_UNKNOWN: null,
@@ -2040,7 +2051,7 @@ export const CONSTRUCTED_HINTS = HINT;
 
 // Reasons of a value that can come from an axis link: with "$Axis=v" in the message the value is
 // linked, and the advice is the linked-threshold one (as the regexes gave it on an old backend).
-const LINKABLE_VALUE_REASONS = new Set(['LENGTH_RANGE', 'TOLERANCE_RANGE', 'CONST_NOT_FINITE']);
+const LINKABLE_VALUE_REASONS = new Set(['LENGTH_RANGE', 'TOLERANCE_RANGE', 'MARGIN_RANGE', 'CONST_NOT_FINITE']);
 const LINKED_VALUE_RE = /\$[A-Za-z][A-Za-z0-9_]*\s*=/;
 
 /** The constraint text of a "violated (axis constraint $A <= $B)" message, else null. */

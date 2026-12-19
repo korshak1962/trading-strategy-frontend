@@ -10,6 +10,7 @@ import {
   conditionShort, conditionCaption, STATUS_CLASS, STATUS_LABEL, reasonText,
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
+import { movedBy } from '../../utils/ruleChecklist';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
@@ -65,14 +66,29 @@ function StrategyCell({ cr, cond, smaPrep = null, smaPrepFinished = false }) {
   );
 }
 
+/**
+ * The right side of a comparison's cell: `value` = what the left side was compared with. With a margin that is the
+ * moved threshold and `before` = "(before margin 741.94)", the wording of the rule checklist; without one the right
+ * value as it is. A margin that could not be computed: no threshold, only the value before it.
+ */
+const rightSide = (cr, cond) => {
+  const moved = isNum(cr.threshold) || !!cond?.margin;
+  if (!moved || !isNum(cr.right?.value)) return { value: cr.right?.value, before: null };
+  return {
+    value: cr.threshold,
+    before: `(before ${movedBy(true, Number(cond?.tolerancePct) || 0)} ${fmtVal(cr.right.value)})`,
+  };
+};
+
 function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished = false }) {
   if (!cr) return <td className="px-2 py-1 text-gray-300">—</td>;
   if (isStrategyCondition(cond)) return <StrategyCell cr={cr} cond={cond} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} />;
   const isMetric = cond?.type === 'CHANNEL_METRIC';
+  const right = rightSide(cr, cond);
   const tip = [
     reasonText(cr.reason),
     cr.left ? `left ${fmtVal(cr.left.value)} @ ${fmtDay(cr.left.date)}${cr.left.provisional ? ' (provisional)' : ''}` : null,
-    cr.right ? `right ${fmtVal(cr.right.value)}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
+    cr.right ? `right ${fmtVal(right.value)}${right.before ? ` ${right.before}` : ''}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
     cr.channel ? `channel ${cr.channel.id ?? ''} from ${fmtDay(cr.channel.startDate)}${cr.channel.level != null ? `, level ${cr.channel.level}` : ''}` : null,
     cr.lastBar ? `last bar of the series ${fmtDay(cr.lastBar)}` : null,
     cr.missingDates ? `${cr.missingDates} SPY date(s) without a bar in the window` : null,
@@ -84,7 +100,8 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
         ? <span className="font-mono">{fmtVal(cr.value)}</span>
         : (
           <span className="font-mono">
-            {fmtVal(cr.left?.value)}<span className="text-gray-400"> vs </span>{fmtVal(cr.right?.value)}
+            {fmtVal(cr.left?.value)}<span className="text-gray-400"> vs </span>{fmtVal(right.value)}
+            {right.before && <span className="text-[11px] text-gray-500"> {right.before}</span>}
           </span>
         )}
       {cr.provisional && <span className="ml-1 text-xs text-gray-500" title="A provisional (forming) WEEK[0] took part">ᴾ</span>}

@@ -171,7 +171,7 @@ Examples: "near the lower line of a rising channel" = DAY · Current · Slope �
 
 **Purpose.** Compare two values on the basis bar: price with an average, an indicator with a number, this week's close with last week's, and so on.
 
-**Layout.** **Left value** · **Op** · **Right value** · **Tolerance %**. A new row is Close (Day) **is above** SMA 50 (Day); its sentence reads "the current day's close is above the current day's SMA 50".
+**Layout.** **Left value** · **Op** · **Right value** · **Tolerance %**, and below them an optional margin. A new row is Close (Day) **is above** SMA 50 (Day); its sentence reads "the current day's close is above the current day's SMA 50".
 
 **Value fields (each side).**
 
@@ -196,6 +196,8 @@ The unit of the value is shown next to it (price, price range, %, ratio, volume)
 **Op.** **is above (>)**, **is at or above (≥)**, **is below (<)**, **is at or below (≤)**.
 
 **Tolerance %.** The right side is multiplied by (1 + t/100). +1 with "is above" = at least 1 % above; −5 with "is below" = more than 5 % below. Must be between −50 and 50 (exclusive). Default 0.
+
+**Margin.** **+ Margin (ATR)** moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14" finds tickers at least two average ranges above the average. Fields: **Sign**, **Multiple k** (0 to 50), **Indicator**, **Timeframe** (**Day** or **Week**), **Length** and **Bars back** (−1 = the ATR before the basis bar, so a big bar does not raise its own hurdle); **Remove margin** takes it away. The tolerance is applied first, then the margin. It fits comparisons of prices only; for other units the button is disabled. It works as in a strategy: see [constructor.md](constructor.md#margin).
 
 **Which bar is read.**
 - DAY, Bars back 0 = the basis day; −k = the k-th trading day before it.
@@ -405,7 +407,7 @@ Click a ticker chip to open it in the Indicators Chart.
 
 **Condition cells.**
 - Channel metric: the measured value.
-- Comparison: "left vs right" values.
+- Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
 - `ᴾ` = a provisional (forming) week took part.
 - A reason under the cell when it is not a pass and differs from the ticker's reason.
 - Hover: the bar dates of each side, the channel used (start date, level), the last bar of the series, missing calendar dates.
@@ -535,7 +537,7 @@ A strategy rule in the Constructor can take the conditions of a screener filter 
 - **COPY** copies the conditions as ordinary, editable conditions.
 
 What carries over and what does not:
-- Comparisons carry over as they are.
+- Comparisons carry over as they are, with their tolerance and margin.
 - Channel conditions carry over with the filter's detector settings, but in a strategy they are read bar by bar (as known on each past bar), not as the channel picture at one day — results can differ from the screener's. **Touches** metrics cannot be linked and are skipped on copy.
 - A real yield limit in **Detector params** blocks LINK; on COPY it becomes a "Slope, % per year" condition.
 - Strategy conditions cannot be linked and are skipped on copy (a strategy cannot contain a strategy condition).

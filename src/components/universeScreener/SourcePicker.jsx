@@ -66,13 +66,13 @@ export default function SourcePicker({
  * The Timeframe of a plain operand: a select over `tfs` (labels Run TF / Day / Week). On a HOUR / MIN5 /
  * MONTH run only Run TF is offered (the others are disabled with the rule as the reason).
  */
-export function TimeframeField({ value, tfs, onChange, runTf = null, allowRun = false, disabled, side, testId }) {
+export function TimeframeField({ value, tfs, onChange, runTf = null, allowRun = false, disabled, side, testId, tooltip = null }) {
   const help = useEditorHelp().operand;
   const runOnly = allowRun && RUN_ONLY_TFS.includes(runTf);
   const label = (tf) => help.timeframes[tf]?.label || tf;
   const why = `On ${runTf} only Run TF operands with Bars back 0 are allowed`;
   return (
-    <FieldLabel label="Timeframe" tooltip={help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>
+    <FieldLabel label="Timeframe" tooltip={tooltip || help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>
       <select className={sel} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
         aria-label={`${side} timeframe`} data-testid={testId} title={help.timeframes[value]?.tooltip}>
         {tfs.map((tf) => {

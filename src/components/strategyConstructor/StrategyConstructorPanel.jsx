@@ -415,8 +415,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // exit, and folded back to a fixed multiple (with a note) when an edit breaks that rule
   const editRules = (fn) => {
     if (!draft) return;
-    const { draft: next, note } = syncTrailAxis(draft, fn(draft), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
-    setDraft(next);
+    const edit = (d) => syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+    // from the latest draft: "link" adds the new axis and links the threshold in one click
+    setDraft((d) => (d ? edit(d).draft : d));
+    const { note } = edit(draft);
     if (note) setNotice(note);
   };
   const setRule = (i, rule) => editRules((d) => ({ ...d, rules: d.rules.map((r, j) => (j === i ? rule : r)) }));

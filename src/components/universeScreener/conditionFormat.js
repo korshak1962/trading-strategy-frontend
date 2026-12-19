@@ -4,6 +4,7 @@
 // backend FilterValidator rules (architect.md "Universe screener rev 1" §8.4). The server stays the
 // authority: its 400 message is shown as is.
 
+import { marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
 import {
   METRICS, OPERATORS, SCREEN_TFS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
 } from '../../api/screenerApi';
@@ -84,6 +85,7 @@ export const evalTfOf = (conditions) => {
     else {
       if (c.left && c.left.kind !== 'CONST') tfs.push(c.left.tf);
       if (c.right && c.right.kind !== 'CONST') tfs.push(c.right.tf);
+      if (c.margin?.of) tfs.push(c.margin.of.tf);
     }
   });
   if (tfs.length === 0) return 'DAY';
@@ -99,6 +101,10 @@ export const operandCaption = (o, evalTf) => {
   if (o.kind === 'CONST') return fmtNum(o.value);
   return `${o.tf} ${operandBody(o)}${isProvisionalOperand(o, evalTf) ? ' (provisional)' : ''}`;
 };
+
+/** ` + 2 × DAY ATR(14)[−1]`: the margin after the right side of a caption; '' without one. */
+export const marginCaption = (c, evalTf) => (c?.margin
+  ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${operandCaption(c.margin.of, evalTf)}` : '');
 
 /** One-line caption of a condition, e.g. `DAY close[0] > WEEK close[−1] × 1.005`. */
 export const conditionCaption = (c, evalTf) => {
@@ -118,7 +124,7 @@ export const conditionCaption = (c, evalTf) => {
   }
   const tol = Number(c.tolerancePct) || 0;
   const factor = tol === 0 ? '' : ` × ${fmtNum(1 + tol / 100, 6)}`;
-  return `${operandCaption(c.left, evalTf)} ${opSymbol(c.op)} ${operandCaption(c.right, evalTf)}${factor}`;
+  return `${operandCaption(c.left, evalTf)} ${opSymbol(c.op)} ${operandCaption(c.right, evalTf)}${factor}${marginCaption(c, evalTf)}`;
 };
 
 /**
@@ -130,7 +136,8 @@ export const conditionShort = (c, i, all = null) => {
   if (isStrategyCondition(c)) return strategyShort(c, all ? strategyOrdinal(all, i) : null);
   if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
   const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {})}`);
-  return `${side(c.left)} ${opSymbol(c.op)} ${side(c.right)}`;
+  const margin = c.margin ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${side(c.margin.of)}` : '';
+  return `${side(c.left)} ${opSymbol(c.op)} ${side(c.right)}${margin}`;
 };
 
 // ---- validation (copy of FilterValidator) ----
@@ -265,6 +272,7 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
     else if (Math.abs(Number(c.tolerancePct)) >= TOLERANCE_LIMIT) {
       errs.push(`tolerance must be between −${TOLERANCE_LIMIT} and ${TOLERANCE_LIMIT} % (exclusive)`);
     }
+    errs.push(...marginProblems(c, (of) => validateOperand(of, 'margin', allowRun)).map((p) => p.text));
     return errs;
   }
   return ['unknown condition type'];
