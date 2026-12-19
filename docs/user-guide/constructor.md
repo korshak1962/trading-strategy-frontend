@@ -149,7 +149,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 **Purpose.** **+ Comparison** compares two values on the bar: a price, an indicator, a Levels line, a value remembered since an event, or a value from your open long.
 
-**Layout:** **Left value** · **Op** · **Right value** · **Tolerance %**. Each value has: **Source** · **Timeframe** · (Field / Length / Output / Benchmark / Form) · **Bars back**, and its unit in grey.
+**Layout:** **Left value** · **Op** · **Right value** · **Tolerance %**, and below them an optional [margin](#margin). Each value has: **Source** · **Timeframe** · (Field / Length / Output / Benchmark / Form) · **Bars back**, and its unit in grey.
 
 **Fields**
 
@@ -184,6 +184,36 @@ While the editor is open the list is hidden; closing the editor brings it back w
 - "Price broke the previous high": Price bar **Close**, Bars back 0, **is above**, Price bar **High**, Bars back −1.
 - "Close at least 2 % above SMA 50": Close **is above** SMA 50, Tolerance % = 2.
 - "A cross of SMA 50 up": two conditions in one rule: Close[0] **is above** SMA 50[0] AND Close[−1] **is at or below** SMA 50[−1].
+
+<a id="margin"></a>
+### Margin
+
+**Purpose.** A margin moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14". Unlike **Tolerance %**, the distance follows the stock's volatility.
+
+**How to**
+1. In a comparison press **+ Margin (ATR)**. It adds 1 × ATR 14: + when the operator is "is above", − when it is "is below".
+2. Set **Multiple k** and, if needed, the other fields. The sentence under the row shows the full comparison.
+3. **Remove margin** takes it away.
+
+| Label | Meaning | Default / range |
+|---|---|---|
+| **Sign** | **+** raises the right value, **−** lowers it. Changing the operator later does *not* change the sign. Not optimizable. | by the operator |
+| **Multiple k** | How many times the indicator is added or subtracted. Linkable to a constant axis. Parameter `R1.C1.margin.k`. | 1; 0..50 |
+| **Indicator** | What the distance is measured in: an indicator whose value is a distance in price. Today that is ATR. | ATR |
+| **Timeframe** | Where the indicator is read. | the right value's timeframe (the left value's when the right one is a number) |
+| **Length** | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
+| **Bars back** | −1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = the ATR including this bar. | −1 (0 when **Run TF** is HOUR or MONTH, where only 0 is allowed) |
+
+**Behavior**
+- The right value is first multiplied by the tolerance, then moved by the margin: right × (1 + t / 100) ± k × ATR. Both may be used together.
+- A margin is a distance in price, so it fits a comparison of prices: a price with a price or a number, or ATR with ATR or a number. For other units (RSI, volume, a ratio …) the button is disabled with the reason. If you change a value to another unit later, the margin stays and an error asks you to remove it or compare prices.
+- While the ATR has no value (not enough history), the comparison is not evaluated, unless another condition of the rule already fails.
+- Kairi in its ATR form is different: it always uses the ATR of the *current* bar.
+- It also works in the comparison inside **Within the last** and inside the event functions. There its numbers cannot be linked to axes.
+
+**Examples**
+- A clear breakout: close **is above** Highest of N bars (high, Length 20, Bars back −1) + 0.5 × ATR 14.
+- A stop in ATRs from the entry: close **is below** Value at entry(close) − 2 × ATR 14, in a **Sell (close long)** rule. The ATR is read anew on each bar, so this line moves with volatility.
 
 ---
 
@@ -383,6 +413,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 **Recipes**
 - "In a long": Value at entry(close) **is above** 0.
 - 5 % stop: close **is below** Value at entry(close), **Tolerance %** −5. Measured from the entry bar's close.
+- Stop 2 ATRs under the entry: close **is below** Value at entry(close) with a [margin](#margin) − 2 × ATR 14.
 - Trailing stop: close **is below** Highest since entry(close, skip 1) with Tolerance % −8.
 - Trailing stop in ATRs: close **is below** Trailing ATR stop (**Highest close**, **Multiple k** 2, **ATR length** 14, **ATR timeframe** **Day**), in a **Sell (close long)** rule.
 - Level stop: close **is below** Value at entry(Levels **Stop if bought here**).
@@ -437,7 +468,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 
 ### Thresholds (fixed parameters)
 
-Every number inside a condition — **Tolerance %**, indicator **Length**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
+Every number inside a condition — **Tolerance %**, a margin's **Multiple k** and **Length**, indicator **Length**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
 
 ### Axes (linked parameters)
 
@@ -453,7 +484,7 @@ Every number inside a condition — **Tolerance %**, indicator **Length**, a rig
 | Column | Meaning |
 |---|---|
 | **Name** | `$` then a letter, then letters / digits with "_" only between parts, up to 32 characters (`$Gap`, `$Chh_BuyLow`). A rename follows into every link and constraint. |
-| **Kind** | **length** (indicator lengths, whole numbers), **tolerance %** (tolerances), **constant** (numbers, channel bounds, Levels settings, strength, k). Only thresholds of the same kind can link. The kind is locked while the axis is used. |
+| **Kind** | **length** (indicator lengths, whole numbers), **tolerance %** (tolerances), **constant** (numbers, a margin's multiple, channel bounds, Levels settings, strength, k). Only thresholds of the same kind can link. The kind is locked while the axis is used. |
 | **Value** | Used in Backtest and Preview. |
 | **Min / Max / Step** | The default sweep in Optimize. Min = Max = Value: **fixed** (not optimized); otherwise "in sweep". |
 | **Bounds** (lo / hi) | Optional hard limits: a value or grid point outside is refused. |
@@ -486,6 +517,7 @@ Every number inside a condition — **Tolerance %**, indicator **Length**, a rig
 | Name | 1..128 characters, unique | "Name is required" / "already exists" |
 | Bars back | −100..0 | input range |
 | Tolerance % | strictly between −50 and 50 | validation |
+| Margin, Multiple k | 0..50 | validation |
 | Within k | 1..250 | validation |
 | Skip last bars | 0..10 | validation |
 
@@ -637,7 +669,7 @@ Fail reasons (counted as **Not met**): "no current (confirmed, visible) channel"
 <a id="next-bar"></a>
 ## Next-bar estimates
 
-The Preview and Backtest chart can show the prices of the next bar's close at which the strategy would buy or sell (what the lines, quality badges such as **≈ solved from SMA**, **conditional** and **partial** mean, and how to act on them, is described once in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)). For a constructed rule an estimate exists when every condition compares the close at Bars back 0, an SMA of the run timeframe at 0, numbers, or any run-timeframe value at Bars back −1 or earlier (already known). Position operands: Value at entry and Highest / Lowest since entry with Skip last bars ≥ 1 give exact lines. **Lowest / Highest of N bars** gives an exact price when its window ends before the current bar on the strategy's own timeframe (**Bars back** −1 or earlier) or inside **Value at entry**; with Bars back 0 or another timeframe the rule is not estimated.
+The Preview and Backtest chart can show the prices of the next bar's close at which the strategy would buy or sell (what the lines, quality badges such as **≈ solved from SMA**, **conditional** and **partial** mean, and how to act on them, is described once in [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)). For a constructed rule an estimate exists when every condition compares the close at Bars back 0, an SMA of the run timeframe at 0, numbers, or any run-timeframe value at Bars back −1 or earlier (already known). Position operands: Value at entry and Highest / Lowest since entry with Skip last bars ≥ 1 give exact lines. **Lowest / Highest of N bars** gives an exact price when its window ends before the current bar on the strategy's own timeframe (**Bars back** −1 or earlier) or inside **Value at entry**; with Bars back 0 or another timeframe the rule is not estimated. A [margin](#margin) with **Bars back** −1 keeps the price exact, because that ATR is already known; with Bars back 0 the rule is not estimated.
 
 Otherwise the rule is **not estimated**, with the reason prefixed by the rule, for example:
 - "Rule R2: Levels conditions and sequence bricks have no next-bar price yet"
@@ -654,7 +686,7 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 <a id="errors"></a>
 ## Errors and warnings
 
-**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
+**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
 
 **Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
 - unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; Levels distances compare only with distances or numbers;

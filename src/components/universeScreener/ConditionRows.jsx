@@ -2,7 +2,8 @@
 //
 // The two condition rows of the filter constructor:
 //   MetricConditionRow  - CHANNEL_METRIC: TF, level (0 current / 1 parent / 2 grandparent), metric, min, max
-//   CompareConditionRow - COMPARE: left operand, operator, right operand (or constant), tolerance %
+//   CompareConditionRow - COMPARE: left operand, operator, right operand (or constant), tolerance %,
+//                         and on a second line the margin (MarginEditor)
 // Each row shows its live caption and its validation errors.
 // Editor UX Stage A (screener logs/agents/architect.md §3.2, §5.1): a row heading with an ⓘ
 // ("COMPARE", "CHANNEL", …), headings above every control, the compare grid "Left value · Op ·
@@ -16,6 +17,7 @@ import InfoTooltip from '../common/InfoTooltip';
 import DisplayCaption from '../common/DisplayCaption';
 import FieldLabel from '../common/FieldLabel';
 import OperandPicker from './OperandPicker';
+import MarginEditor from './MarginEditor';
 import { conditionCaption, fmtNum, operandUnit } from './conditionFormat';
 import { screenerConditionText } from '../../utils/displayLabels';
 
@@ -139,7 +141,7 @@ function ValueGroup({ title, tooltip, children, testId }) {
  * Optional props (constructed strategies, stage 3a; the screener passes none):
  *   allowRun            - operands may take the TF "RUN"
  *   renderLink(suffix)  - a link control for the threshold `left.n` / `right.n` / `right.const` /
- *                         `tolerancePct` (null = none)
+ *                         `tolerancePct` / `margin.k` / `margin.n` (null = none)
  *   linkedValue(suffix) - the linked value of that threshold (a number) or null: the input is then
  *                         replaced by the value
  *   caption             - overrides the live caption (e.g. with "($Gap = 2)")
@@ -178,6 +180,13 @@ export function CompareConditionRow({
       otherUnit: side === 'right' ? operandUnit(condition.left) : null,
     });
   };
+  // no margin = no key, so the condition (and its JSON) is the one it was before
+  const setMargin = (margin) => {
+    const next = { ...condition };
+    if (margin) next.margin = margin;
+    else delete next.margin;
+    onChange(next);
+  };
   const tolLinked = linkedValue ? linkedValue('tolerancePct') : null;
   // Stage B: a screener row (no `caption`) shows the plain sentence (every operand worded) with the
   // code caption in the ⓘ; a constructor row passes its own caption + codeCaption
@@ -209,6 +218,8 @@ export function CompareConditionRow({
           {renderLink?.('tolerancePct')}
         </span>
       </FieldLabel>
+      <MarginEditor condition={condition} onChange={setMargin} evalTf={evalTf} allowRun={allowRun} runTf={runTf}
+        renderLink={renderLink} linkedValue={linkedValue} disabled={shell.disabled} />
     </RowShell>
   );
 }

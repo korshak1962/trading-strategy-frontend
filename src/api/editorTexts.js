@@ -92,6 +92,20 @@ export const OPERAND_HELP = Object.freeze({
   note: 'Your description. Not used in the calculation.',
 });
 
+/**
+ * Texts of a comparison's margin. A backend that knows margins sends `operandHelp.help.margin` (and
+ * may send the others); without that key the editor offers no margin (`operand.margins` false).
+ */
+export const MARGIN_HELP = Object.freeze({
+  margin: 'Moves the right value by k times an indicator. "Is above SMA 50 + 2 × ATR 14" = at least two average ranges above the SMA. Linkable.',
+  marginSign: '+ raises the right value, − lowers it. Changing the operator does not change the sign. Never optimized.',
+  marginK: 'How many times the indicator is added or subtracted, 0 to 50. Linkable.',
+  marginSource: 'The indicator the distance is measured in: one whose value is a distance in price.',
+  marginTf: 'The timeframe the margin\'s indicator is read on. Run TF = the backtest\'s own timeframe.',
+  marginLength: 'Bars the margin\'s indicator uses. Linkable.',
+  marginOffset: '−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar, the only choice on HOUR and MONTH runs.',
+});
+
 // ---- Levels (meta.levels) ----
 
 export const LEVEL_EVENT_TEXTS = Object.freeze({
@@ -378,7 +392,12 @@ export const normalizeOperandHelp = (m) => {
   const ops = helpItems(m?.operators, opsFallback);
   const operators = Object.freeze(Object.fromEntries(Object.entries(ops).map(([k, v]) => [k, { menuLabel: v.label, tooltip: v.tooltip }])));
   const timeframes = helpItems(m?.timeframes, TIMEFRAME_TEXTS);
-  return mark(Object.freeze({ sources, groups, barFields, operators, timeframes, help: helpMap(m?.help, OPERAND_HELP) }));
+  return mark(Object.freeze({
+    sources, groups, barFields, operators, timeframes,
+    help: helpMap(m?.help, OPERAND_HELP),
+    margins: !!str(m?.help?.margin),
+    marginHelp: helpMap(Object.fromEntries(Object.keys(MARGIN_HELP).map((k) => [k, m?.help?.[k]])), MARGIN_HELP),
+  }));
 };
 
 /** ConstructedMetaDTO.signalTypeHelp → `{LongOpen: {label, tooltip}, …}`. */
@@ -420,7 +439,7 @@ const subscribe = (l) => {
 };
 
 /** The registered editor help; the component re-renders when a meta registers new texts. */
-export const useEditorHelp = () => useSyncExternalStore(subscribe, getEditorHelp);
+export const useEditorHelp = () => useSyncExternalStore(subscribe, getEditorHelp, getEditorHelp);
 
 /** First sentence of a tooltip (the help line under a row). */
 export const firstSentence = (text) => {

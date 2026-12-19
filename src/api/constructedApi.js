@@ -98,6 +98,9 @@ export const LINK_SUFFIX_KIND = Object.freeze({
   // stage 4a: the bounds of a channel condition (R<r>.C<c>.min / .max)
   min: 'CONST',
   max: 'CONST',
+  // the margin of a comparison: its multiple k and the length of its indicator
+  'margin.k': 'CONST',
+  'margin.n': 'LENGTH',
 });
 /** Fallback of meta.maxAxes (stage 4b: 16, was 10). */
 export const MAX_AXES = 16;
@@ -636,6 +639,9 @@ export const getAtPath = (node, path) => {
   return n;
 };
 
+/** A threshold suffix → its place in the editor's condition (`margin.n` = the length of `margin.of`). */
+const placeOf = (suffix) => (suffix === 'margin.n' ? 'margin.of.n' : suffix);
+
 /** A copy of `node` with `fn(old)` at `path`; unchanged when a node on the way is missing. */
 export const updateAtPath = (node, path, fn) => {
   const parts = typeof path === 'string' ? path.split('.') : path;
@@ -724,7 +730,8 @@ export const linkValue = (terms, axes) => {
 
 /**
  * A copy of the condition with the threshold `suffix` set to `v` (the literal a link writes, or the
- * value an unlinked threshold keeps). COMPARE: `tolerancePct`, `left.n`, `right.n`, `right.const`;
+ * value an unlinked threshold keeps). COMPARE: `tolerancePct`, `left.n`, `right.n`, `right.const`,
+ * `margin.k`, `margin.n`;
  * CHANNEL_METRIC (stage 4a): `min`, `max`. Any other suffix → the condition unchanged.
  */
 export const setThreshold = (condition, suffix, v) => {
@@ -737,16 +744,17 @@ export const setThreshold = (condition, suffix, v) => {
     if (suffix === 'left.n') return { ...condition, left: { ...condition.left, n: v } };
     if (suffix === 'right.n') return { ...condition, right: { ...condition.right, n: v } };
     if (suffix === 'right.const') return { ...condition, right: { ...condition.right, value: v } };
+    if (suffix.startsWith('margin.')) return updateAtPath(condition, placeOf(suffix), () => v);
     return condition;
   }
   // stage 4b: any path of the condition (strength, bars, of.strength, [P.]levels.<f>, P.x.n, …)
-  return linkSuffixKind(suffix) ? updateAtPath(condition, suffix, () => v) : condition;
+  return linkSuffixKind(suffix) ? updateAtPath(condition, placeOf(suffix), () => v) : condition;
 };
 
 /** The literal of a threshold (the value a new axis starts from); NaN when it has none. */
 export const thresholdLiteral = (condition, suffix) => {
   if (suffix === 'tolerancePct') return Number(condition?.tolerancePct) || 0;
-  const v = getAtPath(condition, suffix);
+  const v = getAtPath(condition, placeOf(suffix));
   return v === '' || v == null ? NaN : Number(v);
 };
 
@@ -794,6 +802,10 @@ export const linkableSuffixes = (condition) => {
   ['left', 'right'].forEach((s) => { if (isTrailAtrOperand(condition[s])) out.push(`${s}.k`); });
   if (condition.right?.kind === 'CONST') out.push('right.const');
   out.push('tolerancePct');
+  if (condition.margin) {
+    out.push('margin.k');
+    if (hasLength(condition.margin.of?.kind, condition.margin.of?.n)) out.push('margin.n');
+  }
   ['left', 'right'].forEach((s) => {
     const side = condition[s];
     const x = side?.x;

@@ -43,9 +43,11 @@ const CONSTRUCTED_THRESHOLD_DESCRIPTIONS = {
   tolerancePct: 'Tolerance of the comparison, %: the right side is multiplied by (1 + tolerance / 100). Plus makes ">" stricter, minus loosens it. Fixed at the rule\'s value unless you set a range.',
   'left.n': 'Length of the SMA on the left side of the comparison (5..200 bars of its TF). Fixed at the rule\'s value unless you set a range.',
   'right.n': 'Length of the SMA on the right side of the comparison (5..200 bars of its TF). Fixed at the rule\'s value unless you set a range.',
+  'margin.k': 'Multiple of the margin: the right side is moved by this many times the margin\'s indicator (0..50). Fixed at the rule\'s value unless you set a range.',
+  'margin.n': 'Length of the margin\'s indicator, in bars of its timeframe. Fixed at the rule\'s value unless you set a range.',
   'right.const': 'The constant on the right side of the comparison. Fixed at the rule\'s value unless you set a range.',
 };
-const CONSTRUCTED_THRESHOLD_RE = /^R\d+\.C\d+\.(tolerancePct|left\.n|right\.n|right\.const)$/;
+const CONSTRUCTED_THRESHOLD_RE = /^R\d+\.C\d+\.(tolerancePct|left\.n|right\.n|right\.const|margin\.k|margin\.n)$/;
 
 // An axis of a constructed strategy ($Name, stage 3a): one parameter shared by its linked thresholds.
 // stage 4c-2a: "_" between parts (`$Chh_BuyLow`), the constructor's AXIS_NAME_RE
