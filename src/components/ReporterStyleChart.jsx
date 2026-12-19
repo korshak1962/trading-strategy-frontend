@@ -11,7 +11,7 @@ import RangeSlider, { RANGE_SLIDER_HEIGHT, RANGE_SLIDER_DATES_HEIGHT } from './c
 import VoteStrip from './charts/VoteStrip';
 import {
   findMinMaxPriceRange, deriveSignalTradeIndex, signalKey, plotDateRange, DATE_AXIS_BAND,
-  timeToX, xToTime, timeToZoomCoord, zoomCoordToTime
+  timeToX, xToTime, timeToZoomCoord, zoomCoordToTime, slotWidthPx
 } from '../utils/ChartDrawingUtils';
 import { pointsForSeries, seriesLabel } from '../utils/indicatorSeries';
 import {
@@ -34,6 +34,12 @@ import {
 } from '../utils/levelZones';
 import InfoTooltip from './common/InfoTooltip';
 import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
+import { recordedChannels, recordedLines, fetchedLines, channelStatusText } from '../utils/barChannels';
+import { isClick, signalHitRadius, toggleBar, stepBar, viewWithBar, keyIsForeign } from '../utils/barSelection';
+import { useBarChannels } from '../hooks/useBarChannels';
+import { useEscapeLayer } from '../hooks/useEscapeLayer';
+import BarDecisionPanel from './charts/BarDecisionPanel';
+import { panelDate } from '../utils/barChannels';
 
 // Pane canvases, top to bottom - used to tell which pane the cursor is over.
 const PANE_CANVASES = [
@@ -67,7 +73,7 @@ const isInLevelZoneControls = (target) => Boolean(target?.closest?.('.level-zone
 // Same for the price legend's toggles, the controls row's buttons and the floating exit button of
 // the price-only fullscreen: a click on them is not a click on the chart (it would otherwise clear
 // the selected signal or start a drag-zoom), and the wheel over them does not zoom.
-const isInChartUi = (target) => Boolean(target?.closest?.('.price-legend, .chart-controls, .price-only-exit-btn'));
+const isInChartUi = (target) => Boolean(target?.closest?.('.price-legend, .chart-controls, .price-only-exit-btn, .bar-decision-panel'));
 const isOnPriceOnlyExit = (target) => Boolean(target?.closest?.('.price-only-exit-btn'));
 // The wheel zooms only over the panes and the range slider; over the controls, legend, titles or
 // the signal-reason note it scrolls the page as usual.
@@ -85,9 +91,14 @@ const LEVEL_ZONES_STORAGE_KEY = 'reporterChart.levelZones.v1';
 const NO_RUNS = [];
 // Zone hit test (tooltip): extra px around a zone band, so a thin band can still be hovered.
 const ZONE_HIT_SLOP_PX = 4;
-// A signal marker is only ~7px (its drawn triangle half-size); nobody clicks that precisely by
-// eye, so the hit target needs to be considerably more forgiving than the marker itself.
-const SIGNAL_HIT_RADIUS_PX = 22;
+// Escape layers (utils/escapeStack.js): the chart used last clears its selection before anything
+// else on the page but a dialog; price-only is the next one out.
+const ESCAPE_SELECTION_ACTIVE = 25;
+const ESCAPE_PRICE_ONLY = 22;
+const ESCAPE_SELECTION_IDLE = 5;
+// Price-only fullscreen: its exit button sits in the top right corner, the tooltip goes below it
+const PRICE_ONLY_EXIT_PX = 44;
+const NONE = [];
 
 // Value of every series at each bar time, built once per result: Map<seriesId, Map<ms, number>>
 // (seriesId = `${kind}:${name}`, see indicatorSeries.js). The tooltip reads it on every mouse move
@@ -241,6 +252,9 @@ const FOCUS_BARS_AFTER = 5;
  *   with channel conditions, when the Trade channels checkbox is on: drawn on the trade bars of the
  *   visible window (at most TRADE_CHANNELS_MAX_DRAWN, else the clicked trade's), listed in the bar
  *   tooltip; null = none
+ * @param {Array|null} [props.barChannelSources] - the channel sources a click on a candle reads
+ *   (utils/barChannels.js barChannelSources); null / [] = no channel is asked for. A candle can be
+ *   selected when there are sources or a rule checklist; otherwise only the signals can.
  * @param {Array|null} [props.ruleBarPrices] - the price list the rule series / rule checklist bar
  *   indices refer to (constructor preview: PreviewDTO.prices); null = data.prices. Constructed rule
  *   series (visibleSeries of kind 'rule') are drawn on the price pane (pane PRICE) or one sub-pane per
@@ -254,7 +268,7 @@ const ReporterStyleChart = ({
   showRangeSlider = true, votes = null, positionSpans = null, longOnly = false,
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
-  channelTree = null, tradeChannels = null, ruleBarPrices = null
+  channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -382,17 +396,13 @@ const ReporterStyleChart = ({
   }, []);
   useEffect(() => {
     if (!priceOnly) return;
-    const onKeyDown = (e) => { if (e.key === 'Escape') exitPriceOnly(); };
     const onFullscreenChange = () => {
       if (document.fullscreenElement !== containerRef.current) setPriceOnly(false);
     };
-    document.addEventListener('keydown', onKeyDown);
     document.addEventListener('fullscreenchange', onFullscreenChange);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('fullscreenchange', onFullscreenChange);
-    };
-  }, [priceOnly, exitPriceOnly]);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, [priceOnly]);
+  useEscapeLayer(exitPriceOnly, { enabled: priceOnly, level: ESCAPE_PRICE_ONLY });
 
   // Price-only is modal: focus moves into it on entry (the floating exit button) and stays there
   // (Tab / Shift+Tab wrap inside the container, focus landing outside is pulled back), so keyboard
@@ -473,14 +483,52 @@ const ReporterStyleChart = ({
     else setOwnDateRange(range);
   }, [controlledZoom, onDateRangeChange]);
 
-  // Click-to-select a trade: reveals its parent/entryChild/resumptionLeg channels (nothing is
-  // drawn until a signal is clicked - see drawChannels) and its own signal markers get a halo.
-  // Deliberately independent of dateRange/zoom: selecting a signal does NOT change the current
-  // view, and manually zooming/panning afterward does not clear the selection - the two are
-  // orthogonal, so a selection made once stays visible under whatever the user zooms to next.
-  const [selectedTradeIndex, setSelectedTradeIndex] = useState(null);
-  const [selectedSignalReason, setSelectedSignalReason] = useState(null);
+  // Click-to-select a bar: a candle shows the channel the strategy saw on it and its rule checklist
+  // (why there was no trade); a bar with a signal shows the channels its rules read and the reason,
+  // and the trade's own markers get a halo. Independent of dateRange / zoom: a click does not change
+  // the view and zooming keeps the selection; only an arrow step past the edge moves the window.
+  const [selection, setSelection] = useState(null); // {index, viaKey} | null
+  const selectedIndex = selection ? selection.index : null;
+  // True while this chart is the one clicked last: only then the arrow keys are its own
+  const [chartActive, setChartActive] = useState(false);
+  const panelRef = useRef(null);
+  const barsSelectable = Boolean(checklistModel) || (barChannelSources || NONE).length > 0;
+  const clearSelection = useCallback(() => { setSelection(null); setChartActive(false); }, []);
   const signalTradeIndexMap = useMemo(() => deriveSignalTradeIndex(data?.signals), [data]);
+  // The trades' own signals by bar time (a LongBlock vote or a signal outside every trade is none)
+  const tradeSignalsByMs = useMemo(() => {
+    const map = new Map();
+    (data?.signals || []).forEach((signal) => {
+      if (signalTradeIndexMap.get(signalKey(signal)) === undefined) return;
+      const ms = parseExchangeTs(signal.date).getTime();
+      if (map.has(ms)) map.get(ms).push(signal); else map.set(ms, [signal]);
+    });
+    return map;
+  }, [data, signalTradeIndexMap]);
+  const selectedDate = selectedIndex === null ? null : data?.prices?.[selectedIndex]?.date ?? null;
+  const selectedMs = selectedDate === null ? null : parseExchangeTs(selectedDate).getTime();
+  const selectedSignals = (selectedMs !== null && tradeSignalsByMs.get(selectedMs)) || NONE;
+  // A reversal bar belongs to two trades: the one it opens
+  const selectedTradeIndex = selectedSignals.length > 0
+    ? signalTradeIndexMap.get(signalKey(selectedSignals[selectedSignals.length - 1])) : null;
+  // What the bar's signals read: the trade channels of their rules (matched by date and signal type,
+  // never the trade's other end), or the channels a class strategy recorded for them
+  const selectedTradeChannels = useMemo(() => (selectedSignals.length === 0 ? NONE
+    : tradeChannelsAt(data?.tradeChannels, selectedMs, parseExchangeTs)
+      .filter((tc) => selectedSignals.some((signal) => signal.type === tc.signalType))),
+  [data, selectedMs, selectedSignals]);
+  const selectedRecorded = useMemo(() => selectedSignals.flatMap((signal) => (
+    recordedChannels(data?.channels, signal).map((g) => recordedLines(g, signal.date, data?.prices)))), [data, selectedSignals]);
+  // Everything else - a bar without a signal, a signal nothing was recorded for - asks the detection
+  const everySignalRead = selectedSignals.length > 0 && selectedSignals.every((signal) => (
+    selectedTradeChannels.some((tc) => tc.signalType === signal.type) || recordedChannels(data?.channels, signal).length > 0));
+  const barResults = useBarChannels(everySignalRead ? null : barChannelSources, data?.prices, selectedIndex, Boolean(selection?.viaKey));
+  const panelOpen = selectedIndex !== null && !priceOnly;
+  const runTimeFrame = barChannelSources?.[0]?.timeFrame ?? null;
+  const barLines = useMemo(() => {
+    const lines = [...selectedRecorded, ...fetchedLines(barResults, runTimeFrame)];
+    return lines.length > 0 ? lines : null;
+  }, [selectedRecorded, barResults, runTimeFrame]);
   // Trade channels in the visible window (capped: only the clicked trade's, plus a zoom hint)
   const tradeChannelView = useMemo(
     () => visibleTradeChannels(tradeChannels, dateRange, selectedTradeIndex, parseExchangeTs),
@@ -532,7 +580,11 @@ const ReporterStyleChart = ({
     const panes = PANE_CANVASES.reduce((sum, { selector }) => sum + Array.from(el.querySelectorAll(selector))
       .reduce((h, canvas) => h + canvas.getBoundingClientRect().height, 0), 0);
     if (panes <= 0) return;
-    const chrome = Math.ceil(el.getBoundingClientRect().height - panes - RANGE_SLIDER_BLOCK_PX);
+    // The selected bar's panel is not chrome: it pushes the lower panes down instead of shrinking the
+    // price pane under the pointer (the fullscreen container scrolls)
+    const panel = panelRef.current;
+    const panelPx = panel ? panel.getBoundingClientRect().height + (parseFloat(window.getComputedStyle(el).rowGap) || 0) : 0;
+    const chrome = Math.ceil(el.getBoundingClientRect().height - panes - RANGE_SLIDER_BLOCK_PX - panelPx);
     if (chrome > 0) setFitChromePx(prev => (Math.abs(chrome - prev) > 1 ? chrome : prev));
   }, []);
   useLayoutEffect(() => {
@@ -595,8 +647,7 @@ const ReporterStyleChart = ({
   // Process and store data for tooltips and zoom
   useEffect(() => {
     // A new result always drops the previous result's zoom and selection.
-    setSelectedTradeIndex(null);
-    setSelectedSignalReason(null);
+    setSelection(null);
     setPriceYRange(null);
     if (!data || !data.prices || data.prices.length === 0) {
       // No bars: clear rather than keep the previous result's tooltip prices and zoom range.
@@ -903,6 +954,71 @@ const ReporterStyleChart = ({
     return hits.map(hit => describeZone(hit, barIndex, context));
   }, [barCloses, barIndexByMs, seriesValueIndex, sliderRows]);
 
+  // The drawn bar (inside the logical window) nearest to a plot x - over the half-slot margin, or an
+  // empty weekend at a window edge, the nearest bar in time can be one that is not drawn. -1 = none.
+  const barIndexAtX = useCallback((plotX, plotWidth) => {
+    const { prices, dateRange: full } = chartData.current;
+    const range = plotRange || full;
+    if (!prices?.length || range?.length !== 2 || !(plotWidth > 0)) return -1;
+    const ms = xToTime(plotX, range, plotWidth);
+    const shownRange = dateRange || range;
+    const startMs = shownRange[0].getTime();
+    const endMs = shownRange[1].getTime();
+    const anyDrawn = prices.some(price => price.date.getTime() >= startMs && price.date.getTime() <= endMs);
+    let closestIndex = -1;
+    let minTimeDiff = Infinity;
+    prices.forEach((price, index) => {
+      const barMs = price.date.getTime();
+      if (anyDrawn && (barMs < startMs || barMs > endMs)) return;
+      const timeDiff = Math.abs(barMs - ms);
+      if (timeDiff < minTimeDiff) {
+        minTimeDiff = timeDiff;
+        closestIndex = index;
+      }
+    });
+    return closestIndex;
+  }, [plotRange, dateRange]);
+
+  // The drawn candles in price-pane px, for the tooltip's corner; built once per view, not per move.
+  const candleBoxes = useRef({ key: null, boxes: NONE });
+  const getCandleBoxes = useCallback((rect) => {
+    const scale = currentPriceScale();
+    const range = plotRange || chartData.current.dateRange;
+    if (!scale || range?.length !== 2 || !(scale.max > scale.min)) return NONE;
+    const key = [range, chartData.current.prices, scale.min, scale.max, rect.width, rect.height];
+    const cached = candleBoxes.current;
+    if (cached.key && cached.key.every((v, i) => v === key[i])) return cached.boxes;
+    const y = (price) => rect.height - ((price - scale.min) / (scale.max - scale.min)) * rect.height;
+    const boxes = [];
+    chartData.current.prices.forEach((price) => {
+      const x = timeToX(price.date.getTime(), range, rect.width);
+      if (x >= 0 && x <= rect.width) boxes.push({ x, top: y(price.high), bottom: y(price.low) });
+    });
+    candleBoxes.current = { key, boxes };
+    return boxes;
+  }, [plotRange, currentPriceScale]);
+
+  // Where the price pane's tooltip may dock: the part of the pane on screen, right of the price labels
+  // and above the dates, with the candles in it (pane px; `origin` = the pane in the container).
+  const tooltipDock = useCallback((clientX, clientY, barMs) => {
+    const canvas = containerRef.current?.querySelector('.price-chart-canvas');
+    const range = plotRange || chartData.current.dateRange;
+    if (!canvas || range?.length !== 2) return null;
+    const rect = canvas.getBoundingClientRect();
+    const box = containerRef.current.getBoundingClientRect();
+    return {
+      origin: { x: rect.left - box.left, y: rect.top - box.top },
+      area: {
+        left: Math.max(PRICE_AXIS_HIT_PX, -rect.left),
+        top: Math.max(0, -rect.top) + (priceOnly ? PRICE_ONLY_EXIT_PX : 0),
+        right: Math.min(rect.width, window.innerWidth - rect.left),
+        bottom: Math.min(rect.height - DATE_AXIS_BAND, window.innerHeight - rect.top),
+      },
+      candles: getCandleBoxes(rect),
+      cursor: { x: clientX - rect.left, y: clientY - rect.top, barX: timeToX(barMs, range, rect.width) },
+    };
+  }, [plotRange, priceOnly, getCandleBoxes]);
+
   // Function to update tooltip data based on mouse position.
   // mouseX is plot-relative (drives the date); tooltipPos is container-relative (placement - the
   // container is the tooltip's offset parent, so price-canvas coordinates put it too high on
@@ -947,24 +1063,7 @@ const ReporterStyleChart = ({
         return;
       }
 
-      // Find closest price point among the drawn bars (those in the logical window) - over the
-      // half-slot margin, or an empty weekend at a window edge, the nearest bar in time can be one
-      // that is not drawn.
-      const shownRange = dateRange || currentDateRange;
-      const startMs = shownRange[0].getTime();
-      const endMs = shownRange[1].getTime();
-      const anyDrawn = prices.some(price => price.date.getTime() >= startMs && price.date.getTime() <= endMs);
-      let closestIndex = -1;
-      let minTimeDiff = Infinity;
-      prices.forEach((price, index) => {
-        const ms = price.date.getTime();
-        if (anyDrawn && (ms < startMs || ms > endMs)) return;
-        const timeDiff = Math.abs(ms - mouseMs);
-        if (timeDiff < minTimeDiff) {
-          minTimeDiff = timeDiff;
-          closestIndex = index;
-        }
-      });
+      const closestIndex = barIndexAtX(mouseX, plotRect.width);
       const closestPrice = prices[closestIndex];
       if (!closestPrice) return;
 
@@ -1033,6 +1132,7 @@ const ReporterStyleChart = ({
         zones,
         tradeChannels: barTradeChannels,
         tradeChannelStrategyNames: tradeChannelStrategies > 1,
+        dock: pane === 'price' ? tooltipDock(clientX, clientY, closestMs) : null,
         // A tooltip with trade channel blocks is as wide as one with zones: flip as early
         ...(barTradeChannels.length > 0 || checklist.length > 0
           ? { ...placement, flip: tooltipPos.x > containerWidth - TOOLTIP_FLIP_MARGIN_ZONES_PX }
@@ -1040,18 +1140,31 @@ const ReporterStyleChart = ({
       });
     }
   }, [
-    data, dateRange, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix,
+    data, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix, barIndexAtX, tooltipDock,
     seriesValueIndex, findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
     checklistModel
   ]);
 
-  // The signals at the clicked point (nearest first), or null when the click missed every signal.
-  const findClickedSignals = useCallback((clientX, clientY) => {
+  // The signal under the pointer (a bar of a trade), or null.
+  const signalAt = useCallback((clientX, clientY) => {
     const nearest = findNearestSignal(clientX, clientY);
-    return nearest && nearest.dist <= SIGNAL_HIT_RADIUS_PX ? nearest.signals : null;
-  }, [findNearestSignal]);
+    if (!nearest || signalTradeIndexMap.get(signalKey(nearest.signal)) === undefined) return null;
+    const slot = slotWidthPx(plotRange, nearest.canvas.getBoundingClientRect().width, chartData.current.prices.length);
+    return nearest.dist <= signalHitRadius(slot, barsSelectable) ? nearest.signal : null;
+  }, [findNearestSignal, signalTradeIndexMap, plotRange, barsSelectable]);
 
-  // The reason text shown above the chart once a signal is clicked. The backend already writes a
+  // The bar a click on the price pane means: the signal's, else the candle's (only where a candle has
+  // something to tell). null = nothing to select.
+  const clickedBar = useCallback((clientX, clientY) => {
+    const signal = signalAt(clientX, clientY);
+    if (signal) return barIndexByMs.get(parseExchangeTs(signal.date).getTime()) ?? null;
+    if (!barsSelectable) return null;
+    const rect = getPlotRect();
+    const index = rect ? barIndexAtX(clientX - rect.left, rect.width) : -1;
+    return index >= 0 ? index : null;
+  }, [signalAt, barIndexByMs, barsSelectable, getPlotRect, barIndexAtX]);
+
+  // The reason text shown under the price chart once a signal is clicked. The backend already writes a
   // precise, factual explanation into every Signal's own comment (which channel/bars produced
   // it - see Utils.createSignal call sites in CausalChannelBreakoutStrategy) - that IS the reason
   // this signal was generated, so show it verbatim rather than re-deriving something looser.
@@ -1097,19 +1210,75 @@ const ReporterStyleChart = ({
     const from = Math.max(0, index - FOCUS_BARS_BEFORE);
     const to = Math.min(barTimes.length - 1, index + FOCUS_BARS_AFTER);
     setDateRange([new Date(barTimes[from]), new Date(barTimes[to])]);
-    const barMs = barTimes[index];
-    const onBar = (data.signals || []).filter(signal => parseExchangeTs(signal.date).getTime() === barMs);
-    const withTrade = onBar.filter(signal => signalTradeIndexMap.get(signalKey(signal)) !== undefined);
-    if (withTrade.length > 0) {
-      setSelectedTradeIndex(signalTradeIndexMap.get(signalKey(withTrade[withTrade.length - 1])));
-      setSelectedSignalReason(withTrade.map(signal => ({
-        type: signal.type,
-        text: getSignalReasonText(signal, signalTradeIndexMap.get(signalKey(signal))),
-      })));
-    }
+    if (tradeSignalsByMs.has(barTimes[index])) setSelection({ index, viaKey: false });
     // Only a new result or a new focus re-focuses; zoom / selection afterwards are the user's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, focusDate]);
+
+  const selectedReasons = selectedSignals.map(signal => ({
+    type: signal.type,
+    text: getSignalReasonText(signal, signalTradeIndexMap.get(signalKey(signal))),
+  }));
+  const selectedChecklist = useMemo(
+    () => (selectedMs === null ? NONE : checklistAt(checklistModel, selectedMs, selectedSignals)),
+    [checklistModel, selectedMs, selectedSignals]);
+
+  // Keyboard: the arrows step the selected bar (the window follows), Esc clears it. Only the chart
+  // clicked last listens to the arrows, and never while a field, a widget or a dialog has the key.
+  const isForeignKey = useCallback((e) => {
+    const container = containerRef.current;
+    if (!container || container.getClientRects().length === 0) return true; // on a hidden tab
+    return keyIsForeign(e, container, Array.from(document.querySelectorAll('[aria-modal="true"], dialog[open]')));
+  }, []);
+  useEscapeLayer((e) => {
+    if (isForeignKey(e)) return false;
+    clearSelection();
+    return true;
+  }, { enabled: selection !== null, level: chartActive ? ESCAPE_SELECTION_ACTIVE : ESCAPE_SELECTION_IDLE });
+  useEffect(() => {
+    if (selectedIndex === null) return undefined;
+    const onMouseDown = (e) => {
+      const container = containerRef.current;
+      if (!container?.contains(e.target) && !e.target?.closest?.('.chart-toolbar')) setChartActive(false);
+    };
+    document.addEventListener('mousedown', onMouseDown, true);
+    return () => document.removeEventListener('mousedown', onMouseDown, true);
+  }, [selectedIndex]);
+  useEffect(() => {
+    if (selectedIndex === null || !chartActive) return undefined;
+    const onKeyDown = (e) => {
+      const delta = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      if (!delta || e.defaultPrevented || isForeignKey(e)) return;
+      e.preventDefault();
+      const index = stepBar(selectedIndex, delta, sliderRows.length);
+      if (index === selectedIndex) return;
+      setSelection({ index, viaKey: true });
+      // the pointer did not move: its tooltip would stay on the bar left behind
+      setTooltipData(null);
+      setShowCrosshair(false);
+      const view = viewWithBar(sliderRows.map(row => row.ms), sliderIndices, index);
+      if (view !== sliderIndices) handleSliderChange(view);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selectedIndex, chartActive, sliderRows, sliderIndices, handleSliderChange, isForeignKey]);
+  // Native fullscreen: the browser takes Esc for itself. Where it can be asked for (Chromium), Esc
+  // is ours while a bar is selected, so the first one clears the selection and the next one leaves.
+  useEffect(() => {
+    if (selectedIndex === null || !navigator.keyboard?.lock) return undefined;
+    const sync = () => {
+      if (document.fullscreenElement?.contains(containerRef.current)) navigator.keyboard.lock(['Escape']).catch(() => {});
+    };
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      navigator.keyboard.unlock?.();
+    };
+  }, [selectedIndex]);
+
+  // Where the button went down: a release farther away is a drag, not a click
+  const pressRef = useRef(null);
 
   // Handle mouse down for zoom selection start
   const handleMouseDown = useCallback((e) => {
@@ -1139,6 +1308,7 @@ const ReporterStyleChart = ({
 
     // Get mouse position relative to the plot
     const x = e.clientX - plotRect.left;
+    pressRef.current = { x: e.clientX, y: e.clientY };
     
     // Start zoom selection
     setZoomActive(true);
@@ -1195,12 +1365,10 @@ const ReporterStyleChart = ({
       if (yDrag || pricePoint?.onAxis) {
         if (canvas) canvas.style.cursor = yDrag?.mode === 'pan' ? 'grabbing' : 'ns-resize';
       } else {
-        const nearest = findNearestSignal(e.clientX, e.clientY);
-        const hovering = nearest && nearest.dist <= SIGNAL_HIT_RADIUS_PX;
-        if (canvas) canvas.style.cursor = hovering ? 'pointer' : '';
+        if (canvas) canvas.style.cursor = signalAt(e.clientX, e.clientY) ? 'pointer' : '';
       }
     }
-  }, [zoomActive, yDrag, updateTooltipData, findNearestSignal, getPlotRect, getHoveredPane, getPricePanePoint]);
+  }, [zoomActive, yDrag, updateTooltipData, signalAt, getPlotRect, getHoveredPane, getPricePanePoint]);
 
   // Handle mouse up for zoom selection end
   const handleMouseUp = useCallback((e) => {
@@ -1228,31 +1396,20 @@ const ReporterStyleChart = ({
     const endRatio = Math.min(1, Math.max(zoomStart, zoomEnd) / containerWidth);
 
     // Only apply zoom if selection is significant (more than 5% of width) - anything smaller is
-    // a click, not a drag: check whether it landed on a signal and toggle trade highlighting.
+    // not a zoom: a click selects the bar (or the signal) under it.
     if (Math.abs(endRatio - startRatio) < 0.05) {
-      const clickedSignals = findClickedSignals(e.clientX, e.clientY);
-      const clickedSignal = clickedSignals ? clickedSignals[0] : null;
-      const clickedTradeIndex = clickedSignal ? signalTradeIndexMap.get(signalKey(clickedSignal)) : undefined;
-
-      if (clickedTradeIndex !== undefined && clickedTradeIndex !== selectedTradeIndex) {
-        // New trade selected - reveal its channels (nothing was drawn before this) and the
-        // reason it fired. Deliberately does NOT touch dateRange/zoom - zoom is entirely the
-        // user's to control, before or after selecting; the channels just render wherever they
-        // fall relative to whatever the user is currently looking at, including outside it.
-        setSelectedTradeIndex(clickedTradeIndex);
-        // A reversal point holds two signals (one per leg): show both reasons, each with the
-        // gap note for its own trade's channels.
-        setSelectedSignalReason(clickedSignals.map(signal => ({
-          type: signal.type,
-          text: getSignalReasonText(signal, signalTradeIndexMap.get(signalKey(signal))),
-        })));
-      } else if (selectedTradeIndex !== null) {
-        // Deselecting (same signal clicked again, or empty space clicked while something was
-        // selected) - clear the channels/reason, leaving the current zoom exactly as it is.
-        setSelectedTradeIndex(null);
-        setSelectedSignalReason(null);
+      // A short drag is neither a zoom nor a click. A click on the price pane selects its bar (the
+      // same bar again clears it) and leaves the zoom alone; charts whose candles tell nothing keep
+      // "a click off the signals clears".
+      const press = pressRef.current;
+      if (press && isClick(e.clientX - press.x, e.clientY - press.y)) {
+        const index = getPricePanePoint(e.clientX, e.clientY) ? clickedBar(e.clientX, e.clientY) : null;
+        if (index !== null || !barsSelectable) {
+          const next = toggleBar(selectedIndex, index);
+          setSelection(next === null ? null : { index: next, viaKey: false });
+          setChartActive(next !== null);
+        }
       }
-      // else: plain click on empty space with nothing selected - no-op (unchanged behavior).
       setZoomActive(false);
       return;
     }
@@ -1272,8 +1429,8 @@ const ReporterStyleChart = ({
     setDateRange([newStartDate, newEndDate]);
     setZoomActive(false);
   }, [
-    zoomActive, zoomStart, zoomEnd, plotRange, originalDateRange, findClickedSignals, signalTradeIndexMap,
-    selectedTradeIndex, getSignalReasonText, getPlotRect, setDateRange
+    zoomActive, zoomStart, zoomEnd, plotRange, originalDateRange, clickedBar, getPricePanePoint, selectedIndex,
+    barsSelectable, getPlotRect, setDateRange
   ]);
   
   // Handle mouse wheel for zoom in/out
@@ -1471,6 +1628,8 @@ const ReporterStyleChart = ({
     });
   };
   
+  const selectedStatus = channelStatusText(selectedTradeChannels, barResults);
+
   const isZoomed = Boolean(dateRange && originalDateRange && (
     dateRange[0].getTime() !== originalDateRange[0].getTime() ||
     dateRange[1].getTime() !== originalDateRange[1].getTime()
@@ -1508,16 +1667,6 @@ const ReporterStyleChart = ({
             </button>
           )}
         </div>
-
-        {selectedTradeIndex !== null && (
-          <button
-            type="button"
-            className="zoom-reset-btn"
-            onClick={() => { setSelectedTradeIndex(null); setSelectedSignalReason(null); }}
-          >
-            Clear signal selection
-          </button>
-        )}
 
         {/* Always laid out (hidden while the axis is auto-fit), like the date badge: appearing on
             the first axis drag must not re-wrap the row and shift the pane under the pointer. */}
@@ -1564,7 +1713,9 @@ const ReporterStyleChart = ({
           or drag the slider below the price chart (its handles resize the window, its middle pans it).
           Price axis: drag the price labels up/down (or use the wheel over them), or Shift/Ctrl + wheel over
           the price chart, to zoom vertically; Shift + drag pans it; double-click the labels to auto-fit.
-          Click a signal to reveal the channels that produced it, at whatever zoom you&apos;re currently at.
+          {barsSelectable
+            ? 'Click a signal to see the channels its rule read and why it fired, or any other candle to see the channel on that bar and why nothing fired; the details are under the price chart. Left / Right arrow: the next bar; the same bar again or Esc clears the selection.'
+            : 'Click a signal to see why it fired; click it again or press Esc to clear the selection.'}
         </div>
       )}
 
@@ -1614,23 +1765,6 @@ const ReporterStyleChart = ({
       {tradeChannelView.capped && (
         <div className="trade-channels-cap-note" data-testid="trade-channels-cap">
           {tradeChannelView.inView} trade channels in view (more than {TRADE_CHANNELS_MAX_DRAWN}): zoom in to see every trade channel, or click a signal to see its own.
-        </div>
-      )}
-
-      {selectedSignalReason && (
-        <div className="signal-reason-note">
-          {selectedSignalReason.length === 1 ? (
-            <><strong>Signal reason:</strong> {selectedSignalReason[0].text}</>
-          ) : (
-            <>
-              <strong>Signal reasons (reversal):</strong>
-              {selectedSignalReason.map(({ type, text }, index) => (
-                <div key={index} className="signal-reason-line">
-                  <strong>{type}:</strong> {text}
-                </div>
-              ))}
-            </>
-          )}
         </div>
       )}
 
@@ -1712,6 +1846,9 @@ const ReporterStyleChart = ({
           stabilityBand={stabilitySpan}
           channelTree={channelTree}
           tradeChannels={tradeChannelView.shown.length > 0 ? tradeChannelView.shown : null}
+          selectedTradeChannels={selectedTradeChannels}
+          barChannels={barLines}
+          selectedBarMs={selectedMs}
         />
         <Crosshair 
           show={showCrosshair} 
@@ -1720,6 +1857,9 @@ const ReporterStyleChart = ({
           vertical={true}
         />
         {renderZoomSelection()}
+        {priceOnly && selectedMs !== null && selectedStatus && (
+          <div className="bar-channel-status" data-testid="bar-channel-status">{selectedStatus}</div>
+        )}
         {priceOnly && (
           <button
             ref={priceOnlyExitRef}
@@ -1756,6 +1896,22 @@ const ReporterStyleChart = ({
         onChange={handleSliderChange}
         width={getChartWidth()}
       />
+      )}
+
+      {/* The selected bar: why there was a signal, or why not. Under the price chart, so a click never
+          moves the chart under the pointer. */}
+      {!priceOnly && selectedMs !== null && (
+        <BarDecisionPanel
+          ref={panelRef}
+          title={panelDate(selectedDate)}
+          reasons={selectedReasons}
+          tradeChannels={selectedTradeChannels}
+          recorded={selectedRecorded}
+          sources={barResults}
+          checklist={selectedChecklist}
+          runTimeFrame={runTimeFrame}
+          onClear={clearSelection}
+        />
       )}
 
       {/* Lower panes - not in price-only fullscreen; the PnL panes only in the full layout */}
@@ -1836,7 +1992,8 @@ const ReporterStyleChart = ({
       </>)}
 
       {/* Render tooltip if data available */}
-      <ChartTooltip tooltipData={tooltipData} />
+      {/* No checklist in it while the panel shows the selected bar's one: the tooltip stays small */}
+      <ChartTooltip tooltipData={panelOpen && tooltipData?.checklist ? { ...tooltipData, checklist: NONE } : tooltipData} />
     </div>
   );
 };

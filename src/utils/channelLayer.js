@@ -58,7 +58,7 @@ export const channelSourceFromConfig = (config) => {
 
 // An Optimize result's best values (results.paramsDTO [{strategy|strategyClass, paramName, value}])
 // over the request's param map, so the fallback layer uses the structure of the best combination.
-const withBestValues = (config, paramsDTO) => {
+export const withBestValues = (config, paramsDTO) => {
   if (!config || !Array.isArray(paramsDTO) || paramsDTO.length === 0) return config;
   const map = { ...(config.strategyNameToParams || {}) };
   paramsDTO.forEach((p) => {

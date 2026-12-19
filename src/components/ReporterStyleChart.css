@@ -214,9 +214,6 @@
   text-align: center;
 }
 
-/* The backend's own reason text for a clicked signal (plus a note when the channel that produced
-   it ends well before the signal itself) - see ReporterStyleChart's getSignalReasonText. Neutral
-   info styling, not a warning: this shows for every selection, not just unusual ones. */
 /* Too many trade channels in the visible window (constructed chart layers): zoom-in hint */
 .trade-channels-cap-note {
   font-size: 0.75rem;
@@ -224,14 +221,47 @@
   margin-bottom: 0.5rem;
 }
 
-.signal-reason-note {
+/* The selected bar (BarDecisionPanel), under the price chart: the signal's reason, the channel the
+   strategy read and the rule checklist. Neutral info styling, not a warning. */
+.bar-decision-panel {
   font-size: 0.8rem;
   color: var(--chart-heading);
   background-color: var(--c-blue-50);
   border: 1px solid var(--c-blue-200);
   border-radius: 4px;
   padding: 0.5rem 0.75rem;
-  margin-bottom: 0.75rem;
+}
+.bar-decision-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.bar-decision-panel__clear { margin-left: auto; }
+/* Channel left, checklist right; stacked on a narrow chart */
+.bar-decision-panel__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+}
+.bar-decision-panel__body > div { flex: 1 1 20rem; min-width: 0; margin-top: 5px; }
+/* The blocks shared with the tooltip: no rule above the first one */
+.bar-decision-panel .chart-tooltip-checklist,
+.bar-decision-panel .chart-tooltip-section:first-child { border-top: 0; padding-top: 0; }
+
+/* Price-only fullscreen has no panel: what there is to say about the selected bar's channel */
+.bar-channel-status {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--chart-heading);
+  background-color: var(--chart-tooltip-bg);
+  border: 1px solid var(--chart-border);
+  border-radius: 4px;
+  pointer-events: none;
 }
 
 /* One line per signal when a reversal point carries two (long close + short open, or vice versa) */

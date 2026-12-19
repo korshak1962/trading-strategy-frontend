@@ -260,7 +260,7 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 - **Blocking with channels.** A **Block long entry** rule with a channel condition blocks only while a channel exists; with no channel, entries are allowed. To also block when there is no channel, add a one-condition rule "Channel exists between 0 and 0 → Block long entry" with the same timeframe, depth and detector settings. The editor warns: "R3 blocks only while a channel exists: with no channel entries are allowed. Add a one-condition rule … EXISTS in [0, 0] → LongBlock (same channel params)."
 - Detector settings are not thresholds: they are fixed per condition and never swept by Optimize. Different settings mean a separate channel calculation.
 - Touch counts of channel lines (available in the screener) are not available in strategies.
-- On the Backtest result chart, **Trade channels** draws the channel each trade's channel condition read, with its values, and the **Channels** layer in **B** shows the same channel history the conditions read. See [backtest.md](backtest.md#41-chart).
+- On the Backtest result chart, a click on a signal or a candle draws the channel the conditions read on that bar, with the rule checklist under the chart (on the Preview chart a candle click gives the checklist only, without the channel); **Trade channels** draws the channel each trade's channel condition read, with its values, and the **Channels** layer in **B** shows the same channel history the conditions read. See [backtest.md](backtest.md#41-chart).
 - How the channels themselves are detected is described in [indicators-chart.md](indicators-chart.md) (what each detector setting changes).
 
 ---

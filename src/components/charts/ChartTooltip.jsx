@@ -6,6 +6,7 @@ import { voteText, VOTE_COLORS, blockedByText } from '../signals/signalPanes';
 import { truncateLabel } from '../../utils/indicatorSeries';
 import { tradeChannelTitle } from '../../utils/channelLayer';
 import { conditionLine, ruleHead } from '../../utils/ruleChecklist';
+import { placeTooltip } from '../../utils/tooltipPlacement';
 
 // m7: a signal comment (a constructed rule's text) is cut to this many characters in the tooltip.
 const COMMENT_MAX = 160;
@@ -180,7 +181,7 @@ const sameChannelRead = (a, b) => a.strategyKey === b.strategyKey && a.channelTf
   && a.depth === b.depth && a.startDate === b.startDate && a.note?.code === b.note?.code
   && JSON.stringify((a.values || []).map((v) => v.displayText)) === JSON.stringify((b.values || []).map((v) => v.displayText));
 
-const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
+export const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
   if (!tradeChannels || tradeChannels.length === 0) return null;
   const groups = [];
   tradeChannels.forEach((tc) => {
@@ -239,7 +240,7 @@ const VoteTooltipBody = ({ vote, longOnly }) => {
  * per strategy (named when there are several), per rule "R1 Buy: pass · fired", then per condition
  * "✓ Close is above SMA 50: 412.30 vs 401.80" / "– …: not evaluated: warming up".
  */
-const ChecklistSections = ({ checklist }) => {
+export const ChecklistSections = ({ checklist }) => {
   if (!Array.isArray(checklist) || checklist.length === 0) return null;
   const named = checklist.length > 1;
   return (
@@ -282,12 +283,17 @@ const TOOLTIP_OFFSET_PX = 15;
  * @param {boolean} [props.tooltipData.flip] - place the tooltip left of the cursor (right edge)
  * @param {Array<Object>} [props.tooltipData.zones] - hovered level zones (levelZones.js describeZone),
  *   appended as zone blocks ('price' kind)
+ * @param {Object} [props.tooltipData.dock] - price pane: the tooltip goes to the pane corner with the
+ *   fewest candles under it instead of beside the cursor (utils/tooltipPlacement.js): {origin: {x, y} of
+ *   the pane in the container, area, candles, cursor}
  * Near the bottom edge (of the chart container or the viewport, whichever is higher) the tooltip
  * opens above the cursor instead, so it never runs off-screen (matters most in fullscreen).
  * @returns {JSX.Element|null}
  */
 const ChartTooltip = ({ tooltipData }) => {
   const tooltipRef = useRef(null);
+  // The pane corner used last (kept while it stays about as good, also across a short mouse-out)
+  const cornerRef = useRef(null);
   // After every render: flip up when the tooltip would pass the bottom edge. Written straight to
   // the DOM (not state) so a mouse move costs no second render; it runs after React applied
   // `top`, so it always overrides it with the right value.
@@ -296,6 +302,7 @@ const ChartTooltip = ({ tooltipData }) => {
     if (!el || !tooltipData) return;
     const parent = el.offsetParent;
     if (!parent) return;
+    const { dock } = tooltipData;
     const y = tooltipData.position.y;
     const parentRect = parent.getBoundingClientRect();
     el.style.maxHeight = ''; // measure the natural height (the cap below is from the previous move)
@@ -303,7 +310,15 @@ const ChartTooltip = ({ tooltipData }) => {
     const bottomLimit = Math.min(parentRect.bottom, window.innerHeight) - parentRect.top;
     const topLimit = Math.max(0, -parentRect.top); // keep the head on screen / inside the chart too
     let top = y + TOOLTIP_OFFSET_PX;
-    if (top + height > bottomLimit) {
+    if (dock) {
+      const place = placeTooltip({
+        area: dock.area, candles: dock.candles, cursor: dock.cursor, previous: cornerRef.current,
+        size: { width: el.offsetWidth, height },
+      });
+      cornerRef.current = place.corner;
+      el.style.left = `${Math.max(0, dock.origin.x + place.left)}px`;
+      top = Math.max(topLimit, Math.min(dock.origin.y + place.top, bottomLimit - height));
+    } else if (top + height > bottomLimit) {
       top = Math.max(topLimit, y - TOOLTIP_OFFSET_PX - height);
     }
     el.style.top = `${top}px`;
@@ -317,7 +332,8 @@ const ChartTooltip = ({ tooltipData }) => {
 
   const { kind = 'price', position, flip, zones } = tooltipData;
   const { x, y } = position;
-  const style = {
+  // Docked: placed by the effect above, from the tooltip's measured size
+  const style = tooltipData.dock ? { position: 'absolute', left: 0, top: 0 } : {
     position: 'absolute',
     left: flip ? x - TOOLTIP_OFFSET_PX : x + TOOLTIP_OFFSET_PX,
     top: y + TOOLTIP_OFFSET_PX,
