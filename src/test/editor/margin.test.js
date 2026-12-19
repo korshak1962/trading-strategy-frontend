@@ -22,7 +22,8 @@ import { CompareConditionRow } from '../../components/universeScreener/Condition
 import { conditionText, EDITOR_MODE, isLongFlag, ruleText, runMode, screenerConditionText } from '../../utils/displayLabels';
 import { marginDisabledReason, marginKinds, marginProblems, MARGIN_UNIT_TEXT, newMargin } from '../../utils/margin';
 import { getParamDescription } from '../../utils/paramDescriptions';
-import { valuesText } from '../../utils/ruleChecklist';
+import { filterProblemIndex, locateRuleProblem } from '../../utils/problemPath';
+import { buildChecklistModel, checklistAt, conditionLine, valuesText } from '../../utils/ruleChecklist';
 
 const readMeta = (n) => JSON.parse(readFileSync(new URL(`../fixtures/meta/${n}`, import.meta.url), 'utf8'));
 const CONSTRUCTED = readMeta('constructed_meta_master.json');
@@ -213,6 +214,38 @@ describe('texts', () => {
   it('the rule checklist says what the threshold was before the margin', () => {
     expect(valuesText({ value: 10 }, { value: 12, base: 11 })).toBe('10 vs 12 (before tolerance 11)');
     expect(valuesText({ value: 10 }, { value: 12, base: 11 }, 'margin')).toBe('10 vs 12 (before margin 11)');
+  });
+
+  it('a checklist row as the backend sends it: a moved series has a base, a moved number has none', () => {
+    const date = '2026-01-05T00:00:00';
+    const row = (index, text, right, over = {}) => ({
+      index, text, runs: [[0, 'P']], left: { barField: 'CLOSE' }, right, margin: '+ 2 × ATR 14 of the previous bar', ...over,
+    });
+    const chart = {
+      prices: [{ date, id: { date }, open: 110, high: 111, low: 109, close: 110 }],
+      ruleSeries: [{ id: 't', values: [104] }, { id: 'sma', values: [100] }, { id: 'n', values: [104.2] }],
+      ruleChecklist: [{ strategyKey: 'Constructed:1@1', rules: [{
+        rule: 'R1', signalType: 'LongOpen', runs: [[0, 'P']],
+        conditions: [
+          row(0, 'Close is above SMA 50 + 2 × ATR 14 of the previous bar', { series: 't', base: 'sma' }),
+          row(1, 'Close is above 100 + 2 × ATR 14 of the previous bar', { series: 'n' }),
+          row(2, 'Close is above 101 % of 100 + 2 × ATR 14 of the previous bar', { series: 'n' }, { tolerancePct: 1 }),
+        ],
+      }] }],
+    };
+    const model = buildChecklistModel(chart);
+    const lines = checklistAt(model, [...model.barIndexByMs.keys()][0])[0].rules[0].conditions.map(conditionLine);
+    expect(lines).toEqual([
+      '✓ Close is above SMA 50 + 2 × ATR 14 of the previous bar: 110 vs 104 (before margin 100)',
+      '✓ Close is above 100 + 2 × ATR 14 of the previous bar: 110 vs 104.20',
+      '✓ Close is above 101 % of 100 + 2 × ATR 14 of the previous bar: 110 vs 104.20',
+    ]);
+  });
+
+  it('the backend\'s error paths find the condition', () => {
+    const rules = [rule([rc(cmp({ margin: margin() }))])];
+    expect(locateRuleProblem('R1.C1.margin.k', rules)).toEqual({ ruleIndex: 0, condIndex: 0, rest: 'margin.k' });
+    for (const p of ['margin', 'margin.sign', 'margin.k', 'margin.of', 'margin.of.tf']) expect(filterProblemIndex(`conditions[0].${p}`), p).toBe(0);
   });
 });
 
