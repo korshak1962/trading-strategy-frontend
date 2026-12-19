@@ -40937,6 +40937,789 @@
      ]
     }
    }
+  },
+  {
+   "id" : "channel-line",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0.5
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0.2
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1.2
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : -0.1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 7,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 8,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : -3,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 9,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 0.3,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 10,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LTE",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "MINUS",
+          "k" : 0.25,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "WEEK",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : -2,
+          "tf" : "WEEK",
+          "value" : null,
+          "params" : {
+           "position" : 0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "MINUS",
+          "k" : 1,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "WEEK",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 1,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 2,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.9,
+           "minBars" : 10,
+           "minWidthPct" : 0.03,
+           "minAgeBars" : 30
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 7,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 8,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 9,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null,
+          "params" : {
+           "position" : 1
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
+      "R2 Sell: the bar's close is above the upper line of the current week channel and the bar's close is above the upper line of the current week channel on the previous week and the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current week channel"
+     ],
+     "conditions" : [
+      [
+       "close is above the upper line of the current channel",
+       "close is below the lower line of the current channel",
+       "close is at or above the middle of the current channel",
+       "close is above the line 20 % above the lower line of the current channel",
+       "close is above the line 20 % above the upper line of the current channel",
+       "close is below the line 10 % below the lower line of the current channel",
+       "close is above the upper line of the current channel on the previous bar",
+       "close is above the upper line of the current channel, 3 bars ago",
+       "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar",
+       "close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar"
+      ],
+      [
+       "the bar's close is above the upper line of the current week channel",
+       "the bar's close is above the upper line of the current week channel on the previous week",
+       "the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week",
+       "close is above the upper line of the parent channel",
+       "close is above the upper line of the grandparent channel",
+       "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars)",
+       "the lower line of the current channel is above close",
+       "low is above the lower line of the current channel on the previous bar",
+       "the upper line of the current channel is above the upper line of the current week channel"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
+       "R2 Sell: the bar's close is above the upper line of the current week channel and the bar's close is above the upper line of the current week channel on the previous week and the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current week channel"
+      ],
+      "conditions" : [
+       [
+        "close is above the upper line of the current channel",
+        "close is below the lower line of the current channel",
+        "close is at or above the middle of the current channel",
+        "close is above the line 20 % above the lower line of the current channel",
+        "close is above the line 20 % above the upper line of the current channel",
+        "close is below the line 10 % below the lower line of the current channel",
+        "close is above the upper line of the current channel on the previous bar",
+        "close is above the upper line of the current channel, 3 bars ago",
+        "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar",
+        "close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar"
+       ],
+       [
+        "the bar's close is above the upper line of the current week channel",
+        "the bar's close is above the upper line of the current week channel on the previous week",
+        "the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week",
+        "close is above the upper line of the parent channel",
+        "close is above the upper line of the grandparent channel",
+        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars)",
+        "the lower line of the current channel is above close",
+        "low is above the lower line of the current channel on the previous bar",
+        "the upper line of the current channel is above the upper line of the current week channel"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
+       "the bar's close is above the upper line of the current week channel and the bar's close is above the upper line of the current week channel on the previous week and the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current week channel"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
+       "R2 Sell: close is above the upper line of the current channel and close is above the upper line of the current channel on the previous bar and close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current channel"
+      ],
+      "conditions" : [
+       [
+        "close is above the upper line of the current channel",
+        "close is below the lower line of the current channel",
+        "close is at or above the middle of the current channel",
+        "close is above the line 20 % above the lower line of the current channel",
+        "close is above the line 20 % above the upper line of the current channel",
+        "close is below the line 10 % below the lower line of the current channel",
+        "close is above the upper line of the current channel on the previous bar",
+        "close is above the upper line of the current channel, 3 bars ago",
+        "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar",
+        "close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar"
+       ],
+       [
+        "close is above the upper line of the current channel",
+        "close is above the upper line of the current channel on the previous bar",
+        "close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar",
+        "close is above the upper line of the parent channel",
+        "close is above the upper line of the grandparent channel",
+        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars)",
+        "the lower line of the current channel is above close",
+        "low is above the lower line of the current channel on the previous bar",
+        "the upper line of the current channel is above the upper line of the current channel"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
+       "close is above the upper line of the current channel and close is above the upper line of the current channel on the previous bar and close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current channel"
+      ],
+      "legend" : [ ]
+     }
+    }
+   }
   }
  ]
 }

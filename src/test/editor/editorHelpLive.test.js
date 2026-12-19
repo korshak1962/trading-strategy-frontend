@@ -191,8 +191,12 @@ describe('fallbacks equal the backend texts (M8, meta_help.txt copy)', () => {
 
   it('screener and constructor serve the same operand texts and indicator texts', () => {
     expect(HELP.screener.operandHelp).toEqual(HELP.constructed.operandHelp);
-    expect(HELP.screener.indicators).toEqual(HELP.constructed.indicators);
-    expect(HELP.indicators.indicators).toEqual(HELP.constructed.indicators);
+    // Channel line is served to the constructor only: not in filters yet, never on the Indicators Chart.
+    const names = (list) => list.map((x) => x.name);
+    expect(names(HELP.constructed.indicators)).toContain('CH_LINE');
+    const shared = HELP.constructed.indicators.filter((x) => x.name !== 'CH_LINE');
+    expect(HELP.screener.indicators).toEqual(shared);
+    expect(HELP.indicators.indicators).toEqual(shared);
   });
 
   it('the frontend-only keys still exist (documented above)', () => {
