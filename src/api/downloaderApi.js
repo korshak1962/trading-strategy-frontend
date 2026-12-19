@@ -21,7 +21,8 @@ const errorMessage = async (res, what) => {
 };
 
 /**
- * GET /portfolios?market= → [{ name, tickers: [], market: 'US'|'MOEX', defaultSource }]
+ * GET /portfolios?market= → [{ id, name, tickers: [], market: 'US'|'MOEX', defaultSource, dynamic,
+ *   version, usedBy: [scheduled job names] }]; `id` and `version` are null for auto portfolios.
  * `defaultSource` is the portfolio's default Downloader bean id (e.g. 'yahooDownloader').
  */
 export const fetchPortfolios = async (market) => {
@@ -211,6 +212,50 @@ export const fetchReferenceHints = async (ticker) => {
   if (res.status === 404) return null;
   if (!res.ok) throw await httpError(res, 'Loading the hint list failed');
   return res.json();
+};
+
+// ---- Editable portfolios (screener logs/agents/architect_editable_portfolios_v1.md §5) ----
+
+const PORTFOLIO_CODES = new Set(['NAME_EXISTS', 'PORTFOLIO_CHANGED', 'PORTFOLIO_IN_USE']);
+
+// Error of a portfolio call: `status`, `detail` (backend text), and for a 409 the `code` and, for
+// PORTFOLIO_IN_USE, the `schedules` (job names). `hasMessage`: the body carried a readable text.
+const portfolioError = async (res, what) => {
+  const body = await res.clone().json().catch(() => null);
+  const err = await httpError(res, what);
+  err.code = PORTFOLIO_CODES.has(body?.error) ? body.error : null;
+  err.schedules = Array.isArray(body?.schedules) ? body.schedules : [];
+  err.hasMessage = !!body?.message;
+  return err;
+};
+
+const sendJson = (method, body) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+});
+
+/** POST /portfolios {name, market, tickers} → 201 + the created portfolio; 400; 409 NAME_EXISTS. */
+export const createPortfolio = async ({ name, market, tickers }) => {
+  const res = await fetch(`${API_BASE_URL}/portfolios`, sendJson('POST', { name, market, tickers }));
+  if (!res.ok) throw await portfolioError(res, 'Creating the portfolio failed');
+  return res.json();
+};
+
+/** PUT /portfolios/{id} {tickers, version} → 200 + the portfolio; 400; 404; 409 PORTFOLIO_CHANGED. */
+export const updatePortfolio = async (id, { tickers, version }) => {
+  const res = await fetch(`${API_BASE_URL}/portfolios/${encodeURIComponent(id)}`, sendJson('PUT', { tickers, version }));
+  if (!res.ok) throw await portfolioError(res, 'Saving the portfolio failed');
+  return res.json();
+};
+
+/** DELETE /portfolios/{id}?version= → 204; 404; 409 PORTFOLIO_CHANGED / PORTFOLIO_IN_USE. */
+export const deletePortfolio = async (id, version) => {
+  const res = await fetch(
+    `${API_BASE_URL}/portfolios/${encodeURIComponent(id)}?${new URLSearchParams({ version })}`,
+    { method: 'DELETE' },
+  );
+  if (!res.ok) throw await portfolioError(res, 'Deleting the portfolio failed');
 };
 
 // ---- Scheduled downloads (TASK_download_schedule.md §3.5) ----

@@ -5,18 +5,24 @@
 // and poll it. Contract: screener logs/agents/architect.md §4.6, §4.9 and
 // TASK_downloader_tab.md §B, §F, decision 0.17 (history limits); "Data check" section:
 // TASK_downloader_gaps.md §3; default source per portfolio and "Scheduled jobs":
-// TASK_download_schedule.md §5.
-import { useState, useEffect, useRef } from 'react';
+// TASK_download_schedule.md §5; saving, creating and deleting portfolios:
+// architect_editable_portfolios_v1.md §6 (usePortfolioEditor.js, PortfolioActions.jsx).
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   fetchPortfolios, fetchSources, startDownload, fetchJob, fetchCurrentJob, cancelJob,
 } from '../../api/downloaderApi';
 import { exchangeZoneForMarket, exchangeToday, exchangeStartOfYear, daysAgoIso } from '../../utils/dates';
 import TickerChips from './TickerChips';
 import PortfolioCombobox from './PortfolioCombobox';
+import PortfolioActions, { NewPortfolioBlock } from './PortfolioActions';
+import usePortfolioEditor from './usePortfolioEditor';
+import { keepFocus } from './portfolioEdit';
 import DownloadJobTable, { StatusBadge } from './DownloadJobTable';
 import DataCheckPanel from './DataCheckPanel';
 import SchedulePanel from './SchedulePanel';
 import { TIMEFRAMES, pickTimeFrame } from './timeFrames';
+import UnsavedChangesDialog from '../strategyConstructor/UnsavedChangesDialog';
+import { LEAVE_CHOICE } from '../strategyConstructor/editorLeave';
 import AskHelperLink from '../helper/AskHelperLink';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
@@ -30,7 +36,6 @@ const INDICATORS = [
   { value: 'TREND', label: 'Trend' },
 ];
 
-const DEFAULT_PORTFOLIO = 'BEST_ETF';
 const DEFAULT_SOURCE = 'yahooDownloader';
 const DEFAULT_TIMEFRAME = 'DAY';
 const POLL_MS = 1000;
@@ -69,9 +74,17 @@ const shortLabel = (source) => (source?.label || source?.id || 'This source').sp
 export default function DownloaderPanel() {
   // ---- form state ----
   const [market, setMarket] = useState('US');
-  const [portfolios, setPortfolios] = useState([]);
-  const [portfolio, setPortfolio] = useState('');
-  const [tickers, setTickers] = useState([]);
+  // Grows when a portfolio was saved, created or deleted: Scheduled jobs reload theirs.
+  const [portfoliosRev, setPortfoliosRev] = useState(0);
+  const bumpPortfolios = useCallback(() => setPortfoliosRev((n) => n + 1), []);
+  const editor = usePortfolioEditor({ market, onListChanged: bumpPortfolios });
+  const { portfolios, tickers, init: initPortfolios } = editor;
+  const selectedPortfolio = editor.base;
+  const portfolio = selectedPortfolio?.name || '';
+  // "New portfolio" block: null = closed, else the tickers it starts with.
+  const [newBlock, setNewBlock] = useState(null);
+  // What waits for the answer to the "Unsaved changes" question: { run }.
+  const [pendingLeave, setPendingLeave] = useState(null);
   const [sources, setSources] = useState([]);
   const [sourceId, setSourceId] = useState('');
   const [timeFrame, setTimeFrame] = useState(DEFAULT_TIMEFRAME);
@@ -111,7 +124,6 @@ export default function DownloaderPanel() {
   const isActive = !!job && ACTIVE_STATUSES.has(job.status) && !jobLost;
 
   const selectedSource = sources.find((s) => s.id === sourceId) || null;
-  const selectedPortfolio = portfolios.find((p) => p.name === portfolio) || null;
   // The selected market's current date (America/New_York or Europe/Moscow), decision 0.18.
   const exchangeZone = exchangeZoneForMarket(market);
   const today = exchangeToday(exchangeZone);
@@ -127,29 +139,25 @@ export default function DownloaderPanel() {
         if (cancelled) return;
         const pList = Array.isArray(ps) ? ps : [];
         const sList = Array.isArray(ss) ? ss : [];
-        const p = pList.find((x) => x.name === DEFAULT_PORTFOLIO) || pList[0] || null;
+        // the last used portfolio of this market, else the first
+        const p = initPortfolios(pList, market);
         // N1: the default portfolio's own default source, then the legacy default, then the first.
         const s = portfolioDefaultSource(p, sList)
           || sList.find((x) => x.id === DEFAULT_SOURCE) || sList[0] || null;
-        setPortfolios(pList);
-        setPortfolio(p?.name || '');
-        setTickers(p ? [...(p.tickers || [])] : []);
         setSources(sList);
         setSourceId(s?.id || '');
         setTimeFrame(pickTimeFrame(DEFAULT_TIMEFRAME, s));
       })
       .catch((err) => {
         if (cancelled) return;
-        setPortfolios([]);
-        setPortfolio('');
-        setTickers([]);
+        initPortfolios([], market);
         setSources([]);
         setSourceId('');
         setOptionsError(err.message);
       })
       .finally(() => { if (!cancelled) setOptionsLoading(false); });
     return () => { cancelled = true; };
-  }, [market]);
+  }, [market, initPortfolios]);
 
   // On mount: reattach to the running (or most recent) job, e.g. after a page reload.
   useEffect(() => {
@@ -207,15 +215,52 @@ export default function DownloaderPanel() {
 
   // N1: choosing a portfolio applies its default source (a manual source change is kept only
   // until the next portfolio change). Editing the chips never touches the source.
-  const handlePortfolioChange = (name) => {
-    setPortfolio(name);
-    const p = portfolios.find((x) => x.name === name);
-    setTickers(p ? [...(p.tickers || [])] : []);
+  const applyPortfolioSource = (p) => {
     const def = portfolioDefaultSource(p, sources);
     if (def) {
       setSourceId(def.id);
       setTimeFrame((tf) => pickTimeFrame(tf, def));
     }
+  };
+
+  // Unsaved changes are never dropped without asking: `run` waits for the answer.
+  const leaveList = (run) => {
+    if (editor.state.dirty) {
+      setPendingLeave({ run });
+      return;
+    }
+    editor.clearMessage();
+    run();
+  };
+
+  const handleLeaveChoice = async (choice) => {
+    const { run } = pendingLeave;
+    setPendingLeave(null);
+    if (choice === LEAVE_CHOICE.KEEP) return;
+    if (choice === LEAVE_CHOICE.SAVE) {
+      // a failed save stays here, with its message and the tickers on screen
+      if (!await editor.save()) return;
+    } else {
+      editor.reset();
+    }
+    run();
+  };
+
+  const handlePortfolioChange = (name) => {
+    // The question gives the focus back when it closes, and the portfolio field opens its list on focus
+    if (editor.state.dirty) document.activeElement?.blur();
+    leaveList(() => {
+      const p = portfolios.find((x) => x.name === name);
+      if (!p) return;
+      editor.select(p);
+      applyPortfolioSource(p);
+    });
+  };
+
+  const handleCreatePortfolio = async (name, newTickers) => {
+    const res = await editor.create(name, newTickers);
+    if (res && res.ok) setNewBlock(null);
+    return res;
   };
 
   const toggleIndicator = (value) =>
@@ -232,7 +277,10 @@ export default function DownloaderPanel() {
 
     const sendTo = useTo && !isMin5;
     const end = sendTo ? to : today;
-    if (tickers.length === 0) { setFormError('Add at least one ticker'); return; }
+    // the tickers on screen, saved or not, with the one still being typed
+    const chips = editor.effective;
+    editor.commitDraft();
+    if (chips.length === 0) { setFormError('Add at least one ticker'); return; }
     if (!selectedSource) { setFormError('Select a source'); return; }
     if (!(selectedSource.supportedTimeFrames || []).includes(timeFrame)) {
       setFormError(`${selectedSource.label} cannot serve ${timeFrame}`);
@@ -245,7 +293,7 @@ export default function DownloaderPanel() {
     }
 
     // architect.md S12: always send the chips as `tickers`, never `portfolio`.
-    const body = { market, source: sourceId, tickers, timeFrame, from, indicators };
+    const body = { market, source: sourceId, tickers: chips, timeFrame, from, indicators };
     if (sendTo) body.to = to; // omitted ⇒ backend uses today
 
     setStarting(true);
@@ -301,7 +349,10 @@ export default function DownloaderPanel() {
   const showIntradayWarning = !!maxDays && !!from && from < retentionCutoff;
   const safeDays = maxDays ? Math.max(1, maxDays - 1) : null;
 
-  const controlsDisabled = isActive || starting;
+  const controlsDisabled = isActive || starting || editor.busy != null;
+  // The portfolio part is also locked while its list loads (the tickers are about to be replaced)
+  // and while the "New portfolio" block is open (its result replaces them).
+  const portfolioLocked = controlsDisabled || optionsLoading || newBlock != null;
 
   return (
     <div className="container mx-auto">
@@ -317,7 +368,11 @@ export default function DownloaderPanel() {
                 <select
                   id="dl-market"
                   value={market}
-                  onChange={(e) => setMarket(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    leaveList(() => setMarket(next));
+                  }}
+                  disabled={portfolioLocked}
                   className="w-full p-2 border rounded"
                 >
                   {MARKETS.map((m) => <option key={m} value={m}>{m}</option>)}
@@ -326,13 +381,25 @@ export default function DownloaderPanel() {
 
               {/* Portfolio */}
               <div className="mb-4">
-                <label htmlFor="dl-portfolio" className="block text-sm font-medium text-gray-700 mb-2">Portfolio</label>
+                <div className="flex items-baseline justify-between mb-2">
+                  <label htmlFor="dl-portfolio" className="block text-sm font-medium text-gray-700">Portfolio</label>
+                  <button
+                    type="button"
+                    onMouseDown={keepFocus}
+                    onClick={() => leaveList(() => setNewBlock([]))}
+                    disabled={portfolioLocked}
+                    title="Create a portfolio"
+                    className="text-sm text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline"
+                  >
+                    New…
+                  </button>
+                </div>
                 <PortfolioCombobox
                   id="dl-portfolio"
                   value={portfolio}
                   onChange={handlePortfolioChange}
                   portfolios={portfolios}
-                  disabled={optionsLoading || portfolios.length === 0}
+                  disabled={portfolioLocked || portfolios.length === 0}
                   placeholder={optionsLoading ? 'Loading…' : (portfolios.length === 0 ? 'No portfolios' : '')}
                 />
               </div>
@@ -342,10 +409,34 @@ export default function DownloaderPanel() {
                 <label className="block text-sm font-medium text-gray-700 mb-2">Tickers</label>
                 <TickerChips
                   tickers={tickers}
-                  onChange={setTickers}
-                  onReset={() => setTickers(selectedPortfolio ? [...(selectedPortfolio.tickers || [])] : [])}
-                  disabled={controlsDisabled}
+                  onChange={editor.changeTickers}
+                  draft={editor.draft}
+                  onDraftChange={editor.setDraft}
+                  onReset={editor.reset}
+                  note={editor.state.dirty ? 'unsaved changes' : null}
+                  disabled={portfolioLocked}
                 />
+                <PortfolioActions
+                  key={portfolio}
+                  editor={editor}
+                  disabled={portfolioLocked}
+                  onSaveAs={() => {
+                    editor.commitDraft();
+                    editor.clearMessage();
+                    setNewBlock(editor.effective);
+                  }}
+                  onDeleted={applyPortfolioSource}
+                />
+                {newBlock && (
+                  <NewPortfolioBlock
+                    market={market}
+                    initialTickers={newBlock}
+                    creating={editor.busy === 'create'}
+                    disabled={controlsDisabled}
+                    onCreate={handleCreatePortfolio}
+                    onCancel={() => setNewBlock(null)}
+                  />
+                )}
               </div>
 
               {/* Source */}
@@ -486,6 +577,7 @@ export default function DownloaderPanel() {
             <div className="flex gap-2">
               <button
                 type="submit"
+                onMouseDown={keepFocus}
                 disabled={controlsDisabled || optionsLoading || !selectedSource}
                 className="flex-1 bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 disabled:bg-gray-400"
               >
@@ -565,6 +657,8 @@ export default function DownloaderPanel() {
         onJobStarted={(id) => attachToJob(id, 'QUEUED')}
         currentJobId={job?.jobId}
         jobActive={isActive}
+        portfoliosRev={portfoliosRev}
+        onSchedulesChanged={editor.refreshList}
       />
 
       {/* Data check: gap finder + one-sided delete (TASK_downloader_gaps.md §3) + refill
@@ -576,6 +670,15 @@ export default function DownloaderPanel() {
         job={jobLost ? null : job}
         onJobStarted={(id, status) => attachToJob(id, status || 'QUEUED')}
       />
+
+      {pendingLeave && (
+        <UnsavedChangesDialog
+          text={`The ticker list of "${portfolio}" has changes that are not saved.`}
+          canSave={editor.state.canSave}
+          saveLabel={editor.state.canSave ? 'Save and continue' : null}
+          onChoice={handleLeaveChoice}
+        />
+      )}
     </div>
   );
 }

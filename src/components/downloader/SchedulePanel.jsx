@@ -81,8 +81,10 @@ const autoSourceFor = (names, pList, sList, m) => {
  * @param {(jobId: string) => void} onJobStarted attach the job panel to a job (Run now, auto-attach)
  * @param {string|undefined} currentJobId the job the job panel shows
  * @param {boolean} jobActive the job panel's job is QUEUED/RUNNING
+ * @param {number} portfoliosRev grows when a portfolio was saved, created or deleted
+ * @param {() => void} onSchedulesChanged a schedule was created or deleted
  */
-export default function SchedulePanel({ onJobStarted, currentJobId, jobActive }) {
+export default function SchedulePanel({ onJobStarted, currentJobId, jobActive, portfoliosRev = 0, onSchedulesChanged }) {
   // ---- create form ----
   const [market, setMarket] = useState('US');
   const [portfolios, setPortfolios] = useState([]);
@@ -94,6 +96,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
   const [runAt, setRunAt] = useState(MARKET_INFO.US.defaultRunAt);
   const [optionsLoading, setOptionsLoading] = useState(false);
   const [optionsError, setOptionsError] = useState(null);
+  const [portfoliosError, setPortfoliosError] = useState(null); // the reload after a portfolio change
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(null);
   const [createNotice, setCreateNotice] = useState(null);
@@ -114,6 +117,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
     latest.current = { onJobStarted, currentJobId, jobActive };
   });
   const refreshInFlight = useRef(false);
+  const refreshAgain = useRef(false); // asked for while a refresh was running
 
   const info = marketInfo(market);
   const selectedSource = sources.find((s) => s.id === sourceId) || null;
@@ -133,6 +137,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
     let cancelled = false;
     setOptionsLoading(true);
     setOptionsError(null);
+    setPortfoliosError(null);
     setSelected([]);
     setSourceTouched(false);
     setRunAt(marketInfo(market).defaultRunAt);
@@ -170,7 +175,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
 
   // Load the schedule list; auto-attach the job panel to a scheduled job running on this backend.
   const refresh = useCallback(async () => {
-    if (refreshInFlight.current) return;
+    if (refreshInFlight.current) { refreshAgain.current = true; return; }
     refreshInFlight.current = true;
     try {
       const list = await fetchSchedules();
@@ -199,6 +204,11 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
     } finally {
       refreshInFlight.current = false;
     }
+    // The running refresh may have read the list before the change that asked for this one.
+    if (refreshAgain.current) {
+      refreshAgain.current = false;
+      await refresh();
+    }
   }, []);
 
   // Refresh on mount and every 30 s while the tab is open (the panel unmounts with the tab).
@@ -210,6 +220,40 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
     }, REFRESH_MS);
     return () => clearInterval(id);
   }, [refresh]);
+
+  // A portfolio was saved, created or deleted in the form above: reload the portfolios, drop the
+  // ticks of deleted ones (the source follows, unless picked by hand) and refresh the job list
+  // (ticker counts, warnings).
+  const form = useRef(null);
+  useEffect(() => {
+    form.current = { market, selected, sourceTouched, sources };
+  });
+  const seenRev = useRef(portfoliosRev);
+  useEffect(() => {
+    if (seenRev.current === portfoliosRev) return undefined;
+    let cancelled = false;
+    const forMarket = form.current.market;
+    fetchPortfolios(forMarket)
+      .then((ps) => {
+        const now = form.current;
+        if (cancelled || now.market !== forMarket) return; // a market change loads its own list
+        seenRev.current = portfoliosRev;
+        const pList = Array.isArray(ps) ? ps : [];
+        setPortfolios(pList);
+        setPortfoliosError(null);
+        const kept = now.selected.filter((n) => pList.some((p) => p.name === n));
+        if (kept.length === now.selected.length) return;
+        setSelected(kept);
+        if (now.sourceTouched) return;
+        const id = autoSourceFor(kept, pList, now.sources, forMarket);
+        setSourceId(id);
+        const src = now.sources.find((s) => s.id === id);
+        if (src) setTimeFrame((tf) => pickTimeFrame(tf, src, 'HOUR'));
+      })
+      .catch((err) => { if (!cancelled) setPortfoliosError(err.message); });
+    refresh();
+    return () => { cancelled = true; };
+  }, [portfoliosRev, refresh]);
 
   const togglePortfolio = (name) => {
     const next = selected.includes(name) ? selected.filter((n) => n !== name) : [...selected, name];
@@ -239,6 +283,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
       setSelected([]);
       setSourceTouched(false);
       applySource(autoSourceFor([], portfolios, sources, market), sources);
+      onSchedulesChanged?.();
       await refresh();
     } catch (err) {
       // 400 / 409: the backend's text verbatim.
@@ -271,6 +316,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
   const handleDelete = (s) => rowAction(s.id, async () => {
     await deleteSchedule(s.id);
     setPendingDelete(null);
+    onSchedulesChanged?.();
   });
 
   // Portfolio summary under the checkbox list.
@@ -425,6 +471,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive })
         </div>
 
         {optionsError && <div className="form-error" role="alert">{optionsError}</div>}
+        {portfoliosError && <div className="form-error" role="alert">{portfoliosError}</div>}
         {createError && <div className="form-error" role="alert">{createError}</div>}
         {createNotice && (
           <div className="mt-3 p-2 rounded bg-blue-50 border border-blue-200 text-blue-800 text-sm" role="status">

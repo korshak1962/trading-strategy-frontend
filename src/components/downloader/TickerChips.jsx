@@ -1,24 +1,17 @@
 // src/components/downloader/TickerChips.jsx
-import { useState } from 'react';
+import { addTickers, keepFocus } from './portfolioEdit';
 
 /**
  * Editable ticker list: removable chips, an input (Enter or comma adds; uppercased,
- * deduplicated) and a "reset to portfolio" link.
+ * deduplicated) and, with `onReset`, a "reset to portfolio" link. The text being typed (`draft`)
+ * belongs to the parent, so a button pressed right after typing counts that ticker too.
+ * `note` is shown after the ticker count.
  */
-const TickerChips = ({ tickers, onChange, onReset, disabled = false }) => {
-  const [draft, setDraft] = useState('');
-
+const TickerChips = ({ tickers, onChange, draft, onDraftChange, onReset = null, note = null, disabled = false }) => {
   const addDraft = () => {
-    const parts = draft
-      .split(/[\s,;]+/)
-      .map((t) => t.trim().toUpperCase())
-      .filter(Boolean);
-    if (parts.length) {
-      const next = [...tickers];
-      parts.forEach((t) => { if (!next.includes(t)) next.push(t); });
-      onChange(next);
-    }
-    setDraft('');
+    const next = addTickers(tickers, draft);
+    if (next !== tickers) onChange(next);
+    if (draft !== '') onDraftChange('');
   };
 
   const handleKeyDown = (e) => {
@@ -55,7 +48,7 @@ const TickerChips = ({ tickers, onChange, onReset, disabled = false }) => {
         <input
           type="text"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => onDraftChange(e.target.value)}
           onKeyDown={handleKeyDown}
           onBlur={addDraft}
           disabled={disabled}
@@ -65,15 +58,21 @@ const TickerChips = ({ tickers, onChange, onReset, disabled = false }) => {
         />
       </div>
       <div className="mt-1 flex justify-between text-xs text-gray-500">
-        <span>{tickers.length} ticker{tickers.length === 1 ? '' : 's'}</span>
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={disabled}
-          className="text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline"
-        >
-          reset to portfolio
-        </button>
+        <span>
+          {tickers.length} ticker{tickers.length === 1 ? '' : 's'}
+          {note && <> - <span className="text-amber-700">{note}</span></>}
+        </span>
+        {onReset && (
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={onReset}
+            disabled={disabled}
+            className="text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline"
+          >
+            reset to portfolio
+          </button>
+        )}
       </div>
     </div>
   );
