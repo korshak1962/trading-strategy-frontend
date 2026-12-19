@@ -11,10 +11,11 @@
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import {
   hasLength, hasBenchmark, defaultBenchmarkOf, setIndicatorCatalog, modeParamOf, descriptorOf, isFieldKind, MODE_PARAM,
-  numberParamNames, numberParamOf, readsChannelKind,
+  defaultParamsOf, numberParamNames, numberParamOf, readsChannelKind,
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
 import { warningEntries } from '../utils/warningItems';
+import { CHANNEL_DEFAULTS } from './constructedApi'; // read at call time only (the two modules import each other)
 
 const API_BASE_URL = '/api/screener';
 
@@ -114,8 +115,16 @@ export const fromOperand = (o) => {
   if (o.params && typeof o.params === 'object' && Object.keys(o.params).length) out.params = { ...o.params };
   if (o.level != null) out.level = o.level;
   if (o.channel && typeof o.channel === 'object') out.channel = { ...o.channel };
-  return out;
+  return readsChannelKind(out.kind) ? withChannelDefaults(out) : out;
 };
+
+/** A Helper draft comes as it was sent, so what it left out gets the defaults the server would store. */
+const withChannelDefaults = (o) => ({
+  ...o,
+  params: { ...defaultParamsOf(o.kind), ...o.params },
+  level: o.level ?? 0,
+  channel: Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, o.channel?.[k] ?? CHANNEL_DEFAULTS[k]])),
+});
 
 /**
  * A comparison's margin, editor → wire and back: `{sign: PLUS|MINUS, k, of: <operand>}` (the right value

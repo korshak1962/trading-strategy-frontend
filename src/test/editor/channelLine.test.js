@@ -70,6 +70,17 @@ describe('JSON', () => {
     expect(toConditionDTO(fromConditionDTO(dto)).right).toEqual(dto.right);
   });
 
+  it('a Helper draft without params, level and channel opens with the defaults', () => {
+    const open = (right) => fromRuleDTO({
+      signalType: 'LongOpen', conditions: [{ condition: { ...toConditionDTO(cmp()), right } }],
+    }).conditions[0].condition;
+    const c = open({ kind: 'CH_LINE', tf: 'DAY' });
+    expect(toConditionDTO(c).right).toEqual(WIRE);
+    expect(errorsOf(draft([rc(c)]))).toEqual(errorsOf(draft([rc(cmp({ right: line({ tf: 'DAY' }) }))])));
+    const partial = open({ kind: 'CH_LINE', tf: 'DAY', level: 1, params: { position: 0 }, channel: { minBars: 8 } });
+    expect(toConditionDTO(partial).right).toEqual({ ...WIRE, level: 1, params: { position: 0 }, channel: { ...SPEC, minBars: 8 } });
+  });
+
   it('a value inside an event and inside "at entry" keeps it too', () => {
     const c = cmp({ left: op('AT_ENTRY', { x: line({ level: 1 }) }), right: op('AT_LAST', { x: line(), a: cmp() }) });
     const req = toRuleRequest(rule([rc(c)]), []);

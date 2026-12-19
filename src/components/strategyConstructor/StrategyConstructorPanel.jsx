@@ -156,9 +156,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const editorRef = useRef(null);
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
 
+  const metaReady = useRef(null); // settles with the metadata (or its fallback), never rejects
   useEffect(() => {
     let alive = true;
-    getConstructedMeta()
+    metaReady.current = getConstructedMeta()
       .then((m) => { if (alive) setMeta(m); })
       .catch(() => { if (alive) setMeta(normalizeMeta(null)); });
     return () => { alive = false; };
@@ -308,8 +309,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     if (routeDraftId == null || routeId === undefined) return;
     const seq = ++helperDraftSeq.current;
     setHelperDraftError(null);
-    getAgentDraft(routeDraftId)
-      .then((dto) => {
+    // the metadata first: a draft is completed with the defaults of its indicators
+    Promise.all([getAgentDraft(routeDraftId), metaReady.current])
+      .then(([dto]) => {
         if (seq !== helperDraftSeq.current) return;
         // a dirty editor asks first (designer §4.3); Cancel keeps the editor
         if (askOnLeave) setReplaceAsk({ kind: 'draft', dto });
