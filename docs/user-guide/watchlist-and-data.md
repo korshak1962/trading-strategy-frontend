@@ -578,7 +578,7 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 **How to**
 1. Choose **Market** (US or MOEX).
 2. Choose a **Portfolio** (a named list of tickers). Type to filter the list; only a picked name is accepted. The tickers of the portfolio fill **Tickers**, and the portfolio's default source is selected.
-3. Edit **Tickers** if needed: type a ticker and press Enter or comma (several at once separated by spaces / commas work), remove one with its ×, Backspace in the empty field removes the last one, **reset to portfolio** restores the list.
+3. Edit **Tickers** if needed: type a ticker and press Enter or comma (several at once separated by spaces / commas work), remove one with its ×, Backspace in the empty field removes the last one, **reset to portfolio** restores the saved list. Your edits are used by **Download** right away; to keep them for later, save them (see "Your own portfolios" below).
 4. Check **Source** and **Timeframe**.
 5. Set **From** and optionally **Specify end date**.
 6. Tick the **Indicators** to recalculate.
@@ -589,8 +589,8 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 | Field | Meaning | Default | Effect |
 |---|---|---|---|
 | **Market** | US / MOEX | US | Lists the portfolios and sources of that market; dates use that exchange's today |
-| **Portfolio** | Named ticker list | BEST_ETF (or the first) | Fills Tickers and the default source. Portfolios marked **auto** (WATCH_US, WATCH_MOEX) are built automatically from your active and paused watches |
-| **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field |
+| **Portfolio** | Named ticker list | the one you used last in this market (or the first) | Fills Tickers and the default source. Portfolios marked **auto** are built by the app: WATCH_US and WATCH_MOEX from your active and paused watches, UNIVERSE_US from the screener's universe |
+| **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field, with "unsaved changes" when the list differs from the saved one; a different order counts too |
 | **Source** | Data provider | the portfolio default, marked "(portfolio default)" | Which provider is asked |
 | **Timeframe** | Raw granularity | Day | Higher timeframes are rebuilt from it |
 | **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Minutes: whole months only, so From is effectively rounded down to the 1st of its month |
@@ -604,6 +604,38 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 - **Cancel**: "Cancel requested — the stage in progress finishes first, remaining tickers are cancelled." Data already saved is kept.
 
 Form errors: "Add at least one ticker", "Select a source", "<Source> cannot serve <TF>", "From date is required", "From must be on or before To", "From cannot be in the future".
+
+#### Your own portfolios
+
+A portfolio is a saved, named list of tickers of one market. You can change, create and delete every portfolio except the **auto** ones. The buttons are under **Tickers**; they are off while a download runs.
+
+**How to**
+- *Change a portfolio:* choose it, add or remove tickers, click **Save**. The saved list is replaced. A ticker you have typed but not confirmed with Enter is saved too.
+- *Change the order of tickers:* remove a ticker with its × and type it again: it goes to the end of the list. Then click **Save**. The order is saved with the portfolio, so a new order alone counts as an unsaved change.
+- *Create a portfolio:* click **New…** next to **Portfolio**, enter **Name** and **Tickers**, click **Create**. The new portfolio belongs to the chosen **Market** and becomes the selected one.
+- *Copy a portfolio:* choose it, edit the tickers if you like, click **Save as new…**, enter a **Name**, click **Create**. The original stays as it was saved.
+- *Rename a portfolio:* make a copy under the new name, then delete the old one.
+- *Delete a portfolio:* click **Delete**, then **Confirm delete**. This cannot be undone. Only the list is deleted: downloaded prices stay.
+
+**Rules**
+- A name has up to 40 letters, digits, _ and -; it is stored in capital letters, and spaces become _. It must be unique across both markets and cannot start with WATCH_ or UNIVERSE_ (kept for auto portfolios).
+- A portfolio holds 1 to 500 tickers. The app does not check that a ticker exists: a misspelled one fails later, in the download.
+- An auto portfolio cannot be saved or deleted: "Built automatically. Use Save as new to keep your own copy." The copy is an ordinary portfolio and no longer follows the watches or the universe.
+- A portfolio used by a scheduled job, even a disabled one, cannot be deleted. The line under the buttons names the job: "Used by the scheduled job "<name>". To delete the portfolio, delete that job first."
+- If you choose another portfolio or market, or click **New…**, with unsaved changes, the app asks first: **Keep editing**, **Discard changes** or **Save and continue** (not offered when the list cannot be saved, for example for an auto portfolio). Leaving the Downloader tab or reloading the page drops unsaved changes without asking.
+
+**What a change affects**
+- Scheduled jobs use the saved list from their next run; a run in progress keeps its tickers. A new ticker without history is skipped by scheduled runs: click **Download** once to load its history.
+- The daily universe update refreshes ATR, RSI, HV and Trend only for the universe tickers that are in at least one portfolio. If you remove such a ticker from its last portfolio (or delete that portfolio), the daily refresh of these indicators stops for it, unless another scheduled job covers it. Its prices and the moving averages your screener filters need are still updated.
+
+**Messages**
+
+| Message | What to do |
+|---|---|
+| ""<name>" was changed in another window. Your list is still on screen." | Nothing was overwritten. **Load saved list** replaces your tickers with the saved ones; to keep yours, click **Save as new…** |
+| ""<name>" no longer exists: it was deleted in another window. …" | Click **Save as new…** to keep the list on screen |
+| "… failed: the backend did not answer. Your tickers are still on screen; try again." | The server is not reachable; try again when it is back |
+| The name already exists, or a ticker or the name is not valid | Correct it and try again; what you typed stays on screen |
 
 ### 3.3 Download job panel
 
@@ -628,7 +660,7 @@ When a job finishes, the watches of the affected tickers are checked automatical
 
 **How to create one**
 1. Choose **Market**.
-2. Tick one or more **Portfolios** (each shows its ticker count; hover for the list). Below: "N portfolios, M unique tickers".
+2. Tick one or more **Portfolios** (each shows its ticker count; hover for the list). Below: "N portfolios, M unique tickers". A portfolio you save, create or delete in the form above is updated here at once.
 3. **Source**: picked automatically from the portfolios' common default. If the ticked portfolios default to different sources, the field says "The portfolios default to X and Y: choose a source."
 4. **Timeframe**: default Hour.
 5. **Time** in the exchange's clock: US default **16:35 ET (New York)** "after the 16:00 close + 30 min settle"; MOEX default **00:15 MSK (Moscow)** "after the evening session (close 23:50 + 20 min settle); a run after midnight covers the previous day's session".
@@ -649,6 +681,8 @@ When a job finishes, the watches of the affected tickers are checked automatical
 The list refreshes every 30 seconds; when a scheduled job starts on this server the job panel attaches to it.
 
 Scheduled runs are **forward-only**: they add new bars to existing history and never backfill. A ticker with no history is skipped; download its history once manually.
+
+A job remembers the names of its portfolios, not their tickers: every run (and every retry) reads the lists as they are saved at that moment. After you add a ticker to a portfolio, the job includes it from its next run; load the ticker's history once with **Download**.
 
 **System WATCH schedules.** Besides your own schedules the list can contain app-made rows marked **system (WATCH)**, for example one for the screener's universe portfolio (UNIVERSE_US, 17:30 ET). The app keeps one watch schedule per market: **WATCH (US)** at 16:45 ET and **WATCH (MOEX)** at 00:30 MSK, timeframe Hour, using the auto portfolios WATCH_US / WATCH_MOEX (tickers of your ACTIVE and PAUSED watches). You may disable it or change its time, but then watches stop updating by themselves (the watch shows the warning "The WATCH download schedule of this market is disabled…" and health **Data not updated**).
 
@@ -758,7 +792,13 @@ Scheduled runs only add new bars to existing history. Download the ticker's hist
 A download job is running (only one at a time), the options are still loading, or no source is available for the market.
 
 **How do I download a new ticker?**
-Open the **Downloader** tab, choose the **Market**, pick any **Portfolio**, then in **Tickers** remove the ones you do not need and type the new ticker followed by Enter (MOEX tickers without the `_MOEX` suffix, for example `SBER`). Keep the **Source**, choose **Day** as **Timeframe**, set **From** as far back as you want the history to reach, and click **Download**. Follow it in the **Download job** panel; when its row is **DONE** the ticker can be used in every tab.
+Open the **Downloader** tab, choose the **Market**, pick any **Portfolio**, then in **Tickers** remove the ones you do not need and type the new ticker followed by Enter (this does not change the saved portfolio unless you click **Save**; MOEX tickers without the `_MOEX` suffix, for example `SBER`). Keep the **Source**, choose **Day** as **Timeframe**, set **From** as far back as you want the history to reach, and click **Download**. Follow it in the **Download job** panel; when its row is **DONE** the ticker can be used in every tab.
+
+**How do I add a ticker to a portfolio for good?**
+In the **Downloader** tab choose the **Portfolio**, type the ticker in **Tickers** and click **Save**. Then click **Download** once to load its history; after that the scheduled jobs that use the portfolio keep it current.
+
+**Why can't I delete a portfolio?**
+A scheduled job uses it (the line under the buttons names the job: delete that job first), or it is an **auto** portfolio, which the app builds itself.
 
 **Why did a ticker fail to download?**
 Look at its row in the **Download job** panel: the **Error / note** column says why. Common causes: the ticker is misspelled or the chosen source does not know it, the source cannot serve that timeframe or that far back (section 3.1), or the "would leave a gap" refusal (next question). Fix the ticker or choose another **Source** or **Timeframe** and download again; tickers that were fine are not affected.
