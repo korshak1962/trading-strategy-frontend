@@ -19,8 +19,10 @@ describe('ticker lists', () => {
     expect(addTickers(list, 'spy')).toBe(list);
   });
 
-  it('compares lists as sets', () => {
-    expect(sameTickers(['A', 'B'], ['B', 'A'])).toBe(true);
+  it('compares lists with their order, repeats ignored', () => {
+    expect(sameTickers(['A', 'B'], ['A', 'B'])).toBe(true);
+    expect(sameTickers(['A', 'B', 'A'], ['A', 'B'])).toBe(true);
+    expect(sameTickers(['A', 'B'], ['B', 'A'])).toBe(false);
     expect(sameTickers(['A'], ['A', 'B'])).toBe(false);
     expect(sameTickers(['A', 'C'], ['A', 'B'])).toBe(false);
   });
@@ -37,7 +39,18 @@ describe('default portfolio', () => {
 
 describe('portfolioState', () => {
   it('unchanged: nothing to save, can be deleted', () => {
-    expect(stateOf(['FXI', 'EEM'])).toMatchObject({ dirty: false, canSave: false, canSaveAs: true, canDelete: true });
+    expect(stateOf(['EEM', 'FXI'])).toMatchObject({ dirty: false, canSave: false, canSaveAs: true, canDelete: true });
+  });
+
+  it('a ticker removed and added again at the end: the new order can be saved', () => {
+    const reordered = addTickers(EM.tickers.filter((t) => t !== 'EEM'), 'eem');
+    expect(reordered).toEqual(['FXI', 'EEM']);
+    expect(stateOf(reordered)).toMatchObject({ dirty: true, canSave: true });
+  });
+
+  it('only the order changed in another window: still a change there', () => {
+    const listed = { ...EM, tickers: ['FXI', 'EEM'], version: 3 };
+    expect(stateOf(['EEM', 'FXI'], { listed })).toMatchObject({ changedElsewhere: true, canSave: false, canDelete: false });
   });
 
   it('changed: can be saved; an empty list cannot', () => {
@@ -87,6 +100,7 @@ describe('texts', () => {
     expect(savedText(saved, EM.tickers)).toBe('Saved "EM" (1 ticker).');
     expect(savedText(saved, EM.tickers, ['J'])).toBe('Saved "EM" (1 ticker). The scheduled job "J" uses the new list from its next run.');
     expect(savedText({ name: 'EM', tickers: ['EEM', 'VWO'] }, EM.tickers, ['J'])).toContain('press Download once');
+    expect(savedText({ name: 'EM', tickers: ['FXI', 'EEM'] }, EM.tickers, ['J'])).not.toContain('new ticker');
   });
 
   it('errors: backend text first, never a bare code', () => {

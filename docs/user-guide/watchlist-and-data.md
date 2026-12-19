@@ -590,7 +590,7 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 |---|---|---|---|
 | **Market** | US / MOEX | US | Lists the portfolios and sources of that market; dates use that exchange's today |
 | **Portfolio** | Named ticker list | the one you used last in this market (or the first) | Fills Tickers and the default source. Portfolios marked **auto** are built by the app: WATCH_US and WATCH_MOEX from your active and paused watches, UNIVERSE_US from the screener's universe |
-| **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field, with "unsaved changes" when the list differs from the saved one (the order does not matter) |
+| **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field, with "unsaved changes" when the list differs from the saved one; a different order counts too |
 | **Source** | Data provider | the portfolio default, marked "(portfolio default)" | Which provider is asked |
 | **Timeframe** | Raw granularity | Day | Higher timeframes are rebuilt from it |
 | **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Minutes: whole months only, so From is effectively rounded down to the 1st of its month |
@@ -611,6 +611,7 @@ A portfolio is a saved, named list of tickers of one market. You can change, cre
 
 **How to**
 - *Change a portfolio:* choose it, add or remove tickers, click **Save**. The saved list is replaced. A ticker you have typed but not confirmed with Enter is saved too.
+- *Change the order of tickers:* remove a ticker with its × and type it again: it goes to the end of the list. Then click **Save**. The order is saved with the portfolio, so a new order alone counts as an unsaved change.
 - *Create a portfolio:* click **New…** next to **Portfolio**, enter **Name** and **Tickers**, click **Create**. The new portfolio belongs to the chosen **Market** and becomes the selected one.
 - *Copy a portfolio:* choose it, edit the tickers if you like, click **Save as new…**, enter a **Name**, click **Create**. The original stays as it was saved.
 - *Rename a portfolio:* make a copy under the new name, then delete the old one.

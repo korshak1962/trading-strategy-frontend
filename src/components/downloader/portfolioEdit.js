@@ -16,11 +16,11 @@ export const addTickers = (tickers, text) => {
   return added.length ? [...tickers, ...added] : tickers;
 };
 
-/** Same tickers in any order: removing and re-adding a ticker is not a change. */
+/** Same tickers in the same order (repeats ignored): the order is saved too, so a reorder is a change. */
 export const sameTickers = (a = [], b = []) => {
-  const x = new Set(a);
-  const y = new Set(b);
-  return x.size === y.size && [...x].every((t) => y.has(t));
+  const x = [...new Set(a)];
+  const y = [...new Set(b)];
+  return x.length === y.length && x.every((t, i) => t === y[i]);
 };
 
 /** An ordinary (stored) portfolio; the auto ones have no id and cannot be saved or deleted. */
