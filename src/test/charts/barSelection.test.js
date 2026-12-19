@@ -66,4 +66,64 @@ describe('tooltip corner', () => {
     // just past the middle: no jump
     expect(place(full, 53, 200, 'right-top')).toMatch(/^right/);
   });
+
+  it('never stays over the cursor or its candle when another corner is clear', () => {
+    // no free corner, a wide tooltip as tall as the pane: it would reach from the right over the middle
+    const full = rising.map((c) => ({ ...c, top: 0, bottom: 400 }));
+    const tall = { width: 480, height: 380 };
+    for (let i = 0; i < 100; i += 1) {
+      ['right-top', 'right-bottom', 'left-top', 'left-bottom', null].forEach((previous) => {
+        const { x } = full[i];
+        const p = placeTooltip({ area, size: tall, candles: full, cursor: { x, y: 200, barX: x }, previous });
+        const avoidable = x > 8 + tall.width || x < 1000 - 8 - tall.width;
+        if (avoidable) expect(x < p.left || x > p.left + tall.width, `${previous} at ${x}`).toBe(true);
+      });
+    }
+  });
+
+  it('prefers covering the cursor to covering its candle when one of them is unavoidable', () => {
+    const candles = [{ x: 500, top: 20, bottom: 60 }];
+    const p = placeTooltip({ area, size: { width: 900, height: 200 }, candles, cursor: { x: 500, y: 300, barX: 500 }, previous: 'left-top' });
+    expect(p.corner).toMatch(/-bottom$/);
+  });
+
+  it('does not alternate between top and bottom corners that nearly coincide', () => {
+    // every other candle is under one of the two corners only
+    const candles = line((i) => (i % 3 === 0 ? 0 : 389));
+    let previous = null;
+    const seen = new Set();
+    for (let i = 5; i < 45; i += 1) {
+      const p = placeTooltip({ area, size: { width: 250, height: 360 + (i % 5) }, candles, cursor: { x: candles[i].x, y: 200, barX: candles[i].x }, previous });
+      previous = p.corner;
+      seen.add(`${p.corner} ${p.top}`);
+    }
+    expect([...seen]).toEqual(['right-top 8']);
+  });
+
+  it('a longer text on one bar does not move it to another corner', () => {
+    // at the bottom right a short tooltip fits under the candles, a long one reaches them
+    const candles = line((i) => (i < 60 ? 380 : 150));
+    const at = (height, usualSize) => placeTooltip({
+      area, size: { width: 200, height }, usualSize, candles, cursor: { x: candles[50].x, y: 100, barX: candles[50].x }, previous: 'right-bottom',
+    }).corner;
+    expect(at(150, size)).toBe('right-bottom');
+    expect(at(260, size)).toBe('right-bottom');
+    expect(at(260, undefined)).toBe('left-top');
+  });
+
+  it('does not jump back beside the cursor right after leaving it', () => {
+    // the cursor over the free bottom right corner's column, the tooltip already on the crowded left
+    const candles = line((i) => (i < 60 ? 200 : 50)).map((c) => (c.x < 600 ? { ...c, top: 0, bottom: 400 } : c));
+    expect(place(candles, 90, 60, 'left-top')).toMatch(/^left/);
+    expect(place(candles, 70, 60, 'left-top')).toBe('right-bottom');
+    // a wider text of a neighbouring bar would reach the cursor there
+    expect(placeTooltip({ area, size, widest: 320, candles, cursor: { x: candles[70].x, y: 60, barX: candles[70].x }, previous: 'left-top' }).corner).toMatch(/^left/);
+  });
+
+  it('keeps a corner whose crowding hovers around the limit', () => {
+    // 11 of 21 candles under the right corners, 10 of 21 under the left ones
+    const candles = line((i) => ((i >= 79 && i % 2 === 1) || (i < 22 && i % 2 === 0) ? 0 : 380));
+    const first = place(candles, 50, 200, 'right-top');
+    expect(first).toBe('right-top');
+  });
 });

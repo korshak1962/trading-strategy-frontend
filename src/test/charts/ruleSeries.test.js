@@ -9,7 +9,7 @@ import {
   isProvisionalAtMs, ruleGroupId, MAX_SUB_PANES,
 } from '../../utils/ruleSeries';
 import {
-  runAt, buildChecklistModel, checklistAt, sideValue, conditionLine, ruleHead, ruleChecklistMissing, formatRuleValue,
+  runAt, buildChecklistModel, checklistAt, sideValue, conditionLine, ruleHead, ruleSummary, ruleChecklistMissing, formatRuleValue,
 } from '../../utils/ruleChecklist';
 import { parseExchangeTs } from '../../utils/dates';
 
@@ -184,6 +184,9 @@ describe('rule checklist', () => {
     expect(conditionLine(r1.conditions[1])).toBe('✓ The previous week\'s close is above the high 2 weeks ago: 388.04 vs 387.60 (before tolerance 380)');
     expect(conditionLine(r1.conditions[2])).toBe('✓ Breakout confirmed (any way): level confirmed: retest, zone 344.90–351.95');
     expect(r2.fired).toBe(false);
+    // one line per rule in a tooltip without room for the conditions
+    expect(ruleSummary(r1)).toBe('R1 Buy: pass · fired');
+    expect(ruleSummary(r2)).toBe(`${ruleHead(r2)} · ${r2.conditions.filter((c) => c.code === 'P').length} of ${r2.conditions.length} ✓`);
     expect(conditionLine(r2.conditions[0])).toBe('✗ Close is below the lowest low of the 10 bars before entry: – vs 96');
     expect(conditionLine(r2.conditions[2])).toBe('✗ Hidden one: value hidden (chart limit)');
 

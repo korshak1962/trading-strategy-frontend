@@ -125,6 +125,42 @@
 .chart-tooltip-checklist--N,
 .chart-tooltip-checklist--none { color: var(--chart-text-muted); }
 
+/* The tooltip docked in the price pane (ChartTooltip fitToPane): less content when all of it would be
+   taller than the pane */
+.chart-tooltip-brief-only { display: none; }
+.chart-tooltip[data-fit^="brief"] { max-width: 340px; line-height: 1.3; }
+.chart-tooltip[data-fit^="brief"] > div { margin-bottom: 0; }
+/* One width for every bar, so the tooltip does not move while the cursor does */
+.chart-tooltip--checklist[data-fit^="brief"] { width: 320px; }
+.chart-tooltip-checklist__summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.chart-tooltip-checklist__summary .chart-tooltip-checklist__strategy { grid-column: 1 / -1; }
+.chart-tooltip[data-fit^="brief"] .chart-tooltip-brief-only { display: block; }
+.chart-tooltip[data-fit^="brief"] .chart-tooltip-full-only { display: none; }
+.chart-tooltip[data-fit^="brief"] .chart-tooltip-ohlc {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 16px;
+}
+.chart-tooltip[data-fit="briefest"] .chart-tooltip-trade-channels { display: none; }
+/* Still taller than the screen: say that the end is cut off */
+.chart-tooltip-clip-note { display: none; }
+.chart-tooltip[data-clipped] .chart-tooltip-clip-note {
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: var(--chart-text-muted);
+  background-color: var(--chart-tooltip-bg);
+}
+
 /* Sub-panes hidden beyond the pane limit (constructed rule values) */
 .sub-panes-hidden-note {
   margin: 0.25rem 0 0.5rem;

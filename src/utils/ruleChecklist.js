@@ -198,6 +198,13 @@ export const ruleHead = (r) => {
   return text;
 };
 
+/** A rule in one line, for a tooltip without room for its conditions: "R1 Buy: fail · 3 of 4 ✓". */
+export const ruleSummary = (r) => {
+  const total = r.conditions.length;
+  if (total === 0 || r.code !== 'F') return ruleHead(r);
+  return `${ruleHead(r)} · ${r.conditions.filter((c) => c.code === 'P').length} of ${total} ✓`;
+};
+
 /**
  * True when the result should carry a checklist but does not: a constructed strategy in the config
  * and no ruleChecklist - a stored result computed before rule values existed. The chart then shows

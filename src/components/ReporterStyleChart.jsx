@@ -1993,7 +1993,10 @@ const ReporterStyleChart = ({
 
       {/* Render tooltip if data available */}
       {/* No checklist in it while the panel shows the selected bar's one: the tooltip stays small */}
-      <ChartTooltip tooltipData={panelOpen && tooltipData?.checklist ? { ...tooltipData, checklist: NONE } : tooltipData} />
+      <ChartTooltip
+        tooltipData={panelOpen && tooltipData?.checklist ? { ...tooltipData, checklist: NONE } : tooltipData}
+        priceOnly={priceOnly}
+      />
     </div>
   );
 };
