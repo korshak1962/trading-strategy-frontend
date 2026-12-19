@@ -5,7 +5,8 @@ import { fmtExchangeIntl } from '../../utils/dates';
 import { voteText, VOTE_COLORS, blockedByText } from '../signals/signalPanes';
 import { truncateLabel } from '../../utils/indicatorSeries';
 import { tradeChannelTitle } from '../../utils/channelLayer';
-import { conditionLine, ruleHead } from '../../utils/ruleChecklist';
+import { conditionLine, ruleHead, ruleSummary } from '../../utils/ruleChecklist';
+import { placeTooltip, TOOLTIP_MARGIN_PX } from '../../utils/tooltipPlacement';
 
 // m7: a signal comment (a constructed rule's text) is cut to this many characters in the tooltip.
 const COMMENT_MAX = 160;
@@ -180,7 +181,7 @@ const sameChannelRead = (a, b) => a.strategyKey === b.strategyKey && a.channelTf
   && a.depth === b.depth && a.startDate === b.startDate && a.note?.code === b.note?.code
   && JSON.stringify((a.values || []).map((v) => v.displayText)) === JSON.stringify((b.values || []).map((v) => v.displayText));
 
-const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
+export const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
   if (!tradeChannels || tradeChannels.length === 0) return null;
   const groups = [];
   tradeChannels.forEach((tc) => {
@@ -233,13 +234,12 @@ const VoteTooltipBody = ({ vote, longOnly }) => {
   );
 };
 
-// Gap between the cursor and the tooltip, px.
 /**
  * Rule checklist of the hovered bar (constructed strategies, utils/ruleChecklist.js checklistAt):
  * per strategy (named when there are several), per rule "R1 Buy: pass · fired", then per condition
  * "✓ Close is above SMA 50: 412.30 vs 401.80" / "– …: not evaluated: warming up".
  */
-const ChecklistSections = ({ checklist }) => {
+export const ChecklistSections = ({ checklist }) => {
   if (!Array.isArray(checklist) || checklist.length === 0) return null;
   const named = checklist.length > 1;
   return (
@@ -265,7 +265,45 @@ const ChecklistSections = ({ checklist }) => {
   );
 };
 
+/** The checklist of a tooltip without room for the conditions: one line per rule. */
+const ChecklistSummary = ({ checklist }) => (
+  <div className="chart-tooltip-checklist chart-tooltip-brief-only" data-testid="rule-checklist-summary">
+    <div style={{ fontWeight: 'bold' }}>Rule checklist:</div>
+    {checklist.map((s) => (
+      <div key={s.strategyKey} className="chart-tooltip-checklist__summary">
+        {checklist.length > 1 && <div className="chart-tooltip-checklist__strategy">{s.strategyName}</div>}
+        {s.rules.map((r) => (
+          <div key={r.rule} className={`chart-tooltip-checklist__rule${r.fired ? ' chart-tooltip-checklist__rule--fired' : ''}`}>
+            <div className={`chart-tooltip-checklist__head chart-tooltip-checklist--${r.code || 'none'}`}>{ruleSummary(r)}</div>
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+);
+
+// Gap between the cursor and the tooltip, px.
 const TOOLTIP_OFFSET_PX = 15;
+// How much the docked tooltip shows (data-fit, ReporterStyleChart.css): everything; one line per rule and
+// no signal texts; also no trade channel blocks. What is left out is in the panel a click opens.
+const FITS = ['full', 'brief', 'briefest'];
+// A fuller tooltip comes back only with this much room to spare, so it does not alternate bar by bar
+const FIT_SLACK_PX = 30;
+
+/** Sets the fullest content that fits the pane's height; returns its index in FITS. */
+const fitToPane = (el, area, previousFit, hasChecklist) => {
+  const roomY = area.bottom - area.top - 2 * TOOLTIP_MARGIN_PX;
+  // Wider than this it could not stay clear of a cursor in the middle of the pane
+  const roomX = (area.right - area.left) / 2 - 3 * TOOLTIP_MARGIN_PX;
+  let fit = 0;
+  for (; fit < FITS.length; fit += 1) {
+    el.dataset.fit = FITS[fit];
+    const slack = fit < previousFit ? FIT_SLACK_PX : 0;
+    const wide = fit === 0 && hasChecklist && el.offsetWidth > roomX;
+    if (!wide && el.offsetHeight <= roomY - slack) return fit;
+  }
+  return FITS.length - 1;
+};
 
 /**
  * ChartTooltip component for displaying data on hover. The body depends on the pane under the
@@ -282,12 +320,22 @@ const TOOLTIP_OFFSET_PX = 15;
  * @param {boolean} [props.tooltipData.flip] - place the tooltip left of the cursor (right edge)
  * @param {Array<Object>} [props.tooltipData.zones] - hovered level zones (levelZones.js describeZone),
  *   appended as zone blocks ('price' kind)
+ * @param {Object} [props.tooltipData.dock] - price pane: the tooltip goes to the pane corner with the
+ *   fewest candles under it instead of beside the cursor (utils/tooltipPlacement.js): {origin: {x, y} of
+ *   the pane in the container, area, candles, cursor}
+ *   Docked, it shows less (data-fit) when all of it would be taller than the pane, and says so.
+ * @param {boolean} [props.priceOnly] - the price-only view: a click opens no panel there
  * Near the bottom edge (of the chart container or the viewport, whichever is higher) the tooltip
  * opens above the cursor instead, so it never runs off-screen (matters most in fullscreen).
  * @returns {JSX.Element|null}
  */
-const ChartTooltip = ({ tooltipData }) => {
+const ChartTooltip = ({ tooltipData, priceOnly = false }) => {
   const tooltipRef = useRef(null);
+  // The pane corner used last (kept while it stays about as good, also across a short mouse-out)
+  const cornerRef = useRef(null);
+  const fitRef = useRef(0);
+  // The smallest size (an ordinary bar's) and the largest width seen in this pane with the same kind of content
+  const usualRef = useRef({ key: null, width: 0, height: 0, widest: 0 });
   // After every render: flip up when the tooltip would pass the bottom edge. Written straight to
   // the DOM (not state) so a mouse move costs no second render; it runs after React applied
   // `top`, so it always overrides it with the right value.
@@ -296,28 +344,50 @@ const ChartTooltip = ({ tooltipData }) => {
     if (!el || !tooltipData) return;
     const parent = el.offsetParent;
     if (!parent) return;
+    const { dock } = tooltipData;
     const y = tooltipData.position.y;
     const parentRect = parent.getBoundingClientRect();
     el.style.maxHeight = ''; // measure the natural height (the cap below is from the previous move)
+    delete el.dataset.clipped;
+    if (dock) fitRef.current = fitToPane(el, dock.area, fitRef.current, tooltipData.checklist?.length > 0);
+    else delete el.dataset.fit;
     const height = el.offsetHeight;
     const bottomLimit = Math.min(parentRect.bottom, window.innerHeight) - parentRect.top;
     const topLimit = Math.max(0, -parentRect.top); // keep the head on screen / inside the chart too
     let top = y + TOOLTIP_OFFSET_PX;
-    if (top + height > bottomLimit) {
+    if (dock) {
+      const { area } = dock;
+      const width = el.offsetWidth;
+      const key = [tooltipData.checklist?.length > 0, ...[area.left, area.top, area.right, area.bottom].map(Math.round)].join();
+      const seen = usualRef.current;
+      usualRef.current = seen.key === key
+        ? { key, width: Math.min(seen.width, width), height: Math.min(seen.height, height), widest: Math.max(seen.widest, width) }
+        : { key, width, height, widest: width };
+      const place = placeTooltip({
+        area, usualSize: usualRef.current, widest: usualRef.current.widest, candles: dock.candles, cursor: dock.cursor, previous: cornerRef.current,
+        size: { width, height },
+      });
+      cornerRef.current = place.corner;
+      el.style.left = `${Math.max(0, dock.origin.x + place.left)}px`;
+      top = Math.max(topLimit, Math.min(dock.origin.y + place.top, bottomLimit - height));
+    } else if (top + height > bottomLimit) {
       top = Math.max(topLimit, y - TOOLTIP_OFFSET_PX - height);
     }
     el.style.top = `${top}px`;
     // m7: a tooltip taller than the chart (long rule texts) never runs past its top or bottom edge
     const room = bottomLimit - top;
     el.style.maxHeight = room > 0 ? `${room}px` : '';
-    el.style.overflow = room > 0 && height > room ? 'hidden' : '';
+    const clipped = room > 0 && height > room;
+    el.style.overflow = clipped ? 'hidden' : '';
+    if (clipped) el.dataset.clipped = 'true';
   });
 
   if (!tooltipData) return null;
 
   const { kind = 'price', position, flip, zones } = tooltipData;
   const { x, y } = position;
-  const style = {
+  // Docked: placed by the effect above, from the tooltip's measured size
+  const style = tooltipData.dock ? { position: 'absolute', left: 0, top: 0 } : {
     position: 'absolute',
     left: flip ? x - TOOLTIP_OFFSET_PX : x + TOOLTIP_OFFSET_PX,
     top: y + TOOLTIP_OFFSET_PX,
@@ -358,16 +428,20 @@ const ChartTooltip = ({ tooltipData }) => {
   }
 
   const { price, signals, indicators } = tooltipData;
+  // Something a shorter tooltip leaves out
+  const hasDetails = hasChecklist || hasTradeChannels || signals.some((s) => s.displayComment || s.comment);
   return (
     <div ref={tooltipRef} className={className} style={style}>
       <div style={{ fontWeight: 'bold', marginBottom: '5px' }}>
         {fmtExchangeIntl(price.date, TOOLTIP_TS_FORMAT)}
       </div>
-      <div>Open: <span style={{ float: 'right' }}>{price.open.toFixed(2)}</span></div>
-      <div>High: <span style={{ float: 'right' }}>{price.high.toFixed(2)}</span></div>
-      <div>Low: <span style={{ float: 'right' }}>{price.low.toFixed(2)}</span></div>
-      <div>Close: <span style={{ float: 'right' }}>{price.close.toFixed(2)}</span></div>
-      <div>Volume: <span style={{ float: 'right' }}>{price.volume.toLocaleString()}</span></div>
+      <div className="chart-tooltip-ohlc">
+        <div>Open: <span style={{ float: 'right' }}>{price.open.toFixed(2)}</span></div>
+        <div>High: <span style={{ float: 'right' }}>{price.high.toFixed(2)}</span></div>
+        <div>Low: <span style={{ float: 'right' }}>{price.low.toFixed(2)}</span></div>
+        <div>Close: <span style={{ float: 'right' }}>{price.close.toFixed(2)}</span></div>
+        <div>Volume: <span style={{ float: 'right' }}>{price.volume.toLocaleString()}</span></div>
+      </div>
 
       {/* Hovered level zones (before the indicators) */}
       <ZoneSections zones={zones} />
@@ -395,7 +469,7 @@ const ChartTooltip = ({ tooltipData }) => {
       {/* Show signals if available */}
       {signals.length > 0 && (
         <div style={{ marginTop: '5px', paddingTop: '5px', borderTop: '1px solid var(--chart-divider)' }}>
-          <div style={{ fontWeight: 'bold' }}>Signals:</div>
+          <div className="chart-tooltip-full-only" style={{ fontWeight: 'bold' }}>Signals:</div>
           {signals.map((signal, index) => (
             <div key={index} style={{
               color: signal.type === 'LongBlock'
@@ -419,7 +493,7 @@ const ChartTooltip = ({ tooltipData }) => {
               )}
               {/* Stage B: the plain-English twin when the backend sends one, else the code comment */}
               {(signal.displayComment || signal.comment) && (
-                <div style={{ fontSize: '0.8em' }}>{truncateLabel(signal.displayComment || signal.comment, COMMENT_MAX)}</div>
+                <div className="chart-tooltip-full-only" style={{ fontSize: '0.8em' }}>{truncateLabel(signal.displayComment || signal.comment, COMMENT_MAX)}</div>
               )}
             </div>
           ))}
@@ -427,10 +501,20 @@ const ChartTooltip = ({ tooltipData }) => {
       )}
 
       {/* Rule checklist of the constructed strategies on this bar */}
-      <ChecklistSections checklist={tooltipData.checklist} />
+      <div className="chart-tooltip-full-only"><ChecklistSections checklist={tooltipData.checklist} /></div>
+      {hasChecklist && <ChecklistSummary checklist={tooltipData.checklist} />}
 
       {/* Trade channels read on this bar (constructed strategy with channel conditions) */}
-      <TradeChannelSections tradeChannels={tooltipData.tradeChannels} withStrategy={tooltipData.tradeChannelStrategyNames} />
+      <div className="chart-tooltip-trade-channels">
+        <TradeChannelSections tradeChannels={tooltipData.tradeChannels} withStrategy={tooltipData.tradeChannelStrategyNames} />
+      </div>
+
+      {hasDetails && (
+        <div className="chart-tooltip-muted chart-tooltip-brief-only" data-testid="tooltip-more">
+          {priceOnly ? 'For all details, leave this view and click the candle' : 'Click the candle for all details'}
+        </div>
+      )}
+      <div className="chart-tooltip-clip-note">… more values than fit here</div>
     </div>
   );
 };

@@ -56,6 +56,7 @@ import {
   resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
   tradeChannelsMissing,
 } from './utils/channelLayer';
+import { barChannelSources } from './utils/barChannels';
 import { CHANNEL_VIEW } from './api/channelApi';
 import StabilitySettings from './components/stability/StabilitySettings';
 import ChannelStabilityView from './components/stability/ChannelStabilityView';
@@ -380,10 +381,11 @@ const App = () => {
   // channelSources, else the single source of an older result); the selected one is drawn. A
   // constructed source opens in B (owner Q2), a class strategy in A; a view the user picked holds
   // for that source of that result only (a new run opens in the default view again). Trade channels (chartDataDTO.tradeChannels) have their own checkbox.
-  const [channelLayerOn, setChannelLayerOn] = useState(true);
+  // Both start off: a click on a signal or a candle draws only the channels of that bar.
+  const [channelLayerOn, setChannelLayerOn] = useState(false);
   const [channelViewChoice, setChannelViewChoice] = useState({ results: null, key: null, view: null });
   const [channelSourcePick, setChannelSourcePick] = useState({ results: null, index: 0 });
-  const [tradeChannelsOn, setTradeChannelsOn] = useState(true);
+  const [tradeChannelsOn, setTradeChannelsOn] = useState(false);
   const channelSources = useMemo(() => {
     if (!results || mode === 'signals') return [];
     const cfg = mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current;
@@ -404,6 +406,10 @@ const App = () => {
   const channelLayer = useStrategyChannelLayer(channelSource, { enabled: channelLayerOn, view: channelLayerView });
   const tradeChannels = useMemo(
     () => (mode === 'signals' ? [] : resultTradeChannels(results)), [results, mode]);
+  // What a click on a candle reads: every channel source of the strategy picked in the source list
+  const barSources = useMemo(() => barChannelSources(channelSources, channelSourceIndex,
+    mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current, results?.paramsDTO),
+  [channelSources, channelSourceIndex, mode, results]);
   const tradeChannelsAbsent = useMemo(
     () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
   // Constructed chart layers Part 2: a stored result without the rule values (computed before they
@@ -2141,6 +2147,7 @@ const App = () => {
                       nextTriggers={resultTriggers}
                       channelTree={channelSource && channelLayerOn && channelLayer.channels.length > 0 ? channelLayer.channels : null}
                       tradeChannels={tradeChannelsOn && tradeChannels.length > 0 ? tradeChannels : null}
+                      barChannelSources={barSources}
                     />
                   </div>
 

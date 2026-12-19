@@ -7,9 +7,10 @@ import {
   drawDateAxis,
   drawPriceAxis,
   drawPriceCandlesticks,
-  drawChannels,
   drawChannelTree,
   drawTradeChannels,
+  drawBarChannels,
+  drawSelectedBar,
   drawLevelZones,
   drawPriceOverlays,
   drawSignals,
@@ -38,8 +39,8 @@ const EMPTY_RUNS = [];
  *   are drawn (defaults to dateRange). Kept apart from dateRange because with uneven bar spacing
  *   (weekends, overnight gaps) a neighbouring bar can fall inside the half-slot margin, and it
  *   would be drawn cut in half at the edge.
- * @param {number|null} [props.highlightTradeIndex] - When set, that trade's channels/signals are
- *   emphasized and everything else is dimmed (see ReporterStyleChart's click-to-select).
+ * @param {number|null} [props.highlightTradeIndex] - When set, that trade's signals get a halo and, with
+ *   `tradeChannels`, its channels are emphasized (see ReporterStyleChart's click-to-select).
  * @param {Map} [props.signalTradeIndex] - signalKey -> tradeIndex, from deriveSignalTradeIndex.
  * @param {Array<{name, color}>} [props.priceSeries] - visible price-axis indicator series
  *   (from the shared IndicatorPicker); values come from data.priceIndicators[name].
@@ -60,16 +61,22 @@ const EMPTY_RUNS = [];
  * @param {{startMs, midMs, endMs}|null} [props.stabilityBand] - Parameter stability by channel: the
  *   selected chain node's Fit / Check halves (ChartDataUtils.stabilityBandSpan); null = nothing drawn
  * @param {Array|null} [props.channelTree] - the channel tree layer (utils/channelLayer.js, A or B
- *   view): Channel objects drawn always, under the per-trade channels; null = nothing drawn
+ *   view): Channel objects drawn always, under the trade channels; null = nothing drawn
  * @param {Array|null} [props.tradeChannels] - trade channels of a constructed strategy to draw
  *   (already picked for the visible window, utils/channelLayer.js visibleTradeChannels); null = none
+ * @param {Array|null} [props.selectedTradeChannels] - the trade channels the clicked signal's rules read,
+ *   drawn emphasized whatever `tradeChannels` is; null = none
+ * @param {Array|null} [props.barChannels] - the channels of the selected bar ({upper, lower, direction,
+ *   level, week}, utils/barChannels.js); null = none
+ * @param {number|null} [props.selectedBarMs] - the selected bar, marked with a dotted line
  * @returns {JSX.Element}
  */
 const PriceChart = ({
   data, width, height, dateRange, visibleRange = null, highlightTradeIndex = null, signalTradeIndex = null,
   priceSeries = [], levelZoneRuns = EMPTY_RUNS, priceRange = null,
   positionSpans = null, preWindowSpan = null,
-  nextBarTriggers = null, extraSlots = 0, stabilityBand = null, channelTree = null, tradeChannels = null
+  nextBarTriggers = null, extraSlots = 0, stabilityBand = null, channelTree = null, tradeChannels = null,
+  selectedTradeChannels = null, barChannels = null, selectedBarMs = null
 }) => {
   const canvasRef = useRef(null);
   // Colours are read from the theme tokens at draw time: redraw on a theme switch
@@ -107,7 +114,6 @@ const PriceChart = ({
     // Extract data
     const prices = data.prices;
     const signals = data.signals || [];
-    const channels = data.channels || [];
     
     // Use passed dateRange if provided and valid, otherwise calculate it
     let chartDateRange = dateRange;
@@ -198,6 +204,8 @@ const PriceChart = ({
     }
     drawLevelZones(ctx, levelZoneRuns, chartDateRange, minMaxPrice, width, height);
 
+    drawSelectedBar(ctx, selectedBarMs, chartDateRange, width, height);
+
     // Draw price candlesticks with the calculated width
     drawPriceCandlesticks(ctx, visiblePrices, chartDateRange, minMaxPrice, width, height, candleWidth);
 
@@ -205,14 +213,16 @@ const PriceChart = ({
     // The axis range stays candle-driven (minMaxPrice is not widened by the overlays).
     drawPriceOverlays(ctx, data.priceIndicators || {}, priceSeries, chartDateRange, minMaxPrice, width, height);
 
-    // Channel tree layer (when on) under the per-trade channels
+    // Channel tree layer (when on) under the trade channels
     drawChannelTree(ctx, channelTree, chartDateRange, minMaxPrice, width, height);
 
     // Trade channels of a constructed strategy (when on): over the tree, under the signal markers
     drawTradeChannels(ctx, tradeChannels, chartDateRange, minMaxPrice, width, height, highlightTradeIndex);
 
-    // Draw channel lines (if any) behind signal markers, in front of candlesticks
-    drawChannels(ctx, channels, chartDateRange, minMaxPrice, width, height, highlightTradeIndex);
+    // The selected bar's channels: behind the signal markers, in front of everything else
+    (selectedTradeChannels || []).forEach((tc) => (
+      drawTradeChannels(ctx, [tc], chartDateRange, minMaxPrice, width, height, tc.tradeIndex)));
+    drawBarChannels(ctx, barChannels, chartDateRange, minMaxPrice, width, height);
 
     // Draw signals that are within the date range
     if (signals.length > 0) {
@@ -259,7 +269,7 @@ const PriceChart = ({
     };
   }, [data, width, height, dateRange, visibleRange, highlightTradeIndex, signalTradeIndex, priceSeries, levelZoneRuns, priceRange,
     positionSpans, preWindowSpan, nextBarTriggers, extraSlots, stabilityBand, channelTree,
-    tradeChannels, theme]);
+    tradeChannels, selectedTradeChannels, barChannels, selectedBarMs, theme]);
 
   return (
     <div className="chart-wrapper">

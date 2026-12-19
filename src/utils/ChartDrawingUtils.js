@@ -561,7 +561,7 @@ export const findMinMaxPriceRange = (prices) => {
 
   /**
    * Draws price-axis indicator overlays (moving averages, bands, ...) on the price chart, using
-   * exactly the same x/y mapping as drawChannels / drawPriceCandlesticks so the lines sit on the
+   * exactly the same x/y mapping as drawPriceCandlesticks so the lines sit on the
    * candles they belong to.
    *
    * `minMax` is deliberately NOT widened by the overlays: the price axis stays candle-driven, so
@@ -861,7 +861,7 @@ export const findMinMaxPriceRange = (prices) => {
       const y = height - ((signal.price - min) / (max - min)) * height;
 
       // Halo behind the selected trade's own signal markers - confirms what got clicked, since
-      // its channels can sit far away in time (see drawChannels' highlightTradeIndex).
+      // the trade's other end can sit far away in time.
       if (highlightTradeIndex !== null && signalTradeIndex?.get(signalKey(signal)) === highlightTradeIndex) {
         ctx.save();
         ctx.fillStyle = chartColor('highlight-fill');
@@ -923,62 +923,9 @@ export const findMinMaxPriceRange = (prices) => {
   export const colorForTradeIndex = (tradeIndex, alpha = 0.6) =>
     withAlpha(chartColor(`channel-${(tradeIndex % CHANNEL_TRADE_PALETTE_SIZE) + 1}`), alpha);
 
-  export const drawChannels = (ctx, channelGroups, dateRange, minMax, width, height, highlightTradeIndex = null) => {
-    // Nothing selected - draw no channels at all. Channels only appear once a signal is clicked
-    // (see ReporterStyleChart): with 20+ trades' worth of overlapping lines always on screen,
-    // any one signal's actual explanation was impossible to pick out - clicking to reveal exactly
-    // one trade's channels, and nothing else, is the whole point.
-    if (highlightTradeIndex === null) return;
-
-    // Guard against undefined or incomplete dateRange
-    if (!dateRange || !dateRange[0] || !dateRange[1] ||
-        !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) {
-      return; // Skip drawing if no valid date range
-    }
-
-    const [startDate, endDate] = dateRange;
-    const { min, max } = minMax;
-
-    const toXY = (point) => {
-      const date = parseExchangeTs(point.date);
-      const x = timeToX(date.getTime(), dateRange, width);
-      const y = height - ((point.price - min) / (max - min)) * height;
-      return { x, y };
-    };
-
-    const drawPolyline = (points) => {
-      if (!points || points.length === 0) return;
-      ctx.beginPath();
-      points.forEach((p, i) => {
-        const { x, y } = toXY(p);
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      });
-      ctx.stroke();
-    };
-
-    // Only the selected trade's own channel groups - backend sends {tradeIndex, role, channel};
-    // tolerate a bare Channel too (older payload shape / other callers) via tradeIndex 0.
-    (channelGroups || [])
-      .map(group => ({ channel: group.channel ?? group, tradeIndex: group.channel ? group.tradeIndex : 0 }))
-      .filter(({ tradeIndex }) => tradeIndex === highlightTradeIndex)
-      .filter(({ channel }) => {
-        // Skip channels entirely outside the visible date range - same filtering intent as
-        // drawSignals' visibleSignals check, just applied to a span instead of a point.
-        const channelStart = parseExchangeTs(channel.upperPoints?.[0]?.date ?? channel.startDate);
-        const channelEnd = parseExchangeTs(channel.upperPoints?.[channel.upperPoints.length - 1]?.date ?? channel.endDate);
-        return !(channelEnd < startDate || channelStart > endDate);
-      })
-      .forEach(({ channel, tradeIndex }) => {
-        ctx.strokeStyle = colorForTradeIndex(tradeIndex, 0.85);
-        ctx.lineWidth = 2.5;
-        drawPolyline(channel.upperPoints);
-        drawPolyline(channel.lowerPoints);
-      });
-  };
-
   // Channel tree layer (screener TASK_incremental_channels rev 2, utils/channelLayer.js): the
   // detected channels of the result's first channel strategy, A or B view, always drawn when the
-  // layer is on (unlike the per-trade channels above, which need a click). Drawn under the trade
+  // layer is on (unlike the selected bar's channels below, which need a click). Drawn under the trade
   // channels, thin, by direction. A PROVISIONAL channel ("draft": younger than 10 bars or narrower
   // than 5 ATR) stays in the same hierarchy but is dashed and fainter; the CURRENT channel is
   // thicker. An older backend sends no status: everything is drawn solid, as confirmed.
@@ -1089,6 +1036,60 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.restore();
   };
 
+  // Channels of the selected bar (a clicked candle or signal, utils/barChannels.js): what the strategy
+  // read on that bar, lines up to the bar with a tick across the channel there. Coloured by
+  // direction as the channel tree; the parent levels are thinner, a Week channel on a daily run thicker.
+  export const drawBarChannels = (ctx, barChannels, dateRange, minMax, width, height) => {
+    if (!barChannels || barChannels.length === 0) return;
+    if (!dateRange || !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) return;
+    const { min, max } = minMax;
+    if (!(max > min)) return;
+    const toXY = (point) => ({
+      x: timeToX(parseExchangeTs(point.date).getTime(), dateRange, width),
+      y: height - ((point.price - min) / (max - min)) * height,
+    });
+    ctx.save();
+    ctx.setLineDash([]);
+    // Parents first, the channel itself on top
+    [...barChannels].sort((a, b) => b.level - a.level).forEach(({ upper, lower, direction, level, week }) => {
+      const lines = [upper, lower].filter((points) => Array.isArray(points) && points.length > 1);
+      if (lines.length < 2) return;
+      ctx.strokeStyle = withAlpha(CHANNEL_TREE_COLORS[direction] ?? CHANNEL_TREE_COLORS[0], level > 0 ? 0.65 : 1);
+      ctx.lineWidth = (level > 0 ? 1.25 : 2.25) + (week ? 1 : 0);
+      const ends = lines.map((points) => {
+        ctx.beginPath();
+        points.forEach((p, i) => {
+          const { x, y } = toXY(p);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        return toXY(points[points.length - 1]);
+      });
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(ends[0].x, ends[0].y);
+      ctx.lineTo(ends[1].x, ends[1].y);
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+
+  /** The selected bar: a thin dotted vertical line under the candles. */
+  export const drawSelectedBar = (ctx, ms, dateRange, width, height) => {
+    if (!Number.isFinite(ms) || !dateRange) return;
+    const x = timeToX(ms, dateRange, width);
+    if (x < 0 || x > width) return;
+    ctx.save();
+    ctx.strokeStyle = chartColor('selection-edge');
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+    ctx.restore();
+  };
+
   // Level zone bands (a result's levelZones[], see utils/levelZones.js). Strong zones get a medium
   // fill, weak ones a pale fill with no border; the zone the breakout line comes from (segment
   // flag `trigger`, its tracker is ARMED) gets a dashed line along its upper edge - the edge the
@@ -1110,7 +1111,7 @@ export const findMinMaxPriceRange = (prices) => {
   /**
    * Draws level zone runs as horizontal bands, one fillRect per run (consecutive bars showing the
    * same zone segment are already merged by buildLevelZoneRuns). Same x/y mapping as
-   * drawChannels / drawPriceOverlays; drawn under the candles so they stay readable.
+   * drawPriceOverlays; drawn under the candles so they stay readable.
    *
    * @param {CanvasRenderingContext2D} ctx
    * @param {Array<{low, high, strong, outlined, startMs, endMs, faint?}>} runs - from buildLevelZoneRuns
