@@ -407,7 +407,7 @@ Click a ticker chip to open it in the Indicators Chart.
 
 **Condition cells.**
 - Channel metric: the measured value.
-- Comparison: "left vs right" values.
+- Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
 - `ᴾ` = a provisional (forming) week took part.
 - A reason under the cell when it is not a pass and differs from the ticker's reason.
 - Hover: the bar dates of each side, the channel used (start date, level), the last bar of the series, missing calendar dates.

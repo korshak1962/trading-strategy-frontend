@@ -8,7 +8,7 @@ import {
   applyLinks, fromConstructedDTO, linkableSuffixes, linkSuffixKind, normalizeFilterConditions, normalizeMeta, pruneLinks,
   setThreshold, thresholdLiteral, toConstructedRequest, toRuleRequest, fromRuleDTO,
 } from '../../api/constructedApi';
-import { fromConditionDTO, fromFilterDTO, toConditionDTO, toFilterRequest } from '../../api/screenerApi';
+import { fromConditionDTO, fromFilterDTO, normalizeRun, toConditionDTO, toFilterRequest } from '../../api/screenerApi';
 import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import { MARGIN_HELP, setEditorHelp } from '../../api/editorTexts';
 import {
@@ -18,6 +18,7 @@ import {
 import { transition } from '../../components/strategyConstructor/operandSource';
 import { applyFilterImport, applyLinkUpdate, convertLinkToCopy } from '../../components/strategyConstructor/filterLinkFormat';
 import { conditionCaption, conditionShort, evalTfOf, newCompareCondition, validateCondition } from '../../components/universeScreener/conditionFormat';
+import RunResults from '../../components/universeScreener/RunResults';
 import { CompareConditionRow } from '../../components/universeScreener/ConditionRows';
 import { conditionText, EDITOR_MODE, isLongFlag, ruleText, runMode, screenerConditionText } from '../../utils/displayLabels';
 import { marginDisabledReason, marginKinds, marginProblems, MARGIN_UNIT_TEXT, newMargin } from '../../utils/margin';
@@ -331,5 +332,40 @@ describe('the editor row', () => {
 
   it('another unit: the button is disabled with the reason', () => {
     expect(html(cmp({ left: op('RSI', { n: 14 }), right: op('CONST', { value: 30 }) }))).toContain(MARGIN_UNIT_TEXT);
+  });
+});
+
+describe('screener results row', () => {
+  const day = (v) => ({ v, date: '2026-12-18', provisional: false });
+  const row = (over, cond) => {
+    const run = normalizeRun({
+      id: 1, status: 'DONE', results: [{ ticker: 'SPY', status: 'PASS', conditions: [{
+        label: 'x', status: 'PASS', reason: null, value: null, left: day(750), right: day(741.94), provisional: false, ...over,
+      }] }],
+    });
+    const html = renderToStaticMarkup(createElement(RunResults, { run, conditions: [cond], evalTf: 'DAY', onOpenTicker: () => {} }));
+    const cell = html.match(/<td[^>]*title="left[^"]*"[^>]*>.*?<\/td>/s)[0];
+    return { text: cell.replace(/<[^>]+>/g, ''), title: cell.match(/title="([^"]*)"/)[1] };
+  };
+
+  it('shows the moved threshold, and the plain value after it', () => {
+    const r = row({ threshold: 762.44 }, cmp({ margin: margin() }));
+    expect(r.text).toBe('✓750.00 vs 762.44 (before margin 741.94)');
+    expect(r.title).toContain('right 762.44 (before margin 741.94) @ ');
+    expect(row({ threshold: 762.44 }, cmp({ tolerancePct: 1, margin: margin() })).text)
+      .toBe('✓750.00 vs 762.44 (before tolerance and margin 741.94)');
+  });
+
+  it('a margin without a value: no threshold, the plain value is named as such', () => {
+    expect(row({}, cmp({ margin: margin() })).text).toBe('✓750.00 vs — (before margin 741.94)');
+    expect(row({ right: null }, cmp({ margin: margin() })).text).toBe('✓750.00 vs —');
+  });
+
+  it('a condition without a margin reads as before, a tolerance included', () => {
+    for (const tolerancePct of [0, 1]) {
+      const r = row({}, cmp({ tolerancePct }));
+      expect(r.text).toBe('✓750.00 vs 741.94');
+      expect(r.title).toMatch(/right 741\.94 @ /);
+    }
   });
 });

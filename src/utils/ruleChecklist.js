@@ -98,6 +98,12 @@ export const formatRuleValue = (v) => {
   return a >= 1 ? v.toFixed(2) : v.toFixed(3);
 };
 
+/** What moved a comparison's right value, for "(before ... )"; undefined without a margin (= tolerance). */
+export const movedBy = (hasMargin, tolerancePct) => {
+  if (!hasMargin) return undefined;
+  return tolerancePct ? 'tolerance and margin' : 'margin';
+};
+
 const sideText = (sv, moved = 'tolerance') => {
   if (!sv) return null;
   if (sv.hidden) return 'value hidden (chart limit)';
@@ -153,7 +159,7 @@ export const checklistAt = (model, ms, signals = []) => {
           code: crun?.code || null,
           reason: reasonText(crun?.reason),
           // a margin moves the right value too: "401.80 (before margin 398.10)"
-          values: valuesText(left, right, c.margin ? (c.tolerancePct ? 'tolerance and margin' : 'margin') : undefined),
+          values: valuesText(left, right, movedBy(!!c.margin, c.tolerancePct)),
           // a side without a value (outside a position, warm-up): the reason says why, not "–"
           missing: [left, right].some((sv) => sv && !sv.hidden && sv.value === null),
           detail: crun?.code === 'P' ? detailAt(c.details, bar) : null,

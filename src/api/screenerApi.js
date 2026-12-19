@@ -409,7 +409,8 @@ const normalizeOperandValue = (o) => (o
 /**
  * TickerResultDTO `{ticker, name, kind, indicatorSet, status, reason, provisional, lastBarDate, close,
  * flags[], primaryTicker, conditions[]}` → table row. `conditions` are in the filter's condition
- * order: `{label, status, reason, value, left, right, provisional, channel, missingDates, lastBar}`.
+ * order: `{label, status, reason, value, left, right, provisional, channel, missingDates, lastBar}`;
+ * a comparison with a margin also has `threshold`, the moved right value it was compared with (`right` is the plain one).
  */
 export const normalizeResult = (r) => ({
   ticker: r.ticker,
@@ -430,6 +431,7 @@ export const normalizeResult = (r) => ({
     value: isNum(c.value) ? c.value : null,
     left: normalizeOperandValue(c.left),
     right: normalizeOperandValue(c.right),
+    threshold: isNum(c.threshold) ? c.threshold : null,
     provisional: !!c.provisional,
     channel: c.channel ?? null,
     missingDates: c.missingDates ?? null,
