@@ -41720,6 +41720,790 @@
      }
     }
    }
+  },
+  {
+   "id" : "channel-width",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 7,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "DAY",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "LTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 0.5,
+          "of" : {
+           "kind" : "CH_WIDTH",
+           "n" : null,
+           "offset" : 0,
+           "tf" : "WEEK",
+           "value" : null,
+           "level" : 0,
+           "channel" : {
+            "coveragePct" : 0.95,
+            "minBars" : 5,
+            "minWidthPct" : 0.05,
+            "minAgeBars" : 0
+           }
+          }
+         }
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 50,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 0.25,
+          "of" : {
+           "kind" : "CH_WIDTH",
+           "n" : null,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null,
+           "level" : 0,
+           "channel" : {
+            "coveragePct" : 0.95,
+            "minBars" : 5,
+            "minWidthPct" : 0.05,
+            "minAgeBars" : 0
+           }
+          }
+         }
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 50,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "MINUS",
+          "k" : 0.5,
+          "of" : {
+           "kind" : "CH_WIDTH",
+           "n" : null,
+           "offset" : -1,
+           "tf" : "WEEK",
+           "value" : null,
+           "level" : 1,
+           "channel" : {
+            "coveragePct" : 0.95,
+            "minBars" : 5,
+            "minWidthPct" : 0.05,
+            "minAgeBars" : 0
+           }
+          }
+         }
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "mode" : "PCT",
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 10
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null,
+          "mode" : "PCT",
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "ATR_PCT",
+          "n" : 14,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 7,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 1,
+          "channel" : {
+           "coveragePct" : 0.9,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 30
+          }
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 25
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 8,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : -3,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 9,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "WEEK",
+          "value" : null,
+          "level" : 2,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "LTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 12,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : 0,
+           "tf" : "WEEK",
+           "value" : null
+          }
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "ATR",
+          "n" : 5,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : -0.0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 1.2,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "MINUS",
+          "k" : 2,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 1,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 7,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 1.5
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 7,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 0,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        }
+       },
+       {
+        "id" : 6,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 8,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        },
+        "links" : {
+         "margin.k" : {
+          "terms" : [
+           {
+            "sign" : 1,
+            "axis" : "$WidthAtr"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id" : 7,
+        "condition" : {
+         "type" : "COMPARE",
+         "left" : {
+          "kind" : "CH_WIDTH",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.95,
+           "minBars" : 5,
+           "minWidthPct" : 0.05,
+           "minAgeBars" : 0
+          }
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0,
+         "margin" : {
+          "sign" : "PLUS",
+          "k" : 6,
+          "of" : {
+           "kind" : "ATR",
+           "n" : 14,
+           "offset" : -1,
+           "tf" : "RUN",
+           "value" : null
+          }
+         }
+        },
+        "links" : {
+         "right.const" : {
+          "terms" : [
+           {
+            "sign" : 1,
+            "axis" : "$Zero"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [
+     {
+      "name" : "$WidthAtr",
+      "kind" : "CONST",
+      "value" : 8,
+      "min" : 7,
+      "max" : 10,
+      "step" : 1
+     },
+     {
+      "name" : "$Zero",
+      "kind" : "CONST",
+      "value" : 0,
+      "min" : 0,
+      "max" : 2,
+      "step" : 1
+     }
+    ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: the width of the current channel is at or above 7 × ATR 14 of the previous bar and the width of the current day channel is at or below 0.5 × the width of the current week channel and close is above SMA 50 + 0.25 × the width of the current channel and close is below SMA 50 − 0.5 × the width of the parent week channel on the previous week and the width (%) of the current channel is at or above 10 and the width (%) of the current week channel is above the bar's ATR % 14 and the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25 and the width of the current channel is above the width of the current channel, 3 bars ago and the width of the grandparent week channel is at or below 12 × ATR 14 of the current week",
+      "R2 Sell: ATR 5 is above 1.2 × ATR 14 of the previous bar and the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar and the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 0 × ATR 14 of the previous bar and the width of the current channel is at or above 8 × ATR 14 of the previous bar (WidthAtr = 8) and the width of the current channel is at or above 6 × ATR 14 of the previous bar (Zero = 0)"
+     ],
+     "conditions" : [
+      [
+       "the width of the current channel is at or above 7 × ATR 14 of the previous bar",
+       "the width of the current day channel is at or below 0.5 × the width of the current week channel",
+       "close is above SMA 50 + 0.25 × the width of the current channel",
+       "close is below SMA 50 − 0.5 × the width of the parent week channel on the previous week",
+       "the width (%) of the current channel is at or above 10",
+       "the width (%) of the current week channel is above the bar's ATR % 14",
+       "the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25",
+       "the width of the current channel is above the width of the current channel, 3 bars ago",
+       "the width of the grandparent week channel is at or below 12 × ATR 14 of the current week"
+      ],
+      [
+       "ATR 5 is above 1.2 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 0 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 8 × ATR 14 of the previous bar",
+       "the width of the current channel is at or above 6 × ATR 14 of the previous bar"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: the width of the current channel is at or above 7 × ATR 14 of the previous bar and the width of the current channel is at or below 0.5 × the width of the current week channel and close is above SMA 50 + 0.25 × the width of the current channel and close is below SMA 50 − 0.5 × the width of the parent week channel on the previous week and the width (%) of the current channel is at or above 10 and the width (%) of the current week channel is above the bar's ATR % 14 and the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25 and the width of the current channel is above the width of the current channel, 3 bars ago and the width of the grandparent week channel is at or below 12 × ATR 14 of the current week (so far)",
+       "R2 Sell: ATR 5 is above 1.2 × ATR 14 of the previous bar and the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar and the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 0 × ATR 14 of the previous bar and the width of the current channel is at or above 8 × ATR 14 of the previous bar and the width of the current channel is at or above 6 × ATR 14 of the previous bar"
+      ],
+      "conditions" : [
+       [
+        "the width of the current channel is at or above 7 × ATR 14 of the previous bar",
+        "the width of the current channel is at or below 0.5 × the width of the current week channel",
+        "close is above SMA 50 + 0.25 × the width of the current channel",
+        "close is below SMA 50 − 0.5 × the width of the parent week channel on the previous week",
+        "the width (%) of the current channel is at or above 10",
+        "the width (%) of the current week channel is above the bar's ATR % 14",
+        "the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25",
+        "the width of the current channel is above the width of the current channel, 3 bars ago",
+        "the width of the grandparent week channel is at or below 12 × ATR 14 of the current week (so far)"
+       ],
+       [
+        "ATR 5 is above 1.2 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 0 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 8 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 6 × ATR 14 of the previous bar"
+       ]
+      ],
+      "rulesTab" : [
+       "the width of the current channel is at or above 7 × ATR 14 of the previous bar and the width of the current channel is at or below 0.5 × the width of the current week channel and close is above SMA 50 + 0.25 × the width of the current channel and close is below SMA 50 − 0.5 × the width of the parent week channel on the previous week and the width (%) of the current channel is at or above 10 and the width (%) of the current week channel is above the bar's ATR % 14 and the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25 and the width of the current channel is above the width of the current channel, 3 bars ago and the width of the grandparent week channel is at or below 12 × ATR 14 of the current week (so far)",
+       "ATR 5 is above 1.2 × ATR 14 of the previous bar and the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar and the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 0 × ATR 14 of the previous bar and the width of the current channel is at or above 8 × ATR 14 of the previous bar (WidthAtr = 8) and the width of the current channel is at or above 6 × ATR 14 of the previous bar (Zero = 0)"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: the width of the current channel is at or above 7 × ATR 14 of the previous bar and the width of the current day channel is at or below 0.5 × the width of the current channel and close is above SMA 50 + 0.25 × the width of the current channel and close is below SMA 50 − 0.5 × the width of the parent channel on the previous bar and the width (%) of the current channel is at or above 10 and the width (%) of the current channel is above ATR % 14 and the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25 and the width of the current channel is above the width of the current channel, 3 bars ago and the width of the grandparent channel is at or below 12 × ATR 14",
+       "R2 Sell: ATR 5 is above 1.2 × ATR 14 of the previous bar and the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar and the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 0 × ATR 14 of the previous bar and the width of the current channel is at or above 8 × ATR 14 of the previous bar and the width of the current channel is at or above 6 × ATR 14 of the previous bar"
+      ],
+      "conditions" : [
+       [
+        "the width of the current channel is at or above 7 × ATR 14 of the previous bar",
+        "the width of the current day channel is at or below 0.5 × the width of the current channel",
+        "close is above SMA 50 + 0.25 × the width of the current channel",
+        "close is below SMA 50 − 0.5 × the width of the parent channel on the previous bar",
+        "the width (%) of the current channel is at or above 10",
+        "the width (%) of the current channel is above ATR % 14",
+        "the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25",
+        "the width of the current channel is above the width of the current channel, 3 bars ago",
+        "the width of the grandparent channel is at or below 12 × ATR 14"
+       ],
+       [
+        "ATR 5 is above 1.2 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 0 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 8 × ATR 14 of the previous bar",
+        "the width of the current channel is at or above 6 × ATR 14 of the previous bar"
+       ]
+      ],
+      "rulesTab" : [
+       "the width of the current channel is at or above 7 × ATR 14 of the previous bar and the width of the current day channel is at or below 0.5 × the width of the current channel and close is above SMA 50 + 0.25 × the width of the current channel and close is below SMA 50 − 0.5 × the width of the parent channel on the previous bar and the width (%) of the current channel is at or above 10 and the width (%) of the current channel is above ATR % 14 and the width of the parent channel on the previous bar (coverage 90 %, min age 30 bars) is below 25 and the width of the current channel is above the width of the current channel, 3 bars ago and the width of the grandparent channel is at or below 12 × ATR 14",
+       "ATR 5 is above 1.2 × ATR 14 of the previous bar and the width of the current channel is at or above 0 − 2 × ATR 14 of the previous bar and the width of the current channel is at or above 101 % of 0 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 1.5 + 7 × ATR 14 of the previous bar and the width of the current channel is at or above 0 × ATR 14 of the previous bar and the width of the current channel is at or above 8 × ATR 14 of the previous bar (WidthAtr = 8) and the width of the current channel is at or above 6 × ATR 14 of the previous bar (Zero = 0)"
+      ],
+      "legend" : [ ]
+     }
+    }
+   },
+   "backendOnly" : {
+    "chartLabels" : [
+     {
+      "runTf" : "DAY",
+      "rule" : 1,
+      "condition" : 1,
+      "side" : "left",
+      "expect" : "R1 width of the current channel"
+     },
+     {
+      "runTf" : "DAY",
+      "rule" : 1,
+      "condition" : 6,
+      "side" : "left",
+      "expect" : "R1 width (%) of the current week channel"
+     }
+    ]
+   }
   }
  ]
 }

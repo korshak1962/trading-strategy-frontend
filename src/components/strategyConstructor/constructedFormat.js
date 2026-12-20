@@ -41,6 +41,7 @@ import {
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
   lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf, numberParamOf, numberParamByName, numberParamProblem,
+  isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE, conditionText, signalWord } from '../../utils/displayLabels';
@@ -1733,7 +1734,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
       errs.push(`${at(path)}: ${unitClashText(x.left, lu, x.right, ru, { mode: EDITOR_MODE })} — `
         + (lu === 'ATR_MULTIPLE' || ru === 'ATR_MULTIPLE'
           ? 'a distance to support / resistance in ATR compares only with another such distance or a number'
-          : 'compare values of one unit (a number fits any)'));
+          : isChannelWidth(x.left) || isChannelWidth(x.right) ? CHANNEL_WIDTH_UNIT_TEXT : 'compare values of one unit (a number fits any)'));
     }
     if (!OPERATORS.some((o) => o.value === x.op)) errs.push(`${at(path)}: unknown operator`);
     else {
@@ -2156,11 +2157,14 @@ export const newRule = (signalType = 'LongOpen') => ({ id: null, signalType, not
 // F8 (owner 2026-11-28): a new strategy starts with no rules; "+ Rule" adds the starter rule (newRule()).
 export const newDraft = () => ({ id: null, name: '', note: '', version: null, key: null, rules: [], axes: [], constraints: [] });
 
+// "k × indicator" is a way to show 0 + a margin (utils/margin.js), not a part of the definition
+const signatureJson = (x) => JSON.stringify(x, (key, v) => (key === 'asMultiple' ? undefined : v));
+
 /**
  * Comparable form of the definition (rule ids, types, conditions, links; axes when given) - equal
  * = the same definition, i.e. saving creates no new version.
  */
-export const rulesSignature = (rules, axes = [], constraints = []) => JSON.stringify({
+export const rulesSignature = (rules, axes = [], constraints = []) => signatureJson({
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,

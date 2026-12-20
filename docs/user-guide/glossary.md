@@ -34,6 +34,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Channel exit** — The bar where a close broke out of a confirmed channel by more than the exit tolerance; in view B the last exit per depth is marked with an orange dot. → [indicators-chart.md](indicators-chart.md#55-working-with-channels-on-the-chart)
 - **Channel line (upper / lower)** — The upper or lower edge of a price channel, extended to the bar you look at and read as a price. In strategies any line between, above or below them can be used too. → [constructor.md](constructor.md#channel-line)
 - **Channel position** — Where the close sits in a channel: 0 = on the lower line, 1 = on the upper line; below 0 or above 1 = outside the channel (not clipped). → [screener.md](screener.md#channel-conditions--channel-metric)
+- **Channel width** — The distance between the upper and lower line of a price channel, in price or in % of price. In strategies it can be compared with a multiple of an indicator, for example 7 × ATR. → [constructor.md](constructor.md#channel-width)
 - **Channel window start** — The first day of the history on which the screener finds channels for a filter; also the default **Run from** of its strategy conditions. → [screener.md](screener.md#filter-editor)
 - **Close-based line** — A next-bar trigger that fires only if the bar closes beyond the price; act near the close, not with a stop order. → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)
 - **Closed bar** — A bar whose period is over and whose data has settled: a US DAY bar at 16:30 ET; a MOEX weekday bar after 00:10 MSK, a weekend one at 19:20 MSK; a week after its last trading day. Signals count only on closed bars. → [watchlist-and-data.md](watchlist-and-data.md#17-markets-timeframes-and-trading-sessions)
@@ -99,6 +100,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## K
 
+- **k × indicator** — A right value of a comparison: a multiple of an indicator that measures a distance in price, such as ATR or Channel width. → [constructor.md](constructor.md#k-indicator)
 - **Kairi** — Distance of the close from its SMA(n): in % of the SMA (default), as close / SMA, or in ATR(14) multiples. It has no next-bar estimate. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 
 ## L
@@ -221,7 +223,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Threshold** — A number inside a condition (tolerance, a margin's multiple, a Channel line's position, length, constant, channel min / max, strength, Within k). It is a fixed parameter of the strategy unless swept in Optimize or linked to an axis. → [constructor.md](constructor.md#thresholds-axes-and-constraints)
 - **Threshold line** — The value a rule compared against, including its tolerance and margin (for example "SMA 100 + 2 %"), or a fixed bound of the condition. → [backtest.md](backtest.md#rule-values-and-the-rule-checklist-constructed-strategies)
 - **Touch** — A bar where price reacted at a level zone. Kinds in the zone card: **PIVOT** (a swing high / low at the zone), **FLIP_SUPPORT** (former resistance holding as support), **REJECT_AT_RESISTANCE** (a rejection at resistance from below). → [indicators-chart.md](indicators-chart.md#63-hover-and-select-a-zone)
-- **Trade channel** — The channel a constructed strategy's channel condition or Channel line read on the bar a trade opened or closed (as known at the previous bar); shown on the Backtest chart with the values the rule compared. → [backtest.md](backtest.md#41-chart)
+- **Trade channel** — The channel a constructed strategy's channel condition, Channel line or Channel width read on the bar a trade opened or closed (as known at the previous bar); shown on the Backtest chart with the values the rule compared. → [backtest.md](backtest.md#41-chart)
 - **Trade start** — The first day on which positions may open; the bars before it are warm-up. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
 - **Trades per threshold (T/K)** — Trades of a run divided by the number of swept thresholds / axes; below 10 the best values are likely fitted to noise. → [constructor.md](constructor.md#run-in-backtest)
 - **Trading window** — Trade start .. **End Date**: the only period where positions, P&L, drawdown, buy-and-hold and the objective are counted. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)

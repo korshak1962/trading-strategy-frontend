@@ -5,11 +5,15 @@
 // Editor and wire: `margin: {sign: 'PLUS' | 'MINUS', k, of: <indicator operand>}`, absent = none.
 // Used by the strategy constructor and the screener filter editor.
 //
+// "k × indicator" (constructor only, architect_channel_width_v1.md §3) is a way to show `right = 0` with a
+// + margin. The form is editor state, `right.asMultiple`: it is set on load (withMultipleForms) and by the
+// Source menu, never derived while the user types, and it never reaches the wire.
+//
 // Which indicators may be a margin is decided by the descriptor's unit (PRICE_RANGE), never by a
 // name: a new indicator with that unit is offered without a change here.
 import {
   CONST_KIND, defaultLengthOf, descriptorOf, getIndicatorCatalog, isStagedOperand, operandTfsOf, operandUnitOf,
-  runTfNotSupportedText, runsOn,
+  readsChannelKind, runTfNotSupportedText, runsOn,
 } from '../api/indicatorCatalog';
 
 export const MARGIN_UNIT = 'PRICE_RANGE';
@@ -24,9 +28,15 @@ const RUN = 'RUN';
 
 const numberOf = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
-/** The indicator kinds that may be a margin: those whose value is a distance in price. */
-export const marginKinds = () => getIndicatorCatalog().kinds
-  .filter((kind) => descriptorOf(kind) && operandUnitOf({ kind }) === MARGIN_UNIT);
+/**
+ * The indicator kinds that may be a margin: those whose value is a distance in price. `allowRun` false = a
+ * screener filter, which takes no value read from a channel.
+ */
+export const marginKinds = (allowRun = true) => getIndicatorCatalog().kinds
+  .filter((kind) => descriptorOf(kind) && operandUnitOf({ kind }) === MARGIN_UNIT && (allowRun || !readsChannelKind(kind)));
+
+/** The Bars back a margin indicator starts at: the bar before, but this bar for a channel (known since the bar before). */
+export const marginOffsetOf = (kind, runTf) => (RUN_ONLY_TFS.includes(runTf) || readsChannelKind(kind) ? 0 : -1);
 
 const isPriceSide = (o) => !!o && (o.kind === CONST_KIND || ['PRICE', MARGIN_UNIT].includes(operandUnitOf(o)));
 
@@ -34,9 +44,9 @@ const isPriceSide = (o) => !!o && (o.kind === CONST_KIND || ['PRICE', MARGIN_UNI
 export const marginFits = (c) => isPriceSide(c?.left) && isPriceSide(c?.right);
 
 /** Why "+ Margin" is disabled for this comparison, or null. */
-export const marginDisabledReason = (c, runTf = null) => {
+export const marginDisabledReason = (c, runTf = null, allowRun = true) => {
   if (!marginFits(c)) return MARGIN_UNIT_TEXT;
-  const kinds = marginKinds();
+  const kinds = marginKinds(allowRun);
   return kinds.some((k) => runsOn(k, runTf)) ? null : runTfNotSupportedText(kinds[0], runTf);
 };
 
@@ -46,7 +56,7 @@ export const marginDisabledReason = (c, runTf = null) => {
  * or 0 on a run timeframe that allows only 0. null when no indicator can be a margin.
  */
 export const newMargin = (c, { allowRun = false, runTf = null } = {}) => {
-  const kinds = marginKinds();
+  const kinds = marginKinds(allowRun);
   const kind = kinds.find((k) => runsOn(k, runTf)) ?? kinds[0];
   if (!kind) return null;
   const from = c?.right && c.right.kind !== CONST_KIND ? c.right : c?.left;
@@ -56,9 +66,70 @@ export const newMargin = (c, { allowRun = false, runTf = null } = {}) => {
     sign: ['LT', 'LTE'].includes(c?.op) ? 'MINUS' : 'PLUS',
     k: MARGIN_K.defaultValue,
     of: {
-      kind, n: defaultLengthOf(kind), tf: tfs.includes(tf) ? tf : tfs[0], offset: RUN_ONLY_TFS.includes(runTf) ? 0 : -1, value: '',
+      kind, n: defaultLengthOf(kind), tf: tfs.includes(tf) ? tf : tfs[0], offset: marginOffsetOf(kind, runTf), value: '',
     },
   };
+};
+
+// ---- "k × indicator" ----
+
+/** The pseudo-source of the form in the Source menu; never an operand kind. */
+export const MULTIPLE_SOURCE = 'MULTIPLE';
+/** The multiple of a Channel width the form starts from (a confirmed channel is at least 5 ATR wide). */
+const CHANNEL_WIDTH_K = 7;
+
+/** Is the comparison shown as "k × indicator"? */
+export const isMultiple = (c) => !!c?.margin && c.right?.kind === CONST_KIND && c.right.asMultiple === true;
+
+/** The right side of the form: the number 0 with the mark, in the key order of a loaded operand. */
+export const multipleRight = (tf = null) => ({ kind: CONST_KIND, value: 0, n: null, tf: tf || RUN, offset: 0, asMultiple: true });
+
+/** Why "k × indicator" cannot be picked for a left value of this unit, or null. */
+export const multipleDisabledReason = (leftUnit, runTf = null) => {
+  if (leftUnit !== MARGIN_UNIT) return 'k × indicator fits a left value that is a distance in price, such as ATR or Channel width';
+  const kinds = marginKinds();
+  return kinds.length === 0 || kinds.some((k) => runsOn(k, runTf)) ? null : runTfNotSupportedText(kinds[0], runTf);
+};
+
+/**
+ * The comparison after its right side became `right`: picking the form writes 0 + k × ATR of the left value's
+ * timeframe without a tolerance, leaving it removes the margin.
+ */
+export const withRight = (c, right, { runTf = null } = {}) => {
+  const was = isMultiple(c);
+  if (!!right?.asMultiple === was) return { ...c, right };
+  if (was) {
+    const { margin: _margin, ...rest } = c;
+    return { ...rest, right };
+  }
+  const margin = newMargin({ ...c, right }, { allowRun: true, runTf });
+  if (!margin) return c;
+  const k = readsChannelKind(c.left?.kind) ? CHANNEL_WIDTH_K : MARGIN_K.defaultValue;
+  return { ...c, right, tolerancePct: 0, margin: { ...margin, sign: 'PLUS', k } };
+};
+
+/** The links a changed condition keeps: a form picked anew starts at its own k and length. */
+export const linksAfterChange = (before, after, links) => (isMultiple(after) && !isMultiple(before)
+  ? Object.fromEntries(Object.entries(links || {}).filter(([s]) => !s.startsWith('margin.'))) : links);
+
+const isZero = (v) => numberOf(v) === 0;
+
+/**
+ * A loaded condition with the form marked on every comparison `0 + k × indicator` (also inside Within and an
+ * event). `links` are the condition's own: a linked 0 or tolerance is shown as a number.
+ */
+export const withMultipleForms = (c, links = {}) => {
+  if (!c || typeof c !== 'object') return c;
+  if (c.of) return { ...c, of: withMultipleForms(c.of) };
+  if (c.type !== 'COMPARE') return c;
+  const side = (o) => {
+    if (!o || (!o.a && !o.x)) return o;
+    return { ...o, ...(o.x ? { x: side(o.x) } : {}), ...(o.a ? { a: withMultipleForms(o.a) } : {}) };
+  };
+  const right = side(c.right);
+  const form = !!c.margin && c.margin.sign === 'PLUS' && right?.kind === CONST_KIND && isZero(right.value)
+    && isZero(c.tolerancePct ?? 0) && !links['right.const'] && !links.tolerancePct;
+  return { ...c, left: side(c.left), right: form ? { ...right, asMultiple: true } : right };
 };
 
 /** The problem of a multiple k (also a point of a linked axis' grid), or null. */
@@ -76,12 +147,13 @@ export const marginProblems = (c, validateOf) => {
   const m = c?.margin;
   if (!m) return [];
   const out = [];
-  if (!marginFits(c)) out.push({ field: '', text: `${MARGIN_UNIT_TEXT} Remove the margin or compare prices.` });
+  if (!marginFits(c)) out.push({ field: '', text: `${MARGIN_UNIT_TEXT} ${isMultiple(c) ? 'Pick another right value' : 'Remove the margin'} or compare prices.` });
   if (!MARGIN_SIGNS.includes(m.sign)) out.push({ field: '', text: 'the margin must be added (+) or subtracted (−)' });
   const k = marginKProblem(m.k);
   if (k) out.push({ field: 'k', text: k });
   if (m.of && descriptorOf(m.of.kind) && operandUnitOf(m.of) !== MARGIN_UNIT) {
-    out.push({ field: 'of', text: 'the margin must be an indicator measured as a distance in price, such as ATR' });
+    out.push({ field: 'of', text: `the margin must be an indicator measured as a distance in price, such as ATR${
+      readsChannelKind(m.of.kind) ? ` or ${descriptorOf(m.of.kind).displayName} in price` : ''}` });
   } else validateOf(m.of).forEach((text) => out.push({ field: 'of', text }));
   return out;
 };

@@ -81,16 +81,21 @@ describe('registry: live texts win over the fallbacks (R1)', () => {
   it('constructor and screener register identical texts, in either order', async () => {
     const cons = { ...readMeta('constructed_meta_master.json'), operandHelp: liveOperand, signalTypeHelp: liveSignal };
     const scr = { ...readMeta('screener_meta_master.json'), operandHelp: livify(HELP.screener.operandHelp) };
+    // "k × indicator" is served to the constructor only; after a screener meta its text is the (equal) fallback
+    const shared = () => {
+      const { sources: { MULTIPLE: _m, ...sources }, ...rest } = T.getEditorHelp().operand;
+      return { ...rest, sources };
+    };
     stubFetch(cons);
     await getConstructedMeta();
-    const afterConstructor = T.getEditorHelp().operand;
+    const afterConstructor = shared();
     stubFetch(scr);
     await getScreenerMeta();
-    const afterScreener = T.getEditorHelp().operand;
+    const afterScreener = shared();
     expect(afterScreener).toEqual(afterConstructor);
     stubFetch(cons);
     await getConstructedMeta();
-    expect(T.getEditorHelp().operand).toEqual(afterScreener);
+    expect(shared()).toEqual(afterScreener);
   });
 
   it('setEditorHelp is idempotent: an already-normalized object is registered as is', () => {
@@ -190,11 +195,13 @@ describe('fallbacks equal the backend texts (M8, meta_help.txt copy)', () => {
   });
 
   it('screener and constructor serve the same operand texts and indicator texts', () => {
-    expect(HELP.screener.operandHelp).toEqual(HELP.constructed.operandHelp);
-    // Channel line is served to the constructor only: not in filters yet, never on the Indicators Chart.
+    // "k × indicator" too is a choice of the constructor only
+    const { sources, ...rest } = HELP.constructed.operandHelp;
+    expect(HELP.screener.operandHelp).toEqual({ ...rest, sources: sources.filter((x) => x.name !== 'MULTIPLE') });
+    // Channel line and Channel width are served to the constructor only: not in filters yet, never on the Indicators Chart.
     const names = (list) => list.map((x) => x.name);
     expect(names(HELP.constructed.indicators)).toContain('CH_LINE');
-    const shared = HELP.constructed.indicators.filter((x) => x.name !== 'CH_LINE');
+    const shared = HELP.constructed.indicators.filter((x) => !['CH_LINE', 'CH_WIDTH'].includes(x.name));
     expect(HELP.screener.indicators).toEqual(shared);
     expect(HELP.indicators.indicators).toEqual(shared);
   });

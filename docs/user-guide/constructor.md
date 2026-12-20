@@ -2,7 +2,7 @@
 
 The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
 
-Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
 
 ---
 
@@ -136,7 +136,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 **Behavior**
 - **AND / OR / NOT.** Conditions of one rule are AND-ed. For OR, add another rule with the same signal type. For NOT, use the opposite operator (is above ↔ is at or below).
 - **One signal per bar.** If several rules of the strategy fire on the same bar, the strategy emits one signal: the strongest by the priority **ShortOpen > ShortClose > LongClose > LongBlock > LongOpen**. So an exit beats an entry, and a block beats an entry but not an exit. The same priority decides when several strategies are combined in a Backtest (see [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)).
-- **Fills.** A signal on bar t is executed at the close of bar t. All conditions are computed from data up to and including bar t (no look-ahead); channel conditions, the Channel line and Levels conditions use the state after bar t−1 (see their sections).
+- **Fills.** A signal on bar t is executed at the close of bar t. All conditions are computed from data up to and including bar t (no look-ahead); channel conditions, the Channel line, the Channel width and Levels conditions use the state after bar t−1 (see their sections).
 - **Not evaluated = silent.** A rule fires only when every condition passes. If a condition cannot be computed on a bar (warm-up, missing data …) the rule stays silent on that bar; it is counted as "Not evaluated" in the preview (see [Not evaluated reasons](#not-evaluated)).
 - **State vs event rules.** A rule like "close above SMA 200" is true on many consecutive bars (a *state*) and signals on each of them. A rule like "close above SMA today AND close at or below SMA yesterday" (offset −1) fires only on the crossing bar (an *event*). Alone they give the same trades, but combined with other strategies a state **Buy** re-enters right after another strategy's exit. The preview flags a **state rule** that fires on more than 20 % of the bars.
 - **Blocking entries.** To forbid entries in some regime, use a **Block long entry** rule, not a Sell rule: a Sell rule also closes your position.
@@ -149,18 +149,19 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 **Purpose.** **+ Comparison** compares two values on the bar: a price, an indicator, a Levels line, a value remembered since an event, or a value from your open long.
 
-**Layout:** **Left value** · **Op** · **Right value** · **Tolerance %**, and below them an optional [margin](#margin). Each value has: **Source** · **Timeframe** · (Field / Length / Output / Benchmark / Form) · **Bars back**, and its unit in grey.
+**Layout:** **Left value** · **Op** · **Right value** · **Tolerance %**, and below them an optional [margin](#margin). Each value has: **Source** · **Timeframe** · (Field / Length / Output / Benchmark / Form / In) · **Bars back**, and its unit in grey.
 
 **Fields**
 
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
-| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only), **Levels (DAY / WEEK)**, **From the last event (DAY / WEEK)**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
+| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels (DAY / WEEK)**, **From the last event (DAY / WEEK)**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
 | **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on), **Day**, **Week**. | Day for a new rule | See [Timeframes](#timeframes). |
 | **Field** (Price bar) | **Open**, **High**, **Low**, **Close**, **Volume**. | Close | All fills use the close. |
 | **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
 | **Benchmark** (Correlation) | SPY or QQQ. Not optimizable. | SPY | — |
 | **Form** (Kairi) | **% of SMA**, **close / SMA**, **ATR(14) multiples**. Not optimizable; changes the unit. | % of SMA | — |
+| **In** (Channel width) | **Price** or **% of price**. Not optimizable; changes the unit. | Price | — |
 | **Price** (Lowest / Highest of N bars) | Which price of each bar the window takes: **Low**, **High** or **Close**. Not optimizable. | Low (Lowest), High (Highest) | — |
 | **Value** (Number) | The number to compare with. Fits any unit. Linkable. | — | Parameter `R1.C1.right.const`. |
 | **Bars back** | 0 = this bar, −1 = the bar before, on the value's own timeframe. | 0; −100..0 | — |
@@ -173,9 +174,9 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | Unit (grey label) | Values | Compared with |
 |---|---|---|
 | price | open / high / low / close, SMA, Lowest / Highest of N bars, Levels price lines (Support line, Setup stop …), Sticky support since entry | another price or a number |
-| price range | ATR | only ATR or a number (for a % threshold use ATR %) |
+| price range | ATR, Channel width (in Price) | ATR, Channel width, a number or [k × indicator](#k-indicator) (for a % threshold use ATR % or the width in % of price) |
 | volume | volume | volume or a number |
-| % | ATR %, RSI, SMA slope, Kairi (% form) | another % value or a number |
+| % | ATR %, RSI, SMA slope, Kairi (% form), Channel width (in % of price) | another % value or a number |
 | ratio | IBS, efficiency ratio, correlation, Kairi (close / SMA), channel position | another ratio or a number |
 | bars | Bars since event, channel age | a number |
 | ATR multiples | Levels distances to support / resistance, Kairi (ATR form) | another ATR-multiple value or a number |
@@ -185,13 +186,35 @@ While the editor is open the list is hidden; closing the editor brings it back w
 - "Close at least 2 % above SMA 50": Close **is above** SMA 50, Tolerance % = 2.
 - "A cross of SMA 50 up": two conditions in one rule: Close[0] **is above** SMA 50[0] AND Close[−1] **is at or below** SMA 50[−1].
 
+<a id="k-indicator"></a>
+### k × indicator: a multiple as the right value
+
+**Purpose.** **k × indicator** is a right value: a multiple of an indicator that measures a distance in price. "ATR 5 is above 1.2 × ATR 14" = volatility is growing; "the width of the current channel is at or above 7 × ATR 14" = a wide channel.
+
+**How to.** Set the left value to ATR or to a [Channel width](#channel-width) in Price, then pick **k × indicator** in the **Source** of the right value (group **Number**). For any other left value the item is disabled with the reason.
+
+| Label | Meaning | Default / range |
+|---|---|---|
+| **Multiple k** | How many times the indicator is taken. Linkable to a constant axis. Parameter `R1.C1.margin.k`. | 7 when the left value is a Channel width, else 1; 0..50 |
+| **Indicator** | **ATR** or **Channel width** (in price). | ATR |
+| **Timeframe** | Where the indicator is read. | the left value's timeframe |
+| **Length** (ATR) | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
+| **Channel**, **Channel detector** (Channel width) | Which channel is measured, as in [Channel width](#channel-width). | Current (0), the settings of the strategy's last channel value |
+| **Bars back** | −1 = the bar before, 0 = this bar. | −1 for ATR (0 on HOUR and MONTH runs), 0 for Channel width |
+
+**Behavior**
+- It is the same comparison as the number 0 with a [margin](#margin) "+ k × indicator". A stored comparison of that kind opens as **k × indicator**; saving it unchanged creates no new version. If its 0 or its tolerance is linked to an axis, it is shown as a **Number** with a margin.
+- That is why the parameter is named `margin.k`, and why the parameter list also has `R1.C1.right.const` = 0 and `R1.C1.tolerancePct` = 0. Leave these two at 0.
+- **Tolerance %** and the margin buttons are hidden while **k × indicator** is chosen. Picking another right value removes the multiple.
+- If you later change the left value to another unit, **k × indicator** stays and an error asks you to pick another right value.
+
 <a id="margin"></a>
 ### Margin
 
 **Purpose.** A margin moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14". Unlike **Tolerance %**, the distance follows the stock's volatility.
 
 **How to**
-1. In a comparison press **+ Margin (ATR)**. It adds 1 × ATR 14: + when the operator is "is above", − when it is "is below".
+1. In a comparison press **+ Margin (ATR / Channel width)**. It adds 1 × ATR 14: + when the operator is "is above", − when it is "is below".
 2. Set **Multiple k** and, if needed, the other fields. The sentence under the row shows the full comparison.
 3. **Remove margin** takes it away.
 
@@ -199,15 +222,16 @@ While the editor is open the list is hidden; closing the editor brings it back w
 |---|---|---|
 | **Sign** | **+** raises the right value, **−** lowers it. Changing the operator later does *not* change the sign. Not optimizable. | by the operator |
 | **Multiple k** | How many times the indicator is added or subtracted. Linkable to a constant axis. Parameter `R1.C1.margin.k`. | 1; 0..50 |
-| **Indicator** | What the distance is measured in: an indicator whose value is a distance in price. Today that is ATR. | ATR |
+| **Indicator** | What the distance is measured in: an indicator whose value is a distance in price: **ATR** or **Channel width** (in price). | ATR |
 | **Timeframe** | Where the indicator is read. | the right value's timeframe (the left value's when the right one is a number) |
-| **Length** | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
-| **Bars back** | −1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = the ATR including this bar. | −1 (0 when **Run TF** is HOUR or MONTH, where only 0 is allowed) |
+| **Length** (ATR) | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
+| **Channel**, **Channel detector** (Channel width) | Which channel is measured, as in [Channel width](#channel-width). | Current (0), the settings of the strategy's last channel value |
+| **Bars back** | −1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = the ATR including this bar. | −1 for ATR (0 when **Run TF** is HOUR or MONTH, where only 0 is allowed), 0 for Channel width |
 
 **Behavior**
-- The right value is first multiplied by the tolerance, then moved by the margin: right × (1 + t / 100) ± k × ATR. Both may be used together.
-- A margin is a distance in price, so it fits a comparison of prices: a price with a price or a number, or ATR with ATR or a number. For other units (RSI, volume, a ratio …) the button is disabled with the reason. If you change a value to another unit later, the margin stays and an error asks you to remove it or compare prices.
-- While the ATR has no value (not enough history), the comparison is not evaluated, unless another condition of the rule already fails.
+- The right value is first multiplied by the tolerance, then moved by the margin: right × (1 + t / 100) ± k × indicator. Both may be used together.
+- A margin is a distance in price, so it fits a comparison of prices: a price with a price or a number, or a distance (ATR, Channel width in Price) with a distance or a number. For other units (RSI, volume, a ratio …) the button is disabled with the reason. If you change a value to another unit later, the margin stays and an error asks you to remove it or compare prices.
+- While the margin's indicator has no value (not enough history for ATR, no channel for Channel width), the comparison is not evaluated, unless another condition of the rule already fails.
 - Kairi in its ATR form is different: it always uses the ATR of the *current* bar.
 - It also works in the comparison inside **Within the last** and inside the event functions. There its numbers cannot be linked to axes.
 
@@ -236,6 +260,7 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 | **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. Not in screener filters. See [Channel line](#channel-line). | no length; **Position** 1 | price | Run TF, Day, Week | DAY, WEEK only |
+| **Channel width** | CH_WIDTH | The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar. Not in screener filters. See [Channel width](#channel-width). | no length; **In** Price | price range (Price) or % (% of price) | Run TF, Day, Week | DAY, WEEK only |
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
@@ -305,24 +330,57 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 | **Channel** | Depth, as in a channel condition: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
 | **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis. Parameter `R1.C1.left.position` or `R1.C1.right.position`. | 1; −10..10 (step 0.1) |
 | **Bars back** | 0 = the line on the current bar. −1 = the line as it was one bar ago, with the channel known then. | 0 |
-| **Channel detector** (collapsed block) | The same settings as in a channel condition. A new Channel line starts with the settings of the strategy's last channel condition or Channel line. **Apply to all channel conditions in this strategy** copies them into every channel condition and Channel line, except those of a linked filter. | default settings |
+| **Channel detector** (collapsed block) | The same settings as in a channel condition. A new Channel line starts with the settings of the strategy's last channel condition, Channel line or Channel width. **Apply to all channel conditions in this strategy** copies them into every channel condition, Channel line and Channel width, except those of a linked filter. | default settings |
 
 **How to buy a breakout above the channel**
 1. **Left value**: **Price bar**, Close. Operator: is above.
 2. **Right value**: **Channel line**, **Position** 1.
-3. Press **+ Margin (ATR)** and set **Multiple k**, for example 0.3. The sentence under the row reads "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar".
+3. Press **+ Margin (ATR / Channel width)** and set **Multiple k**, for example 0.3. The sentence under the row reads "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar".
 
 For a sell on an exit down use "is below", **Position** 0 and a margin with −.
 
 **Behavior**
 - **What the rule sees.** The channel as it was known on the previous bar, with its lines extended to the current bar. No future data.
-- **Keep the margin at 0.5 ATR or less.** A channel ends when a close is more than 0.5 ATR outside it, and from the next bar another channel is read. A larger margin is therefore met almost only when the price jumps that far in a single bar; if it moves away in two or three steps, the rule can miss it. **+ Margin (ATR)** starts at 1, which is above this limit: lower it. The Preview warns about it.
+- **Keep the margin at 0.5 ATR or less.** A channel ends when a close is more than 0.5 ATR outside it, and from the next bar another channel is read. A larger margin is therefore met almost only when the price jumps that far in a single bar; if it moves away in two or three steps, the rule can miss it. A new margin starts at 1 × ATR, which is above this limit: lower it. The Preview warns about it.
 - **No channel, no signal.** Without a channel at the chosen depth the comparison is not met and the rule stays silent; this also happens in some sharp falls. To leave the market then, add a Sell rule "Channel exists between 0 and 0". A **Block long entry** rule does not block while there is no channel (the editor warns, as for a channel condition).
 - **Only the first bar of a break.** Add a second comparison: the close at **Bars back** −1 is at or below the Channel line at **Bars back** −1.
 - **Wicks.** "Low is below the lower line" and "close is above the lower line" together are a test of the line that held.
 - **Weekly channel in a daily strategy.** The line is that of the channel after the last finished week and stays the same during the week; the close is today's.
 - **On the chart** the line can jump from one bar to the next: that is where another channel became the current one. **Trade channels** and a click on a candle show the channel the line belongs to; with **Bars back** −1 it is the channel of the bar before.
 - **Next bar.** At **Bars back** 0 the line of the next bar is not estimated yet; at −1 it is known.
+- Runs on DAY and WEEK only.
+
+<a id="channel-width"></a>
+### Channel width: how wide the channel is
+
+**Purpose.** **Channel width** is a **Source** of a comparison: the distance between the channel's upper and lower line. Use it to trade only in channels that are wide enough for the stock's present volatility, or to compare a daily channel with the weekly one. It can stand on either side of a comparison, as the indicator of a [margin](#margin) or of [k × indicator](#k-indicator), inside **+ Within**, in the functions "From the last event" and "From my open long". Strategies only: screener filters do not offer it.
+
+| Label | Meaning | Values / default |
+|---|---|---|
+| **Timeframe** | Timeframe of the channel: **Run TF**, **Day** or **Week**. | Run TF / Day / Week |
+| **In** | **Price** = the upper line minus the lower line, in price. **% of price** = the same figure as the metric **Width, % of price** of a channel condition. Not optimizable. As the indicator of a margin or of **k × indicator** the width is always in price, so the field is not shown there. | Price |
+| **Channel** | Depth: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
+| **Bars back** | 0 = the width on the current bar. −1 = the width as it was one bar ago, with the channel known then. | 0 |
+| **Channel detector** (collapsed block) | The same settings as in a channel condition; a new Channel width starts with the settings of the strategy's last channel value. | default settings |
+
+**How to require a wide channel**
+1. **Left value**: **Channel width**, **In** Price. Operator: is at or above.
+2. **Right value**: **k × indicator**, ATR 14, **Multiple k** 7.
+3. The sentence under the row reads "the width of the current channel is at or above 7 × ATR 14 of the previous bar".
+
+**Behavior**
+- **What the rule sees.** The channel as it was known on the previous bar, extended to the current bar, and the ATR before the current bar. No future data.
+- **Start from 6 or 7, not from 5.** A channel is confirmed only when it is at least 5 ATR wide, so "at least 5 ATR" is true almost always. About two bars in three pass at 6, a little under half at 7, about one in seven at 10. The Preview warns when the multiple is 5 or less.
+- **ATR or %?** 10 % is a wide channel for a calm fund and a narrow one for a volatile stock. A width in ATR means about the same for both, so one value suits different tickers better.
+- **The width can jump** from one bar to the next: that is where another channel became the current one. Use it as a condition of entry. As an exit it can close a trade only because the current channel changed.
+- **No channel, no signal.** Without a channel at the chosen depth the comparison is not met. A **Block long entry** rule does not block then (the editor warns).
+- **In Price, the width changes a little every bar**: a rising channel gets wider in price, a falling one narrower. In % of price it stays the same while the channel lives.
+- **What can be compared.** In Price: a number, ATR, another Channel width, with or without a multiple. In % of price: a number or another % value (ATR %, Kairi in %), without a multiple. A width cannot be compared with a price or a volume; comparing it with RSI makes no sense, although both are percentages.
+- **As a margin.** "close is above SMA 50 + 0.25 × the width of the current channel": the close is a quarter of the channel's width above the average.
+- **A daily channel against the weekly one.** Left value Channel width, **Timeframe** Day, "is at or below"; right value **k × indicator**, **Multiple k** 0.5, **Indicator** Channel width, **Timeframe** Week.
+- **The Indicators Chart can show a slightly different figure in ATR**: it measures the channel including the last bar, against the ATR of that bar, on the logarithmic scale.
+- This is not **Min width, % of price** of the **Channel detector**, which decides which channels exist at all.
+- **Next bar.** At **Bars back** 0 (the default) the width of the next bar is not estimated yet, so a rule with it has no trigger price; at −1 on the strategy's own timeframe it is known.
 - Runs on DAY and WEEK only.
 
 ---
@@ -708,6 +766,7 @@ Otherwise the rule is **not estimated**, with the reason prefixed by the rule, f
 - "Rule R2: Levels conditions and sequence bricks have no next-bar price yet"
 - "Rule R3: channel conditions have no next-bar price yet"
 - the channel line of the next bar is not estimated yet (a Channel line at **Bars back** 0)
+- the channel width of the next bar is not estimated yet (a Channel width at **Bars back** 0, also in a margin or **k × indicator**)
 - "Kairi 20 does not move in a straight line with the next close" (every rule with Kairi; also RSI, ATR, etc. at Bars back 0)
 - "… does not depend on the next close (another timeframe)" (a fixed Week value on a DAY run)
 - "it fires only inside a band of the next close (between two prices), which is not estimated yet"
@@ -723,7 +782,7 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 **Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "Channel line: Position must be a number from −10 to 10", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
 
 **Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
-- unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; Levels distances compare only with distances or numbers;
+- unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; a Channel width in price compares with ATR, another Channel width or a number, and for a % threshold set **In** to % of price; Levels distances compare only with distances or numbers;
 - axis constraint violated → "These axis values break the constraint $A ≤ $B …: narrow their Min / Max";
 - channel min above max on a grid point → narrow the axes or add a constraint ($BuyLow < $BuyHigh);
 - run timeframe → channel / Levels / position operands run on DAY or WEEK; HOUR / MIN5 / MONTH take only Run TF at 0;
@@ -736,7 +795,8 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 - state rule (Buy / Short fires on > 20 % of bars; Sell likewise) — see [Rules](#rules);
 - "R1 (LongClose) is not evaluated on n of m bars: on those bars it does not exit.";
 - a margin above 0.5 ATR outside a channel line: such a margin is met almost only on a bar that jumps that far at once, see [Channel line](#channel-line);
-- channel block without an "exists = 0" rule (a channel condition or a Channel line in a **Block long entry** rule); Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
+- a Channel width compared with 5 × ATR or less on the same timeframe: a channel is confirmed only when it is at least 5 ATR wide, so such a comparison is true (or, with "is below", false) on almost every bar, see [Channel width](#channel-width);
+- channel block without an "exists = 0" rule (a channel condition, a Channel line or a Channel width in a **Block long entry** rule); Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
 - "The chart shows the zones of the first Levels set of … only";
 - "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a price **is above** Highest of N bars, or **is below** Lowest of N bars, at **Bars back** 0 where it can never happen: on the same timeframe; across timeframes only a **Day** price against a **Week** Highest of highs or Lowest of lows. "is at or above" / "is at or below" never warn. A screener filter shows the same warning on saving);
 - "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
@@ -765,7 +825,7 @@ Read the grey "No trades" box: a strategy without a Buy or Open short rule never
 The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
 
 **Why can't I pick HOUR (or MONTH) as the Run TF?**
-Your rules contain something that runs only on DAY / WEEK (channel, Channel line, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
+Your rules contain something that runs only on DAY / WEEK (channel, Channel line, Channel width, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
 
 **My new strategy runs on DAY only — why?**
 A new rule's default comparison uses the fixed **Day** timeframe. Switch the operands to **Run TF** to let it run on any timeframe.

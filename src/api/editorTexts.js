@@ -33,6 +33,8 @@ export const SOURCE_TEXTS = Object.freeze({
     tooltip: 'The bar (candle) itself: open, high, low, close or volume. "Price broke the previous high" = Price bar Close, bars back 0, is above Price bar High, bars back −1.' },
   CONST: { label: 'Number', tooltip: 'A fixed number. Fits any unit. Linkable.' },
   LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the support / resistance level tracker (run TF, DAY / WEEK).' },
+  // an editor choice, never an operand kind: the number 0 with a margin
+  MULTIPLE: { label: 'k × indicator', tooltip: 'A multiple of an indicator that is a distance in price: 7 × ATR 14.' },
 });
 
 /** Bar fields (the Field select of "Price bar"). */
@@ -56,6 +58,7 @@ export const INDICATOR_TEXTS = Object.freeze({
   CORR: { menuLabel: 'Correlation with a benchmark', tooltip: 'Pearson correlation of daily (weekly) returns with SPY or QQQ over Length bars: 1 = moves with the market, 0 = its own way, below 0 = against it.' }, // fallback synced with meta_help.txt (R5 S17)
   KAIRI: { menuLabel: 'Kairi — distance from MA', tooltip: 'Kairi Relative Index: how far the close is from its simple moving average of Length bars. % (default): (close − SMA) / SMA × 100; Ratio: close / SMA; ATR: (close − SMA) / ATR(14).' }, // architect KAIRI v1 §3.1; re-sync with the backend's meta_help.txt
   CH_LINE: { menuLabel: 'Channel line', tooltip: 'The price of a line of the channel as known on the previous bar, extended to this bar.' },
+  CH_WIDTH: { menuLabel: 'Channel width', tooltip: 'The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar.' },
   LOWEST: { menuLabel: 'Lowest of N bars', tooltip: 'The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' }, // architect lowest_highest_n v1 §2 item 6; re-sync with meta_help.txt
   HIGHEST: { menuLabel: 'Highest of N bars', tooltip: 'The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' },
 });

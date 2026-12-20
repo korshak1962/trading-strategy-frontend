@@ -152,6 +152,7 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
       )}
       {condition?.type === 'COMPARE' && (
         <CompareConditionRow bare condition={condition} onChange={onChange} evalTf={ctx.evalTf} allowRun runTf={ctx.evalTf}
+          marginCtx={{ channelSpec: ctx.channelSpec, channelCtx: ctx.channelCtxOf ? ctx.channelCtxOf(`${prefix}margin.of.`) : null }}
           caption="" disabled={ctx.disabled} sourceKinds={(ctx.bricksMeta || DEFAULT_BRICKS_META).kinds}
           renderOperand={(args) => (
             <BrickOperandEditor {...args} prefix={`${prefix}${args.side}.`} allowBricks={false} linkable={false} ctx={nestedCtx} />
