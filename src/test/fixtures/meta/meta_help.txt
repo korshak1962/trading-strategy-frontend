@@ -210,6 +210,23 @@
       "label" : "Position"
     } ],
     "tooltip" : "The price of a line of the channel as known on the previous bar, extended to this bar."
+  }, {
+    "name" : "CH_WIDTH",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Price",
+        "unit" : "PRICE_RANGE",
+        "value" : "PRICE"
+      }, {
+        "label" : "% of price",
+        "unit" : "PERCENT",
+        "value" : "PCT"
+      } ],
+      "label" : "In"
+    } ],
+    "menuLabel" : "Channel width",
+    "tooltip" : "The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar."
   } ],
   "levels" : {
     "events" : [ {
@@ -504,6 +521,10 @@
       "label" : "Levels",
       "name" : "LEVEL",
       "tooltip" : "Lines and distances from the support / resistance level tracker (run TF, DAY / WEEK)."
+    }, {
+      "label" : "k × indicator",
+      "name" : "MULTIPLE",
+      "tooltip" : "A multiple of an indicator that is a distance in price: 7 × ATR 14."
     } ],
     "timeframes" : [ {
       "label" : "Run TF",
