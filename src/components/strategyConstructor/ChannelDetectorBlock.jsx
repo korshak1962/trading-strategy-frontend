@@ -11,7 +11,10 @@ import { channelSpecOf } from './constructedFormat';
 const num = 'p-1 border rounded text-sm w-20';
 
 const toPct = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? String(v ?? '') : String(Number((Number(v) * 100).toFixed(6))));
-const fromPct = (t) => (t !== '' && Number.isFinite(Number(t)) ? Number((Number(t) / 100).toFixed(10)) : t);
+const fromPct = (t) => {
+  if (t.trim() === '') return ''; // only spaces = empty, not 0
+  return Number.isFinite(Number(t)) ? Number((Number(t) / 100).toFixed(10)) : t;
+};
 const pctText = (v) => String(Number((Number(v) * 100).toFixed(6)));
 
 /** Summary words of the four detector params (Stage A, designer §4.6). */

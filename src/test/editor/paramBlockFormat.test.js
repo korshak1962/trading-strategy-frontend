@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blockSummary, changedFields, effectiveValue, fieldError, fieldSummary, isChanged, levelsBlockInfo, linkInfoOf,
-  listedFields, nextHeld,
+  anyHeld, fillsDefault, hasBadText, inFieldUnit, listedFields, nextHeld,
 } from '../../components/common/paramBlockFormat';
 import { LEVELS_DEFAULTS, fromConstructedDTO } from '../../api/constructedApi';
 import { fixture } from './baselines';
@@ -129,5 +129,59 @@ describe('Levels occurrences', () => {
     ];
     expect(levelsBlockInfo(rules[0].conditions[0], [], rules)[''].setLabel).toBe('Levels set 1');
     expect(levelsBlockInfo(rules[1].conditions[0], [], rules)[''].setLabel).toBe('Levels set 2');
+  });
+});
+
+describe('a field left empty gets its default', () => {
+  const e = (over) => f({ value: '', reset: () => {}, ...over });
+
+  it('only a truly empty, editable, unlinked value', () => {
+    expect(fillsDefault(e())).toBe(true);
+    expect(fillsDefault(e({ defaultValue: 0 }))).toBe(true);
+    expect(fillsDefault(e({ value: 'abc' }))).toBe(false);
+    expect(fillsDefault(e({ value: 0 }))).toBe(false);
+    expect(fillsDefault(e({ value: '0' }))).toBe(false);
+    expect(fillsDefault(e({ linkedValue: 1 }))).toBe(false);
+    expect(fillsDefault(e(), { disabled: true })).toBe(false);
+    expect(fillsDefault(e(), { badText: true })).toBe(false);
+  });
+
+  it('nothing to fill: a value the draft does not hold (shown as the default), no default, no field', () => {
+    expect(fillsDefault(e({ value: undefined }))).toBe(false);
+    expect(fillsDefault(e({ defaultValue: undefined }))).toBe(false);
+    expect(fillsDefault(undefined)).toBe(false);
+  });
+
+  it('unreadable text in a number box: listed with an error until a number or a link replaces it', () => {
+    const bad = e({ badText: true });
+    expect(fieldError(bad)).toBe('Stop buffer, ATR: not a number');
+    expect(listedFields([bad])).toEqual([bad]);
+    expect(hasBadText({ ...bad, value: '1' })).toBe(false);
+    expect(fieldError({ ...bad, value: '1' })).toBeNull();
+    expect(fieldError({ ...bad, linkedValue: 1 })).toBeNull();
+    expect(listedFields([{ ...bad, linkedValue: 0.5 }])).toEqual([]);
+  });
+
+  it('a held key without a field does not count', () => {
+    expect(anyHeld(['k'], [e()])).toBe(true);
+    expect(anyHeld(['gone'], [e()])).toBe(false);
+    expect(anyHeld([], [e()])).toBe(false);
+  });
+});
+
+describe('the unit of the input', () => {
+  const pct = (v) => String(Number((Number(v) * 100).toFixed(6)));
+  const width = f({ label: 'Min width, %', defaultValue: 0.05, min: 0, max: 1, maxExclusive: true, display: pct });
+
+  it('default and range of a share edited in %', () => {
+    expect(inFieldUnit(width, 0.05)).toBe('5');
+    expect(inFieldUnit(width, 0.95)).toBe('95');
+    expect(fieldError({ ...width, value: 1.2 })).toBe('Min width, %: [0, 100)');
+    expect(fieldError({ ...width, value: 0.5, min: 0.5, max: 1, minInclusive: false, maxExclusive: false })).toBe('Min width, %: (50, 100]');
+  });
+
+  it('other fields keep their number', () => {
+    expect(inFieldUnit(f({}), 0.5)).toBe('0.5');
+    expect(fieldError(f({ value: '6' }))).toBe('Stop buffer, ATR: [0, 5]');
   });
 });
