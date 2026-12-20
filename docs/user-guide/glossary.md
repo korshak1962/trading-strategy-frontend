@@ -138,7 +138,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Next-bar estimate (trigger prices)** — For the bar after the last closed one, the prices at which the model would buy (if FLAT) or sell (if LONG), estimated from the state at the basis bar's close; not a price forecast. Shown in the Watchlist, under Backtest results and in the Constructor preview. → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)
 - **Not estimable / not estimated** — The next-bar decision of a strategy or rule cannot be computed in advance (for example Levels, channels, Kairi, another timeframe's value, a two-sided band); it is known only after the bar closes. → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices), [constructor.md](constructor.md#next-bar)
 - **Not evaluated (condition)** — A condition's value cannot be computed on a bar (warm-up, missing data, division by zero, …); the rule stays silent on that bar. → [constructor.md](constructor.md#not-evaluated)
-- **Not evaluated (screener ticker)** — A data problem (stale data, data gap, missing indicator) prevented a pass / fail decision for a ticker; it is neither PASS nor FAIL. → [screener.md](screener.md#reasons)
+- **Not evaluated (screener ticker)** — A data problem (stale data, data gap) prevented a pass / fail decision for a ticker; it is neither PASS nor FAIL. → [screener.md](screener.md#reasons)
 
 ## O
 

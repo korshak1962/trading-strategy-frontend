@@ -670,6 +670,53 @@ export const cancelPreview = async (previewId) => {
   await apiRequest(`${API_BASE_URL}/preview/${enc(previewId)}/cancel`, { method: 'POST' }, 'Cancelling the preview failed');
 };
 
+// ---- missing prices of a run / preview (architect_filter_missing_data_v1 §4.4) ----
+
+const count = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+const texts = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);
+
+/**
+ * FilterDataStatusDTO → `{expectedDay, basisDay, checked, notEvaluated, behind {count, lastDay,
+ * sample[]}, historyPending, noNewer {count, sample[]}, other [{reason, count}], rerun, job {jobId,
+ * done, total} | null}`; absent parts are 0 / [] / null.
+ */
+export const normalizeDataStatus = (s) => {
+  if (!s || typeof s !== 'object') return null;
+  return {
+    expectedDay: s.expectedDay ?? null,
+    basisDay: s.basisDay ?? null,
+    checked: count(s.checked),
+    notEvaluated: count(s.notEvaluated),
+    behind: { count: count(s.behind?.count), lastDay: s.behind?.lastDay ?? null, sample: texts(s.behind?.sample) },
+    historyPending: count(s.historyPending),
+    noNewer: { count: count(s.noNewer?.count), sample: texts(s.noNewer?.sample) },
+    other: (Array.isArray(s.other) ? s.other : []).filter((o) => o?.reason && count(o.count) > 0),
+    rerun: s.rerun === true,
+    job: s.job?.jobId ? { jobId: s.job.jobId, done: count(s.job.done), total: count(s.job.total) } : null,
+  };
+};
+
+const sourceUrl = ({ kind, id }) => `${API_BASE_URL}/${kind === 'preview' ? 'preview' : 'runs'}/${enc(id)}`;
+
+/**
+ * GET /runs/{id}/data-status or /preview/{id}/data-status, normalized; 404 unknown id (or an older
+ * backend); 409 while it is not finished. `source` = `{kind: 'run' | 'preview', id}`. A background
+ * check: its failure is not recorded as the user's last problem.
+ */
+export const getDataStatus = async (source) => {
+  const res = await apiRequest(`${sourceUrl(source)}/data-status`, undefined, 'Checking the prices failed', { record: false });
+  return normalizeDataStatus(await readJson(res));
+};
+
+/**
+ * POST /runs/{id}/download-prices or /preview/{id}/download-prices → 202 `{jobId, tickers}`, 200
+ * `{tickers: 0}` (nothing is behind); 409 `{jobId?, error}`: another download (its id) or a data change.
+ */
+export const downloadMissingPrices = async (source) => {
+  const res = await apiRequest(`${sourceUrl(source)}/download-prices`, { method: 'POST' }, 'The download did not start');
+  return readJson(res);
+};
+
 // ---- stage 4d: strategy conditions ----
 
 const tfList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x) : []);

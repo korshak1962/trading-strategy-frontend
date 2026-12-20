@@ -359,6 +359,7 @@ export const STATUS_CLASS = Object.freeze({
 export const REASON_TEXT = Object.freeze({
   STALE_DATA: 'stale data (no bar on the basis day)',
   NO_HISTORY: 'no price history',
+  NOT_IN_UNIVERSE: 'not in the universe (no prices for the day)',
   DOWNLOAD_FAILED: 'download failed',
   NOT_MET: 'condition not met',
   DATA_GAP: 'data gap (missing bar vs the SPY calendar)',
