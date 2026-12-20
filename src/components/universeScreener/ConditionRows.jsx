@@ -17,7 +17,8 @@ import InfoTooltip from '../common/InfoTooltip';
 import DisplayCaption from '../common/DisplayCaption';
 import FieldLabel from '../common/FieldLabel';
 import OperandPicker from './OperandPicker';
-import MarginEditor from './MarginEditor';
+import MarginEditor, { MarginFields } from './MarginEditor';
+import { isMultiple, withRight } from '../../utils/margin';
 import { conditionCaption, fmtNum, operandUnit } from './conditionFormat';
 import { screenerConditionText } from '../../utils/displayLabels';
 
@@ -148,6 +149,7 @@ function ValueGroup({ title, tooltip, children, testId }) {
  *   runTf               - the TF the strategy runs on: a kind that does not run there is disabled
  *   renderOperand({side, value, onChange, picker, otherUnit}) - stage 4b: renders a side itself
  *                         (a Levels value or a sequence brick); `picker` is the default OperandPicker
+ *   marginCtx           - `{channelSpec, channelCtx}` of the margin's indicator when it reads a channel
  *   bare                - no frame (a condition nested in a brick / WITHIN)
  *   help                - the help line under the row (Stage A; default: the sides' Source tooltips)
  *   sourceKinds         - the live meta kinds of the staged Sources (bricks, position) for that
@@ -157,7 +159,7 @@ function ValueGroup({ title, tooltip, children, testId }) {
  */
 export function CompareConditionRow({
   condition, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, caption = null,
-  runTf = null, renderOperand = null, help = null, sourceKinds = null, ...shell
+  runTf = null, renderOperand = null, help = null, sourceKinds = null, marginCtx = null, ...shell
 }) {
   const editorHelp = useEditorHelp();
   const oh = editorHelp.operand;
@@ -169,14 +171,19 @@ export function CompareConditionRow({
     linkSlot: renderLink ? (field) => renderLink(`${side}.${field}`) : null,
     linkedValue: linkedValue ? (field) => linkedValue(`${side}.${field}`) : null,
   });
+  const multiple = isMultiple(condition);
+  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf })) : set({ [side]: v }));
+  const marginProps = { evalTf, allowRun, runTf, renderLink, linkedValue, marginCtx, disabled: shell.disabled };
   const sideEditor = (side) => {
     const picker = (
       <OperandPicker side={side} value={condition[side]} evalTf={evalTf} disabled={shell.disabled}
-        onChange={(v) => set({ [side]: v })} testId={`operand-${side}`} {...sideProps(side)} />
+        onChange={(v) => setSide(side, v)} testId={`operand-${side}`} {...sideProps(side)}
+        multipleFields={side === 'right' && multiple
+          ? <MarginFields margin={condition.margin} onChange={(margin) => set({ margin })} {...marginProps} /> : null} />
     );
     if (!renderOperand) return picker;
     return renderOperand({
-      side, value: condition[side], onChange: (v) => set({ [side]: v }), picker,
+      side, value: condition[side], onChange: (v) => setSide(side, v), picker,
       otherUnit: side === 'right' ? operandUnit(condition.left) : null,
     });
   };
@@ -206,7 +213,7 @@ export function CompareConditionRow({
         </select>
       </FieldLabel>
       <ValueGroup title="Right value" tooltip={oh.help.rightValue} testId="compare-right">{sideEditor('right')}</ValueGroup>
-      <FieldLabel label="Tolerance %" tooltip={oh.help.tolerancePct} align="right">
+      {!multiple && <FieldLabel label="Tolerance %" tooltip={oh.help.tolerancePct} align="right">
         <span className="inline-flex items-center gap-1 text-xs text-gray-600">
           {tolLinked != null ? (
             <span className="px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono"
@@ -217,9 +224,8 @@ export function CompareConditionRow({
           )}
           {renderLink?.('tolerancePct')}
         </span>
-      </FieldLabel>
-      <MarginEditor condition={condition} onChange={setMargin} evalTf={evalTf} allowRun={allowRun} runTf={runTf}
-        renderLink={renderLink} linkedValue={linkedValue} disabled={shell.disabled} />
+      </FieldLabel>}
+      {!multiple && <MarginEditor condition={condition} onChange={setMargin} {...marginProps} />}
     </RowShell>
   );
 }

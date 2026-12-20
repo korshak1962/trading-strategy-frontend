@@ -199,7 +199,7 @@ describe('texts', () => {
   it('"a long is open" is said only without a margin', () => {
     const c = cmp({ left: op('AT_ENTRY', { x: close }), right: op('CONST', { value: 0 }) });
     expect(isLongFlag(c)).toBe(true);
-    expect(conditionText({ ...c, margin: margin() }, { mode: EDITOR_MODE })).toBe('close at entry is above 0 + 2 × ATR 14 of the previous bar');
+    expect(conditionText({ ...c, margin: margin() }, { mode: EDITOR_MODE })).toBe('close at entry is above 2 × ATR 14 of the previous bar');
   });
 
   it('the code caption, plain and staged, with link notes; the results column', () => {

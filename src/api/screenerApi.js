@@ -119,12 +119,15 @@ export const fromOperand = (o) => {
 };
 
 /** A Helper draft comes as it was sent, so what it left out gets the defaults the server would store. */
-const withChannelDefaults = (o) => ({
-  ...o,
-  params: { ...defaultParamsOf(o.kind), ...o.params },
-  level: o.level ?? 0,
-  channel: Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, o.channel?.[k] ?? CHANNEL_DEFAULTS[k]])),
-});
+const withChannelDefaults = ({ params, level, channel, ...o }) => {
+  const defaults = defaultParamsOf(o.kind); // Channel width has no decimal parameter
+  return {
+    ...o,
+    ...(defaults ? { params: { ...defaults, ...params } } : {}),
+    level: level ?? 0,
+    channel: Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, channel?.[k] ?? CHANNEL_DEFAULTS[k]])),
+  };
+};
 
 /**
  * A comparison's margin, editor → wire and back: `{sign: PLUS|MINUS, k, of: <operand>}` (the right value

@@ -41,6 +41,8 @@
 // Channel line (constructed strategies only): a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
 // "Channel detector" block under the fields; every decimal parameter of the descriptor (`numberParams`: Position)
 // is an input with a link slot named after it. `channelCtx` = {channelMeta, sameAsPrevious, errorOpen, onApplyToAll}.
+// "k × indicator" (the right side of a strategy's comparison): the Source, then `multipleFields`, the margin's own
+// fields that CompareConditionRow passes.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
@@ -53,6 +55,7 @@ import { isProvisionalOperand, fmtNum, SCREENER_MARKET, unitsClash } from './con
 import SourcePicker, { TimeframeField } from './SourcePicker';
 import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
+import { MULTIPLE_SOURCE } from '../../utils/margin';
 import { positionWord } from '../../utils/channelOperand';
 import { pickerTfsOf, plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
 
@@ -63,7 +66,7 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 export default function OperandPicker({
   value, onChange, side, evalTf, disabled = false, testId,
   allowRun = false, linkSlot = null, linkedValue = null, runTf = null, otherUnit = null, sourceCtx = null, extraTfs = null,
-  channelCtx = null,
+  channelCtx = null, multipleFields = null,
 }) {
   useIndicatorCatalog();
   const help = useEditorHelp().operand;
@@ -99,6 +102,15 @@ export default function OperandPicker({
     <SourcePicker value={value} onChange={onChange} side={side} runTf={runTf} otherUnit={side === 'right' ? otherUnit : null}
       allowRun={allowRun} sourceCtx={sourceCtx} disabled={disabled} testId={tid('kind')} />
   );
+
+  if (source === MULTIPLE_SOURCE) {
+    return (
+      <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={testId}>
+        {sourcePicker}
+        {multipleFields}
+      </span>
+    );
+  }
 
   if (value.kind === CONST_KIND) {
     return (
@@ -139,7 +151,7 @@ export default function OperandPicker({
             title={help.barFields[field]?.tooltip}
             onChange={(e) => onChange(transition(value, PRICE_BAR, e.target.value, { allowRun }))}>
             {FIELD_KINDS.map((k) => {
-              const why = k === field ? null : plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null);
+              const why = k === field ? null : plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, allowRun);
               return (
                 <option key={k} value={k} disabled={!!why} title={why || help.barFields[k]?.tooltip || undefined}>
                   {help.barFields[k]?.label || k}

@@ -8,6 +8,7 @@
 import FieldLabel from '../common/FieldLabel';
 import { useEditorHelp } from '../../api/editorTexts';
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { marginKinds } from '../../utils/margin';
 import { sourceGroups, sourceItemOf, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -43,6 +44,7 @@ export default function SourcePicker({
   const current = sourceOf(value).source;
   const groups = sourceGroups({
     side, runTf, otherUnit, current, filter: !allowRun,
+    multiple: side === 'right' && allowRun && help.margins && marginKinds().length > 0,
     levels: !!sourceCtx?.levels,
     bricks: sourceCtx?.bricks || null,
     positions: sourceCtx?.positions || null,

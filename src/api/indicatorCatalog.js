@@ -46,6 +46,10 @@ export const UNIT_HINT = Object.freeze({
   ATR_MULTIPLE: 'a distance in ATR multiples (Levels DIST_* or KAIRI in ATR form): compared only with another ATR-multiple value or a number',
 });
 
+/** What a channel width in price compares with (the backend's unit message). */
+export const CHANNEL_WIDTH_UNIT_TEXT = 'Compare a channel width in price with ATR, another channel width or a number; '
+  + 'for a threshold in % set “In” to % of price.';
+
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const ALL_RUN_TFS = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
 
@@ -237,6 +241,9 @@ export const defaultLengthOf = (kind) => {
   const p = lengthParamOf(kind);
   return p ? p.defaultValue ?? p.min : null;
 };
+
+/** Is the operand a width of a channel in price (Channel width, "In" Price)? */
+export const isChannelWidth = (o) => readsChannelKind(o?.kind) && operandUnitOf(o) === 'PRICE_RANGE';
 
 // ---- decimal parameters and the channel of an operand (Channel line) ----
 
@@ -555,6 +562,9 @@ export const unitHintOf = (o) => {
   // KAIRI close / SMA: no upper bound, 1 = on the SMA
   if (unit === 'RATIO' && d && isNum(d.neutral)) {
     return `a ratio (${fmtBound(d.neutral)} = on the average): compared with another ratio or a number`;
+  }
+  if (unit === 'PRICE_RANGE' && d?.readsChannel) {
+    return 'a distance in price: compared with ATR, another channel width or a number; for a threshold in % set “In” to % of price';
   }
   return UNIT_HINT[unit] || unitLabel(unit);
 };

@@ -16,12 +16,13 @@
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
   operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, getIndicatorCatalog, unitsOfKind, modeForUnit,
-  runsOn, defaultParamsOf, readsChannelKind,
+  runsOn, defaultParamsOf, readsChannelKind, isChannelWidth,
 } from '../../api/indicatorCatalog';
 import { SCREEN_TFS } from '../../api/screenerApi';
 import { unitsClash, RUN_TF } from '../universeScreener/conditionFormat';
 import { newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand } from './constructedFormat';
 import { eventNeedsStrength, CHANNEL_DEFAULTS } from '../../api/constructedApi';
+import { multipleDisabledReason, multipleRight, MULTIPLE_SOURCE } from '../../utils/margin';
 import { getEditorHelp, positionRefusedText, BRICK_TEXTS, POSITION_TEXTS, RULE_TEXTS, firstSentence } from '../../api/editorTexts';
 
 export const PRICE_BAR = 'PRICE_BAR';
@@ -33,6 +34,7 @@ export const STAGED_SOURCES = Object.freeze([LEVEL_KIND, ...BRICK_OPERAND_KINDS,
 /** The Source of an operand: `{source, field?}` (field only for Price bar). Total. */
 export const sourceOf = (o) => {
   const kind = o?.kind;
+  if (kind === CONST_KIND && o.asMultiple) return { source: MULTIPLE_SOURCE };
   if (FIELD_KINDS.includes(kind)) return { source: PRICE_BAR, field: kind };
   if (kind === CONST_KIND || kind === LEVEL_KIND || BRICK_OPERAND_KINDS.includes(kind) || POSITION_KINDS.includes(kind)) {
     return { source: kind };
@@ -44,6 +46,7 @@ export const sourceOf = (o) => {
 /** The kind of a Source (+ Field). Inverse of sourceOf. */
 export const kindFor = (source, field = null) => {
   if (source === PRICE_BAR) return field || 'CLOSE';
+  if (source === MULTIPLE_SOURCE) return CONST_KIND;
   if (typeof source === 'string' && source.startsWith(UNKNOWN_PREFIX)) return source.substring(UNKNOWN_PREFIX.length);
   return source;
 };
@@ -112,14 +115,20 @@ export const legacyChangeForm = (value, f, { levelsSpec, otherUnit = null, posit
 
 /**
  * The operand after the user picks `source` (+ `field` for Price bar).
- * @param {Object} operand the current operand
+ * @param {Object} current the current operand
  * @param {string} source the picked Source
  * @param {string|null} field the picked field (Price bar), default: the current field, else CLOSE
  * @param {{allowRun?: boolean, levelsSpec?: Object, channelSpec?: Object, otherUnit?: string|null, positionKinds?: string[]}} ctx
  */
-export const transition = (operand, source, field = null, ctx = {}) => {
-  const cur = sourceOf(operand);
-  if (source === cur.source && (source !== PRICE_BAR || !field || field === cur.field)) return operand;
+export const transition = (current, source, field = null, ctx = {}) => {
+  const cur = sourceOf(current);
+  if (source === cur.source && (source !== PRICE_BAR || !field || field === cur.field)) return current;
+  if (source === MULTIPLE_SOURCE) return multipleRight(current?.tf); // the comparison adds its margin (margin.js withRight)
+  let operand = current;
+  if (cur.source === MULTIPLE_SOURCE) {
+    const { asMultiple: _form, ...number } = current;
+    operand = number;
+  }
   if (isStagedSource(source)) return legacyChangeForm(operand, source, ctx);
   const kind = kindFor(source, source === PRICE_BAR ? (field || 'CLOSE') : null);
   if (isStagedSource(operand?.kind)) {
@@ -135,19 +144,25 @@ export const transition = (operand, source, field = null, ctx = {}) => {
 
 /**
  * Why a plain kind is disabled (legacy OperandPicker.disabledReason); null = selectable. A kind with
- * forms (KAIRI) fits when any of its forms has the left side's unit (`unitsOfKind`).
+ * forms (KAIRI) fits when any of its forms has the left side's unit (`unitsOfKind`). `strategy`: a constructed
+ * strategy, where a distance in price can also be a channel width.
  */
-export const plainDisabledReason = (kind, runTf, otherUnit) => {
+export const plainDisabledReason = (kind, runTf, otherUnit, strategy = false) => {
   const notRun = runTfNotSupportedText(kind, runTf);
   if (notRun) return notRun;
   const u = operandUnitOf({ kind });
   if (unitsClash(u, otherUnit) && !unitsOfKind(kind).includes(otherUnit)) {
     return `${kindName(kind)} is a ${unitLabel(u)} value; the left side is a ${unitLabel(otherUnit)} value: `
       + (u === 'PRICE_RANGE' || otherUnit === 'PRICE_RANGE'
-        ? 'ATR compares only with ATR or a number'
+        ? distanceFitsText(strategy)
         : 'compare values of one unit (or a number)');
   }
   return null;
+};
+
+const distanceFitsText = (strategy) => {
+  const width = strategy ? getIndicatorCatalog().indicators.find((d) => isChannelWidth({ kind: d.name })) : null;
+  return width ? `a distance in price compares only with ATR, ${width.displayName} or a number` : 'ATR compares only with ATR or a number';
 };
 
 const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
@@ -159,6 +174,7 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * @param {string|null} ctx.runTf the run TF (disables an indicator that does not run there)
  * @param {string|null} ctx.otherUnit the left side's unit (right side): disables kinds of another unit
  * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is not offered (strategies only)
+ * @param {boolean} [ctx.multiple] offer "k × indicator" (right side, constructor)
  * @param {boolean} [ctx.levels] offer Levels (constructor)
  * @param {Array} [ctx.bricks] brick kinds `[{name, label, tooltip}]` to offer (constructor, not inside an anchor)
  * @param {Array} [ctx.positions] position kinds `[{name, label, tooltip}]` to offer (a rule side only)
@@ -172,7 +188,7 @@ export const sourceGroups = (ctx) => {
   const { side, runTf = null, otherUnit = null, current = null } = ctx;
   const g = (name) => ({ name, label: help.groups[name]?.label || name, tooltip: help.groups[name]?.tooltip || '', items: [] });
   const market = g('MARKET');
-  const fieldReasons = FIELD_KINDS.map((k) => plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null));
+  const fieldReasons = FIELD_KINDS.map((k) => plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, !ctx.filter));
   market.items.push({
     source: PRICE_BAR, label: help.sources.PRICE_BAR?.label || 'Price bar', tooltip: help.sources.PRICE_BAR?.tooltip || '',
     // Price bar is disabled only when every field is
@@ -182,13 +198,19 @@ export const sourceGroups = (ctx) => {
     const d = descriptorOf(k);
     market.items.push({
       source: k, label: d?.menuLabel || d?.displayName || k, tooltip: d?.tooltip || d?.description || '',
-      disabledReason: plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null),
+      disabledReason: plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, !ctx.filter),
     });
   });
   const groups = [market];
   if (side === 'right') {
     const num = g('NUMBER');
     num.items.push({ source: CONST_KIND, label: help.sources.CONST?.label || 'Number', tooltip: help.sources.CONST?.tooltip || '', disabledReason: null });
+    if (ctx.multiple || current === MULTIPLE_SOURCE) {
+      num.items.push({
+        source: MULTIPLE_SOURCE, label: help.sources.MULTIPLE?.label || 'k × indicator', tooltip: help.sources.MULTIPLE?.tooltip || '',
+        disabledReason: multipleDisabledReason(otherUnit, runTf),
+      });
+    }
     groups.push(num);
   }
   if (ctx.levels) {
@@ -245,7 +267,7 @@ export const sourceTooltipOf = (o, kinds = null) => {
   const help = getEditorHelp().operand;
   const { source, field } = sourceOf(o);
   if (source === PRICE_BAR) return help.barFields[field]?.tooltip || help.sources.PRICE_BAR?.tooltip || '';
-  if (source === CONST_KIND || source === LEVEL_KIND) return help.sources[source]?.tooltip || '';
+  if (source === CONST_KIND || source === LEVEL_KIND || source === MULTIPLE_SOURCE) return help.sources[source]?.tooltip || '';
   if (BRICK_OPERAND_KINDS.includes(source) || POSITION_KINDS.includes(source)) {
     const k = Array.isArray(kinds) ? kinds.find((x) => x?.name === source) : null;
     const live = (k && k.tooltip) || '';

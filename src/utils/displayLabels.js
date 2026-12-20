@@ -304,20 +304,31 @@ const rangeText = (o, mode) => {
   return `${head} ${nText} ${units(n)}, ending ${off} ${units(off)} back`;
 };
 
+// Channel width by its form: in price, in % of price
+const CHANNEL_WIDTH_WORDS = Object.freeze({ PRICE: 'the width', PCT: 'the width (%)' });
+
+/** What of the channel an operand reads: `the upper line`, `the width (%)`; null for a form this version does not know. */
+const channelPartText = (o) => {
+  if (o.kind === 'CH_WIDTH') return CHANNEL_WIDTH_WORDS[o.mode || 'PRICE'] || null;
+  const word = positionWord(o.params?.position);
+  if (/^(upper line|lower line|middle)$/.test(word)) return `the ${word}`;
+  return word ? `the line ${word}` : `the ${lowerFirst(descriptorOf(o.kind)?.displayName || o.kind)}`;
+};
+
 /**
  * An operand that reads a channel: `the upper line of the current channel`, `the middle of the parent channel on the
- * previous bar`, `the line 20 % above the upper line of the current week channel`; non-default detector settings
+ * previous bar`, `the width of the current week channel`; non-default detector settings
  * follow in brackets, as in a channel condition.
  */
-const channelLineText = (o, mode) => {
-  const word = positionWord(o.params?.position);
-  const line = /^(upper line|lower line|middle)$/.test(word) ? `the ${word}` : word ? `the line ${word}` : `the ${lowerFirst(descriptorOf(o.kind)?.displayName || o.kind)}`;
+const channelValueText = (o, mode) => {
+  const part = channelPartText(o);
+  if (part == null) return unknownOperand(o);
   const level = toNum(o.level) ?? 0;
   const w = wordedTf(o.tf, mode);
   const unit = w == null ? 'bar' : tfWordOf(w);
   const off = Math.abs(toNum(o.offset) || 0);
   const when = off === 0 ? '' : off === 1 ? ` on the previous ${unit}` : `, ${off} ${unit}s ago`;
-  return `${line} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel)}`;
+  return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel)}`;
 };
 
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
@@ -384,16 +395,17 @@ export const operandText = (o, opts, runPossessive = false) => {
     return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
-  if (readsChannel(o)) return channelLineText(o, mode);
+  if (readsChannel(o)) return channelValueText(o, mode);
   const ind = indicatorWords(o);
   return ind == null ? unknownOperand(o) : timed(ind, o.offset, o.tf, mode, rp);
 };
 
 /**
  * The indicator of a margin: `ATR 14`, `ATR 14 of the previous bar`, `ATR 14 3 bars ago`; on a worded
- * timeframe `ATR 14 of the current week` / `of the previous week`.
+ * timeframe `ATR 14 of the current week` / `of the previous week`. A channel width has its own phrase.
  */
 const marginOfText = (o, mode) => {
+  if (readsChannel(o)) return channelValueText(o, mode);
   const phrase = o ? indicatorWords(o) : null;
   if (phrase == null) return o ? unknownOperand(o) : '?';
   const w = wordedTf(o.tf, mode);
@@ -406,8 +418,11 @@ const marginOfText = (o, mode) => {
   return `${phrase} of the current ${unit}${soFar}`;
 };
 
+/** `2 × ATR 14 of the previous bar`. */
+const multipleText = (m, mode) => `${num(m.k)} × ${marginOfText(m.of, mode)}`;
+
 /** ` + 2 × ATR 14 of the previous bar`, '' without a margin. */
-const marginText = (m, mode) => (m ? ` ${MARGIN_SIGN_SYMBOL[m.sign] || '?'} ${num(m.k)} × ${marginOfText(m.of, mode)}` : '');
+const marginText = (m, mode) => (m ? ` ${MARGIN_SIGN_SYMBOL[m.sign] || '?'} ${multipleText(m, mode)}` : '');
 
 /** `the last confirmed breakout` / `the last time “close is above SMA 50”`. */
 const anchorText = (a, opts) => {
@@ -456,7 +471,10 @@ const compareText = (c, opts) => {
   let right = operandText(c.right, opts, ls === 'worded' && rs === 'unworded');
   const tol = toNum(c.tolerancePct) || 0;
   if (tol !== 0) right = `${num(100 + tol)} % of ${right}`;
-  return `${operandText(c.left, opts, rs === 'worded' && ls === 'unworded')} ${OP_WORDS[c.op] || c.op || '?'} ${right}${marginText(c.margin, mode)}`;
+  // "0 + 7 × ATR 14" is said as "7 × ATR 14", by value (a linked 0 too); a minus keeps the zero
+  const noZero = c.margin?.sign === 'PLUS' && tol === 0 && c.right?.kind === CONST_KIND && toNum(c.right.value) === 0;
+  right = noZero ? multipleText(c.margin, mode) : `${right}${marginText(c.margin, mode)}`;
+  return `${operandText(c.left, opts, rs === 'worded' && ls === 'unworded')} ${OP_WORDS[c.op] || c.op || '?'} ${right}`;
 };
 
 /** ` (coverage 90 %, min age 30 bars)`: the detector fields that differ from the default. */

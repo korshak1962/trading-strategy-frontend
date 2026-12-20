@@ -43,6 +43,7 @@ import { displayOpts, EDITOR_MODE, ruleHead, ruleBodyText, ruleConditionText } f
 import { blockErrorOf } from '../../utils/problemPath';
 import { useEditorHelp, OPERAND_HELP, POSITION_HELP, RULE_TEXTS, positionRefusedText } from '../../api/editorTexts';
 import { channelSettingsOf, hasChannelOperand, lastChannelSpec } from '../../utils/channelOperand';
+import { linksAfterChange } from '../../utils/margin';
 import { levelsBlockInfo, linkInfoOf } from '../common/paramBlockFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -103,7 +104,8 @@ export default function RuleEditor({
   // Stage 4b: a new Levels occurrence (a side became a Levels value / brick) takes the template's links.
   const setCondition = (i, condition) => set({
     conditions: rule.conditions.map((c, j) => (j === i
-      ? { ...c, condition, links: pruneLinks(condition, withTemplateLinks(c.condition, condition, c.links, levelsTemplate)) }
+      ? { ...c, condition, links: pruneLinks(condition,
+        withTemplateLinks(c.condition, condition, linksAfterChange(c.condition, condition, c.links), levelsTemplate)) }
       : c)),
   });
   const addCondition = (rc) => set({
@@ -306,6 +308,7 @@ export default function RuleEditor({
           }
           return (
             <CompareConditionRow key={key} {...rest} evalTf={evalTf} allowRun runTf={evalTf}
+              marginCtx={{ channelSpec: ctx.channelSpec, channelCtx: ctx.channelCtxOf('margin.of.') }}
               sourceKinds={[...(bricksMeta?.kinds || []), ...(positionMeta?.kinds || [])]}
               renderOperand={(args) => (
                 <BrickOperandEditor {...args} prefix={`${args.side}.`} allowBricks allowPosition linkable ctx={ctx} />

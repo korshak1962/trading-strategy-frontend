@@ -13,7 +13,7 @@ import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import {
   getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, operandTfsOf, CONST_KIND,
   hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn, readsChannelKind,
-  numberParamProblem,
+  numberParamProblem, isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
 import { unitClashText, SCREENER_MODE } from '../../utils/displayLabels';
@@ -72,6 +72,8 @@ const operandBody = (o) => {
   }
   if (readsChannel(o)) { // CH_LINE(position=1, L0)[−1] {…}, as the backend's IndicatorRef.label
     const params = Object.keys(o.params || {}).sort().map((k) => `${k}=${fmtNum(o.params[k])}`);
+    const form = modeOfCaption(o); // CH_WIDTH(PCT, L0)[0]
+    if (form) params.unshift(form);
     const spec = sameChannelSpec(o.channel, CHANNEL_DEFAULTS) ? '' : ` {${channelSpecText(o.channel)}}`;
     return `${kind}(${[...params, `L${o.level ?? 0}`].join(', ')})${idx}${spec}`;
   }
@@ -176,6 +178,7 @@ export const unitMismatchHint = (message, reason = null) => {
   const m = String(message || '');
   const hasReason = typeof reason === 'string' && reason !== '';
   if (hasReason ? reason !== 'UNIT_MISMATCH' : !/UNIT_MISMATCH/i.test(m)) return null;
+  if (hasReason && /channel width in price/i.test(m)) return null; // the message has the advice
   // the plain message names the units in words ("is a price range"), the old one by code
   if (/PRICE_RANGE/.test(m) || (hasReason && /price range|\bATR \d/i.test(m))) {
     return 'ATR is a distance in price, not a price: compare it only with another ATR or a number. '
@@ -283,7 +286,7 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
     if (unitsClash(lu, ru)) {
       // Stage B3: the plain sentence (utils/displayLabels.js, screener mode: every operand worded)
       errs.push(`${unitClashText(c.left, lu, c.right, ru, { mode: SCREENER_MODE })} — `
-        + (lu === 'PRICE_RANGE' || ru === 'PRICE_RANGE'
+        + (isChannelWidth(c.left) || isChannelWidth(c.right) ? CHANNEL_WIDTH_UNIT_TEXT : lu === 'PRICE_RANGE' || ru === 'PRICE_RANGE'
           ? 'ATR compares only with ATR or a number (for a % threshold use ATR %)'
           : 'compare values of one unit (a constant fits any)'));
     }

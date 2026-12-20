@@ -191,10 +191,10 @@ describe('fallbacks equal the backend texts (M8, meta_help.txt copy)', () => {
 
   it('screener and constructor serve the same operand texts and indicator texts', () => {
     expect(HELP.screener.operandHelp).toEqual(HELP.constructed.operandHelp);
-    // Channel line is served to the constructor only: not in filters yet, never on the Indicators Chart.
+    // Channel line and Channel width are served to the constructor only: not in filters yet, never on the Indicators Chart.
     const names = (list) => list.map((x) => x.name);
     expect(names(HELP.constructed.indicators)).toContain('CH_LINE');
-    const shared = HELP.constructed.indicators.filter((x) => x.name !== 'CH_LINE');
+    const shared = HELP.constructed.indicators.filter((x) => !['CH_LINE', 'CH_WIDTH'].includes(x.name));
     expect(HELP.screener.indicators).toEqual(shared);
     expect(HELP.indicators.indicators).toEqual(shared);
   });

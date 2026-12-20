@@ -54,6 +54,7 @@
 
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
+import { isMultiple, withMultipleForms } from '../utils/margin';
 import { toConditionDTO, fromConditionDTO, toOperand, fromOperand } from './screenerApi';
 import {
   DEFAULT_INDICATORS, normalizeIndicator, numberParamNames, hasLength, setIndicatorCatalog, setLevelOutputUnits,
@@ -819,10 +820,12 @@ export const linkableSuffixes = (condition) => {
   if (!isTrailAtrOperand(condition.left) && hasLength(condition.left?.kind, condition.left?.n)) out.push('left.n');
   if (!isTrailAtrOperand(condition.right) && hasLength(condition.right?.kind, condition.right?.n)) out.push('right.n');
   ['left', 'right'].forEach((s) => { if (isTrailAtrOperand(condition[s])) out.push(`${s}.k`); });
-  if (condition.right?.kind === 'CONST') out.push('right.const');
+  // "k × indicator": its 0 and its tolerance are not shown, so they carry no link
+  const multiple = isMultiple(condition);
+  if (condition.right?.kind === 'CONST' && !multiple) out.push('right.const');
   // Channel line: the position. Only of a side itself, not of a value X or inside an event
   ['left', 'right'].forEach((s) => { if (!isStagedOperand(condition[s])) numberParamNames(condition[s]).forEach((name) => out.push(`${s}.${name}`)); });
-  out.push('tolerancePct');
+  if (!multiple) out.push('tolerancePct');
   if (condition.margin) {
     out.push('margin.k');
     if (hasLength(condition.margin.of?.kind, condition.margin.of?.n)) out.push('margin.n');
@@ -1026,11 +1029,12 @@ export const fromRuleDTO = (r) => {
 
 /** RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. */
 export const fromRuleConditionDTO = (c) => {
+  const links = fromLinksDTO(c?.links);
   const row = {
     id: c?.id ?? null,
     // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
-    condition: fromAnyConditionDTO(c?.condition ?? c),
-    links: fromLinksDTO(c?.links),
+    condition: withMultipleForms(fromAnyConditionDTO(c?.condition ?? c), links),
+    links,
   };
   const ff = filterIdOf(c?.fromFilter);
   if (ff != null) {
