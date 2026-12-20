@@ -59,10 +59,12 @@ export const nextHeld = (held, { type, key }) => {
 export const anyHeld = (held, fields) => held.some((key) => (fields || []).some((f) => f.key === key));
 
 /**
- * A number box holding text that is not a number ("-", "5e"): the browser reports its value as empty, so
- * ParamBlock marks the field with `badText` when the focus leaves it. Any later number wins over the mark.
+ * The field holds text that is not a number. A number box ("-", "5e"): the browser reports its value as empty,
+ * so ParamBlock marks the field with `badText` when the focus leaves it; any later number wins over the mark.
+ * A text box (a share edited in %): the text itself is the value ("abc").
  */
-export const hasBadText = (f) => !!f.badText && f.linkedValue == null && f.value === '';
+export const hasBadText = (f) => f.linkedValue == null && ((!!f.badText && f.value === '')
+  || (typeof f.value === 'string' && f.value.trim() !== '' && !finite(f.value)));
 
 /** The focus has left the field: put its default into it? Only a truly empty, editable (unlinked) value. */
 export const fillsDefault = (f, { disabled = false, badText = false } = {}) => !disabled && !badText

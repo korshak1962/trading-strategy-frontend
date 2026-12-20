@@ -41,12 +41,14 @@ function useHeldRows(fields, disabled) {
   const settle = (key, row) => {
     if (left.current.get(key) !== row) return;
     left.current.delete(key);
-    if (stillInside(row)) return;
+    // a row that is gone (its condition was deleted) must not write: the draft path may now be another condition's
+    if (!row.isConnected || stillInside(row)) return;
     const badText = hasUnreadableText(row);
     const field = latest.current.fields.find((f) => f.key === key);
     if (badText) setBad((b) => (b.includes(key) ? b : [...b, key]));
     else if (fillsDefault(field, latest.current)) field.reset();
   };
+  // the first render's settle stays valid: it reads only refs (`latest` has the current fields) and state setters
   const settleRef = useRef(settle);
 
   const releaseSoon = (key, row) => {

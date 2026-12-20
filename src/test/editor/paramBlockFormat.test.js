@@ -162,6 +162,30 @@ describe('a field left empty gets its default', () => {
     expect(listedFields([{ ...bad, linkedValue: 0.5 }])).toEqual([]);
   });
 
+  it('text kept as the value ("abc" in a % box): listed with one error, the summary and the default untouched', () => {
+    const bad = e({ value: 'abc' });
+    expect(hasBadText(bad)).toBe(true);
+    expect(listedFields([bad])).toEqual([bad]);
+    expect(fieldError(bad)).toBe('Stop buffer, ATR: not a number');
+    expect(fieldError({ ...bad, badText: true })).toBe('Stop buffer, ATR: not a number');
+    expect(blockSummary({ fields: [bad], defaultsText: 'default settings' })).toBe('default settings');
+    expect(fillsDefault(bad)).toBe(false);
+    expect(hasBadText({ ...bad, linkedValue: 0.5 })).toBe(false);
+    expect(listedFields([{ ...bad, linkedValue: 0.5 }])).toEqual([]);
+    ['', ' ', undefined, null, 0.5, '0.5'].forEach((value) => expect(hasBadText(e({ value }))).toBe(false));
+  });
+
+  it('a number out of range or not whole stays listed with its error', () => {
+    const wide = e({ value: 1.2, max: 1, maxExclusive: true });
+    const half = e({ value: '5.5', defaultValue: 5, max: 10, integer: true });
+    expect(listedFields([wide, half])).toEqual([wide, half]);
+    [wide, half].forEach((x) => {
+      expect(hasBadText(x)).toBe(false);
+      expect(fieldError(x)).toBeTruthy();
+      expect(fillsDefault(x)).toBe(false);
+    });
+  });
+
   it('a held key without a field does not count', () => {
     expect(anyHeld(['k'], [e()])).toBe(true);
     expect(anyHeld(['gone'], [e()])).toBe(false);
