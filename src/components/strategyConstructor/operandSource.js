@@ -16,12 +16,12 @@
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
   operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, getIndicatorCatalog, unitsOfKind, modeForUnit,
-  runsOn,
+  runsOn, defaultParamsOf, readsChannelKind,
 } from '../../api/indicatorCatalog';
 import { SCREEN_TFS } from '../../api/screenerApi';
 import { unitsClash, RUN_TF } from '../universeScreener/conditionFormat';
 import { newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand } from './constructedFormat';
-import { eventNeedsStrength } from '../../api/constructedApi';
+import { eventNeedsStrength, CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import { getEditorHelp, positionRefusedText, BRICK_TEXTS, POSITION_TEXTS, RULE_TEXTS, firstSentence } from '../../api/editorTexts';
 
 export const PRICE_BAR = 'PRICE_BAR';
@@ -68,12 +68,15 @@ export const pickerTfsOf = (kind, allowRun, extraTfs = null) => [
  * kind without one drops `benchmark` (the operand JSON of every other kind stays as before). KAIRI:
  * `mode` is dropped too; a kind with forms takes the form whose unit is `otherUnit` (the left side's
  * unit, on the right side: KAIRI against a DIST_* line gets ATR), else the default form (no `mode`).
+ * Channel line: a kind that reads a channel starts at its default parameters, the current channel and the strategy's
+ * last detector settings (`channelSpec`); any other kind has none of these fields.
  * Applied to `value` as `{...value, ...patch}`.
  */
-export const legacyChangeKind = (value, kind, allowRun, otherUnit = null) => {
-  if (kind === CONST_KIND) return { ...value, kind };
+export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channelSpec = null) => {
+  const { params: _params, level: _level, channel: _channel, ...plain } = value || {};
+  if (kind === CONST_KIND) return { ...plain, kind };
   const okTfs = operandTfsOf(kind, baseTfsOf(allowRun));
-  const { benchmark: _dropped, mode: _droppedMode, ...rest } = value || {};
+  const { benchmark: _dropped, mode: _droppedMode, ...rest } = plain;
   const out = {
     ...rest,
     kind,
@@ -85,6 +88,12 @@ export const legacyChangeKind = (value, kind, allowRun, otherUnit = null) => {
   if (benchmark) out.benchmark = benchmark;
   const mode = modeForUnit(kind, otherUnit);
   if (mode) out.mode = mode;
+  const params = defaultParamsOf(kind);
+  if (params) out.params = params;
+  if (readsChannelKind(kind)) {
+    out.level = 0;
+    out.channel = { ...(channelSpec || CHANNEL_DEFAULTS) };
+  }
   return out;
 };
 
@@ -106,7 +115,7 @@ export const legacyChangeForm = (value, f, { levelsSpec, otherUnit = null, posit
  * @param {Object} operand the current operand
  * @param {string} source the picked Source
  * @param {string|null} field the picked field (Price bar), default: the current field, else CLOSE
- * @param {{allowRun?: boolean, levelsSpec?: Object, otherUnit?: string|null, positionKinds?: string[]}} ctx
+ * @param {{allowRun?: boolean, levelsSpec?: Object, channelSpec?: Object, otherUnit?: string|null, positionKinds?: string[]}} ctx
  */
 export const transition = (operand, source, field = null, ctx = {}) => {
   const cur = sourceOf(operand);
@@ -116,10 +125,10 @@ export const transition = (operand, source, field = null, ctx = {}) => {
   if (isStagedSource(operand?.kind)) {
     // staged → plain: the legacy "value" form gives RUN close[0]; picking close there was a no-op
     const plain = newPlainOperand();
-    return kind === plain.kind ? plain : legacyChangeKind(plain, kind, ctx.allowRun, ctx.otherUnit);
+    return kind === plain.kind ? plain : legacyChangeKind(plain, kind, ctx.allowRun, ctx.otherUnit, ctx.channelSpec);
   }
   if (kind === operand?.kind) return operand;
-  return legacyChangeKind(operand, kind, ctx.allowRun, ctx.otherUnit);
+  return legacyChangeKind(operand, kind, ctx.allowRun, ctx.otherUnit, ctx.channelSpec);
 };
 
 // ---- the menu ----
@@ -149,6 +158,7 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * @param {'left'|'right'} ctx.side the right side also offers Number
  * @param {string|null} ctx.runTf the run TF (disables an indicator that does not run there)
  * @param {string|null} ctx.otherUnit the left side's unit (right side): disables kinds of another unit
+ * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is not offered (strategies only)
  * @param {boolean} [ctx.levels] offer Levels (constructor)
  * @param {Array} [ctx.bricks] brick kinds `[{name, label, tooltip}]` to offer (constructor, not inside an anchor)
  * @param {Array} [ctx.positions] position kinds `[{name, label, tooltip}]` to offer (a rule side only)
@@ -168,7 +178,7 @@ export const sourceGroups = (ctx) => {
     // Price bar is disabled only when every field is
     disabledReason: fieldReasons.every(Boolean) ? fieldReasons[FIELD_KINDS.indexOf('CLOSE')] : null,
   });
-  getIndicatorCatalog().kinds.filter((k) => !FIELD_KINDS.includes(k)).forEach((k) => {
+  getIndicatorCatalog().kinds.filter((k) => !FIELD_KINDS.includes(k) && !(ctx.filter && readsChannelKind(k))).forEach((k) => {
     const d = descriptorOf(k);
     market.items.push({
       source: k, label: d?.menuLabel || d?.displayName || k, tooltip: d?.tooltip || d?.description || '',

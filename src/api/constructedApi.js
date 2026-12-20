@@ -56,7 +56,7 @@ import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { toConditionDTO, fromConditionDTO, toOperand, fromOperand } from './screenerApi';
 import {
-  DEFAULT_INDICATORS, normalizeIndicator, hasLength, setIndicatorCatalog, setLevelOutputUnits,
+  DEFAULT_INDICATORS, normalizeIndicator, numberParamNames, hasLength, setIndicatorCatalog, setLevelOutputUnits,
   LEVEL_KIND, ANCHORED_KINDS, BRICK_OPERAND_KINDS, isStagedOperand, isBrickOperand,
   POSITION_KINDS, POSITION_WINDOW_KINDS, POSITION_LEVELS_KINDS, isPositionOperand, isPositionLevelsOperand,
   TRAIL_ATR_KIND, isTrailAtrOperand,
@@ -610,6 +610,20 @@ const X_LENGTH_PATHS = Object.freeze(['left.x.n', 'right.x.n', 'left.x.x.n', 'ri
 /** The multiple of a trailing ATR stop (`P.k`, backend StagedThresholds.TRAIL_K): CONST, 0.5..5. */
 export const TRAIL_K_PATHS = Object.freeze(['left.k', 'right.k']);
 
+// The other fields of an operand: `left.<field>` of one of these is no decimal parameter
+const OPERAND_FIELDS = Object.freeze(['kind', 'n', 'k', 'tf', 'offset', 'value', 'const', 'benchmark', 'mode', 'params',
+  'level', 'channel', 'levels', 'output', 'lag', 'x', 'a', 'atrTf']);
+const SIDE_PARAM_RE = /^(left|right)\.([A-Za-z][A-Za-z0-9]*)$/;
+/**
+ * `left.position` → `{side: 'left', name: 'position'}`: a decimal parameter of a side (the descriptor's
+ * `numberParams`, kept in the operand's `params`); null for any other suffix. By form only, so a link is read
+ * before the metadata is there; pruneLinks then checks it against the operand.
+ */
+export const sideParamOf = (suffix) => {
+  const m = SIDE_PARAM_RE.exec(typeof suffix === 'string' ? suffix : '');
+  return m && !OPERAND_FIELDS.includes(m[2]) ? { side: m[1], name: m[2] } : null;
+};
+
 /**
  * The axis kind a threshold suffix links to, null for an unknown suffix: the stage 3a / 4a suffixes
  * (LINK_SUFFIX_KIND), `strength` / `bars` / `of.strength` / `[P.]levels.<field>` → CONST,
@@ -621,6 +635,7 @@ export const linkSuffixKind = (suffix) => {
   if (suffix === 'strength' || suffix === 'bars' || suffix === 'of.strength') return 'CONST';
   if (X_LENGTH_PATHS.includes(suffix)) return 'LENGTH';
   if (TRAIL_K_PATHS.includes(suffix)) return 'CONST'; // the trailing stop's multiple (only-exit rule)
+  if (sideParamOf(suffix)) return 'CONST';
   const m = LEVELS_PATH_RE.exec(suffix);
   return m && LEVEL_FIELDS.includes(m[1]) ? 'CONST' : null;
 };
@@ -639,8 +654,12 @@ export const getAtPath = (node, path) => {
   return n;
 };
 
-/** A threshold suffix → its place in the editor's condition (`margin.n` = the length of `margin.of`). */
-const placeOf = (suffix) => (suffix === 'margin.n' ? 'margin.of.n' : suffix);
+/** A threshold suffix → its place in the editor's condition (`margin.n` = the length of `margin.of`, `left.position` = `left.params.position`). */
+const placeOf = (suffix) => {
+  if (suffix === 'margin.n') return 'margin.of.n';
+  const p = sideParamOf(suffix);
+  return p ? `${p.side}.params.${p.name}` : suffix;
+};
 
 /** A copy of `node` with `fn(old)` at `path`; unchanged when a node on the way is missing. */
 export const updateAtPath = (node, path, fn) => {
@@ -731,7 +750,7 @@ export const linkValue = (terms, axes) => {
 /**
  * A copy of the condition with the threshold `suffix` set to `v` (the literal a link writes, or the
  * value an unlinked threshold keeps). COMPARE: `tolerancePct`, `left.n`, `right.n`, `right.const`,
- * `margin.k`, `margin.n`;
+ * `margin.k`, `margin.n`, a side's decimal parameter (`left.position`);
  * CHANNEL_METRIC (stage 4a): `min`, `max`. Any other suffix → the condition unchanged.
  */
 export const setThreshold = (condition, suffix, v) => {
@@ -744,7 +763,7 @@ export const setThreshold = (condition, suffix, v) => {
     if (suffix === 'left.n') return { ...condition, left: { ...condition.left, n: v } };
     if (suffix === 'right.n') return { ...condition, right: { ...condition.right, n: v } };
     if (suffix === 'right.const') return { ...condition, right: { ...condition.right, value: v } };
-    if (suffix.startsWith('margin.')) return updateAtPath(condition, placeOf(suffix), () => v);
+    if (suffix.startsWith('margin.') || sideParamOf(suffix)) return updateAtPath(condition, placeOf(suffix), () => v);
     return condition;
   }
   // stage 4b: any path of the condition (strength, bars, of.strength, [P.]levels.<f>, P.x.n, …)
@@ -801,6 +820,8 @@ export const linkableSuffixes = (condition) => {
   if (!isTrailAtrOperand(condition.right) && hasLength(condition.right?.kind, condition.right?.n)) out.push('right.n');
   ['left', 'right'].forEach((s) => { if (isTrailAtrOperand(condition[s])) out.push(`${s}.k`); });
   if (condition.right?.kind === 'CONST') out.push('right.const');
+  // Channel line: the position. Only of a side itself, not of a value X or inside an event
+  ['left', 'right'].forEach((s) => { if (!isStagedOperand(condition[s])) numberParamNames(condition[s]).forEach((name) => out.push(`${s}.${name}`)); });
   out.push('tolerancePct');
   if (condition.margin) {
     out.push('margin.k');

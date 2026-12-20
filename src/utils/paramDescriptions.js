@@ -3,6 +3,9 @@
 // StrategyConfig. Keyed by strategy name -> paramName, sourced from each strategy's
 // own logic/comments in the backend (serviceImpl/strategy/*.java).
 
+import { sideParamOf } from '../api/constructedApi';
+import { numberParamByName } from '../api/indicatorCatalog';
+
 const STRATEGY_PARAM_DESCRIPTIONS = {
   CausalChannelBreakoutStrategy: {
     MinBars: 'Minimum number of bars a channel segment must span. Splitting stops once a segment’s length drops to or below this.',
@@ -61,6 +64,11 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
 export function getParamDescription(strategyName, paramName, note = null) {
   if (note) return note;
   if (AXIS_RE.test(paramName || '')) return AXIS_DESCRIPTION;
+  const side = sideParamOf(/^R\d+\.C\d+\.(.+)$/.exec(paramName || '')?.[1]);
+  if (side) {
+    const p = numberParamByName(side.name);
+    return `${p?.description || `The ${side.name} of the ${side.side} value.`} Fixed at the rule's value unless you set a range.`;
+  }
   const threshold = CONSTRUCTED_THRESHOLD_RE.exec(paramName || '');
   if (threshold) return CONSTRUCTED_THRESHOLD_DESCRIPTIONS[threshold[1]];
   return (

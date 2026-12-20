@@ -7,6 +7,7 @@
 // (pin, fold, rename, limits): nothing here recomputes it, the dialog only shows the server's answer.
 import { UNPACK_MODE, UNPACK_PREFIX_RE, referenceCount } from '../../api/constructedApi';
 import { isConstructedKey, parseConstructedKey } from './constructedFormat';
+import { channelReadsOf } from '../../utils/channelOperand';
 
 /** Axis names are at most 32 characters after `$` (architect §2.4). */
 export const AXIS_NAME_MAX = 32;
@@ -174,7 +175,7 @@ export const sourceFacts = (def) => {
     fixed,
     hasShort: rules.some((r) => /^Short/.test(r.signalType || '')),
     usesLevels: /"LEVEL_EVENT"|"kind":"LEVEL"|STICKY_SINCE_ENTRY/.test(json),
-    usesChannel: conds.some((c) => c?.type === 'CHANNEL_METRIC'),
+    usesChannel: conds.some((c) => channelReadsOf(c).length > 0),
   };
 };
 

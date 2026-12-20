@@ -11,7 +11,7 @@ import {
   BAR_SET, channelFetchTimeFrame, channelSourceKey, detectParamsFromSource, isConstructedSource,
 } from '../utils/channelLayer';
 import {
-  channelEndDate, parseConstructedKey, readChannels, readsAfterBar, readsFromDefinition, readsFromDepths,
+  channelEndDate, parseConstructedKey, readBarIndex, readChannels, readsAfterBar, readsFromDefinition, readsFromDepths,
 } from '../utils/barChannels';
 
 const CACHE_MAX = 200;
@@ -25,28 +25,40 @@ const readsOf = async (source) => {
   return readsFromDefinition(await getConstructedVersionCached(key.id, key.version), source);
 };
 
-/** One source on one bar: {source, entries, asOf}. */
-export const loadBarChannels = async (source, prices, barIndex) => {
+/** The channels `reads` (of one Bars back) give on bar `barIndex`: {entries, asOf}. */
+const loadReads = async (source, prices, barIndex, reads) => {
   const endDate = channelEndDate(source, prices, barIndex);
   const barDate = prices[barIndex].date;
-  if (!endDate) return { source, entries: [{ level: 0, missing: 'No earlier bar: no channel yet' }], asOf: null };
+  if (!endDate) return { entries: [{ level: 0, missing: 'No earlier bar: no channel yet' }], asOf: null };
   const tf = channelFetchTimeFrame(source);
-  const [reads, data] = await Promise.all([
-    readsOf(source),
-    detectChannels(source.ticker, source.startDate, endDate, [tf], detectParamsFromSource(source), true,
-      CHANNEL_VIEW.INCREMENTAL, { barSet: isConstructedSource(source) ? BAR_SET.CONSTRUCTED : null }),
-  ]);
+  const data = await detectChannels(source.ticker, source.startDate, endDate, [tf], detectParamsFromSource(source), true,
+    CHANNEL_VIEW.INCREMENTAL, { barSet: isConstructedSource(source) ? BAR_SET.CONSTRUCTED : null });
   const info = normalizeViewInfo(data, tf);
   const asOf = info?.lastProcessedBarDate || null;
   // Never show a channel that already knows the selected bar to a strategy that did not
   if (asOf && !readsAfterBar(source) && asOf >= barDate) throw new Error('The channel of the bar before is not available');
   return {
-    source,
     asOf,
     entries: readChannels({
       source, reads, channels: data?.channelsByTimeframe?.[tf] || [], currentId: info?.currentChannelId || null, barDate,
     }),
   };
+};
+
+/**
+ * One source on one bar: {source, entries, asOf}. A channel line with Bars back -k reads the channel of an earlier
+ * bar: that bar is asked separately and its entries carry `offset` and `readDate`. `asOf` is of the latest bar read.
+ */
+export const loadBarChannels = async (source, prices, barIndex) => {
+  const reads = await readsOf(source);
+  const offsets = [...new Set(reads.map((r) => r.offset || 0))].sort((a, b) => b - a);
+  const groups = await Promise.all((offsets.length ? offsets : [0]).map(async (offset) => {
+    const at = readBarIndex(source, prices, barIndex, offset);
+    if (at === null) return { entries: [{ level: 0, missing: 'No earlier bar: no channel yet' }], asOf: null };
+    const got = await loadReads(source, prices, at, reads.filter((r) => (r.offset || 0) === offset));
+    return offset ? { ...got, entries: got.entries.map((e) => ({ ...e, offset, readDate: prices[at].date })) } : got;
+  }));
+  return { source, asOf: groups[0].asOf, entries: groups.flatMap((g) => g.entries) };
 };
 
 /**

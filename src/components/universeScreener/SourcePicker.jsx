@@ -32,7 +32,7 @@ export function SourceSelect({ groups, value, onChange, disabled, ariaLabel, tes
 
 /**
  * The Source heading + menu of one operand. `sourceCtx` (constructor): `{levels, bricks, positions,
- * signalType, refusedInRules, levelsSpec}`; `otherUnit` the left side's unit (right side).
+ * signalType, refusedInRules, levelsSpec, channelSpec}`; `otherUnit` the left side's unit (right side).
  * A pick goes through operandSource.transition, so the operand written equals master's two-select path.
  */
 export default function SourcePicker({
@@ -42,7 +42,7 @@ export default function SourcePicker({
   const help = useEditorHelp().operand;
   const current = sourceOf(value).source;
   const groups = sourceGroups({
-    side, runTf, otherUnit, current,
+    side, runTf, otherUnit, current, filter: !allowRun,
     levels: !!sourceCtx?.levels,
     bricks: sourceCtx?.bricks || null,
     positions: sourceCtx?.positions || null,
@@ -51,7 +51,7 @@ export default function SourcePicker({
   });
   const item = sourceItemOf(groups, current);
   const pick = (source) => onChange(transition(value, source, null, {
-    allowRun, levelsSpec: sourceCtx?.levelsSpec, otherUnit,
+    allowRun, levelsSpec: sourceCtx?.levelsSpec, channelSpec: sourceCtx?.channelSpec, otherUnit,
   }));
   return (
     <FieldLabel label="Source" tooltip={help.help.source}

@@ -86,6 +86,25 @@ export function normalizeChoiceParams(raw) {
 }
 
 /**
+ * IndicatorDescriptor `numberParams[{name, label, description, min, max, step, defaultValue}]` → the same,
+ * cleaned: the decimal parameters an operand carries by name in `params` (Channel line: position). Each one is a
+ * threshold `<side>.<name>`. [] when absent (every other indicator, and an older backend).
+ */
+const normalizeNumberParams = (raw) => (Array.isArray(raw) ? raw : []).filter((p) => p && typeof p.name === 'string' && p.name)
+  .map((p) => {
+    const min = isNum(p.min) ? p.min : null;
+    return {
+      name: p.name,
+      label: typeof p.label === 'string' && p.label ? p.label : p.name,
+      description: typeof p.description === 'string' ? p.description : '',
+      min,
+      max: isNum(p.max) ? p.max : null,
+      step: isNum(p.step) && p.step > 0 ? p.step : 0.1,
+      defaultValue: isNum(p.defaultValue) ? p.defaultValue : (min ?? 0),
+    };
+  });
+
+/**
  * IndicatorDescriptor `{name, displayName, description, params[{name, integer, min, max,
  * storedOnly, defaultValue, step, description}], source, unit, lo, hi, warmup, timeframes[],
  * runTimeframes[], linearInNextClose}` → the same, defaulted (a stage-3a backend sends no
@@ -120,6 +139,9 @@ export function normalizeIndicator(d) {
     linearInNextClose: d.linearInNextClose === true,
     // CORR's benchmark, KAIRI's mode: categorical parameters, never in `params` (params[0] = the length)
     choiceParams: normalizeChoiceParams(d.choiceParams),
+    numberParams: normalizeNumberParams(d.numberParams),
+    // the operand reads one channel: it also has `level` and the detector settings `channel`
+    readsChannel: d.readsChannel === true,
     // editor UX Stage A: the Source-menu name and the ⓘ text (new keys; displayName / description
     // stay for captions, titles and the Indicators Chart)
     menuLabel: (typeof d.menuLabel === 'string' && d.menuLabel) || INDICATOR_TEXTS[d.name]?.menuLabel
@@ -151,8 +173,10 @@ const build = (indicators, operandKinds) => {
   const byName = new Map(indicators.map((d) => [d.name, d]));
   // Picker kinds: the meta's order when it lists operandKinds (unknown kinds without a descriptor
   // are left out: the UI cannot set their parameters), else fields + the registry's order.
+  // An indicator that reads a channel exists in strategies only, so the screener's list never has it.
   const kinds = Array.isArray(operandKinds) && operandKinds.length
-    ? operandKinds.filter((k) => FIELD_KINDS.includes(k) || byName.has(k))
+    ? [...operandKinds.filter((k) => FIELD_KINDS.includes(k) || byName.has(k)),
+      ...indicators.filter((d) => d.readsChannel && !operandKinds.includes(d.name)).map((d) => d.name)]
     : [...FIELD_KINDS, ...indicators.map((d) => d.name)];
   return Object.freeze({ indicators, byName, operandKinds: operandKinds || null, kinds: Object.freeze(kinds) });
 };
@@ -165,8 +189,12 @@ const listeners = new Set();
  * `operandKinds[]` (screener meta). A missing / empty list keeps what is registered.
  */
 export const setIndicatorCatalog = ({ indicators, operandKinds } = {}) => {
-  const list = Array.isArray(indicators) && indicators.length
+  let list = Array.isArray(indicators) && indicators.length
     ? indicators.map(normalizeIndicator).filter(Boolean) : catalog.indicators;
+  // the screener's meta (the one with operandKinds) leaves out the strategy-only indicators: keep those known
+  if (Array.isArray(operandKinds) && operandKinds.length) {
+    list = [...list, ...catalog.indicators.filter((d) => d.readsChannel && !list.some((x) => x.name === d.name))];
+  }
   const kinds = Array.isArray(operandKinds) && operandKinds.length ? operandKinds : catalog.operandKinds;
   catalog = build(list.length ? list : [...DEFAULT_INDICATORS], kinds);
   listeners.forEach((l) => l());
@@ -208,6 +236,46 @@ export const hasLength = (kind, n) => {
 export const defaultLengthOf = (kind) => {
   const p = lengthParamOf(kind);
   return p ? p.defaultValue ?? p.min : null;
+};
+
+// ---- decimal parameters and the channel of an operand (Channel line) ----
+
+/** Does an operand of `kind` read a channel (it has `level` and `channel`)? */
+export const readsChannelKind = (kind) => !!descriptorOf(kind)?.readsChannel;
+
+/**
+ * The names of the decimal parameters an operand carries in `params`: its descriptor's; for a kind the catalog
+ * does not know, the ones it has (a newer server's operand survives a round trip).
+ */
+export const numberParamNames = (o) => {
+  if (!o?.kind || o.kind === CONST_KIND || isFieldKind(o.kind)) return [];
+  const d = descriptorOf(o.kind);
+  return d ? d.numberParams.map((p) => p.name) : Object.keys(o.params || {});
+};
+
+/** The decimal parameter `name` of a kind, or null. */
+export const numberParamOf = (kind, name) => descriptorOf(kind)?.numberParams.find((p) => p.name === name) || null;
+
+/** A decimal parameter by name alone (a threshold name carries no kind): the first indicator that has it, or null. */
+export const numberParamByName = (name) => {
+  for (const d of catalog.indicators) {
+    const p = d.numberParams.find((x) => x.name === name);
+    if (p) return p;
+  }
+  return null;
+};
+
+/** `{position: 1}`: the default decimal parameters of a kind, null when it has none. */
+export const defaultParamsOf = (kind) => {
+  const ps = descriptorOf(kind)?.numberParams || [];
+  return ps.length ? Object.fromEntries(ps.map((p) => [p.name, p.defaultValue])) : null;
+};
+
+/** The problem of a decimal parameter's value (also a point of a linked axis' grid), or null. */
+export const numberParamProblem = (p, value) => {
+  const v = value === '' || value == null ? NaN : Number(value);
+  if (Number.isFinite(v) && (p.min == null || v >= p.min) && (p.max == null || v <= p.max)) return null;
+  return `${p.label} must be a number from ${fmtBound(p.min ?? '…')} to ${fmtBound(p.max ?? '…')}`;
 };
 
 // ---- categorical parameters (CORR's benchmark) ----

@@ -2,7 +2,7 @@
 
 The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
 
-Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
 
 ---
 
@@ -136,7 +136,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 **Behavior**
 - **AND / OR / NOT.** Conditions of one rule are AND-ed. For OR, add another rule with the same signal type. For NOT, use the opposite operator (is above ↔ is at or below).
 - **One signal per bar.** If several rules of the strategy fire on the same bar, the strategy emits one signal: the strongest by the priority **ShortOpen > ShortClose > LongClose > LongBlock > LongOpen**. So an exit beats an entry, and a block beats an entry but not an exit. The same priority decides when several strategies are combined in a Backtest (see [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)).
-- **Fills.** A signal on bar t is executed at the close of bar t. All conditions are computed from data up to and including bar t (no look-ahead); channel and Levels conditions use the state after bar t−1 (see their sections).
+- **Fills.** A signal on bar t is executed at the close of bar t. All conditions are computed from data up to and including bar t (no look-ahead); channel conditions, the Channel line and Levels conditions use the state after bar t−1 (see their sections).
 - **Not evaluated = silent.** A rule fires only when every condition passes. If a condition cannot be computed on a bar (warm-up, missing data …) the rule stays silent on that bar; it is counted as "Not evaluated" in the preview (see [Not evaluated reasons](#not-evaluated)).
 - **State vs event rules.** A rule like "close above SMA 200" is true on many consecutive bars (a *state*) and signals on each of them. A rule like "close above SMA today AND close at or below SMA yesterday" (offset −1) fires only on the crossing bar (an *event*). Alone they give the same trades, but combined with other strategies a state **Buy** re-enters right after another strategy's exit. The preview flags a **state rule** that fires on more than 20 % of the bars.
 - **Blocking entries.** To forbid entries in some regime, use a **Block long entry** rule, not a Sell rule: a Sell rule also closes your position.
@@ -235,6 +235,7 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 | **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
+| **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. Not in screener filters. See [Channel line](#channel-line). | no length; **Position** 1 | price | Run TF, Day, Week | DAY, WEEK only |
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
@@ -292,6 +293,37 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 - Touch counts of channel lines (available in the screener) are not available in strategies.
 - On the Backtest result chart, a click on a signal or a candle draws the channel the conditions read on that bar, with the rule checklist under the chart (on the Preview chart a candle click gives the checklist only, without the channel); **Trade channels** draws the channel each trade's channel condition read, with its values, and the **Channels** layer in **B** shows the same channel history the conditions read. See [backtest.md](backtest.md#41-chart).
 - How the channels themselves are detected is described in [indicators-chart.md](indicators-chart.md) (what each detector setting changes).
+
+<a id="channel-line"></a>
+### Channel line: a channel's line as a price
+
+**Purpose.** **Channel line** is a **Source** of a comparison: the price of a line of the channel. It lets a rule compare any price with the channel's edge: "close is above the upper line", "low is below the lower line". It can stand on either side of a comparison, inside **+ Within**, in the functions "From the last event" and "From my open long". Strategies only: screener filters do not offer it.
+
+| Label | Meaning | Values / default |
+|---|---|---|
+| **Timeframe** | Timeframe of the channel: **Run TF**, **Day** or **Week**. | Run TF / Day / Week |
+| **Channel** | Depth, as in a channel condition: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
+| **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis. Parameter `R1.C1.left.position` or `R1.C1.right.position`. | 1; −10..10 (step 0.1) |
+| **Bars back** | 0 = the line on the current bar. −1 = the line as it was one bar ago, with the channel known then. | 0 |
+| **Channel detector** (collapsed block) | The same settings as in a channel condition. A new Channel line starts with the settings of the strategy's last channel condition or Channel line. **Apply to all channel conditions in this strategy** copies them into every channel condition and Channel line, except those of a linked filter. | default settings |
+
+**How to buy a breakout above the channel**
+1. **Left value**: **Price bar**, Close. Operator: is above.
+2. **Right value**: **Channel line**, **Position** 1.
+3. Press **+ Margin (ATR)** and set **Multiple k**, for example 0.3. The sentence under the row reads "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar".
+
+For a sell on an exit down use "is below", **Position** 0 and a margin with −.
+
+**Behavior**
+- **What the rule sees.** The channel as it was known on the previous bar, with its lines extended to the current bar. No future data.
+- **Keep the margin at 0.5 ATR or less.** A channel ends when a close is more than 0.5 ATR outside it, and from the next bar another channel is read. A larger margin is therefore met almost only when the price jumps that far in a single bar; if it moves away in two or three steps, the rule can miss it. **+ Margin (ATR)** starts at 1, which is above this limit: lower it. The Preview warns about it.
+- **No channel, no signal.** Without a channel at the chosen depth the comparison is not met and the rule stays silent; this also happens in some sharp falls. To leave the market then, add a Sell rule "Channel exists between 0 and 0". A **Block long entry** rule does not block while there is no channel (the editor warns, as for a channel condition).
+- **Only the first bar of a break.** Add a second comparison: the close at **Bars back** −1 is at or below the Channel line at **Bars back** −1.
+- **Wicks.** "Low is below the lower line" and "close is above the lower line" together are a test of the line that held.
+- **Weekly channel in a daily strategy.** The line is that of the channel after the last finished week and stays the same during the week; the close is today's.
+- **On the chart** the line can jump from one bar to the next: that is where another channel became the current one. **Trade channels** and a click on a candle show the channel the line belongs to; with **Bars back** −1 it is the channel of the bar before.
+- **Next bar.** At **Bars back** 0 the line of the next bar is not estimated yet; at −1 it is known.
+- Runs on DAY and WEEK only.
 
 ---
 
@@ -468,7 +500,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 
 ### Thresholds (fixed parameters)
 
-Every number inside a condition — **Tolerance %**, a margin's **Multiple k** and **Length**, indicator **Length**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
+Every number inside a condition — **Tolerance %**, a margin's **Multiple k** and **Length**, indicator **Length**, a Channel line's **Position**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
 
 ### Axes (linked parameters)
 
@@ -484,7 +516,7 @@ Every number inside a condition — **Tolerance %**, a margin's **Multiple k** a
 | Column | Meaning |
 |---|---|
 | **Name** | `$` then a letter, then letters / digits with "_" only between parts, up to 32 characters (`$Gap`, `$Chh_BuyLow`). A rename follows into every link and constraint. |
-| **Kind** | **length** (indicator lengths, whole numbers), **tolerance %** (tolerances), **constant** (numbers, a margin's multiple, channel bounds, Levels settings, strength, k). Only thresholds of the same kind can link. The kind is locked while the axis is used. |
+| **Kind** | **length** (indicator lengths, whole numbers), **tolerance %** (tolerances), **constant** (numbers, a margin's multiple, a Channel line's position, channel bounds, Levels settings, strength, k). Only thresholds of the same kind can link. The kind is locked while the axis is used. |
 | **Value** | Used in Backtest and Preview. |
 | **Min / Max / Step** | The default sweep in Optimize. Min = Max = Value: **fixed** (not optimized); otherwise "in sweep". |
 | **Bounds** (lo / hi) | Optional hard limits: a value or grid point outside is refused. |
@@ -518,6 +550,7 @@ Every number inside a condition — **Tolerance %**, a margin's **Multiple k** a
 | Bars back | −100..0 | input range |
 | Tolerance % | strictly between −50 and 50 | validation |
 | Margin, Multiple k | 0..50 | validation |
+| Channel line, Position | −10..10 | validation |
 | Within k | 1..250 | validation |
 | Skip last bars | 0..10 | validation |
 
@@ -674,6 +707,7 @@ The Preview and Backtest chart can show the prices of the next bar's close at wh
 Otherwise the rule is **not estimated**, with the reason prefixed by the rule, for example:
 - "Rule R2: Levels conditions and sequence bricks have no next-bar price yet"
 - "Rule R3: channel conditions have no next-bar price yet"
+- the channel line of the next bar is not estimated yet (a Channel line at **Bars back** 0)
 - "Kairi 20 does not move in a straight line with the next close" (every rule with Kairi; also RSI, ATR, etc. at Bars back 0)
 - "… does not depend on the next close (another timeframe)" (a fixed Week value on a DAY run)
 - "it fires only inside a band of the next close (between two prices), which is not estimated yet"
@@ -686,7 +720,7 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 <a id="errors"></a>
 ## Errors and warnings
 
-**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
+**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "Channel line: Position must be a number from −10 to 10", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
 
 **Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
 - unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; Levels distances compare only with distances or numbers;
@@ -701,7 +735,8 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 **Warnings (amber, never block):**
 - state rule (Buy / Short fires on > 20 % of bars; Sell likewise) — see [Rules](#rules);
 - "R1 (LongClose) is not evaluated on n of m bars: on those bars it does not exit.";
-- channel block without an "exists = 0" rule; Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
+- a margin above 0.5 ATR outside a channel line: such a margin is met almost only on a bar that jumps that far at once, see [Channel line](#channel-line);
+- channel block without an "exists = 0" rule (a channel condition or a Channel line in a **Block long entry** rule); Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
 - "The chart shows the zones of the first Levels set of … only";
 - "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a price **is above** Highest of N bars, or **is below** Lowest of N bars, at **Bars back** 0 where it can never happen: on the same timeframe; across timeframes only a **Day** price against a **Week** Highest of highs or Lowest of lows. "is at or above" / "is at or below" never warn. A screener filter shows the same warning on saving);
 - "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
@@ -730,7 +765,7 @@ Read the grey "No trades" box: a strategy without a Buy or Open short rule never
 The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
 
 **Why can't I pick HOUR (or MONTH) as the Run TF?**
-Your rules contain something that runs only on DAY / WEEK (channel, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
+Your rules contain something that runs only on DAY / WEEK (channel, Channel line, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
 
 **My new strategy runs on DAY only — why?**
 A new rule's default comparison uses the fixed **Day** timeframe. Switch the operands to **Run TF** to let it run on any timeframe.

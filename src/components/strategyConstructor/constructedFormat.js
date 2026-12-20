@@ -22,23 +22,26 @@
 // spec, the client checks (no X / lag / output / offset, tf RUN, `levels` in range).
 
 import { marginKProblem, marginProblems } from '../../utils/margin';
+import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
   CONSTRAINT_OPS, CONSTRAINT_OP_SYMBOL, MAX_CONSTRAINTS,
   CHANNEL_TFS, CHANNEL_RUN_TFS, CHANNEL_LEVELS, CHANNEL_METRICS, CHANNEL_DEFAULTS, CHANNEL_RANGES, CHANNEL_KEYS,
-  linkSuffixKind, getAtPath, updateAtPath, levelsOccurrences, isStagedCondition, isLevelEvent, isWithin, eventNeedsStrength,
+  linkSuffixKind, sideParamOf, getAtPath, updateAtPath, levelsOccurrences, isStagedCondition, isLevelEvent, isWithin, eventNeedsStrength,
   LEVEL_FIELDS, LEVELS_KEYS, LEVELS_DEFAULTS, LEVELS_PARAMS, LEVELS_RUN_TFS, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
   LEVEL_KIND, ANCHORED_KINDS, isStagedOperand, isBrickOperand, rearmOf, LEVELS_REARM_DEFAULT,
   POSITION_KINDS, POSITION_WINDOW_KINDS, isPositionOperand, isPositionLevelsOperand, DEFAULT_POSITION_META, POSITION_RUN_TFS,
   TRAIL_ATR_KIND, TRAIL_ATR_META, TRAIL_K_PATHS, isTrailAtrOperand,
 } from '../../api/constructedApi';
 import {
-  conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
+  channelSpecText, conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
   validateOperand, opSymbol,
 } from '../universeScreener/conditionFormat';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
-import { lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf } from '../../api/indicatorCatalog';
+import {
+  lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf, numberParamOf, numberParamByName, numberParamProblem,
+} from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE, conditionText, signalWord } from '../../utils/displayLabels';
 import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
@@ -169,7 +172,7 @@ export const currentVersionOf = (key, availableStrategies = []) => {
 
 // ---- threshold names (D5) ----
 
-const THRESHOLD_RE = /^R(\d+)\.C(\d+)\.(tolerancePct|left\.n|right\.n|right\.const|min|max|strength|bars|margin\.k|margin\.n)$/;
+const THRESHOLD_RE = /^R(\d+)\.C(\d+)\.(tolerancePct|(?:left|right)\.[A-Za-z][A-Za-z0-9]*|min|max|strength|bars|margin\.k|margin\.n)$/;
 const FIELD_LABEL = {
   strength: 'event strength', // stage 4b: SUPPORT_BREAK / RESISTANCE_REACHED
   bars: 'within bars', // stage 4b: WITHIN(A, k)
@@ -183,6 +186,12 @@ const FIELD_LABEL = {
   'margin.n': 'margin length',
 };
 
+/** `left position`: a decimal parameter of a side by its own label (the name before the metadata is there); null for another field. */
+const sideParamLabel = (field) => {
+  const p = sideParamOf(field);
+  return p ? `${p.side} ${(numberParamByName(p.name)?.label || p.name).toLowerCase()}` : null;
+};
+
 /**
  * `R1.C2.tolerancePct` → `{rule: 1, cond: 2, field: 'tolerancePct', label: 'R1 · condition 2 · tolerance %'}`.
  * `metrics` (optional, channelMetricsOf): the channel metric of `R<r>.C<c>` - a channel bound then
@@ -193,8 +202,10 @@ export const parseThresholdName = (name, metrics = null) => {
   if (!m) return null;
   const rule = Number(m[1]);
   const cond = Number(m[2]);
+  const own = FIELD_LABEL[m[3]] || sideParamLabel(m[3]);
+  if (!own) return null;
   const metric = (m[3] === 'min' || m[3] === 'max') ? metrics?.[`R${rule}.C${cond}`] : null;
-  const field = metric ? `${metric} ${m[3]}` : FIELD_LABEL[m[3]];
+  const field = metric ? `${metric} ${m[3]}` : own;
   return { rule, cond, field: m[3], label: `R${rule} · condition ${cond} · ${field}` };
 };
 
@@ -218,7 +229,9 @@ const FIELD_ORDER = ['left.n', 'min', 'max', 'right.const', 'right.n', 'toleranc
 /** Sort key of a threshold name: condition number, then FIELD_ORDER; null for other names. */
 const thresholdOrder = (name) => {
   const t = parseThresholdName(name);
-  return t ? [t.rule, t.cond, FIELD_ORDER.indexOf(t.field)] : null;
+  // a side's decimal parameter (`left.position`) stands right after the place of that side's length
+  const p = t && sideParamOf(t.field);
+  return t ? [t.rule, t.cond, p ? FIELD_ORDER.indexOf(`${p.side}.n`) + 0.5 : FIELD_ORDER.indexOf(t.field)] : null;
 };
 
 /**
@@ -284,6 +297,16 @@ export const linkText = (terms) => (terms || []).map((t, i) => {
 /** The order the backend writes a condition's link notes in (ConstructedThresholds.compile). */
 const LINK_NOTE_ORDER = ['tolerancePct', 'left.n', 'right.n', 'right.const', 'margin.k', 'margin.n', 'min', 'max'];
 
+/** Linked suffixes in note order; a side's decimal parameter (`left.position`) follows that side's length; the others last, as they come. */
+export const orderedLinkSuffixes = (suffixes) => {
+  const rank = (s) => {
+    const p = sideParamOf(s);
+    const i = LINK_NOTE_ORDER.indexOf(p ? `${p.side}.n` : s);
+    return i < 0 ? LINK_NOTE_ORDER.length : i + (p ? 0.5 : 0);
+  };
+  return [...suffixes].sort((a, b) => rank(a) - rank(b));
+};
+
 /**
  * One note per link of a condition, the same text as the backend's preview notes (reviewer #34):
  * field order tolerance, left.n, right.n, right.const; the term signs and the linked value -
@@ -300,7 +323,7 @@ export const linkNotes = (links, axes) => {
   // stage 4b: strength / bars / x.n after the 4a order; the Levels fields (up to 12 per spec) as one count
   const levels = live.filter((s) => /(^|\.)levels\./.test(s));
   const rest = live.filter((s) => !LINK_NOTE_ORDER.includes(s) && !levels.includes(s));
-  const parts = [...LINK_NOTE_ORDER.filter((s) => live.includes(s)), ...rest].map(note);
+  const parts = orderedLinkSuffixes([...live.filter((s) => LINK_NOTE_ORDER.includes(s)), ...rest]).map(note);
   if (levels.length) parts.push(`${levels.length} Levels param${levels.length === 1 ? '' : 's'} linked`);
   return parts.join(', ');
 };
@@ -344,6 +367,11 @@ export const axisHintFor = (suffix) => {
   if (suffix === 'bars') return { base: 'Bars', step: 1 };
   if (suffix === 'margin.k') return { base: 'Margin', step: 0.1 };
   if (suffix === 'margin.n') return { base: 'MarginLength', step: 1 };
+  const side = sideParamOf(suffix);
+  if (side) {
+    const p = numberParamByName(side.name);
+    return { base: side.name.charAt(0).toUpperCase() + side.name.slice(1), step: p?.step ?? 0.1 };
+  }
   return null;
 };
 
@@ -408,7 +436,7 @@ export const channelSpecOf = (c, defaults = CHANNEL_DEFAULTS) => Object.fromEntr
   .map((k) => [k, finite(c?.channel?.[k]) ? Number(c.channel[k]) : defaults[k]]));
 
 /** Two channel specs are one indicator (same replay; minAgeBars counts too: another L0). */
-export const sameChannelSpec = (a, b) => CHANNEL_KEYS.every((k) => Number(a?.[k]) === Number(b?.[k]));
+export { sameChannelSpec };
 
 /**
  * The detector part of a caption: '' for the defaults (0.95 / 5 / 0.05, age 0), otherwise
@@ -416,8 +444,7 @@ export const sameChannelSpec = (a, b) => CHANNEL_KEYS.every((k) => Number(a?.[k]
  */
 export const channelSpecLabel = (spec, defaults = CHANNEL_DEFAULTS) => {
   if (!spec || sameChannelSpec(spec, defaults)) return '';
-  const age = Number(spec.minAgeBars) > 0 ? `, age ≥ ${spec.minAgeBars}` : '';
-  return ` {${fmtNum(spec.coveragePct)}/${fmtNum(spec.minBars)}/${fmtNum(spec.minWidthPct)}${age}}`;
+  return ` {${channelSpecText(spec, fmtNum)}}`;
 };
 
 /**
@@ -443,30 +470,14 @@ export const channelMetricOf = (name, metrics = CHANNEL_METRICS) => (metrics || 
 
 /**
  * A new channel condition (architect §6): RUN, level 0, POSITION, no bounds yet; `channel` copies
- * the last channel condition of the strategy (one detector setting per strategy by default, Q-N3),
+ * the last channel condition or channel operand of the strategy (one detector setting per strategy by default, Q-N3),
  * else meta.channel.defaults.
  */
-export const newChannelCondition = (rules = [], defaults = CHANNEL_DEFAULTS) => {
-  let last = null;
-  (rules || []).forEach((r) => (r.conditions || []).forEach(({ condition }) => {
-    if (isChannelCondition(condition)) last = condition;
-  }));
-  return {
-    type: 'CHANNEL_METRIC', tf: RUN_TF, level: 0, metric: 'POSITION', min: '', max: '',
-    channel: last ? channelSpecOf(last, defaults) : { ...CHANNEL_DEFAULTS, ...defaults },
-  };
-};
+export const newChannelCondition = (rules = [], defaults = CHANNEL_DEFAULTS) => ({
+  type: 'CHANNEL_METRIC', tf: RUN_TF, level: 0, metric: 'POSITION', min: '', max: '', channel: lastChannelSpec(rules, defaults),
+});
 
 export const newRuleChannelCondition = (rules, defaults) => ({ id: null, condition: newChannelCondition(rules, defaults), links: {} });
-
-const inRange = (v, r) => {
-  if (!finite(v)) return false;
-  const n = Number(v);
-  if (r.integer && !Number.isInteger(n)) return false;
-  if (r.min != null && (r.minExclusive ? n <= r.min : n < r.min)) return false;
-  if (r.max != null && (r.maxExclusive ? n >= r.max : n > r.max)) return false;
-  return true;
-};
 
 const rangeText = (r) => `${r.minExclusive ? '(' : '['}${fmtNum(r.min)}, ${fmtNum(r.max)}${r.maxExclusive ? ')' : ']'}`;
 
@@ -489,7 +500,7 @@ export const validateChannelCondition = (c, { metrics = CHANNEL_METRICS, ranges 
   if (hasMin && hasMax && Number(c.min) > Number(c.max)) errs.push(`min ${fmtNum(c.min)} must be ≤ max ${fmtNum(c.max)}`);
   CHANNEL_KEYS.forEach((k) => {
     const r = ranges?.[k] || CHANNEL_RANGES[k];
-    if (!inRange(c.channel?.[k], r)) {
+    if (!inChannelRange(c.channel?.[k], r)) {
       errs.push(`${where ? `${where}.` : ''}channel.${k} must be ${r.integer ? 'an integer ' : ''}in ${rangeText(r)}`);
     }
   });
@@ -555,8 +566,9 @@ export const channelBlockWarnings = (rules) => {
   const out = [];
   (rules || []).forEach((r, i) => {
     if (r.signalType !== 'LongBlock' || isExistsZeroGuard(r)) return;
-    const uncovered = (r.conditions || []).map((x) => x.condition)
-      .find((c) => isChannelCondition(c) && !guards.some((g) => g.tf === c.tf
+    // a + Channel condition, or a side of a comparison that reads a channel (same tf / level / channel fields)
+    const uncovered = (r.conditions || []).flatMap((x) => channelReadsOf(x.condition).filter((y) => y.direct).map((y) => y.at))
+      .find((c) => !guards.some((g) => g.tf === c.tf
         && g.level >= Number(c.level) && sameChannelSpec(g.spec, channelSpecOf(c))));
     if (!uncovered) return;
     const name = r.id != null ? `R${r.id}` : `rule #${i + 1}`;
@@ -1211,9 +1223,9 @@ export const withClosedPeriod = (prev, next) => {
 /** The position operands' X of a draft's rules (for the hints). */
 const positionXsOf = (rules) => operandsOf(rules).filter((o) => isPositionOperand(o) && o.x).map((o) => o.x);
 
-/** true when a rule of the draft has a channel condition. */
+/** true when a rule of the draft has a channel condition or a value that reads a channel. */
 export const hasChannelCondition = (rules) => (rules || [])
-  .some((r) => (r.conditions || []).some(({ condition }) => isChannelCondition(condition)));
+  .some((r) => (r.conditions || []).some(({ condition }) => channelReadsOf(condition).length > 0));
 
 /**
  * Run TFs the strategy can run on: those its operand TFs allow (above), minus the TFs an operand's
@@ -1386,6 +1398,12 @@ const validateAxes = (axes, usage, maxAxes = MAX_AXES) => {
   return { general, errors };
 };
 
+/** The range problem of a side's decimal parameter (`left.position`) at a derived value, or null. */
+const sideParamError = (kind, name, v) => {
+  const p = numberParamOf(kind, name);
+  return p ? numberParamProblem(p, v) : null;
+};
+
 /**
  * Errors of the links of one condition: unknown axis, kind mismatch (`R1.C1.right.n is a length,
  * $Gap is a tolerance`), 1..2 terms, and the derived value on every point of the axes' default
@@ -1422,7 +1440,9 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
     const points = grids.length === 1 ? grids[0].map((v) => [v]) : grids[0].flatMap((v) => grids[1].map((w) => [v, w]));
     for (const pt of points) {
       const v = pt.reduce((s, x, i) => s + (terms[i].sign < 0 ? -x : x), 0);
-      const bad = suffix === 'margin.k' ? marginKProblem(Number(v.toFixed(10))) : isStagedPath(suffix)
+      const side = sideParamOf(suffix);
+      const bad = side ? sideParamError(condition?.[side.side]?.kind, side.name, Number(v.toFixed(10)))
+        : suffix === 'margin.k' ? marginKProblem(Number(v.toFixed(10))) : isStagedPath(suffix)
         ? stagedPathError(suffix, Number(v.toFixed(10)), stagedOpts)
         : derivedError(kind, Number(v.toFixed(10)), opKindOf(suffix) || 'SMA');
       if (bad) {
@@ -1973,6 +1993,8 @@ export const REASON_ADVICE = Object.freeze({
   // the margin of a comparison: the message names the place, the problem and the fix
   MARGIN_UNIT: null,
   MARGIN_RANGE: null,
+  // a decimal parameter of a value (the position of a channel line)
+  PARAM_RANGE: null,
   CONST_NOT_FINITE: null,
   AXIS_OUT_OF_RANGE: HINT.axisOutOfRange,
   AXIS_UNKNOWN: null,
@@ -2051,7 +2073,7 @@ export const CONSTRUCTED_HINTS = HINT;
 
 // Reasons of a value that can come from an axis link: with "$Axis=v" in the message the value is
 // linked, and the advice is the linked-threshold one (as the regexes gave it on an old backend).
-const LINKABLE_VALUE_REASONS = new Set(['LENGTH_RANGE', 'TOLERANCE_RANGE', 'MARGIN_RANGE', 'CONST_NOT_FINITE']);
+const LINKABLE_VALUE_REASONS = new Set(['LENGTH_RANGE', 'TOLERANCE_RANGE', 'MARGIN_RANGE', 'PARAM_RANGE', 'CONST_NOT_FINITE']);
 const LINKED_VALUE_RE = /\$[A-Za-z][A-Za-z0-9_]*\s*=/;
 
 /** The constraint text of a "violated (axis constraint $A <= $B)" message, else null. */

@@ -1,10 +1,14 @@
 // The channel of a clicked bar (utils/barChannels.js): which tree a strategy reads, which channel of
 // it, the lines extended to the bar, and the channels recorded for a class strategy's signal.
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   barChannelSources, channelEndDate, channelStatusText, channelTfName, currentChain, extendLine, fetchedLines,
-  parseConstructedKey, readChannels, readsFromDefinition, readsFromDepths, readsFromParams, recordedChannels, recordedLines,
+  parseConstructedKey, readBarIndex, readChannels, readsFromDefinition, readsFromDepths, readsFromParams, recordedChannels, recordedLines,
 } from '../../utils/barChannels';
+import { detectChannels } from '../../api/channelApi';
+import { loadBarChannels } from '../../hooks/useBarChannels';
+
+vi.mock('../../api/channelApi', async (original) => ({ ...(await original()), detectChannels: vi.fn() }));
 
 const structure = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, logPrice: true };
 const quartile = { strategy: 'ChannelQuartileStrategy', strategyKey: 'ChannelQuartileStrategy', barSet: 'STRATEGY', timeFrame: 'DAY', structure };
@@ -67,6 +71,35 @@ describe('what a strategy reads', () => {
   it('parses a saved strategy key only', () => {
     expect(parseConstructedKey('Constructed:63@4')).toEqual({ id: 63, version: 4 });
     expect(parseConstructedKey('ChannelQuartileStrategy')).toBeNull();
+  });
+});
+
+describe('a channel line in a comparison', () => {
+  const spec = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0 };
+  const lineOp = (over) => ({ kind: 'CH_LINE', tf: 'RUN', offset: 0, params: { position: 1 }, level: 0, channel: spec, ...over });
+  const cmp = (right) => ({ condition: { type: 'COMPARE', left: { kind: 'CLOSE', tf: 'RUN', offset: 0 }, op: 'GT', right } });
+  beforeEach(() => detectChannels.mockReset());
+
+  it('is a read of its time frame, depth and Bars back', () => {
+    const definition = { rules: [{ conditions: [cmp(lineOp()), cmp(lineOp({ offset: -1 })), cmp(lineOp({ tf: 'WEEK', level: 1 })),
+      cmp({ kind: 'AT_LAST', tf: 'RUN', x: lineOp({ level: 2 }), a: null })] }] };
+    expect(readsFromDefinition(definition, day)).toEqual([{ level: 0, minAge: 0 }, { level: 2, minAge: 0 }, { level: 0, minAge: 0, offset: -1 }]);
+    expect(readsFromDefinition(definition, week)).toEqual([{ level: 1, minAge: 0 }]);
+  });
+
+  it('Bars back: bars of the run, or weeks of a week channel on a daily run', () => {
+    expect([readBarIndex(day, prices, 2, 0), readBarIndex(day, prices, 2, -2), readBarIndex(day, prices, 1, -2)]).toEqual([2, 0, null]);
+    expect([readBarIndex(week, prices, 2, -1), readBarIndex(week, prices, 1, -1)]).toEqual([1, null]);
+  });
+
+  it('asks the channel of the earlier bar separately and names its date', async () => {
+    detectChannels.mockResolvedValue({ channelsByTimeframe: { DAY: [] } });
+    const reads = [{ level: 0, minAge: 0 }, { level: 0, minAge: 0, offset: -1 }];
+    const out = await loadBarChannels({ ...day, ticker: 'SPY', startDate: '2023-01-01', reads }, prices, 2);
+    expect(detectChannels.mock.calls.map((c) => c[2])).toEqual([prices[2].date, prices[1].date]);
+    expect(out.entries).toHaveLength(2);
+    expect(out.entries[0]).not.toHaveProperty('readDate');
+    expect(out.entries[1]).toMatchObject({ offset: -1, readDate: prices[1].date });
   });
 });
 
