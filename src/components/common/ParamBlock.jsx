@@ -3,14 +3,72 @@
 // Editor UX Stage A (screener logs/agents/architect.md §5.5, designer §2 / §4.6): a collapsible
 // parameter block - "Levels: default settings · re-arm" / "Channel detector: Min age 30 bars" when
 // collapsed; expanded: an optional top slot (the re-arm box), "Changed from defaults" (the changed
-// fields, editable, with "(default x) ↺"), "Show all N fields" (grouped), the FIXED line and an
+// fields, editable, with "(default x) ↺"; a field being edited stays listed until the focus leaves it), "Show all N fields" (grouped), the FIXED line and an
 // "Apply to all" button. An invalid field (client range check, or `errorOpen` from a server error
 // naming the block) opens the block and marks the summary with a red "!". Read-only: greyed, the ⓘ
 // still works. Pure logic in paramBlockFormat.js.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import InfoTooltip from './InfoTooltip';
-import { blockSummary, changedFields, fieldError } from './paramBlockFormat';
+import { blockSummary, fieldError, listedFields, nextHeld } from './paramBlockFormat';
 import { fmtNum } from '../universeScreener/conditionFormat';
+
+/**
+ * The keys of the "Changed from defaults" rows being edited (they hold the focus). A row is released only after
+ * the pointer is up: releasing it on blur, between mouse down and mouse up, would shift the layout and swallow
+ * the click that took the focus away.
+ */
+function useHeldRows(disabled) {
+  const [held, setHeld] = useState([]);
+  const pointerDown = useRef(false);
+  const waiting = useRef(new Map()); // key -> row element, left while the pointer was down
+  const timers = useRef(new Set());
+  if (disabled && held.length) setHeld([]);
+
+  const releaseSoon = (key, row) => {
+    const timer = setTimeout(() => {
+      timers.current.delete(timer);
+      // the focus came back, moved inside the row, or only the browser window lost it
+      if (row.isConnected && row.contains(document.activeElement)) return;
+      setHeld((h) => nextHeld(h, { type: 'leave', key }));
+    }, 0);
+    timers.current.add(timer);
+  };
+  const releaseRef = useRef(releaseSoon);
+
+  useEffect(() => {
+    const rows = waiting.current;
+    const pending = timers.current;
+    const down = () => { pointerDown.current = true; };
+    const up = () => {
+      pointerDown.current = false;
+      rows.forEach((row, key) => releaseRef.current(key, row));
+      rows.clear();
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      pending.forEach(clearTimeout);
+      pending.clear();
+      rows.clear();
+    };
+  }, []);
+
+  return {
+    held,
+    reset: (key) => setHeld((h) => nextHeld(h, { type: 'reset', key })),
+    rowProps: (key) => ({
+      onFocus: () => setHeld((h) => nextHeld(h, { type: 'focus', key })),
+      onBlur: (e) => {
+        if (pointerDown.current) waiting.current.set(key, e.currentTarget);
+        else releaseSoon(key, e.currentTarget);
+      },
+    }),
+  };
+}
 
 /**
  * @param {Object} props
@@ -49,18 +107,20 @@ export default function ParamBlock({
   const errorKey = typeof errorOpen === 'string' && errorOpen ? errorOpen : null;
   const invalid = errors.length > 0 || !!errorOpen;
   const serverField = (f) => errorKey != null && f.key === errorKey;
-  const expanded = open || invalid;
+  const { held, reset: releaseOnReset, rowProps } = useHeldRows(disabled);
+  // a block opened by an error stays open while its field is being corrected
+  const expanded = open || invalid || held.length > 0;
   const summary = blockSummary({ fields, defaultsText, tail, sameAsPrevious });
-  // the field a server error names is listed with the changed ones even at its default
-  const changed = changedFields(fields);
-  const listed = errorKey && !changed.some(serverField) ? [...changed, ...fields.filter(serverField)] : changed;
+  // also the field being edited and the field a server error names, even at the default
+  const listed = listedFields(fields, { held, errorKey });
   const total = fields.length + fixed.length + extraCount;
   const tid = `paramblock-${id}`;
   const groupOf = (name) => fields.filter((f) => (f.group || '') === name);
   const ungrouped = fields.filter((f) => !groups.some((g) => g.name === f.group));
 
   const fieldRow = (f, withDefault) => (
-    <span key={f.key} className={`inline-flex items-center gap-1 text-xs ${disabled ? 'text-gray-400' : 'text-gray-600'}`}>
+    <span key={f.key} className={`inline-flex items-center gap-1 text-xs ${disabled ? 'text-gray-400' : 'text-gray-600'}`}
+      {...(withDefault ? rowProps(f.key) : {})}>
       <span className={`shrink-0 ${fieldError(f) || serverField(f) ? 'text-red-700' : ''}`}>
         {f.label}
         <InfoTooltip text={f.tooltip} code={f.code || null} editor align="left" />
@@ -71,7 +131,7 @@ export default function ParamBlock({
         <span className="text-[11px] text-gray-500">
           (default {fmtNum(f.defaultValue)})
           {f.reset && f.linkedValue == null && (
-            <button type="button" disabled={disabled} onClick={f.reset} className="ml-1 text-indigo-700 disabled:text-gray-400"
+            <button type="button" disabled={disabled} onClick={() => { f.reset(); releaseOnReset(f.key); }} className="ml-1 text-indigo-700 disabled:text-gray-400"
               title="Back to the default" aria-label={`Reset ${f.label}`} data-testid={`${tid}-reset-${f.key}`}>↺</button>
           )}
         </span>

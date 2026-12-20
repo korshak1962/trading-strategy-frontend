@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blockSummary, changedFields, effectiveValue, fieldError, fieldSummary, isChanged, levelsBlockInfo, linkInfoOf,
+  listedFields, nextHeld,
 } from '../../components/common/paramBlockFormat';
 import { LEVELS_DEFAULTS, fromConstructedDTO } from '../../api/constructedApi';
 import { fixture } from './baselines';
@@ -53,6 +54,57 @@ describe('changed / summary', () => {
   it('linkInfoOf', () => {
     expect(linkInfoOf(null, [])).toBeNull();
     expect(linkInfoOf([{ sign: 1, axis: '$A' }], [{ name: '$A', min: 1, max: 3 }])).toEqual({ axes: [{ name: '$A', min: 1, max: 3 }] });
+  });
+});
+
+describe('Changed from defaults: the listed rows', () => {
+  const fieldsOf = (width, age = '30', cover = 0.95) => [
+    f({ key: 'cover', defaultValue: 0.95, value: cover }),
+    f({ key: 'width', defaultValue: 0.05, value: width, max: 1 }),
+    f({ key: 'age', defaultValue: 0, value: age, max: 500 }),
+  ];
+  const keys = (fields, opts) => listedFields(fields, opts).map((x) => x.key);
+  const focus = (held, key) => nextHeld(held, { type: 'focus', key });
+  const leave = (held, key) => nextHeld(held, { type: 'leave', key });
+
+  it('a cleared field stays in its place while edited and leaves after the focus has left', () => {
+    const held = focus([], 'width');
+    expect(keys(fieldsOf(0.1), { held })).toEqual(['width', 'age']);
+    expect(keys(fieldsOf(''), { held })).toEqual(['width', 'age']);
+    expect(keys(fieldsOf(''), { held: leave(held, 'width') })).toEqual(['age']);
+    // the meaning of an empty value is unchanged: the default, not in the summary
+    expect(blockSummary({ fields: fieldsOf('', 0), defaultsText: 'default settings' })).toBe('default settings');
+  });
+
+  it('typing through the default ("5" on the way to "50") keeps the row; the new value stays listed', () => {
+    const held = focus([], 'width');
+    ['', 0.05, 0.5].forEach((v) => expect(keys(fieldsOf(v), { held })).toEqual(['width', 'age']));
+    expect(keys(fieldsOf(0.5), { held: leave(held, 'width') })).toEqual(['width', 'age']);
+  });
+
+  it('focus moved to another row: both are held until the first one is released', () => {
+    const both = focus(focus([], 'width'), 'age');
+    expect(keys(fieldsOf('', ''), { held: both })).toEqual(['width', 'age']);
+    const after = leave(both, 'width');
+    expect(after).toEqual(['age']);
+    expect(keys(fieldsOf('', ''), { held: after })).toEqual(['age']);
+  });
+
+  it('reset releases the row at once', () => {
+    const held = nextHeld(focus([], 'width'), { type: 'reset', key: 'width' });
+    expect(keys(fieldsOf(0.05), { held })).toEqual(['age']);
+  });
+
+  it('the field a server error names is listed at its default, in field order, with or without focus', () => {
+    expect(keys(fieldsOf(0.05), { errorKey: 'cover' })).toEqual(['cover', 'age']);
+    expect(keys(fieldsOf(0.05), { errorKey: 'cover', held: ['cover'] })).toEqual(['cover', 'age']);
+    expect(keys(fieldsOf(0.05), { errorKey: null })).toEqual(['age']);
+  });
+
+  it('nothing to change → the same array (no extra render)', () => {
+    const held = ['width'];
+    expect(focus(held, 'width')).toBe(held);
+    expect(leave(held, 'age')).toBe(held);
   });
 });
 
