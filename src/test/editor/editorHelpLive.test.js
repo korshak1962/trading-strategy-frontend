@@ -195,14 +195,16 @@ describe('fallbacks equal the backend texts (M8, meta_help.txt copy)', () => {
   });
 
   it('screener and constructor serve the same operand texts and indicator texts', () => {
-    // "k × indicator" too is a choice of the constructor only
+    // an older backend's filters have neither the channel values nor "k × indicator"
     const { sources, ...rest } = HELP.constructed.operandHelp;
-    expect(HELP.screener.operandHelp).toEqual({ ...rest, sources: sources.filter((x) => x.name !== 'MULTIPLE') });
-    // Channel line and Channel width are served to the constructor only: not in filters yet, never on the Indicators Chart.
+    const withoutForm = (list) => list.filter((x) => x.name !== 'MULTIPLE');
+    expect({ ...HELP.screener.operandHelp, sources: withoutForm(HELP.screener.operandHelp.sources) }).toEqual({ ...rest, sources: withoutForm(sources) });
+    // Channel line and Channel width are never on the Indicators Chart
     const names = (list) => list.map((x) => x.name);
     expect(names(HELP.constructed.indicators)).toContain('CH_LINE');
     const shared = HELP.constructed.indicators.filter((x) => !['CH_LINE', 'CH_WIDTH'].includes(x.name));
-    expect(HELP.screener.indicators).toEqual(shared);
+    const inFilters = names(HELP.screener.indicators).includes('CH_LINE');
+    expect(HELP.screener.indicators).toEqual(inFilters ? HELP.constructed.indicators : shared);
     expect(HELP.indicators.indicators).toEqual(shared);
   });
 

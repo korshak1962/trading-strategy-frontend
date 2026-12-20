@@ -8,7 +8,7 @@
 // (optionally as of a past New York date-time) without storing a run.
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
-import { filterProblemIndex } from '../../utils/problemPath';
+import { filterProblemIndex, filterProblemRest } from '../../utils/problemPath';
 import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import { MetricConditionRow, CompareConditionRow } from './ConditionRows';
 import StrategyConditionRow from './StrategyConditionRow';
@@ -211,7 +211,8 @@ export default function FilterEditor({
   };
 
   const err = (cond) => (showErrors ? cond : []);
-  const problemIndex = filterProblemIndex(saveProblem?.path || previewProblem?.path || null);
+  const problemPath = saveProblem?.path || previewProblem?.path || null;
+  const problemIndex = filterProblemIndex(problemPath);
   const progress = preview && !RUN_TERMINAL.has(preview.status)
     ? (Number.isFinite(preview.done) && Number.isFinite(preview.total) ? ` ${preview.done}/${preview.total}` : '')
     : '';
@@ -307,7 +308,8 @@ export default function FilterEditor({
             }
             return c.type === 'CHANNEL_METRIC'
               ? <MetricConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />
-              : <CompareConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)} {...shell} />;
+              : <CompareConditionRow key={i} condition={c} evalTf={evalTf} onChange={(x) => setCondition(i, x)}
+                  problemRest={problemIndex === i ? filterProblemRest(problemPath) : ''} {...shell} />;
           })}
           {draft.conditions.length === 0 && <p className="text-sm text-gray-500">No conditions yet.</p>}
         </div>

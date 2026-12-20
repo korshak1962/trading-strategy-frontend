@@ -4,7 +4,7 @@
 // backend FilterValidator rules (architect.md "Universe screener rev 1" §8.4). The server stays the
 // authority: its 400 message is shown as is.
 
-import { marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
+import { isMultiple, marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
 import { channelOperandProblems, readsChannel, sameChannelSpec } from '../../utils/channelOperand';
 import {
   METRICS, OPERATORS, SCREEN_TFS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
@@ -12,7 +12,7 @@ import {
 import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import {
   getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, operandTfsOf, CONST_KIND,
-  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn, readsChannelKind,
+  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn, offersKind, readsChannelKind,
   numberParamProblem, isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
@@ -151,7 +151,9 @@ export const conditionShort = (c, i, all = null) => {
   if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
   const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {})}`);
   const margin = c.margin ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${side(c.margin.of)}` : '';
-  return `${side(c.left)} ${opSymbol(c.op)} ${side(c.right)}${margin}`;
+  // "k × indicator" without its zero, as the row shows it
+  const right = isMultiple(c) ? margin.replace(/^ \+ /, '') : `${side(c.right)}${margin}`;
+  return `${side(c.left)} ${opSymbol(c.op)} ${right}`;
 };
 
 // ---- validation (copy of FilterValidator) ----
@@ -213,7 +215,7 @@ export const validateOperand = (o, side, allowRun, extraTfs = null) => {
     return errs;
   }
   if (readsChannelKind(o.kind)) {
-    if (!allowRun) return [`${kindName(o.kind)} is for strategies: a filter cannot use it yet`];
+    if (!offersKind(o.kind, allowRun)) return [`${kindName(o.kind)} is for strategies: a filter cannot use it yet`];
     errs.push(...channelOperandProblems(o));
   }
   (descriptorOf(o.kind)?.numberParams || []).forEach((p) => {

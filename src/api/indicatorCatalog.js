@@ -173,16 +173,18 @@ export const DEFAULT_INDICATORS = Object.freeze([normalizeIndicator({
 
 // ---- the store ----
 
-const build = (indicators, operandKinds) => {
+const NONE = Object.freeze([]);
+
+const build = (indicators, operandKinds, filterChannelKinds = NONE) => {
   const byName = new Map(indicators.map((d) => [d.name, d]));
   // Picker kinds: the meta's order when it lists operandKinds (unknown kinds without a descriptor
   // are left out: the UI cannot set their parameters), else fields + the registry's order.
-  // An indicator that reads a channel exists in strategies only, so the screener's list never has it.
+  // An older screener's list has no indicator that reads a channel: those known from the constructor are added.
   const kinds = Array.isArray(operandKinds) && operandKinds.length
     ? [...operandKinds.filter((k) => FIELD_KINDS.includes(k) || byName.has(k)),
       ...indicators.filter((d) => d.readsChannel && !operandKinds.includes(d.name)).map((d) => d.name)]
     : [...FIELD_KINDS, ...indicators.map((d) => d.name)];
-  return Object.freeze({ indicators, byName, operandKinds: operandKinds || null, kinds: Object.freeze(kinds) });
+  return Object.freeze({ indicators, byName, operandKinds: operandKinds || null, kinds: Object.freeze(kinds), filterChannelKinds });
 };
 
 let catalog = build([...DEFAULT_INDICATORS], null);
@@ -190,17 +192,21 @@ const listeners = new Set();
 
 /**
  * Registers a loaded meta's `indicators[]` (raw or normalized) and, when given, its
- * `operandKinds[]` (screener meta). A missing / empty list keeps what is registered.
+ * `operandKinds[]` (screener meta). A missing / empty list keeps what is registered. The screener meta
+ * also decides which indicators that read a channel a filter may use: the ones it lists.
  */
 export const setIndicatorCatalog = ({ indicators, operandKinds } = {}) => {
+  let { filterChannelKinds } = catalog;
   let list = Array.isArray(indicators) && indicators.length
     ? indicators.map(normalizeIndicator).filter(Boolean) : catalog.indicators;
-  // the screener's meta (the one with operandKinds) leaves out the strategy-only indicators: keep those known
+  // an older screener's meta (the one with operandKinds) leaves out the indicators that read a channel: keep those known
   if (Array.isArray(operandKinds) && operandKinds.length) {
+    filterChannelKinds = Object.freeze((Array.isArray(indicators) ? indicators : [])
+      .filter((d) => d?.readsChannel === true).map((d) => d.name));
     list = [...list, ...catalog.indicators.filter((d) => d.readsChannel && !list.some((x) => x.name === d.name))];
   }
   const kinds = Array.isArray(operandKinds) && operandKinds.length ? operandKinds : catalog.operandKinds;
-  catalog = build(list.length ? list : [...DEFAULT_INDICATORS], kinds);
+  catalog = build(list.length ? list : [...DEFAULT_INDICATORS], kinds, filterChannelKinds);
   listeners.forEach((l) => l());
 };
 
@@ -249,6 +255,12 @@ export const isChannelWidth = (o) => readsChannelKind(o?.kind) && operandUnitOf(
 
 /** Does an operand of `kind` read a channel (it has `level` and `channel`)? */
 export const readsChannelKind = (kind) => !!descriptorOf(kind)?.readsChannel;
+
+/**
+ * May an operand of `kind` be used here? A strategy (`strategy` true) takes every kind; a screener filter takes an
+ * indicator that reads a channel only when the screener's own metadata lists it (an older backend does not).
+ */
+export const offersKind = (kind, strategy) => strategy || !readsChannelKind(kind) || catalog.filterChannelKinds.includes(kind);
 
 /**
  * The names of the decimal parameters an operand carries in `params`: its descriptor's; for a kind the catalog

@@ -38,10 +38,10 @@
 // LOWEST / HIGHEST reuse the `mode` param for the price field (LOW / HIGH / CLOSE); its own `label`
 // ("Price") replaces "Form" and its description is the tooltip.
 //
-// Channel line (constructed strategies only): a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
+// Channel line / width: a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
 // "Channel detector" block under the fields; every decimal parameter of the descriptor (`numberParams`: Position)
 // is an input with a link slot named after it. `channelCtx` = {channelMeta, sameAsPrevious, errorOpen, onApplyToAll}.
-// "k × indicator" (the right side of a strategy's comparison): the Source, then `multipleFields`, the margin's own
+// "k × indicator" (the right side of a comparison): the Source, then `multipleFields`, the margin's own
 // fields that CompareConditionRow passes.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
@@ -290,7 +290,7 @@ export default function OperandPicker({
       {channel && (
         <ChannelDetectorBlock channel={value.channel} onChange={(spec) => set({ channel: spec })} channelMeta={channelMeta} side={side}
           sameAsPrevious={!!channelCtx?.sameAsPrevious} errorOpen={channelCtx?.errorOpen || false}
-          onApplyToAll={channelCtx?.onApplyToAll || null} disabled={disabled} />
+          onApplyToAll={channelCtx?.onApplyToAll || null} inFilter={!allowRun} disabled={disabled} />
       )}
     </span>
   );

@@ -7,7 +7,7 @@
 // LEVEL, AT_LAST, …, the TF codes RUN / DAY / WEEK); disabled items carry their reason in `title`.
 import FieldLabel from '../common/FieldLabel';
 import { useEditorHelp } from '../../api/editorTexts';
-import { useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { marginKinds } from '../../utils/margin';
 import { sourceGroups, sourceItemOf, sourceOf, transition } from '../strategyConstructor/operandSource';
 
@@ -42,9 +42,11 @@ export default function SourcePicker({
   useIndicatorCatalog(); // re-render when a meta registers indicators
   const help = useEditorHelp().operand;
   const current = sourceOf(value).source;
+  const margins = side === 'right' && help.margins ? marginKinds(allowRun) : [];
   const groups = sourceGroups({
     side, runTf, otherUnit, current, filter: !allowRun,
-    multiple: side === 'right' && allowRun && help.margins && marginKinds().length > 0,
+    // a filter gets the form together with the channel values; an older backend has neither
+    multiple: allowRun ? margins.length > 0 : margins.some(readsChannelKind),
     levels: !!sourceCtx?.levels,
     bricks: sourceCtx?.bricks || null,
     positions: sourceCtx?.positions || null,
