@@ -116,7 +116,7 @@ export default function LevelsSpecEditor({
   const groups = LEVELS_GROUPS.filter((g) => g !== 'REARM').map((name) => ({ name, label: help[`group.${name}`] || name }));
   const fixed = (meta.fixedParams || []).map((f) => ({ name: f.name, label: f.label, value: f.value, tooltip: f.tooltip }));
 
-  const rearmBox = (
+  const rearmBox = (rowProps) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-amber-200 bg-amber-50/50 px-2 py-1"
       data-testid={`${tid}-rearm-box`}>
       <span className="inline-flex items-center gap-1 text-xs text-gray-700">
@@ -128,7 +128,7 @@ export default function LevelsSpecEditor({
         <InfoTooltip text={help.rearm || meta.rearmHint} editor align="left" />
       </span>
       {tpField && (
-        <span className={`inline-flex items-center gap-1 text-xs ${rearm ? 'text-gray-600' : 'text-gray-400'}`}>
+        <span className={`inline-flex items-center gap-1 text-xs ${rearm ? 'text-gray-600' : 'text-gray-400'}`} {...rowProps(tpField.key)}>
           {tpField.label}
           <InfoTooltip text={tpField.tooltip} editor align="left" />
           {tpField.render()}
@@ -157,7 +157,7 @@ export default function LevelsSpecEditor({
       groups={groups}
       fixed={fixed}
       topSlot={rearmBox}
-      extraCount={tpField ? 1 : 0}
+      slotFields={tpField ? [tpField] : []}
       sameAsPrevious={sameAsPrevious}
       errorOpen={errorOpen}
       onApplyToAll={onApplyToAll}
