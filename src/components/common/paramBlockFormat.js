@@ -37,6 +37,22 @@ export const isChanged = (f) => {
 
 export const changedFields = (fields) => (fields || []).filter(isChanged);
 
+/**
+ * The rows of "Changed from defaults", in field order: the changed fields, the fields being edited (`held`:
+ * their keys; they stay while empty or equal to the default) and the field a server error names.
+ */
+export const listedFields = (fields, { held = [], errorKey = null } = {}) => (fields || [])
+  .filter((f) => isChanged(f) || held.includes(f.key) || (errorKey != null && f.key === errorKey));
+
+/**
+ * The keys of the rows being edited after `event` {type: 'focus' | 'leave' | 'reset', key}: a focused row is held
+ * until the focus has left it or it is reset. The same array when nothing changes.
+ */
+export const nextHeld = (held, { type, key }) => {
+  if (type === 'focus') return held.includes(key) ? held : [...held, key];
+  return held.includes(key) ? held.filter((k) => k !== key) : held;
+};
+
 /** A client range error of a typed (unlinked) value, null when fine (an empty value = the default). */
 export const fieldError = (f) => {
   if (f.linkedValue != null) return null;
