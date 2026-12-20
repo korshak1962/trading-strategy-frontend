@@ -820,6 +820,31 @@
     } ],
     "menuLabel" : "Highest of N bars",
     "tooltip" : "The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel."
+  }, {
+    "name" : "CH_LINE",
+    "menuLabel" : "Channel line",
+    "numberParams" : [ {
+      "name" : "position",
+      "label" : "Position"
+    } ],
+    "tooltip" : "The price of a line of the channel as known on the previous bar, extended to this bar."
+  }, {
+    "name" : "CH_WIDTH",
+    "choiceParams" : [ {
+      "name" : "mode",
+      "choices" : [ {
+        "label" : "Price",
+        "unit" : "PRICE_RANGE",
+        "value" : "PRICE"
+      }, {
+        "label" : "% of price",
+        "unit" : "PERCENT",
+        "value" : "PCT"
+      } ],
+      "label" : "In"
+    } ],
+    "menuLabel" : "Channel width",
+    "tooltip" : "The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar."
   } ],
   "metricHelp" : [ {
     "label" : "Width, % of price",
