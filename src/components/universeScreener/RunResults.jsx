@@ -11,6 +11,7 @@ import {
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
 import { movedBy } from '../../utils/ruleChecklist';
+import { isMultiple } from '../../utils/margin';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
@@ -69,14 +70,14 @@ function StrategyCell({ cr, cond, smaPrep = null, smaPrepFinished = false }) {
 /**
  * The right side of a comparison's cell: `value` = what the left side was compared with. With a margin that is the
  * moved threshold and `before` = "(before margin 741.94)", the wording of the rule checklist; without one the right
- * value as it is. A margin that could not be computed: no threshold, only the value before it.
+ * value as it is; "k × indicator" has only the moved threshold (its right value is 0). A margin that could not be computed: no threshold, only the value before it.
  */
 const rightSide = (cr, cond) => {
   const moved = isNum(cr.threshold) || !!cond?.margin;
   if (!moved || !isNum(cr.right?.value)) return { value: cr.right?.value, before: null };
   return {
     value: cr.threshold,
-    before: `(before ${movedBy(true, Number(cond?.tolerancePct) || 0)} ${fmtVal(cr.right.value)})`,
+    before: isMultiple(cond) ? null : `(before ${movedBy(true, Number(cond?.tolerancePct) || 0)} ${fmtVal(cr.right.value)})`,
   };
 };
 

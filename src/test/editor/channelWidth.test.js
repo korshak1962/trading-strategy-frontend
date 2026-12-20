@@ -228,7 +228,7 @@ describe('"k × indicator": editing', () => {
   });
 });
 
-describe('screener filters have no Channel width', () => {
+describe('screener filters have no Channel width while their metadata does not list it', () => {
   it('not as a source, not as a margin', () => {
     expect([marginKinds(), marginKinds(false)]).toEqual([['ATR', 'CH_WIDTH'], ['ATR']]);
     const sources = sourceGroups({ side: 'left', filter: true, current: 'CLOSE' }).flatMap((g) => g.items).map((i) => i.source);

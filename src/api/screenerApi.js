@@ -15,6 +15,7 @@ import {
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
 import { warningEntries } from '../utils/warningItems';
+import { withMultipleForms } from '../utils/margin';
 import { CHANNEL_DEFAULTS } from './constructedApi'; // read at call time only (the two modules import each other)
 
 const API_BASE_URL = '/api/screener';
@@ -301,7 +302,7 @@ export const fromFilterDTO = (f, defaults) => {
     detectorParams,
     active: f?.active ?? true,
     scheduleIds: Array.isArray(f?.scheduleIds) ? f.scheduleIds : [],
-    conditions: Array.isArray(f?.conditions) ? f.conditions.map(fromConditionDTO) : [],
+    conditions: Array.isArray(f?.conditions) ? f.conditions.map((c) => withMultipleForms(fromConditionDTO(c))) : [],
     version: f?.version ?? null,
     // stage 4d: the state of each strategy condition's pinned version (derived at read; [] when absent)
     strategyStatus: normalizeStrategyStatus(f?.strategyStatus),

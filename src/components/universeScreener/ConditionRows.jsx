@@ -11,7 +11,7 @@
 // help line. Stage B (B2): a row given `codeCaption` shows `caption` as a plain-English sentence with
 // the code caption in its ⓘ; without it the caption is shown as before (mono).
 import { METRICS, OPERATORS, SCREEN_TFS, LEVELS } from '../../api/screenerApi';
-import { useEditorHelp, firstSentence, CHANNEL_HELP, RULE_TEXTS } from '../../api/editorTexts';
+import { useEditorHelp, firstSentence, CHANNEL_HELP, FILTER_CHANNEL_TEXTS, RULE_TEXTS } from '../../api/editorTexts';
 import { sourceTooltipOf, compareHelpLine } from '../strategyConstructor/operandSource';
 import InfoTooltip from '../common/InfoTooltip';
 import DisplayCaption from '../common/DisplayCaption';
@@ -21,6 +21,8 @@ import MarginEditor, { MarginFields } from './MarginEditor';
 import { isMultiple, withRight } from '../../utils/margin';
 import { conditionCaption, fmtNum, operandUnit } from './conditionFormat';
 import { screenerConditionText } from '../../utils/displayLabels';
+import { channelReadsOf } from '../../utils/channelOperand';
+import { blockErrorOf } from '../../utils/problemPath';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const LEVEL_LABEL = { 0: '0 · current', 1: '1 · parent', 2: '2 · grandparent' };
@@ -150,6 +152,8 @@ function ValueGroup({ title, tooltip, children, testId }) {
  *   renderOperand({side, value, onChange, picker, otherUnit}) - stage 4b: renders a side itself
  *                         (a Levels value or a sequence brick); `picker` is the default OperandPicker
  *   marginCtx           - `{channelSpec, channelCtx}` of the margin's indicator when it reads a channel
+ *   problemRest         - a screener filter: what the last server error names in this condition
+ *                         (`left.channel.minBars`), opens the detector block it is about
  *   bare                - no frame (a condition nested in a brick / WITHIN)
  *   help                - the help line under the row (Stage A; default: the sides' Source tooltips)
  *   sourceKinds         - the live meta kinds of the staged Sources (bricks, position) for that
@@ -159,7 +163,7 @@ function ValueGroup({ title, tooltip, children, testId }) {
  */
 export function CompareConditionRow({
   condition, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, caption = null,
-  runTf = null, renderOperand = null, help = null, sourceKinds = null, marginCtx = null, ...shell
+  runTf = null, renderOperand = null, help = null, sourceKinds = null, marginCtx = null, problemRest = '', ...shell
 }) {
   const editorHelp = useEditorHelp();
   const oh = editorHelp.operand;
@@ -172,12 +176,21 @@ export function CompareConditionRow({
     linkedValue: linkedValue ? (field) => linkedValue(`${side}.${field}`) : null,
   });
   const multiple = isMultiple(condition);
-  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf })) : set({ [side]: v }));
-  const marginProps = { evalTf, allowRun, runTf, renderLink, linkedValue, marginCtx, disabled: shell.disabled };
+  // a filter's value read from a channel: its own settings block, a note under the row
+  const filterChannelCtx = (prefix) => (allowRun ? null : {
+    errorOpen: blockErrorOf(problemRest, prefix, 'channel') || (shell.errors || []).some((e) => e.includes('channel.')),
+  });
+  const filterReadsChannel = !allowRun && channelReadsOf(condition).length > 0;
+  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf, allowRun })) : set({ [side]: v }));
+  const marginProps = {
+    evalTf, allowRun, runTf, renderLink, linkedValue, disabled: shell.disabled,
+    marginCtx: marginCtx || { channelCtx: filterChannelCtx('margin.of.') },
+  };
   const sideEditor = (side) => {
     const picker = (
       <OperandPicker side={side} value={condition[side]} evalTf={evalTf} disabled={shell.disabled}
         onChange={(v) => setSide(side, v)} testId={`operand-${side}`} {...sideProps(side)}
+        channelCtx={filterChannelCtx(`${side}.`)}
         multipleFields={side === 'right' && multiple
           ? <MarginFields margin={condition.margin} onChange={(margin) => set({ margin })} {...marginProps} /> : null} />
     );
@@ -226,6 +239,9 @@ export function CompareConditionRow({
         </span>
       </FieldLabel>}
       {!multiple && <MarginEditor condition={condition} onChange={setMargin} {...marginProps} />}
+      {filterReadsChannel && (
+        <div className="basis-full text-[11px] text-gray-500" data-testid="channel-value-note">{FILTER_CHANNEL_TEXTS.rowNote}</div>
+      )}
     </RowShell>
   );
 }

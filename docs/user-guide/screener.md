@@ -138,7 +138,7 @@ Each condition is a numbered row with a coloured heading (**Channel**, **Compare
 
 **Purpose.** Test a measurement of a price channel of the ticker on the basis bar: "the current daily channel is rising more than 20 % a year and the close is in its lower quarter".
 
-**How the channel is chosen.** For each ticker the channels are found on the bars from **Channel window start** to the basis day (DAY) or to the basis week (WEEK), with the filter's **Detector params** — the same picture the Indicators Chart draws with those dates and settings. The *current* channel is the deepest confirmed channel that is visible on the last bar; its parent and grandparent are the channels it sits inside. Only closed bars are used: the forming week never takes part in WEEK channel detection.
+**How the channel is chosen.** For each ticker the channels are found on the bars from **Channel window start** to the basis day (DAY) or to the basis week (WEEK), with the filter's **Detector params** — the same picture the Indicators Chart draws with those dates and settings. The *current* channel is the deepest confirmed channel that is visible on the last bar; its parent and grandparent are the channels it sits inside. Only closed bars are used: the forming week never takes part in WEEK channel detection. To compare a price with a channel's line, or a channel's width with ATR, use a comparison: see [Channel line and Channel width](#channel-values).
 
 Note: the screener measures the channel picture as it looks at the basis day. Strategies in the Constructor read channels bar by bar, as known at each past bar; that is why a filter's channel conditions can behave differently when copied into a strategy (see [Using a filter in the Constructor](#using-a-filter-in-the-constructor)).
 
@@ -177,19 +177,20 @@ Examples: "near the lower line of a rising channel" = DAY · Current · Slope �
 
 | Label | Meaning | Default / range |
 |---|---|---|
-| **Source** | Where the value comes from: **Price bar** (a field of the bar) or an indicator; on the right side also **Number**. | Left: Price bar; Right: SMA |
+| **Source** | Where the value comes from: **Price bar** (a field of the bar) or an indicator; on the right side also **Number** and **k × indicator**. | Left: Price bar; Right: SMA |
 | **Timeframe** | **Day** or **Week**. Week on a DAY filter with Bars back 0 = the forming week (badge **provisional**). | Day |
 | **Field** | For Price bar: **Open**, **High**, **Low**, **Close**, **Volume**. | Close |
 | **Length** | Bars the indicator uses (each indicator has its own range; hover the box). | indicator default |
 | **Benchmark** | For correlation: the ETF it is correlated with (US benchmarks: SPY, QQQ). | SPY |
 | **Form** | For Kairi: % of SMA, close / SMA, or ATR(14) multiples. | % of SMA |
 | **Price** | For Lowest / Highest of N bars: **Low**, **High** or **Close** of each bar. | Low / High |
+| **Position**, **In**, **Channel**, **Channel detector** | For Channel line and Channel width: see [below](#channel-values). | 1, Price, Current (0), default settings |
 | **Bars back** | 0 = the basis bar, −1 = the bar before, ... on the value's own timeframe. | 0; −100 to 0 |
 | **Value** | For Number: the constant. Fits any unit. | — |
 
 The unit of the value is shown next to it (price, price range, %, ratio, volume). Both sides must have the same unit; a number fits any side. The right-side menu disables sources of another unit.
 
-**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars. In the screener SMA lengths are 5–200.
+**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values). In the screener SMA lengths are 5–200.
 
 *Example — near a 52-week high:* close (Day) **is above** Highest of N bars (high, **Week**, Length 52, **Bars back** −1) finds tickers that closed above the highest weekly high of the 52 weeks before the current week. With **Bars back** 0 the window includes the basis bar and a close can never be above it; saving such a filter shows a warning.
 
@@ -197,7 +198,30 @@ The unit of the value is shown next to it (price, price range, %, ratio, volume)
 
 **Tolerance %.** The right side is multiplied by (1 + t/100). +1 with "is above" = at least 1 % above; −5 with "is below" = more than 5 % below. Must be between −50 and 50 (exclusive). Default 0.
 
-**Margin.** **+ Margin (ATR)** moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14" finds tickers at least two average ranges above the average. Fields: **Sign**, **Multiple k** (0 to 50), **Indicator**, **Timeframe** (**Day** or **Week**), **Length** and **Bars back** (−1 = the ATR before the basis bar, so a big bar does not raise its own hurdle); **Remove margin** takes it away. The tolerance is applied first, then the margin. It fits comparisons of prices only; for other units the button is disabled. It works as in a strategy: see [constructor.md](constructor.md#margin).
+**Margin.** **+ Margin (ATR / Channel width)** moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14" finds tickers at least two average ranges above the average. Fields: **Sign**, **Multiple k** (0 to 50), **Indicator** (**ATR** or **Channel width** in price), **Timeframe** (**Day** or **Week**), **Length** and **Bars back** (−1 = the ATR before the basis bar, so a big bar does not raise its own hurdle); **Remove margin** takes it away. The tolerance is applied first, then the margin. It fits comparisons of prices only; for other units the button is disabled. It works as in a strategy: see [constructor.md](constructor.md#margin).
+
+**k × indicator.** When the left value is a distance in price (ATR, or Channel width in Price), the **Source** of the right value also offers **k × indicator**: a multiple of ATR or of a Channel width, "the width of the current channel is at or above 7 × ATR 14". **Tolerance %** and the margin are hidden then. See [constructor.md](constructor.md#k-indicator).
+
+<a id="channel-values"></a>
+**Channel line and Channel width.** Two sources that read the ticker's price channel as a value:
+- **Channel line** = the price of a line of the channel. **Position** 1 = the upper line, 0 = the lower line, 0.5 = the middle.
+- **Channel width** = the distance between the two lines, **In** **Price** or **% of price**.
+
+How to find tickers that closed above their channel:
+1. Press **+ Comparison**. Left value: **Price bar**, Close. **Op**: **is above (>)**.
+2. Right value: **Source** **Channel line**, **Position** 1.
+3. Optionally press **+ Margin (ATR / Channel width)** and lower **Multiple k** to 0.5 or less, for example 0.3.
+
+How to keep only wide channels: left value **Channel width**, **In** Price; **Op** **is at or above (≥)**; right value **k × indicator**, ATR 14, **Multiple k** 7. Start from 6 or 7: a channel is confirmed only when it is at least 5 ATR wide, so "at least 5" passes almost always.
+
+Behavior:
+- **What is read.** The channel as it was known on the bar before the basis bar, with its lines extended to the basis bar. On **Day** that is the day before the basis day; on **Week** the channel after the week before. With **Bars back** −1 everything moves one bar back.
+- **Two readings on one day.** A **+ Channel metric** condition measures the channel including the basis day, Channel line and Channel width the one known the bar before. On a day when the price leaves its channel the two can differ: the metric may already see another channel while the line is still that of the channel just broken. The note under the row reminds you of this.
+- **Own settings.** Each value has its own **Channel detector** block (coverage, min length, min width, min age), which starts with the same defaults as in a strategy. The filter's **Detector params**, its yield limits and its **Channel window start** do not change the value, and the block does not change the **+ Channel metric** conditions.
+- **The same answer as a strategy.** The value uses the whole price history of the ticker and only bars that were known at that moment, exactly as a strategy does. So the same comparison with the same settings gives the same answer in a filter and in a strategy on that bar. One exception: a WEEK filter reads closed weeks only. If the basis week of a ticker is still open (for example a Moscow ticker with weekend sessions and a Friday basis day), the condition is "not evaluated" with **data gap**, while a strategy shows a provisional number.
+- **No channel.** Without a channel at the chosen depth the comparison does not pass.
+- **On the chart.** Clicking a ticker opens the Indicators Chart with the filter's **Detector params** and includes the basis day, so the channel drawn there can differ from the one the value was read from.
+- **Day** and **Week** only. More about both values: [Channel line](constructor.md#channel-line), [Channel width](constructor.md#channel-width).
 
 **Which bar is read.**
 - DAY, Bars back 0 = the basis day; −k = the k-th trading day before it.
@@ -407,7 +431,7 @@ Click a ticker chip to open it in the Indicators Chart.
 
 **Condition cells.**
 - Channel metric: the measured value.
-- Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
+- Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. With **k × indicator** the right value is the multiple itself. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
 - `ᴾ` = a provisional (forming) week took part.
 - A reason under the cell when it is not a pass and differs from the ticker's reason.
 - Hover: the bar dates of each side, the channel used (start date, level), the last bar of the series, missing calendar dates.
@@ -537,7 +561,7 @@ A strategy rule in the Constructor can take the conditions of a screener filter 
 - **COPY** copies the conditions as ordinary, editable conditions.
 
 What carries over and what does not:
-- Comparisons carry over as they are, with their tolerance and margin.
+- Comparisons carry over as they are, with their tolerance and margin. A Channel line or Channel width keeps its depth, position and its own **Channel detector** settings, and gives the same answer in the strategy.
 - Channel conditions carry over with the filter's detector settings, but in a strategy they are read bar by bar (as known on each past bar), not as the channel picture at one day — results can differ from the screener's. **Touches** metrics cannot be linked and are skipped on copy.
 - A real yield limit in **Detector params** blocks LINK; on COPY it becomes a "Slope, % per year" condition.
 - Strategy conditions cannot be linked and are skipped on copy (a strategy cannot contain a strategy condition).
@@ -565,7 +589,7 @@ Something in the data prevented a decision (no bar on the basis day, data gap, m
 No. PARTIAL only means some tickers are "not evaluated". The PASS / FAIL rows are valid.
 
 **Why does "no current channel" appear for a ticker that clearly has a channel on the chart?**
-The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits can also hide the channel.
+The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits can also hide the channel. For a comparison with a Channel line or Channel width see [Channel line and Channel width](#channel-values): it has its own settings and reads the channel of the bar before.
 
 **Why is "+ Strategy" disabled?**
 The filter already has 3 strategy runs. Reuse one: a condition with the same strategy, version, values, timeframe and Run from but another state costs nothing.

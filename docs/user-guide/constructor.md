@@ -259,8 +259,8 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 | **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
 | **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. Not in screener filters. See [Channel line](#channel-line). | no length; **Position** 1 | price | Run TF, Day, Week | DAY, WEEK only |
-| **Channel width** | CH_WIDTH | The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar. Not in screener filters. See [Channel width](#channel-width). | no length; **In** Price | price range (Price) or % (% of price) | Run TF, Day, Week | DAY, WEEK only |
+| **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. See [Channel line](#channel-line). | no length; **Position** 1 | price | Run TF, Day, Week | DAY, WEEK only |
+| **Channel width** | CH_WIDTH | The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar. See [Channel width](#channel-width). | no length; **In** Price | price range (Price) or % (% of price) | Run TF, Day, Week | DAY, WEEK only |
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
@@ -322,7 +322,7 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 <a id="channel-line"></a>
 ### Channel line: a channel's line as a price
 
-**Purpose.** **Channel line** is a **Source** of a comparison: the price of a line of the channel. It lets a rule compare any price with the channel's edge: "close is above the upper line", "low is below the lower line". It can stand on either side of a comparison, inside **+ Within**, in the functions "From the last event" and "From my open long". Strategies only: screener filters do not offer it.
+**Purpose.** **Channel line** is a **Source** of a comparison: the price of a line of the channel. It lets a rule compare any price with the channel's edge: "close is above the upper line", "low is below the lower line". It can stand on either side of a comparison, inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day and Week and without axes: see [screener.md](screener.md#channel-values).
 
 | Label | Meaning | Values / default |
 |---|---|---|
@@ -353,7 +353,7 @@ For a sell on an exit down use "is below", **Position** 0 and a margin with −.
 <a id="channel-width"></a>
 ### Channel width: how wide the channel is
 
-**Purpose.** **Channel width** is a **Source** of a comparison: the distance between the channel's upper and lower line. Use it to trade only in channels that are wide enough for the stock's present volatility, or to compare a daily channel with the weekly one. It can stand on either side of a comparison, as the indicator of a [margin](#margin) or of [k × indicator](#k-indicator), inside **+ Within**, in the functions "From the last event" and "From my open long". Strategies only: screener filters do not offer it.
+**Purpose.** **Channel width** is a **Source** of a comparison: the distance between the channel's upper and lower line. Use it to trade only in channels that are wide enough for the stock's present volatility, or to compare a daily channel with the weekly one. It can stand on either side of a comparison, as the indicator of a [margin](#margin) or of [k × indicator](#k-indicator), inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day and Week and without axes: see [screener.md](screener.md#channel-values).
 
 | Label | Meaning | Values / default |
 |---|---|---|
@@ -637,7 +637,7 @@ Every number inside a condition — **Tolerance %**, a margin's **Multiple k** a
 | Filter deleted | The rule keeps running on its copy | No effect |
 
 **Conversion rules (both modes)**
-- Comparisons keep their fixed Day / Week timeframes and offsets. So a filter with Day values makes the strategy run on DAY only; the dialog shows **Works on** "DAY only" and, if your strategy would lose timeframes, "This strategy runs on DAY or WEEK now; with this filter it will run on DAY."
+- Comparisons keep their fixed Day / Week timeframes and offsets. A Channel line or Channel width also keeps its own detector settings and gives the same answer as in the filter. So a filter with Day values makes the strategy run on DAY only; the dialog shows **Works on** "DAY only" and, if your strategy would lose timeframes, "This strategy runs on DAY or WEEK now; with this filter it will run on DAY."
 - Channel conditions become strategy channel conditions with the filter's detector settings (coverage, min length, min width) and min age 0. In a strategy they are worked out from past bars only (the channel as of the previous bar); the screener shows today's channel, so "the filter passed the ticker today" and "the rule passed today" can differ. The filter's start date, universe and schedule are ignored.
 - **Touch counts** of channel lines: Link is refused; Copy skips them ("touch condition skipped").
 - A **channel yield limit** of the filter's detector: Link is refused ("can't be linked") with **Switch to Copy**; Copy turns it into a "Slope, % per year" condition on the same channel (the limit 10 % becomes slope ≥ 10). A yield limit without channel conditions has no effect.

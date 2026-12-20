@@ -4,7 +4,7 @@
 // an operand that reads a channel (Channel line). The settings are fixed, never linked to an axis.
 import { useState } from 'react';
 import { DEFAULT_CHANNEL_META, CHANNEL_KEYS } from '../../api/constructedApi';
-import { CHANNEL_HELP } from '../../api/editorTexts';
+import { CHANNEL_HELP, FILTER_CHANNEL_TEXTS } from '../../api/editorTexts';
 import ParamBlock from '../common/ParamBlock';
 import { channelSpecOf } from './constructedFormat';
 
@@ -53,11 +53,12 @@ function PercentInput({ value, onChange, disabled, label, testId }) {
  * @param {boolean} [props.sameAsPrevious] equal to the previous channel settings of the strategy
  * @param {boolean|string} [props.errorOpen] a server error names the block (or its field)
  * @param {(() => void)|null} [props.onApplyToAll] copy the settings into every channel condition
+ * @param {boolean} [props.inFilter] an operand of a screener filter: its settings are not the filter's
  * @param {boolean} props.disabled
  */
 export default function ChannelDetectorBlock({
   channel, onChange, channelMeta = DEFAULT_CHANNEL_META, side = '', sameAsPrevious = false, errorOpen = false,
-  onApplyToAll = null, disabled = false,
+  onApplyToAll = null, inFilter = false, disabled = false,
 }) {
   const meta = channelMeta || DEFAULT_CHANNEL_META;
   const help = meta.help || CHANNEL_HELP;
@@ -106,7 +107,7 @@ export default function ChannelDetectorBlock({
       id={idOf('channel-detector')}
       legacyTestId={idOf('channel-detector')}
       title="Channel detector"
-      tooltip={help.detector}
+      tooltip={inFilter ? FILTER_CHANNEL_TEXTS.detector : help.detector}
       defaultsText="default settings"
       changedTitle="Changed from defaults"
       fields={fields}
@@ -118,8 +119,12 @@ export default function ChannelDetectorBlock({
       disabled={disabled}
       footer={(
         <span className="text-xs text-gray-500">
-          Not a threshold: these params are fixed, never swept. Bar t sees the channel tree built up to bar t−1, replayed from
-          the ticker&apos;s first stored DAY bar, so the strategy may show other channels than the Channel Explorer / screener on a short window.
+          {inFilter ? FILTER_CHANNEL_TEXTS.footer : (
+            <>
+              Not a threshold: these params are fixed, never swept. Bar t sees the channel tree built up to bar t−1, replayed from
+              the ticker&apos;s first stored DAY bar, so the strategy may show other channels than the Channel Explorer / screener on a short window.
+            </>
+          )}
         </span>
       )}
     />

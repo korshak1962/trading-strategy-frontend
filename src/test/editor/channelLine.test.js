@@ -95,7 +95,7 @@ describe('JSON', () => {
 describe('source menu', () => {
   const itemOf = (ctx) => sourceGroups(ctx).flatMap((g) => g.items).find((i) => i.source === 'CH_LINE');
 
-  it('is offered to strategies, not to a screener filter', () => {
+  it('is offered to strategies, not to a filter whose metadata does not list it', () => {
     expect(itemOf({ side: 'right', runTf: 'DAY', levels: true })).toMatchObject({ label: 'Channel line' });
     expect(itemOf({ side: 'right', runTf: 'DAY', levels: true }).disabledReason).toBeNull();
     expect(itemOf({ side: 'right', runTf: 'DAY', filter: true })).toBeUndefined();

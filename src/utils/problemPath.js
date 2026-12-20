@@ -74,6 +74,12 @@ export const filterProblemIndex = (path) => {
   return p && p.kind === 'filter' ? p.condIndex : null;
 };
 
+/** What a screener filter's problem path names inside its condition (`left.channel.minBars`), or ''. */
+export const filterProblemRest = (path) => {
+  const p = parseProblemPath(path);
+  return p && p.kind === 'filter' ? p.rest : '';
+};
+
 /**
  * A ParamBlock's `errorOpen` from the rest of a condition path: the block under `prefix + block + '.'`
  * (`levels` / `channel`) → its field name (a string: open + outline it), the block itself → true,

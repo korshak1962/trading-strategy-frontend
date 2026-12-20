@@ -16,7 +16,7 @@
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
   operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, getIndicatorCatalog, unitsOfKind, modeForUnit,
-  runsOn, defaultParamsOf, readsChannelKind, isChannelWidth,
+  runsOn, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth,
 } from '../../api/indicatorCatalog';
 import { SCREEN_TFS } from '../../api/screenerApi';
 import { unitsClash, RUN_TF } from '../universeScreener/conditionFormat';
@@ -145,7 +145,7 @@ export const transition = (current, source, field = null, ctx = {}) => {
 /**
  * Why a plain kind is disabled (legacy OperandPicker.disabledReason); null = selectable. A kind with
  * forms (KAIRI) fits when any of its forms has the left side's unit (`unitsOfKind`). `strategy`: a constructed
- * strategy, where a distance in price can also be a channel width.
+ * strategy (false = a screener filter, see `offersKind`).
  */
 export const plainDisabledReason = (kind, runTf, otherUnit, strategy = false) => {
   const notRun = runTfNotSupportedText(kind, runTf);
@@ -161,7 +161,7 @@ export const plainDisabledReason = (kind, runTf, otherUnit, strategy = false) =>
 };
 
 const distanceFitsText = (strategy) => {
-  const width = strategy ? getIndicatorCatalog().indicators.find((d) => isChannelWidth({ kind: d.name })) : null;
+  const width = getIndicatorCatalog().indicators.find((d) => isChannelWidth({ kind: d.name }) && offersKind(d.name, strategy));
   return width ? `a distance in price compares only with ATR, ${width.displayName} or a number` : 'ATR compares only with ATR or a number';
 };
 
@@ -173,8 +173,9 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * @param {'left'|'right'} ctx.side the right side also offers Number
  * @param {string|null} ctx.runTf the run TF (disables an indicator that does not run there)
  * @param {string|null} ctx.otherUnit the left side's unit (right side): disables kinds of another unit
- * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is not offered (strategies only)
- * @param {boolean} [ctx.multiple] offer "k × indicator" (right side, constructor)
+ * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is offered only when the screener's
+ *   metadata lists it
+ * @param {boolean} [ctx.multiple] offer "k × indicator" (right side)
  * @param {boolean} [ctx.levels] offer Levels (constructor)
  * @param {Array} [ctx.bricks] brick kinds `[{name, label, tooltip}]` to offer (constructor, not inside an anchor)
  * @param {Array} [ctx.positions] position kinds `[{name, label, tooltip}]` to offer (a rule side only)
@@ -194,7 +195,7 @@ export const sourceGroups = (ctx) => {
     // Price bar is disabled only when every field is
     disabledReason: fieldReasons.every(Boolean) ? fieldReasons[FIELD_KINDS.indexOf('CLOSE')] : null,
   });
-  getIndicatorCatalog().kinds.filter((k) => !FIELD_KINDS.includes(k) && !(ctx.filter && readsChannelKind(k))).forEach((k) => {
+  getIndicatorCatalog().kinds.filter((k) => !FIELD_KINDS.includes(k) && offersKind(k, !ctx.filter)).forEach((k) => {
     const d = descriptorOf(k);
     market.items.push({
       source: k, label: d?.menuLabel || d?.displayName || k, tooltip: d?.tooltip || d?.description || '',
@@ -208,7 +209,7 @@ export const sourceGroups = (ctx) => {
     if (ctx.multiple || current === MULTIPLE_SOURCE) {
       num.items.push({
         source: MULTIPLE_SOURCE, label: help.sources.MULTIPLE?.label || 'k × indicator', tooltip: help.sources.MULTIPLE?.tooltip || '',
-        disabledReason: multipleDisabledReason(otherUnit, runTf),
+        disabledReason: multipleDisabledReason(otherUnit, runTf, !ctx.filter),
       });
     }
     groups.push(num);

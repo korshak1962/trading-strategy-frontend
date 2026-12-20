@@ -310,6 +310,14 @@ export const CHANNEL_HELP = Object.freeze({
   'field.minAgeBars': 'Min age, bars',
 });
 
+/** A value read from a channel in a screener filter. */
+export const FILTER_CHANNEL_TEXTS = Object.freeze({
+  detector: "Settings of this value only. The filter's own channel settings do not change it.",
+  footer: 'The channel is read from the whole price history, as in a strategy: the filter\'s Channel window start does not change it.',
+  rowNote: 'Channel line and Channel width read the channel as known on the bar before. + Channel metric reads the channel including '
+    + 'the basis day, so the two may differ on one day.',
+});
+
 // ---- rules and axes ----
 
 export const SIGNAL_TYPE_TEXTS = Object.freeze({
