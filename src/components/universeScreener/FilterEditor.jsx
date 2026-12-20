@@ -15,6 +15,8 @@ import StrategyConditionRow from './StrategyConditionRow';
 import RunProgress from './RunProgress';
 import useSmaPreparation from './useSmaPreparation';
 import RunResults from './RunResults';
+import DataStatusBanner from './DataStatusBanner';
+import { previewInputKey } from './useFilterData';
 import {
   createFilter, updateFilter, startPreview, getPreview, toFilterRequest, RUN_TERMINAL, getStrategyMeta, cancelPreview,
   normalizeSmaPreparation, getSmaPreparation,
@@ -49,6 +51,7 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  *   Backtest from a preview row of a filter with strategy conditions (D-S5)
  * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
  * @param {React.ReactNode} [props.backtestNotice] the Backtest transition's message
+ * @param {boolean} [props.visible] the editor is on screen (the tab is open): a preview may run again by itself
  * @param {(dirty: boolean) => void} [props.onDirtyChange] the draft differs from the one opened (Helper screen context)
  */
 /**
@@ -66,7 +69,7 @@ const withPinStatus = (d) => ({
 
 export default function FilterEditor({
   initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker, onBacktest = null, busyTicker = null, backtestNotice = null,
-  onDirtyChange = null,
+  onDirtyChange = null, visible = true,
 }) {
   const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
   // Helper access P1: tell the panel whether the draft differs from what was opened (the Helper reads the saved version)
@@ -95,6 +98,7 @@ export default function FilterEditor({
   const [previewTickers, setPreviewTickers] = useState('');
   const [preview, setPreview] = useState(null);
   const [previewDraft, setPreviewDraft] = useState(null);
+  const [previewKey, setPreviewKey] = useState(null); // what the shown preview was made of
   const [previewBusy, setPreviewBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [previewProblem, setPreviewError] = useReducer(problemReducer, null);
@@ -170,6 +174,7 @@ export default function FilterEditor({
     setCancelling(false);
     setPreview(null);
     const snapshot = draft;
+    const snapshotKey = previewInputKey(draft, asOf, previewTickers);
     try {
       const req = toFilterRequest({ ...draft, name: draft.name || 'preview' });
       const tickers = previewTickers.split(/[\s,;]+/).map((t) => t.trim().toUpperCase()).filter(Boolean);
@@ -184,6 +189,7 @@ export default function FilterEditor({
       });
       if (final && seq === previewSeq.current) {
         setPreviewDraft(snapshot);
+        setPreviewKey(snapshotKey);
         if (final.status === 'FAILED') setPreviewError(`Preview failed: ${final.message || 'unknown error'}`);
       }
     } catch (err) {
@@ -407,6 +413,11 @@ export default function FilterEditor({
               filterStart={(previewDraft || draft).startDate}
               smaPrep={smaPrep}
               smaPrepFinished={smaPrepFinished}
+              renderDataStatus={(members) => (
+                <DataStatusBanner kind="preview" id={preview.id ?? preview.previewId} members={members}
+                  onRerun={handlePreview}
+                  canRerun={() => visible && !saving && previewKey === previewInputKey(draft, asOf, previewTickers)} />
+              )}
             />
           )}
           {preview && !RUN_TERMINAL.has(preview.status) && (

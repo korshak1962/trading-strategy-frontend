@@ -142,6 +142,8 @@ function TickerChips({ title, tickers, tone, onOpen, testId }) {
  * @param {(ticker: string) => void} [props.onSelectTicker] the row the user opened (Helper screen context)
  * @param {(row: Object) => void} [props.onBacktest] → Backtest (with "Prepare for strategies" first)
  * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
+ * @param {((members: number) => React.ReactNode)|null} [props.renderDataStatus] the missing-prices notice
+ *   under the counts (DataStatusBanner)
  */
 /** A condition header's tooltip: the plain text (Stage B twin) + the code label, or the code label alone. */
 const headerTitle = (display, code) => (typeof display === 'string' && display
@@ -214,10 +216,19 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
   );
 }
 
+/** The empty table: "No ticker passed" must not read as "all failed" when tickers were not checked. */
+const emptyTableText = (rowCount, statusFilter, counts) => {
+  if (rowCount === 0) return 'No results yet.';
+  if (statusFilter === 'PASS' && counts.PASS === 0 && counts.NOT_EVALUATED > 0) {
+    return `No ticker passed. ${counts.NOT_EVALUATED} of ${counts.total} were not checked.`;
+  }
+  return 'No rows match the filter.';
+};
+
 export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
   onSelectTicker = null,
-  strategyStatus = [], filterStart = null, smaPrep = null, smaPrepFinished = false,
+  strategyStatus = [], filterStart = null, smaPrep = null, smaPrepFinished = false, renderDataStatus = null,
 }) {
   const [statusFilter, setStatusFilter] = useState('PASS');
   const [hideDuplicates, setHideDuplicates] = useState(true);
@@ -398,6 +409,7 @@ export default function RunResults({
         <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border">provisional {counts.provisional}</span>
         <span className="text-gray-500">of {counts.total} members</span>
       </div>
+      {renderDataStatus?.(counts.total)}
       {run.message && <div className="text-sm text-amber-700">{run.message}</div>}
       {run.status === 'CANCELLED' && (
         <div className="text-sm text-amber-700" data-testid="run-cancelled">
@@ -501,7 +513,7 @@ export default function RunResults({
           <tbody>
             {visible.length === 0 ? (
               <tr><td colSpan={7 + conditions.length + extraCols + (onBacktest ? 1 : 0)} className="px-2 py-4 text-center text-gray-500">
-                {rows.length === 0 ? 'No results yet.' : 'No rows match the filter.'}
+                {emptyTableText(rows.length, statusFilter, counts)}
               </td></tr>
             ) : visible.map((r) => (
               <Fragment key={r.ticker}>

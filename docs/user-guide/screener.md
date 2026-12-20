@@ -36,7 +36,7 @@ Related sections: [constructor.md](constructor.md) (building the strategies a st
 |---|---|
 | **PASS** | All conditions hold on the basis bar. |
 | **FAIL** | At least one condition does not hold (including "no current channel", "not enough history"). FAIL wins over "not evaluated": if one condition fails and another could not be evaluated, the ticker is FAIL. |
-| **not evaluated** | A data problem prevented a decision (stale data, data gap, missing indicator, ...). It is neither a pass nor a fail. |
+| **not evaluated** | A data problem prevented a decision (stale data, data gap, ...). It is neither a pass nor a fail. When prices are behind, the results offer to load them: see [Missing prices](#missing-prices). |
 
 **Provisional (forming) week.** In a DAY filter, a condition may read the *current* week (WEEK with **Bars back** 0). That week is built from the days up to the basis day and is not finished; its result can change when the week closes. Such values and rows are marked *provisional* (`ᴾ`, **prov.**).
 
@@ -190,7 +190,7 @@ Examples: "near the lower line of a rising channel" = DAY · Current · Slope �
 
 The unit of the value is shown next to it (price, price range, %, ratio, volume). Both sides must have the same unit; a number fits any side. The right-side menu disables sources of another unit.
 
-**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values). In the screener SMA lengths are 5–200.
+**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values). In the screener SMA lengths are 5–200. Any length works at once: an average that is not stored for a ticker yet is calculated from its daily or weekly closes during the run. You do not have to prepare anything. (A [strategy condition](#strategy-conditions--strategy) is different: see [SMA preparation](#sma-preparation).)
 
 *Example — near a 52-week high:* close (Day) **is above** Highest of N bars (high, **Week**, Length 52, **Bars back** −1) finds tickers that closed above the highest weekly high of the 52 weeks before the current week. With **Bars back** 0 the window includes the basis bar and a close can never be above it; saving such a filter shows a warning.
 
@@ -322,6 +322,7 @@ Evaluate the unsaved filter right now (or as of a past moment) without storing a
 1. In the editor, optionally fill **Preview as of (ET, optional)** and **Only tickers (optional)**.
 2. Press **Preview**. The button shows "Previewing… a/b" and a progress block appears ("Evaluating the universe… ", "about N s left"). **Cancel** stops it; the tickers done so far are shown, with "Cancelled: N of M tickers were evaluated before the stop."
 3. The result appears below the editor under "Preview (not stored)", in the same table as [Results](#results) (no comparison with a previous run).
+4. If prices are missing, a notice under the counts offers **Download prices**; the preview then runs again by itself. See [Missing prices](#missing-prices).
 
 ### Fields
 
@@ -395,6 +396,32 @@ Notes for strategy conditions (above the table):
 - "N of M tickers not evaluated by S1: the strategy needs SMA 100, which is not stored (or not up to date) for them yet. …" with what to do (wait for the computation, or save the active filter / **Recalc indicators**).
 - "S1 uses «X» v2; v3 is available. Edit the filter to switch."
 - "S1's strategy was deleted; its stored v2 still runs."
+
+### Missing prices
+When a run or a preview is shown, the application checks whether the prices of its tickers reach the last closed US session. If they do not, a notice appears under the counts. Tickers that were not checked did *not* fail the filter: there was nothing to check them on.
+
+1. Press **Download prices**. It loads every ticker that is behind, not only those the filter could not check; otherwise the others would be behind in the next run. Nothing is downloaded without your click. A full download can take about half an hour.
+2. The notice shows the progress, "Downloading prices: 84 of 206 tickers".
+3. When it finishes, the same filter (or preview) runs again by itself, once. For a filter this is a new run in the history; the old run is not changed.
+
+| Notice | Meaning / what to do |
+|---|---|
+| "Prices are missing for N of M tickers" | Many tickers are behind (10 % or more). It names the day most of them end on and the last closed session. |
+| "Prices of N of M tickers end before Dec 18 (…)" | Only a few are behind. |
+| "These results use prices up to …" | Every ticker was checked, but on an older day than the last closed session. |
+| "Another download is running (a of b). Yours starts after it if it is still needed." | Only one download runs at a time. Leave the page open and the rest happens by itself. |
+| "Prices are loaded now." | The prices arrived after this result was made. Press **Run again** (**Preview again** for a preview). |
+| "The download finished: N of M tickers loaded, …" | The filter did not run again by itself. Press **Run again** / **Preview again**. If some tickers failed, **Download prices** tries them once more. |
+| "N of M tickers have no newer prices at the source (halted or delisted?)" | A download does not help; there is no button. |
+| "N of M tickers were not checked: data gap (N). …" | Another reason that a download does not fix; see the reason in the table. |
+| "Data is being changed. Try again in a moment." | Prices are being deleted or repaired right now. |
+
+The filter does *not* run again by itself when you edited the draft or the filter meanwhile, opened another run, left the page, or when the download failed or was cancelled. The download itself goes on when you leave; when you come back, the notice shows its progress or **Run again**.
+
+Good to know:
+- M counts the universe members plus SPY and the benchmarks the filter uses, so it can differ slightly from the number of members in the counts.
+- Today's session counts only after it has closed and settled (about half an hour after the close).
+- For a filter only its latest run shows the notice. For a preview as of a past moment, the last closed session *at that moment* counts.
 
 ### Comparison with the previous run
 "Compared with run #N" — the latest earlier run of the same filter with a *different* basis (re-running on the same day does not reset the comparison). "No previous run with another basis — nothing to compare" for the first run. "filter changed vA → vB" when the versions differ. Duplicates are counted once, by their primary member.
@@ -477,11 +504,12 @@ Two conditions with the same strategy setup share one set of context columns, la
 | Text (as shown) | Status | Meaning / what to do |
 |---|---|---|
 | condition not met | FAIL | The condition is false. |
-| stale data (no bar on the basis day) | not evaluated | The ticker has no bar on the basis day (download behind, halted, delisted). Run the download, then run again. |
-| no price history | not evaluated | No prices at all — load history in Universe. |
+| stale data (no bar on the basis day) | not evaluated | The ticker has no bar on the basis day (download behind, halted, delisted). Use **Download prices** above the table when it is offered: see [Missing prices](#missing-prices). |
+| no price history | not evaluated | No prices at all. If its history is still to be loaded, **Download prices** above the table loads it; or use **Load history** in Universe. |
+| not in the universe | not evaluated | Only in the notice above the table: a ticker typed in **Only tickers (optional)** is not an active member and has no prices for the day. |
 | download failed | not evaluated | Its download failed in the triggering download job. |
 | data gap (missing bar vs the SPY calendar) | not evaluated | A trading day (or a week) needed by the condition is missing for the ticker. |
-| indicator value missing (not computed yet or no stored row) | not evaluated | The indicator (e.g. an SMA length) is not computed for this ticker; use **Recalc indicators** in Universe. |
+| indicator value missing (not computed yet or no stored row) | not evaluated | The indicator has no value on that bar. A simple SMA comparison does not need a stored SMA: the average is calculated during the run. |
 | stored WEEK differs from the DAY aggregate | not evaluated | Week data inconsistent with the days. |
 | zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
@@ -574,7 +602,7 @@ Deleting a constructed strategy warns how many screener filters use it; those fi
 ## FAQ
 
 **Why does my filter show PASS 0?**
-Check the status buttons (PASS is the default view) and the counts. If many tickers are "not evaluated", the data is behind (stale data) or an indicator / SMA is missing — see the reason column. Otherwise the conditions are simply too strict: loosen one at a time with **Preview**.
+Check the status buttons (PASS is the default view) and the counts. If many tickers are "not evaluated", the table says "No ticker passed. N of M were not checked." Usually the prices are behind: press **Download prices** in the notice under the counts (see [Missing prices](#missing-prices)). For a strategy condition an SMA can be missing; see the reason column. Otherwise the conditions are simply too strict: loosen one at a time with **Preview**.
 
 **Why is the basis day yesterday, not today?**
 Today's bar is not closed until the US session ends and the data is downloaded. The screener only uses closed bars, so before that it evaluates the previous trading day.
@@ -583,7 +611,13 @@ Today's bar is not closed until the US session ends and the data is downloaded. 
 A forming week took part (a WEEK value with Bars back 0 in a DAY filter, or a WEEK strategy run while the week is open). The result can change when the week closes. Use Bars back −1 for closed weeks only.
 
 **Why is a ticker "not evaluated" instead of FAIL?**
-Something in the data prevented a decision (no bar on the basis day, data gap, missing indicator). It is not counted as a fail and appears under "Undetermined (data)" in the comparison. If another condition fails, the ticker is FAIL anyway.
+Something in the data prevented a decision (no bar on the basis day, data gap). It is not counted as a fail and appears under "Undetermined (data)" in the comparison. If another condition fails, the ticker is FAIL anyway.
+
+**All my tickers are "not evaluated: stale data". What do I do?**
+The prices of most tickers end before the basis day, so there was nothing to check. Press **Download prices** under the counts; the filter runs again by itself when the download finishes. See [Missing prices](#missing-prices).
+
+**Do I have to calculate an SMA before I use its length in a filter?**
+No. In a comparison any length from 5 to 200 works at once, also in a preview. Only a strategy condition needs stored averages: see [SMA preparation](#sma-preparation).
 
 **The run says PARTIAL — are the results wrong?**
 No. PARTIAL only means some tickers are "not evaluated". The PASS / FAIL rows are valid.

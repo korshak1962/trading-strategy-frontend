@@ -23,6 +23,8 @@ import { fmtDay } from '../watch/format';
 import FilterList from './FilterList';
 import FilterEditor from './FilterEditor';
 import RunResults from './RunResults';
+import DataStatusBanner from './DataStatusBanner';
+import { isLatestRun, mayRerunFilter } from './useFilterData';
 import UniversePanel from './UniversePanel';
 import { evalTfOf } from './conditionFormat';
 import RunProgress from './RunProgress';
@@ -335,23 +337,29 @@ function ScreenerPanel({
   // 409 FILTER_VERSION_UNREADABLE (the version became unreadable after the list loaded): its message
   const unreadableText = (err) => (err.code === FILTER_UNREADABLE_CODE ? describeApiError(err) : null);
 
-  const handleRunNow = async (f) => {
-    if (refuseUnreadable(f)) return;
+  /** Starts a run and opens it (a run that is already queued / running is opened instead); else throws. */
+  const startRun = async (f) => {
     setBusyId(f.id);
-    setRowMessage(f.id, null);
+    let newRunId;
     try {
       const r = await runFilterNow(f.id);
-      setBusyId(null);
-      const newRunId = r?.runId ?? r?.id ?? null;
-      openResults(f.id, newRunId);
-      pushRoute({ view: 'results', filterId: f.id, runId: newRunId });
+      newRunId = r?.runId ?? r?.id ?? null;
     } catch (err) {
+      if (err.status !== 409 || err.runId == null) throw err;
+      newRunId = err.runId;
+    } finally {
       setBusyId(null);
-      if (err.status === 409 && err.runId != null) {
-        openResults(f.id, err.runId);
-        pushRoute({ view: 'results', filterId: f.id, runId: err.runId });
-        return;
-      }
+    }
+    openResults(f.id, newRunId);
+    pushRoute({ view: 'results', filterId: f.id, runId: newRunId });
+  };
+
+  const handleRunNow = async (f) => {
+    if (refuseUnreadable(f)) return;
+    setRowMessage(f.id, null);
+    try {
+      await startRun(f);
+    } catch (err) {
       setRowMessage(f.id, {
         kind: 'error',
         text: unreadableText(err) || (err.status === 409 ? 'This filter is already queued or running.' : describeApiError(err)),
@@ -436,6 +444,10 @@ function ScreenerPanel({
   const { prep: smaPrep, finished: smaPrepFinished } = useSmaPreparation(resultsFilter?.smaPreparation || null, {
     enabled: view === 'results' && resultsHasStrategy, refreshKey: runId,
   });
+  // Missing prices: only the filter's latest run offers the download; the filter then runs again by
+  // itself only while this tab is on screen and the filter is still the version the run used.
+  const latestShown = isLatestRun(run, runs, resultsFilter?.lastRun);
+  const canRerunFilter = () => mayRerunFilter(routeRef.current, run, resultsFilter);
   const versionMismatch = run?.filterVersion != null && resultsFilter?.version != null
     && run.filterVersion !== resultsFilter.version && !run?.definition;
 
@@ -625,6 +637,7 @@ function ScreenerPanel({
           onBacktest={onOpenStrategyBacktest ? (row, i, previewId) => handleBacktest(row, i, { kind: 'preview', id: previewId }) : null}
           busyTicker={backtestBusy}
           backtestNotice={backtestNotice}
+          visible={route?.view === 'filters'}
         />
       ) : filters === null ? <p className="text-sm text-gray-500">Loading…</p> : (
         <FilterList
@@ -706,6 +719,10 @@ function ScreenerPanel({
               onOpenTicker={(row) => { setSelectedTicker(row?.ticker ?? null); openInChannels(row, run, resultsDraft); }}
               onBacktest={(row, i) => { setSelectedTicker(row?.ticker ?? null); handleBacktest(row, i, { kind: 'run', id: run.id ?? runId }); }}
               onSelectTicker={setSelectedTicker}
+              renderDataStatus={latestShown && resultsFilter ? (members) => (
+                <DataStatusBanner kind="run" id={run.id} members={members}
+                  onRerun={() => startRun(resultsFilter)} canRerun={canRerunFilter} />
+              ) : null}
               busyTicker={backtestBusy}
               filterStart={resultsDraft?.startDate || null}
               smaPrep={smaPrep}
