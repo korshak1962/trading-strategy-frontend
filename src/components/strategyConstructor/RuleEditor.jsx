@@ -32,6 +32,8 @@ import {
 } from './constructedFormat';
 import LinkPicker from './LinkPicker';
 import ChannelConditionRow from './ChannelConditionRow';
+import ChannelWidthNote from './ChannelWidthNote';
+import { useChannelMinWidth } from './ChannelMinWidthContext';
 import LevelConditionRow from './LevelConditionRow';
 import WithinConditionRow from './WithinConditionRow';
 import BrickOperandEditor from './BrickOperandEditor';
@@ -98,7 +100,10 @@ export default function RuleEditor({
   const capOpts = levelsCaptionOpts(allRules || [rule], axes, levelsMeta?.defaults);
   const trailOnlyExit = trailAtrOnlyExit(allRules || [rule]);
   // Stage B (B2): the plain-English captions (`[Levels set 2]` tags over all rules); the code caption in the ⓘ
-  const dOpts = displayOpts(allRules || [rule], axes, EDITOR_MODE);
+  // one Min channel width per strategy: when it decides, condition texts leave a condition's own min width out
+  const minWidth = useChannelMinWidth();
+  const strategyDecides = !!minWidth?.decides;
+  const dOpts = displayOpts(allRules || [rule], axes, EDITOR_MODE, { minWidthDecides: strategyDecides });
   const ruleBody = ruleBodyText(rule, axes, dOpts);
   // An operand change can drop a linkable threshold (SMA → close, CONST → field): its link goes too.
   // Stage 4b: a new Levels occurrence (a side became a Levels value / brick) takes the template's links.
@@ -144,14 +149,17 @@ export default function RuleEditor({
   // Stage A ParamBlock: the previous channel condition of the strategy (for "same as above")
   const rulesInOrder = allRules || [rule];
   const channelPlaces = channelSettingsOf(rulesInOrder);
+  // one Min channel width per strategy: "same as above" then compares only coverage, min length and min age
+  const ruleIndex = rulesInOrder.indexOf(rule);
   // the detector block of the + Channel condition (path '') or of the channel operand at `path` of condition i
   const channelBlock = (i, path) => {
     const ri = rulesInOrder.indexOf(rule);
     const at = channelPlaces.findIndex((p) => p.ruleIndex === ri && p.condIndex === i && p.path === path);
     const spec = (p) => channelSpecOf(p.at, channelMeta?.defaults);
+    const cmp = (p) => (strategyDecides ? { ...spec(p), minWidthPct: 0 } : spec(p));
     return {
       channelMeta,
-      sameAsPrevious: at > 0 && sameChannelSpec(spec(channelPlaces[at - 1]), spec(channelPlaces[at])),
+      sameAsPrevious: at > 0 && sameChannelSpec(cmp(channelPlaces[at - 1]), cmp(channelPlaces[at])),
       onApplyToAll: at >= 0 && onApplyChannelToAll && hasChannelOperand(rulesInOrder)
         ? () => onApplyChannelToAll(spec(channelPlaces[at])) : null,
     };
@@ -255,6 +263,11 @@ export default function RuleEditor({
             onRemove: () => removeCondition(i),
             onMove: (d) => moveCondition(i, d),
             caption: ruleConditionText(c, axes, dOpts),
+            // the grey line of a width condition and "Use as Min channel width" (designer_channel_min_width_v1 §5)
+            footer: (
+              <ChannelWidthNote rc={c} signalType={rule.signalType} ruleIndex={ruleIndex} condIndex={i}
+                hasErrors={(errors?.conditions?.[i] || []).length > 0} disabled={disabled} />
+            ),
             codeCaption: ruleConditionCaption(c, evalTf, axes, capOpts),
             linkedValue: (suffix) => linkedThresholdValue(c, suffix, axes),
             // a number that cannot be linked where it stands (the position of a Channel line inside a value X) has no button

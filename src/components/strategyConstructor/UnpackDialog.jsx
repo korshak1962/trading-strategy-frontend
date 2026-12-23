@@ -29,6 +29,9 @@ import {
   tradesPerAxisWarning, narrowedTfText, addedRulesOf, createRequestSequence, axesLimitOf, axesLimitLine,
   listedUnpackWarnings, hasWarningCode, unpackedFromText, caseOptimizedCount, suggestedNewName,
 } from './unpackFormat';
+import {
+  unpackChoiceRequest, unpackSideChoosable, unpackSideText, unpackValueError,
+} from './channelMinWidth';
 
 const sel = 'p-2 border rounded text-sm bg-white';
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -100,6 +103,10 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const [showTargetRules, setShowTargetRules] = useState(false);
   const [showAllAxes, setShowAllAxes] = useState(false);
   const [showRefs, setShowRefs] = useState(false);
+  // Min channel width differs between the two sides (architect_channel_min_width_v1 §4.1, designer §7): the user's
+  // choice, nothing preselected; 'VALUE' = a typed number (an older side with several numbers)
+  const [cmwChoice, setCmwChoice] = useState(null);
+  const [cmwTyped, setCmwTyped] = useState('');
   const seq = useRef(createRequestSequence());
   const abortRef = useRef(null);
 
@@ -194,9 +201,20 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const localPrefixProblem = prefixProblem(prefixInput ?? '', keptSourceAxes);
   const keptSourceAxesRef = useRef([]);
   useEffect(() => { keptSourceAxesRef.current = keptSourceAxes; });
+  // another source asks again
+  const sourceKey = source ? `${source.key ?? ''}|${source.caseId ?? ''}|${source.strategyKey ?? ''}` : '';
+  const [cmwSourceKey, setCmwSourceKey] = useState(sourceKey);
+  if (cmwSourceKey !== sourceKey) {
+    setCmwSourceKey(sourceKey);
+    setCmwChoice(null);
+    setCmwTyped('');
+  }
+  const cmwRequest = unpackChoiceRequest(cmwChoice, cmwTyped);
+  const cmwRequestSig = cmwRequest && !unpackValueError(cmwTyped) ? JSON.stringify(cmwRequest) : '';
   const request = useMemo(() => (source && refs !== undefined ? unpackRequestOf({
     draft, saved, source, mode, prefix: prefixSent, foldFixedAxes: fold, caseRanges: isCase && caseRanges,
-  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs]); // eslint-disable-line react-hooks/exhaustive-deps
+    channelMinWidth: cmwRequestSig ? JSON.parse(cmwRequestSig) : null,
+  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs, cmwRequestSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const requestSig = request ? JSON.stringify(request) : null;
 
   // ---- the preview (server unpack, latest wins) ----
@@ -265,7 +283,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const caseOptimized = result && isCase
     ? caseOptimizedCount(caseDetail, caseOption?.strategyKey, result.axes.map((a) => a.source)) : null;
   const nameMissing = mode === UNPACK_MODE.NEW_STRATEGY && whereToSave && !nameValue.trim();
-  const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing;
+  const cmw = result?.channelMinWidth || null;
+  const cmwMustChoose = cmw?.state === 'CHOOSE' && !cmwRequestSig;
+  const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing && !cmwMustChoose;
   const primaryLabel = mode === UNPACK_MODE.NEW_STRATEGY && targetId != null
     ? 'Unpack into a new strategy'
     : (added.length ? `Unpack ${added.length} rule${added.length === 1 ? '' : 's'}` : 'Unpack');
@@ -457,6 +477,10 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
         {/* 5-7. Preview */}
         {result && (
           <div className={`mt-3 ${fresh ? '' : 'opacity-60'}`} data-testid="unpack-preview" aria-busy={busy}>
+            {cmw?.state === 'CHOOSE' && (
+              <UnpackMinWidthChoice cmw={cmw} targetName={targetName} sourceName={result.source?.name || ''}
+                choice={cmwChoice} typed={cmwTyped} onChoice={setCmwChoice} onTyped={setCmwTyped} />
+            )}
             <div className="text-sm font-medium text-gray-700">Rules after unpacking</div>
             {targetRuleCount > 0 && (
               <div className="text-sm text-gray-500" data-testid="unpack-target-rules">
@@ -538,6 +562,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
 
             <div className="mt-2 text-sm text-gray-700" data-testid="unpack-counts">
               {countsLine({ ...result.counts, maxAxes: result.counts.maxAxes ?? meta?.maxAxes, maxRules: result.counts.maxRules ?? meta?.maxRules })}
+              {(cmw?.state === 'FROM_SOURCE' || cmw?.state === 'SAME') && unpackSideText(cmw.source) && (
+                <span data-testid="unpack-cmw-from-source">{` · Min channel width ${unpackSideText(cmw.source)}, from the source`}</span>
+              )}
               {/* F7: "right" (the bubble opens leftwards) - the line ends near the box edge; "left" overflowed it by 60-90 px at 900 px */}
               <InfoTooltip text={TIP.counts} editor align="right" />
             </div>
@@ -580,7 +607,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
 
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="py-2 px-4 border rounded text-gray-700 hover:bg-gray-100">Cancel</button>
-          <button type="button" onClick={doUnpack} disabled={!canUnpack} title={TIP.primary}
+          <button type="button" onClick={doUnpack} disabled={!canUnpack} title={cmwMustChoose ? 'Choose Min channel width first' : TIP.primary}
             className="py-2 px-4 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400" data-testid="unpack-apply">
             {busy && source ? 'Building…' : primaryLabel}
           </button>
@@ -591,6 +618,48 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
 }
 
 /** `R1–R3` / `R1` of the target's rules (new rules as `R(new)`). */
+/**
+ * "Min channel width differs" (designer_channel_min_width_v1 §7): a radio per side, nothing preselected; a side that
+ * cannot be one number (an older strategy with several) is replaced by "one number for all: [  ] %".
+ */
+function UnpackMinWidthChoice({ cmw, targetName, sourceName, choice, typed, onChoice, onTyped }) {
+  const err = choice === 'VALUE' ? unpackValueError(typed) : '';
+  const sides = [
+    { key: 'TARGET', side: cmw.target, name: targetName, effect: 'the added rules will read other channels' },
+    { key: 'SOURCE', side: cmw.source, name: sourceName, effect: 'your existing rules will read other channels' },
+  ];
+  const needValue = sides.some((x) => !unpackSideChoosable(x.side));
+  return (
+    <fieldset className="mb-3 p-2 border rounded border-indigo-300 bg-indigo-50 text-sm text-indigo-900" data-testid="unpack-cmw">
+      <legend className="px-1 font-medium">Min channel width differs</legend>
+      {sides.filter((x) => unpackSideChoosable(x.side)).map((x) => (
+        <label key={x.key} className="flex items-start gap-2">
+          <input type="radio" name="unpack-cmw" checked={choice === x.key} onChange={() => onChoice(x.key)}
+            data-testid={`unpack-cmw-${x.key.toLowerCase()}`} />
+          <span>{unpackSideText(x.side)}, as in «{x.name}»: {x.effect}</span>
+        </label>
+      ))}
+      {needValue && (
+        <label className="flex flex-wrap items-center gap-2">
+          <input type="radio" name="unpack-cmw" checked={choice === 'VALUE'} onChange={() => onChoice('VALUE')}
+            data-testid="unpack-cmw-value-choice" />
+          <span>one number for all:</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <input type="text" inputMode="decimal" className={`p-1 border rounded text-sm w-20 bg-white ${err ? 'border-red-600' : ''}`}
+              value={typed} onChange={(e) => { onTyped(e.target.value); onChoice('VALUE'); }}
+              aria-label="Min channel width for all rules" aria-invalid={err ? 'true' : undefined} data-testid="unpack-cmw-value" />
+            %
+          </span>
+          {sides.filter((x) => !unpackSideChoosable(x.side) && unpackSideText(x.side)).map((x) => (
+            <span key={x.key} className="text-xs text-indigo-800">({unpackSideText(x.side)} of «{x.name}»)</span>
+          ))}
+        </label>
+      )}
+      {err && <div className="text-xs text-red-600" data-testid="unpack-cmw-error">{err}</div>}
+    </fieldset>
+  );
+}
+
 function targetRuleRange(rules) {
   const ids = rules.map((r) => (r.id != null ? `R${r.id}` : 'R(new)'));
   if (ids.length <= 1) return ids[0] || '';

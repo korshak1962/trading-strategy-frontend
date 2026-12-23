@@ -20,6 +20,8 @@ import {
   filterLabel, filterReachable, isLinkBlocked, linkBadgeOf, linkHeaderInfo, snapshotDiff, updateRoomProblem, worksOnText,
 } from './filterLinkFormat';
 import { ruleConditionCaption, runTfsOf } from './constructedFormat';
+import { useChannelMinWidth } from './ChannelMinWidthContext';
+import { linkedFilterWidthText, linkedFilterWidths } from './channelMinWidth';
 
 const BADGE_CLASS = {
   update: 'py-0.5 px-2 border rounded text-xs font-medium bg-white border-blue-300 text-blue-700 hover:bg-blue-50 disabled:text-gray-400',
@@ -63,6 +65,11 @@ export default function LinkedFilterGroup({
   const channels = rows.filter((r) => r.rc?.condition?.type === 'CHANNEL_METRIC');
   const spec = channels[0]?.rc?.condition?.channel || null;
   const tfs = runTfsOf([{ conditions: rows.map((r) => r.rc) }]);
+  // one Min channel width per strategy: a linked filter keeps its own width (designer_channel_min_width_v1 §6)
+  const minWidth = useChannelMinWidth();
+  const filterWidths = linkedFilterWidths(rule, link.filterId);
+  const channelTf = channels[0]?.rc?.condition?.tf || 'DAY';
+  const widthText = linkedFilterWidthText(filterWidths, minWidth?.decides ? minWidth.pctFor(channelTf) : null);
 
   // D-L5: an error inside opens the block (it stays open until the user closes it)
   useEffect(() => { if (errorOpen) setOpen(true); }, [errorOpen]);
@@ -121,6 +128,9 @@ export default function LinkedFilterGroup({
           Filter {label} · {condIndexes.length} condition{condIndexes.length === 1 ? '' : 's'} · read-only
         </span>
         <InfoTooltip text={linkHeaderInfo(link, status)} editor align="left" />
+        {!open && widthText.header && (
+          <span className="text-xs text-gray-600" data-testid="linked-filter-width-header">{widthText.header}</span>
+        )}
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         <button type="button" className="text-xs text-indigo-800 hover:underline" aria-expanded={open}
@@ -238,11 +248,12 @@ export default function LinkedFilterGroup({
           </ol>
           {channels.length > 0 && (
             <p className="mt-1 text-xs text-indigo-800">
-              Channel{spec ? `: coverage ${Math.round(Number(spec.coveragePct) * 100)} %, min length ${spec.minBars} bars, min width ${Math.round(Number(spec.minWidthPct) * 100)} % (the filter's detector)` : ''} ·
+              Channel{spec ? `: coverage ${Math.round(Number(spec.coveragePct) * 100)} %, min length ${spec.minBars} bars (the filter's detector)` : ''} ·
               {' '}worked out from past bars only
               <InfoTooltip text="Semantics B: on bar t the channel tree after bar t−1, from the ticker's first bar. Detector settings come from the filter (coverage, min length, min width); min age 0 bars." editor align="left" />
             </p>
           )}
+          {widthText.line && <p className="text-xs text-indigo-800" data-testid="linked-filter-width">{widthText.line}</p>}
           {worksOnText(tfs) && <p className="text-xs text-indigo-800">Works on {worksOnText(tfs)}</p>}
         </div>
       )}

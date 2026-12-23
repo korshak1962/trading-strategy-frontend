@@ -2,7 +2,7 @@
 
 The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
 
-Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Min channel width](#min-channel-width) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
 
 ---
 
@@ -88,13 +88,14 @@ While the editor is open the list is hidden; closing the editor brings it back w
 1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on DAY or WEEK** — the run timeframes the rules allow, with the reason in grey (for example "(channel conditions run on DAY / WEEK)") and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
 2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
 3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
-4. **Rules** — the rule cards (see [Rules](#rules)).
-5. Notes under the rules: the Levels legend, warnings (Levels take-profit, position operands, channel blocks).
-6. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
-7. A green/amber status line after an import, unpack or link change (dismiss with ✕).
-8. **Axes** and **Constraints between axes** (see [Axes](#axes)).
-9. Validation errors, the save message, **Save** and **Close**.
-10. The **Preview** panel (see [Preview](#preview)).
+4. **Min channel width** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width)).
+5. **Rules** — the rule cards (see [Rules](#rules)).
+6. Notes under the rules: the Levels legend, warnings (Levels take-profit, position operands, channel blocks).
+7. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
+8. A green/amber status line after an import, unpack or link change (dismiss with ✕).
+9. **Axes** and **Constraints between axes** (see [Axes](#axes)).
+10. Validation errors, the save message, **Save** and **Close**.
+11. The **Preview** panel (see [Preview](#preview)).
 
 **Leaving the editor.** **Close ✕**, **Close**, **← Strategies** or the Escape key. A clean draft closes at once. A draft with unsaved changes opens the **Unsaved changes** dialog: "«Name» has changes that are not saved." (plus "Saving the rule changes creates vN." when rules changed) with **Keep editing**, **Discard changes** and **Save and close** (disabled with "Fix the errors in the rules first" while the draft has validation errors). A new draft nobody typed into closes without asking. The first Escape inside a text field only leaves the field; open dialogs and pop-ups close first.
 
@@ -294,6 +295,54 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 
 ---
 
+<a id="min-channel-width"></a>
+## Min channel width
+
+**Purpose.** One number for the whole strategy: the narrowest channel its rules may read. It sits between **Attempts** and **Rules** and appears only while the strategy's own rules read a channel (+ Channel, **Channel line**, **Channel width**, also inside a margin or "at entry"). Conditions that come from a linked screener filter do not count.
+
+**Fields**
+
+| Label | Meaning | Values / default |
+|---|---|---|
+| **Min channel width** | The narrowest channel the strategy may read, in **% of price**, the same for entries and exits. The grey line under it: "Channels narrower than this are skipped; the rules read the wider channel around them." | 0 to below 100. A new strategy starts at 5 |
+| **Week channels** | Shown when the strategy can read weekly channels as well as daily ones (Day and Week conditions, or **Run TF** in a strategy that runs on DAY or WEEK). The number for channels built from weekly bars. Empty ("same as Day") = the Day number. With **Run TF** the grey line adds "Run TF uses the number of the timeframe you run on." | empty |
+
+When the strategy reads only weekly channels there is one field, **Min channel width, Week channels**.
+
+**How to**
+- Type the number. An error appears when you leave the field or press **Save** / **Preview**: "Enter Min channel width." or "Min channel width must be from 0 to below 100 %." ("Week channels must be …" for the Week box). The strategy is not saved and not previewed until it is fixed.
+- **Channel detector** blocks of the conditions no longer have their own **Min width**: the block reads "Channel detector: default settings · min width 10 % (strategy)", and when open, "Min width 10 % set for the whole strategy" with **Change**, which takes you to the setting. **Apply to all channel conditions in this strategy** then copies coverage, min length and min age.
+- A field that disappears (you removed the last channel condition, or Week is no longer read) keeps its number in the editor and comes back with it; a hidden number is not saved.
+
+**Behavior**
+- *One number for the whole strategy.* It is the narrowest channel the strategy may read, the same for entries and exits, for **Channel line** and **Channel width**. The **Channel detector** of a condition only shows it.
+- *What happens with a narrow channel.* If the newest channel is narrower, the rules read the wider channel around it, with its own slope, position and width. So a signal is still possible. The very first, widest channel of the history is always kept, even when it is narrower.
+- *To get no signal instead*, add a condition on the width with a higher number than **Min channel width**. Example: Min channel width 5 %, condition "width at least 10 %": while the channel is 5 to 10 % wide, the rule is silent. With Min channel width 10 % and no condition, the rule reads the wider channel. These are two different strategies.
+- *Day and Week.* If the strategy can read weekly channels, a second field **Week channels** appears. Empty means the same as Day. **Run TF** uses the number of the timeframe you run on.
+- *Linked filters* keep the width of the filter. The rule shows it when it differs from yours. Turn the conditions into editable ones to use your number.
+- *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save.
+- *Comparing widths.* To compare two widths, save two versions.
+- *Charts and Preview* show the channels the strategy reads, with the same width.
+- *After a change, check the trades again.* The rules read other channels, so entries and exits change.
+
+**Width conditions: the grey line and Use as Min channel width.** Under a condition on the width of the current channel in % of price (+ Channel with **Width, % of price**, or a comparison of **Channel width** in % with a number) a grey line says how it relates to the setting:
+
+| Condition | Line | Button |
+|---|---|---|
+| at least X, X not above the setting | "Min channel width is already 10 %, so this is true almost always. You can remove it." | — |
+| at least X, X above the setting | "Min channel width is 8 %. While the channel is 8 to 10 % wide, this rule gives no signal. To read the wider channel instead, use 10 % as Min channel width." | **Use as Min channel width** (Buy and Sell short rules) |
+| at most X, X not above the setting | "Min channel width is 10 %, so there are almost no channels this narrow. This is almost never true." | — |
+| a width in price, or "k × ATR" | "Min channel width is 10 %. This condition is checked on top of it: while the channel is narrower than 2.5, the rule gives no signal." | — |
+| a threshold linked to an axis with a search range | the line for its lowest value; "This holds for values below 10 %." when it applies | — |
+
+In a Sell rule the line says "does not sell", in a Cover short rule "does not cover", in a Block long entry rule "does not block". Parent and grandparent channels get no line, and none while the condition has an error.
+
+**Use as Min channel width** moves the number to the setting (a Week condition: to **Week channels** when both fields are shown) and removes the lower limit; a condition with a Max keeps only the Max, otherwise it disappears. The page goes to the setting and a green note says what changed, for example "Min channel width is now 10 % for the whole strategy (was 8 %). The width condition in R1 was removed. Run the Preview again: the rules may read other channels.", with **Undo** (until your next edit) and ✕. Nothing is saved until you press **Save**.
+
+**Older strategies.** A strategy saved before the setting existed shows "set in each condition (10 % of price)" (or "5 % and 10 %") and **Use one for the whole strategy**: every condition uses the Min width of its own **Channel detector**, and those detector blocks work as before. The button gives the strategy one number: when all conditions used the same width it is filled in ("All conditions already used 10 %, so the results stay the same."), otherwise the box is empty and you type one ("The rules will read other channels, so the trades change."). **Undo** takes it back. Saving makes it permanent; the earlier version is kept. Under an "at least" width condition an older strategy shows "Channels are searched from 5 % here. To search from 10 % in the whole strategy, use 10 % as Min channel width."
+
+---
+
 <a id="channel"></a>
 ## Channel conditions
 
@@ -308,7 +357,7 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 | **Channel** | Depth: **Current (0)** = the deepest confirmed channel, **Parent (1)**, **Grandparent (2)**. | Current (0) |
 | **Metric** | **Position in channel** (0 = on the lower line, 1 = on the upper line; below 0 / above 1 = outside), **Slope, % per year** (252 DAY / 52 WEEK bars; positive = rising), **Width, % of price**, **Width, price** (upper − lower line), **Age, bars** (bars since the channel started), **Channel exists (1 = yes)** (1 = there is a channel at this depth, else 0). | — |
 | **Min** / **Max** | Bounds of the metric; empty = no bound. At least one is required. Each is linkable to a constant axis and becomes a parameter `R1.C1.min` / `R1.C1.max`. | — |
-| **Channel detector** (collapsed block) | **Coverage, % of bars inside** (share of bars that must lie inside the channel), **Min channel length, bars**, **Min width, % of price** (the narrowest channel in the picture: a narrower channel is not shown and no condition reads it; a young channel appears once it is at least this wide; the very first, widest channel is always kept; larger = fewer, wider channels), **Min age, bars** (depth 0 = the deepest confirmed channel at least this many bars old, else its parent; it climbs only through channels that are in the picture, so the parent is never narrower than Min width). Conditions with different Min width values read different channel pictures. The summary reads "Channel detector: default settings", or lists changed fields, or "same as above" when equal to the previous channel condition. Each changed field shows "(default x) ↺" to reset; a field you are editing stays in **Changed from defaults** until you leave the field, even when it is empty or equal to the default. A field you leave empty gets its default value back; text that is not a number stays, with an error, and the strategy is not saved until you correct it. | Coverage 95 %, Min length 5, Min width 5 %, Min age 0. Ranges: coverage above 50 % up to 100 %, length 2..1000, width 0 to below 100 %, age 0..500 |
+| **Channel detector** (collapsed block) | **Coverage, % of bars inside** (share of bars that must lie inside the channel), **Min channel length, bars**, **Min width, % of price** (only in an older strategy, see [Min channel width](#min-channel-width); otherwise the block shows the strategy's number read-only: the narrowest channel in the picture: a narrower channel is not shown and no condition reads it; a young channel appears once it is at least this wide; the very first, widest channel is always kept; larger = fewer, wider channels), **Min age, bars** (depth 0 = the deepest confirmed channel at least this many bars old, else its parent; it climbs only through channels that are in the picture, so the parent is never narrower than Min width). In older strategies and linked filters, conditions with different Min width values read different channel pictures. The summary reads "Channel detector: default settings", or lists changed fields, or "same as above" when equal to the previous channel condition. Each changed field shows "(default x) ↺" to reset; a field you are editing stays in **Changed from defaults** until you leave the field, even when it is empty or equal to the default. A field you leave empty gets its default value back; text that is not a number stays, with an error, and the strategy is not saved until you correct it. | Coverage 95 %, Min length 5, Min width 5 %, Min age 0. Ranges: coverage above 50 % up to 100 %, length 2..1000, width 0 to below 100 %, age 0..500 |
 
 **Behavior**
 - **No look-ahead.** On bar t the condition sees the nested channels as known up to bar t−1, with its lines extended to bar t, and today's close. The channels are replayed from the ticker's first stored DAY bar, so it does not depend on your run's From date — but it can differ from what the Indicators Chart or the screener show for "today" (they look at the channel as of the last bar).
@@ -638,7 +687,8 @@ Every number inside a condition — **Tolerance %**, a margin's **Multiple k** a
 
 **Conversion rules (both modes)**
 - Comparisons keep their fixed Day / Week timeframes and offsets. A Channel line or Channel width also keeps its own detector settings and gives the same answer as in the filter. So a filter with Day values makes the strategy run on DAY only; the dialog shows **Works on** "DAY only" and, if your strategy would lose timeframes, "This strategy runs on DAY or WEEK now; with this filter it will run on DAY."
-- Channel conditions become strategy channel conditions with the filter's detector settings (coverage, min length, min width) and min age 0. In a strategy they are worked out from past bars only (the channel as of the previous bar); the screener shows today's channel, so "the filter passed the ticker today" and "the rule passed today" can differ. The filter's start date, universe and schedule are ignored.
+- Channel conditions become strategy channel conditions with the filter's detector settings (coverage, min length, min width) and min age 0.
+- **Min width.** A linked filter keeps its own min width; the open block says "Min width 5 %, from the filter." and, when your strategy uses another number, "This strategy uses 10 %, so these conditions may read another channel than your own rules. Turn them into editable conditions to use 10 % here too." (the closed block then shows "min width 5 %, from the filter"). Copied conditions use the strategy's **Min channel width**: the Copy dialog says "The filter uses 5 %, this strategy 10 %. The copied conditions will use 10 %."; a strategy that reads no channel yet takes the filter's number ("Min channel width of this strategy becomes 5 %, as in the filter."; with several numbers in the filter, the largest); an older strategy keeps the filter's number in the copied conditions. In a strategy they are worked out from past bars only (the channel as of the previous bar); the screener shows today's channel, so "the filter passed the ticker today" and "the rule passed today" can differ. The filter's start date, universe and schedule are ignored.
 - **Touch counts** of channel lines: Link is refused; Copy skips them ("touch condition skipped").
 - A **channel yield limit** of the filter's detector: Link is refused ("can't be linked") with **Switch to Copy**; Copy turns it into a "Slope, % per year" condition on the same channel (the limit 10 % becomes slope ≥ 10). A yield limit without channel conditions has no effect.
 - A **strategy condition** (the filter checks a strategy's signals): Link is refused; Copy skips it — a strategy can't be used inside a strategy.
@@ -675,7 +725,8 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
    - **Use the case's search ranges instead of its best values** (case only, off by default) — off: copied parameters are pinned at the case's best values; on: they keep the ranges the case searched.
 4. If the strategy you edit is used by cases, watches, profiles or filters, choose where the result goes: **Save as a new strategy** (with a name; default) or **Add to «Name» (becomes vN when you save)**. Cases and watches stay on the old version; parameter profiles move to the new version with the default of every new parameter.
 5. Review **Rules after unpacking** (your rules unchanged, the "+" added rules with their future ids R5, R6 … and the note "from «S» v1"), the **Parameters** table (Source → In this strategy, Value / grid, What happens: kept / renamed / fixed / turned into a number / pinned at the best value / case range; constraints kept or "dropped: both of its parameters are numbers now"), and the counters "Parameters 2 + 3 = 5 of 16 (1 turned into a number) · Optimize grid 6,600 points · Rules 6 of 20".
-6. Press **Unpack n rules** (or **Unpack into a new strategy**). The rules go into the editor, outlined for 2 s, with a status line such as "Unpacked 3 rules from «S» v2. Review them, then Save (creates v5)." For a new strategy: "This is a new strategy; «Orig» itself is unchanged. Review the rules, then Save (creates v1)." — unsaved edits of the original travel into the new strategy.
+6. **Min channel width differs** (only when the two strategies use different numbers): pick one — "10 %, as in «Target»: the added rules will read other channels" or "5 %, as in «Source»: your existing rules will read other channels". Nothing is preselected and **Unpack** stays disabled ("Choose Min channel width first") until you pick one. An older strategy whose conditions use several numbers is replaced by "one number for all: [ ] %". When both use the same number, or your strategy reads no channel, there is no choice and the counters add "Min channel width 5 %, from the source".
+7. Press **Unpack n rules** (or **Unpack into a new strategy**). The rules go into the editor, outlined for 2 s, with a status line such as "Unpacked 3 rules from «S» v2. Review them, then Save (creates v5)." For a new strategy: "This is a new strategy; «Orig» itself is unchanged. Review the rules, then Save (creates v1)." — unsaved edits of the original travel into the new strategy.
 
 **Warnings in the dialog**
 - Fewer than 10 trades per optimized parameter on a grid of 100+ points (case ranges on): "Re-optimizing what the case already found on the same data is likely to fit noise. Keep the best values unless you will validate on other data."

@@ -47,7 +47,7 @@ export function RowHeading({ text, tooltip, className = 'text-gray-600', testId 
  */
 export function RowShell({
   index, caption, codeCaption = null, errors, onRemove, onMove, count, disabled, children, testId, bare = false, heading = null, help = null,
-  serverError = false,
+  serverError = false, footer = null,
 }) {
   if (bare) {
     return <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={testId}>{children}</span>;
@@ -83,6 +83,7 @@ export function RowShell({
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}
+      {footer}
     </div>
   );
 }

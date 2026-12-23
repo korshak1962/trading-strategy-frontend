@@ -7,6 +7,8 @@ import { DEFAULT_CHANNEL_META, CHANNEL_KEYS } from '../../api/constructedApi';
 import { CHANNEL_HELP, FILTER_CHANNEL_TEXTS } from '../../api/editorTexts';
 import ParamBlock from '../common/ParamBlock';
 import { channelSpecOf } from './constructedFormat';
+import { useChannelMinWidth } from './ChannelMinWidthContext';
+import { strategyMinWidthText } from './channelMinWidth';
 
 const num = 'p-1 border rounded text-sm w-20';
 
@@ -57,12 +59,16 @@ function PercentInput({ value, onChange, disabled, label, testId }) {
  * @param {boolean|string} [props.errorOpen] a server error names the block (or its field)
  * @param {(() => void)|null} [props.onApplyToAll] copy the settings into every channel condition
  * @param {boolean} [props.inFilter] an operand of a screener filter: its settings are not the filter's
+ * @param {string} [props.tf] the channel's timeframe (RUN / DAY / WEEK): which number of the strategy it uses
  * @param {boolean} props.disabled
  */
 export default function ChannelDetectorBlock({
   channel, onChange, channelMeta = DEFAULT_CHANNEL_META, side = '', sameAsPrevious = false, errorOpen = false,
-  onApplyToAll = null, inFilter = false, disabled = false,
+  onApplyToAll = null, inFilter = false, tf = 'RUN', disabled = false,
 }) {
+  // one Min channel width per strategy: the strategy decides, the block only shows its number (designer §4)
+  const minWidth = useChannelMinWidth();
+  const strategyText = !inFilter && minWidth?.decides ? strategyMinWidthText(minWidth, tf) : '';
   const meta = channelMeta || DEFAULT_CHANNEL_META;
   const help = meta.help || CHANNEL_HELP;
   const ch = channel || {};
@@ -71,7 +77,7 @@ export default function ChannelDetectorBlock({
   const idOf = (s) => (side ? `${side}-${s}` : s);
   const ariaOf = (s) => (side ? `${side} ${s}` : s);
 
-  const fields = CHANNEL_KEYS.map((k) => {
+  const fields = CHANNEL_KEYS.filter((k) => !(strategyText && k === 'minWidthPct')).map((k) => {
     const d = DETECTOR_FIELDS[k];
     const r = meta.ranges?.[k] || {};
     const control = d.percent ? (
@@ -116,9 +122,18 @@ export default function ChannelDetectorBlock({
       fields={fields}
       sameAsPrevious={sameAsPrevious}
       errorOpen={errorOpen}
+      tail={strategyText ? [`min width ${strategyText} (strategy)`] : []}
+      topSlot={strategyText ? () => (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600" data-testid={idOf('channel-strategy-width')}>
+          <span>Min width <b className="font-medium text-gray-800">{strategyText}</b></span>
+          <span className="text-gray-500">set for the whole strategy</span>
+          <button type="button" className="text-xs text-blue-700 hover:underline" onClick={() => minWidth.focusSetting(tf)}
+            data-testid={idOf('channel-strategy-width-change')}>Change</button>
+        </div>
+      ) : null}
       onApplyToAll={onApplyToAll}
       applyLabel="Apply to all channel conditions in this strategy"
-      applyTooltip={help.applyToAll}
+      applyTooltip={strategyText ? 'Copy coverage, min length and min age into every channel condition of this strategy.' : help.applyToAll}
       disabled={disabled}
       footer={(
         <span className="text-xs text-gray-500">

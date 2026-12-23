@@ -15,6 +15,7 @@
 import {
   FILTER_MODE, FILTER_LINK_STATUS, LINK_BLOCK_REASONS, MAX_CONDITIONS, isLinkedCondition, isStrategySkip,
 } from '../../api/constructedApi';
+import { filterCopyWidth } from './channelMinWidth';
 
 /** The longest rule note the backend keeps (architect §4.2: the COPY note is cut to it). */
 export const NOTE_MAX = 200;
@@ -330,7 +331,11 @@ export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongO
       message += ` ${plural(ss, 'strategy condition')} skipped: a strategy can't be used inside a strategy.`;
     }
   }
-  return { draft: { ...draft, rules: next }, ruleIndex: at, message, tone };
+  // COPY: a strategy with no setting and no own channel takes the filter's width (architect_channel_min_width_v1 §4)
+  const width = !isLink ? filterCopyWidth(draft, dto?.channelMinWidth) : { setting: null };
+  const out = { ...draft, rules: next };
+  if (width.setting) out.channelMinWidth = width.setting;
+  return { draft: out, ruleIndex: at, message, tone };
 };
 
 // ---- the linked group: status, Update, convert, remove (F3) ----

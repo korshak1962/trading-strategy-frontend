@@ -24,6 +24,9 @@
 import { marginKProblem, marginProblems } from '../../utils/margin';
 import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
+  minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
+} from './channelMinWidth';
+import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
   CONSTRAINT_OPS, CONSTRAINT_OP_SYMBOL, MAX_CONSTRAINTS,
@@ -1234,6 +1237,8 @@ export const hasChannelCondition = (rules) => (rules || [])
  * not supported on MIN5 yet).
  */
 export const runTfsOf = (rules) => runTfsByOperandsOf(rules).filter((tf) => kindNotRunningOn(rules, tf) == null);
+// the Min channel width fields follow the run TFs of the draft (channelMinWidth.js cannot import this module)
+setRunTfsResolver(runTfsOf);
 
 /** "(it has DAY conditions)" etc. - why the strategy runs on these TFs. */
 export const runTfsHint = (runTfs, rules = null) => {
@@ -1763,7 +1768,8 @@ export const validateStagedCondition = (c, ctx = {}) => {
  * Conditions are checked at the axes' defaults (linked thresholds take the axes' values).
  */
 export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = MAX_RULES, maxConditions = MAX_CONDITIONS,
-  requireName = true, channelMeta = null, levelsMeta = null, bricksMeta = null, positionMeta = null, maxAxes = MAX_AXES } = {}) => {
+  requireName = true, channelMeta = null, levelsMeta = null, bricksMeta = null, positionMeta = null, maxAxes = MAX_AXES,
+  minWidthUnit = undefined } = {}) => {
   const general = [];
   const name = (draft.name || '').trim();
   if (requireName && !name) general.push('Name is required');
@@ -1781,6 +1787,9 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   general.push(...axisCheck.general);
   const constraintCheck = validateConstraints(draft.constraints, axes);
   general.push(...constraintCheck.general);
+  // the strategy's Min channel width (designer_channel_min_width_v1 §2.6): at the field and in the list above Save
+  const minWidth = validateChannelMinWidth(draft, undefined, minWidthUnit);
+  general.push(...minWidth.value, ...minWidth.week);
   const boundWarnings = [];
   let trailProblemMemo;
   const trailProblem = () => {
@@ -1835,6 +1844,7 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     general,
     axes: axisCheck.errors,
     constraints: constraintCheck.errors,
+    channelMinWidth: minWidth,
     // stage 4a: channel min > max on a sweep point is shown with the constraint warnings (same consequence)
     constraintWarnings: [...constraintCheck.warnings, ...boundWarnings],
     rules: ruleErrors,
@@ -2155,7 +2165,9 @@ export const newRuleCondition = () => ({ id: null, condition: newCompareConditio
 export const newRule = (signalType = 'LongOpen') => ({ id: null, signalType, note: '', conditions: [newRuleCondition()] });
 
 // F8 (owner 2026-11-28): a new strategy starts with no rules; "+ Rule" adds the starter rule (newRule()).
-export const newDraft = () => ({ id: null, name: '', note: '', version: null, key: null, rules: [], axes: [], constraints: [] });
+export const newDraft = () => ({
+  id: null, name: '', note: '', version: null, key: null, rules: [], axes: [], constraints: [], channelMinWidth: newChannelMinWidth(),
+});
 
 // "k × indicator" is a way to show 0 + a margin (utils/margin.js), not a part of the definition
 const signatureJson = (x) => JSON.stringify(x, (key, v) => (key === 'asMultiple' ? undefined : v));
@@ -2164,7 +2176,9 @@ const signatureJson = (x) => JSON.stringify(x, (key, v) => (key === 'asMultiple'
  * Comparable form of the definition (rule ids, types, conditions, links; axes when given) - equal
  * = the same definition, i.e. saving creates no new version.
  */
-export const rulesSignature = (rules, axes = [], constraints = []) => signatureJson({
+export const rulesSignature = (rules, axes = [], constraints = [], channelMinWidth = null) => signatureJson({
+  // the strategy's Min channel width, only while it is shown (a hidden number is not saved)
+  ...(minWidthSignature(channelMinWidth, rules) ? { w: minWidthSignature(channelMinWidth, rules) } : {}),
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,
@@ -2180,7 +2194,7 @@ export const rulesSignature = (rules, axes = [], constraints = []) => signatureJ
 });
 
 /** rulesSignature of a draft / DTO `{rules, axes, constraints}`. */
-export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints);
+export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints, d?.channelMinWidth);
 
 /** Linked value of a threshold of a condition (for the editor), null when not linked. */
 export const linkedThresholdValue = (rc, suffix, axes) => {
