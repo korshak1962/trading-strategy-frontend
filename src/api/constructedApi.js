@@ -1028,7 +1028,7 @@ export const toDefinitionRequest = (draft) => {
   if ((draft.constraints || []).length) out.constraints = draft.constraints.map(toConstraintDTO);
   // one Min channel width per strategy (architect_channel_min_width_v1 §2): only while the strategy's own rules read
   // a channel and the setting decides; an older strategy (null) sends nothing, so it stays as it is
-  const cmw = toChannelMinWidthDTO(draft.channelMinWidth, draft.rules);
+  const cmw = toChannelMinWidthDTO(draft.channelMinWidth, draft.rules, undefined, draft.axes || []);
   if (cmw) out.channelMinWidth = cmw;
   return out;
 };

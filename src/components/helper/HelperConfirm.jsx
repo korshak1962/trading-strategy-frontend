@@ -112,10 +112,10 @@ export default function HelperConfirm({ data, ctx, onData }) {
                 <span>{rules.map((r, i) => <div key={i}>{signalWord(r.signalType)} {r.displayLabel || r.label || ''}</div>)}</span>
               </div>
             )}
-            {wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth) && (
+            {wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth, dto.axes ?? dto.definition?.axes) && (
               <div className="helper-confirm-row" data-testid="helper-confirm-min-width">
                 <span className="helper-confirm-label">Settings</span>
-                <span>{wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth)}</span>
+                <span>{wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth, dto.axes ?? dto.definition?.axes)}</span>
               </div>
             )}
             {tries.length > 0 && (

@@ -8,9 +8,13 @@ import TradeStatisticsTable from './TradeStatisticsTable';
 import ChannelStabilityView from './stability/ChannelStabilityView';
 import ConstructedResultInfo from './strategyConstructor/ConstructedResultInfo';
 import {
-  CONSTRUCTED_CLASS, constructedKeyOfParam, orderMinBeforeMax, parseThresholdName, strategyLabel,
+  CONSTRUCTED_CLASS, constructedKeyOfParam, inSweep, orderMinBeforeMax, parseThresholdName, strategyLabel,
 } from './strategyConstructor/constructedFormat';
 import useChannelMetrics from './strategyConstructor/useChannelMetrics';
+import useConstructedMinWidth from './strategyConstructor/useConstructedMinWidth';
+import {
+  MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
+} from './strategyConstructor/channelMinWidth';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import '../ResultsTabs.css';
 
@@ -46,7 +50,16 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
   const channelMetrics = useChannelMetrics(Object.keys(constructed?.config?.strategyNameToParams || {}));
   const bestParams = useMemo(() => orderMinBeforeMax(results.paramsDTO || [], (p) => p.paramName,
     (p) => p.strategy || p.strategyClass || ''), [results.paramsDTO]);
+  // stage 3 (designer §8): the Min channel width row, and a grey line under the table when it was searched
+  const minWidthSettings = useConstructedMinWidth(Object.keys(constructed?.config?.strategyNameToParams || {}));
+  const minWidthSearched = useMemo(() => (results.paramsDTO || []).some((p) => {
+    const key = constructedKeyOfRow(p, constructed);
+    if (!key) return false;
+    const isCmw = isMinWidthParam(p.paramName) || !!minWidthAxesOf(minWidthSettings[key])[p.paramName];
+    return isCmw && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
+  }), [results.paramsDTO, constructed, minWidthSettings]);
   const bestParamLabel = (p) => {
+    if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
     const t = parseThresholdName(p.paramName, channelMetrics[constructedKeyOfRow(p, constructed)]);
     return t && (t.field === 'min' || t.field === 'max') ? t.label : p.paramName;
   };
@@ -163,6 +176,9 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
               ))}
             </tbody>
           </table>
+          {minWidthSearched && (
+            <p className="mt-2 mb-0 text-xs text-gray-500" data-testid="cmw-searched-note">{MIN_WIDTH_SEARCHED_TEXT}</p>
+          )}
         </div>
       )}
 

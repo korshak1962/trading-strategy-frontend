@@ -25,6 +25,7 @@ import { marginKProblem, marginProblems } from '../../utils/margin';
 import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
+  isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage,
 } from './channelMinWidth';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
@@ -332,11 +333,12 @@ export const linkNotes = (links, axes) => {
   return parts.join(', ');
 };
 
-/** How many links of the draft use each axis: `{$Gap: 2}`. */
-export const axisUsage = (rules) => {
+/** How many links of the draft use each axis: `{$Gap: 2}`; `channelMinWidth` (stage 3) - the strategy's Min channel width links count too. */
+export const axisUsage = (rules, channelMinWidth = null) => {
   const n = {};
   (rules || []).forEach((r) => (r.conditions || []).forEach((c) => Object.values(c.links || {})
     .forEach((terms) => (terms || []).forEach((t) => { n[t.axis] = (n[t.axis] || 0) + 1; }))));
+  Object.entries(minWidthAxisUsage(channelMinWidth)).forEach(([a, k]) => { n[a] = (n[a] || 0) + k; });
   return n;
 };
 
@@ -381,15 +383,17 @@ export const axisHintFor = (suffix) => {
 
 /**
  * Params of one constructed strategy grouped: axes first (`{rule: 'axes'}`, in the order the
- * backend lists them = the definition's order), then by rule (`{rule: <id>}`), others last
+ * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width), then by rule (`{rule: <id>}`), others last
  * (`{rule: null}`).
  */
 export const groupThresholds = (params) => {
   const groups = new Map();
   const axes = [];
+  const settings = [];
   const other = [];
   Object.entries(params || {}).forEach(([name, p]) => {
     if (isAxisName(name)) { axes.push([name, p]); return; }
+    if (isMinWidthParam(name)) { settings.push([name, p]); return; }
     const t = parseThresholdName(name);
     if (!t) { other.push([name, p]); return; }
     if (!groups.has(t.rule)) groups.set(t.rule, []);
@@ -403,6 +407,8 @@ export const groupThresholds = (params) => {
       return (x[1] - y[1]) || (x[2] - y[2]) || a[0].localeCompare(b[0]);
     }),
   }));
+  // stage 3 (architect §6): the strategy's settings (Min channel width) after the axes, before the rules
+  if (settings.length) out.unshift({ rule: 'settings', entries: settings });
   if (axes.length) out.unshift({ rule: 'axes', entries: axes });
   if (other.length) out.push({ rule: null, entries: other });
   return out;
@@ -1080,7 +1086,7 @@ export const syncTrailAxis = (prev, next, { maxAxes = MAX_AXES, meta = TRAIL_ATR
       return changed ? { ...r, conditions } : r;
     });
     if (!dropped.size) return { draft: next, note: null };
-    const used = axisUsage(rules);
+    const used = axisUsage(rules, next.channelMinWidth);
     const gone = new Set([...dropped].filter((n) => !used[n]));
     const draft = {
       ...next,
@@ -1778,7 +1784,10 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   const axes = draft.axes || [];
   if (rules.length === 0) general.push('Add at least one rule');
   if (rules.length > maxRules) general.push(`At most ${maxRules} rules`);
-  const axisCheck = validateAxes(axes, axisUsage(rules), maxAxes);
+  const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth), maxAxes);
+  // stage 3: an axis of the Min channel width - kind, limits of the unit, at most 40 values (architect §8)
+  const cmwAxisErrors = minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit);
+  axes.forEach((a, i) => { if (cmwAxisErrors[a.name]) axisCheck.errors[i] = [...axisCheck.errors[i], ...cmwAxisErrors[a.name]]; });
   const stagedOpts = {
     levelsParams: levelsMeta?.params || LEVELS_PARAMS,
     strengthMax: levelsMeta?.strengthMax ?? 50,

@@ -10,7 +10,11 @@ import {
 } from './strategyConstructor/constructedFormat';
 import ConstructedAttempts from './strategyConstructor/ConstructedAttempts';
 import { getConstructedVersionCached } from '../api/constructedApi';
-import { minWidthFields, settingValueText } from './strategyConstructor/channelMinWidth';
+import {
+  isMinWidthParam, minWidthAxesOf, minWidthFields, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem,
+  settingValueText,
+} from './strategyConstructor/channelMinWidth';
+import useConstructedMinWidth from './strategyConstructor/useConstructedMinWidth';
 import useChannelMetrics from './strategyConstructor/useChannelMetrics';
 // shared hover/focus tooltip (editor UX Stage A: extracted to common/, same markup and classes)
 import InfoTooltip from './common/InfoTooltip';
@@ -34,6 +38,8 @@ const ProfileChip = ({ chip }) => {
 // (a channel bound with its metric: "condition 1 · EXISTS min"); an axis ($Gap, stage 3a) keeps its name.
 const paramLabel = (paramName, metrics = null) => {
   if (isAxisName(paramName)) return paramName;
+  if (isMinWidthParam(paramName)) return minWidthParamLabel(paramName); // stage 3: "Min channel width, %"
+
   const t = parseThresholdName(paramName, metrics);
   return t ? t.label.replace(/^R\d+ · /, '') : paramName;
 };
@@ -42,7 +48,8 @@ const paramLabel = (paramName, metrics = null) => {
 const paramGroups = (strategyName, params) => {
   if (!isConstructedKey(strategyName)) return [{ title: null, entries: Object.entries(params) }];
   return groupThresholds(params).map(({ rule, entries }) => ({
-    title: rule === 'axes' ? 'Axes (linked parameters)' : rule != null ? `Rule R${rule}` : 'Other',
+    title: rule === 'axes' ? 'Axes (linked parameters)' : rule === 'settings' ? 'Strategy settings'
+      : rule != null ? `Rule R${rule}` : 'Other',
     entries,
   }));
 };
@@ -50,7 +57,7 @@ const paramGroups = (strategyName, params) => {
 // #37: a fixed unlinked threshold of a constructed strategy (not an axis, min == max): in Optimize
 // these are collapsed into one "fixed thresholds (n)" row (they are not swept).
 const isFixedThreshold = (paramName, param) => {
-  if (isAxisName(paramName) || !parseThresholdName(paramName)) return false;
+  if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName))) return false;
   const min = Number(param?.min);
   const max = Number(param?.max);
   return Number.isFinite(min) && Number.isFinite(max) && min === max;
@@ -98,9 +105,9 @@ const ConstructedConstraints = ({ strategyKey, params, mode }) => {
   );
 };
 
-// One Min channel width per strategy (designer_channel_min_width_v1 §8, stages 1-2): not a parameter, one read-only
-// line "Min channel width 10 % (set in the Constructor)" when the version has the setting; absent while it loads,
-// when it fails and for an older strategy (the run does not depend on it).
+// One Min channel width per strategy (designer_channel_min_width_v1 §8). Stage 3: the number is a parameter (or its
+// axis), so this read-only line "Min channel width 10 % (set in the Constructor)" is shown only when the params carry
+// neither (a case saved before stage 3, an older backend); absent while it loads, when it fails, for an older strategy.
 const ConstructedMinWidth = ({ strategyKey }) => {
   const parsed = parseConstructedKey(strategyKey);
   const id = parsed?.id ?? null;
@@ -186,6 +193,24 @@ const StrategyConfig = ({
   const isExpanded = (strategyName) => !collapsedStrategies[strategyName];
   // Channel metric of each constructed condition: labels its fixed bounds "EXISTS min" / "EXISTS max"
   const channelMetrics = useChannelMetrics(Object.keys(selectedStrategies || {}));
+  // stage 3: the Min channel width of each constructed strategy - which axis carries it, in which unit
+  const minWidthSettings = useConstructedMinWidth(Object.keys(selectedStrategies || {}));
+  const minWidthAxes = Object.fromEntries(Object.entries(minWidthSettings).map(([k, st]) => [k, minWidthAxesOf(st)]));
+  // the range problem of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
+  const minWidthProblem = (strategyName, paramName, param) => {
+    const p = minWidthParamOf(paramName);
+    const ax = minWidthAxes[strategyName]?.[paramName];
+    if (!p && !ax) return null;
+    return minWidthRangeProblem(param, (p || ax).unit, {
+      name: ax ? paramName : null, week: (p || ax).week, mode: mode === 'optimize' ? 'optimize' : 'backtest',
+    });
+  };
+  const paramTooltip = (strategyName, paramName) => getParamDescription(strategyName, paramName,
+    axisNote(strategyName, paramName, availableStrategies));
+  const problemLine = (strategyName, paramName, param) => {
+    const text = minWidthProblem(strategyName, paramName, param);
+    return text ? <div className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{text}</div> : null;
+  };
 
   // Toggle expansion state for a strategy
   const toggleExpand = (strategyName) => {
@@ -232,7 +257,8 @@ const StrategyConfig = ({
               </span>
             </div>
           </div>
-          {isConstructedKey(strategyName) && <ConstructedMinWidth strategyKey={strategyName} />}
+          {isConstructedKey(strategyName) && !Object.keys(params || {}).some((n) => isMinWidthParam(n) || minWidthAxes[strategyName]?.[n])
+            && <ConstructedMinWidth strategyKey={strategyName} />}
           
           {/* Parameters */}
           {isExpanded(strategyName) && (
@@ -254,7 +280,7 @@ const StrategyConfig = ({
                   <div key={paramName} className="param-optimize-card">
                     <div className="param-optimize-name" title={paramName}>
                       {paramLabel(paramName, channelMetrics[strategyName])}
-                      <InfoTooltip text={getParamDescription(strategyName, paramName, axisNote(strategyName, paramName, availableStrategies))} />
+                      <InfoTooltip text={paramTooltip(strategyName, paramName)} />
                       {profileChips?.[strategyName]?.[paramName] && (
                         <ProfileChip chip={profileChips[strategyName][paramName]} />
                       )}
@@ -278,12 +304,13 @@ const StrategyConfig = ({
                         </div>
                       ))}
                     </div>
+                    {problemLine(strategyName, paramName, param)}
                   </div>
                 ) : (
                   <div key={paramName} className="param-row">
                     <label className="param-label">
                       <span className="param-name" title={paramName}>{paramLabel(paramName, channelMetrics[strategyName])}:</span>
-                      <InfoTooltip text={getParamDescription(strategyName, paramName, axisNote(strategyName, paramName, availableStrategies))} />
+                      <InfoTooltip text={paramTooltip(strategyName, paramName)} />
                     </label>
                     <input
                       type="number"
@@ -315,6 +342,7 @@ const StrategyConfig = ({
                       <option value="MONTH">MONTH</option>
                     </select>
                     )}
+                    {problemLine(strategyName, paramName, param)}
                   </div>
                 )
                 );
