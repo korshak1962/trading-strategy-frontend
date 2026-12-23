@@ -10,7 +10,7 @@ import {
   axisUsage, definitionSignature, groupThresholds, newDraft, validateDraft,
 } from '../../components/strategyConstructor/constructedFormat';
 import {
-  changeMinWidthUnitInDraft, dropMinWidthLinks, effectiveMinWidth, fromChannelMinWidthDTO, minWidthAxesOf,
+  changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, dropMinWidthLinks, effectiveMinWidth, fromChannelMinWidthDTO, minWidthAxesOf,
   minWidthParamLabel, minWidthParamOf, minWidthRangeProblem, newMinWidthAxis, setMinWidthLink, strategyMinWidthText,
   takeAsMinWidth, toChannelMinWidthDTO, wireSettingText, minWidthFields, minWidthFor,
 } from '../../components/strategyConstructor/channelMinWidth';
@@ -155,6 +155,10 @@ describe('the parameter (architect §6, designer §8)', () => {
       .toBe('Min channel width: Min and Max must be from 0 to below 100 %.');
     expect(minWidthRangeProblem({ min: 5, max: 20, step: 0.5 }, 'ATR', {})).toBeNull(); // 31 values
     expect(minWidthRangeProblem({ min: 0, max: 41, step: 1 }, 'PCT', {})).toMatch(/at most 40 values/);
+    // fix round 1: a step that does not divide the range counts as the server does, round((max-min)/step)+1
+    expect(minWidthRangeProblem({ min: 0, max: 39.5, step: 1 }, 'PCT', {})).toMatch(/at most 40 values/); // 41
+    expect(minWidthRangeProblem({ min: 0, max: 39.4, step: 1 }, 'PCT', {})).toBeNull(); // 40
+    expect(minWidthRangeProblem({ min: 5, max: 19.8, step: 0.5 }, 'ATR', {})).toBeNull(); // round(29.6)+1 = 31
     expect(minWidthRangeProblem({ value: 3 }, 'ATR', { mode: 'backtest' })).toMatch(/^Min channel width must be 5 to 20 × ATR/);
     expect(minWidthRangeProblem({ value: 10 }, 'PCT', { mode: 'backtest' })).toBeNull();
   });
@@ -208,5 +212,45 @@ describe('the field (designer §2.4)', () => {
     }));
     expect(html).toContain('data-testid="link-chip-cmw-value"');
     expect(html).not.toContain('aria-label="sign"');
+  });
+});
+
+describe('the last channel condition removed drops the link (fix round 1)', () => {
+  it('the value link goes with its unused axis, and says why', () => {
+    const d = { ...linkedDraft(), rules: [rule([])] };
+    const res = dropHiddenMinWidthLinks(d, axisUsage(d.rules));
+    expect(res.draft.axes).toEqual([]);
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 10, week: '' });
+    expect(res.note).toBe('Min channel width is no longer used, so its link to $MinChannelWidth was removed, and $MinChannelWidth with it.');
+    expect(validateDraft(res.draft).axes).toEqual([]);
+  });
+  it('keeps the axis a rule threshold still uses', () => {
+    const d = linkedDraft();
+    d.rules = [rule([row({ type: 'PRICE', tf: 'DAY', min: '', max: 10 }, null, { max: [{ sign: 1, axis: '$MinChannelWidth' }] })])];
+    const res = dropHiddenMinWidthLinks(d, axisUsage(d.rules));
+    expect(res.draft.axes).toHaveLength(1);
+    expect(res.draft.channelMinWidth.links).toBeUndefined();
+    expect(res.note).toBe('Min channel width is no longer used, so its link to $MinChannelWidth was removed.');
+  });
+  it('the Week link goes when the Week field is gone; the Day link stays', () => {
+    const day = newMinWidthAxis([], 'value', 10, PCT);
+    const week = newMinWidthAxis([day], 'week', 20, PCT);
+    let s = setMinWidthLink({ unit: 'PCT', value: 10, week: 20 }, 'value', [{ sign: 1, axis: day.name }]);
+    s = setMinWidthLink(s, 'week', [{ sign: 1, axis: week.name }]);
+    const both = { ...newDraft(), name: 'S', axes: [day, week], channelMinWidth: s,
+      rules: [rule([row(chCond()), row(chCond({ tf: 'WEEK' }))])] };
+    expect(dropHiddenMinWidthLinks(both, axisUsage(both.rules)).note).toBeNull();
+    const d = { ...both, rules: [rule([row(chCond())])] };
+    const res = dropHiddenMinWidthLinks(d, axisUsage(d.rules));
+    expect(res.draft.axes.map((a) => a.name)).toEqual(['$MinChannelWidth']);
+    expect(res.draft.channelMinWidth.links).toEqual({ value: [{ sign: 1, axis: '$MinChannelWidth' }] });
+    expect(res.draft.channelMinWidth.week).toBe(20);
+    expect(res.note).toMatch(/^Min channel width, Week channels is no longer used, so its link to \$MinChannelWidthWeek was removed/);
+  });
+  it('nothing to do while the field is shown, or without a link', () => {
+    const d = linkedDraft();
+    expect(dropHiddenMinWidthLinks(d, axisUsage(d.rules))).toEqual({ draft: d, note: null });
+    const plain = { ...newDraft(), rules: [], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    expect(dropHiddenMinWidthLinks(plain, {}).draft).toBe(plain);
   });
 });

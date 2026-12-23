@@ -207,7 +207,7 @@ export const MIN_WIDTH_SEARCHED_TEXT = 'Min channel width was searched. Before y
 const gridCount = (min, max, step) => {
   if (!(max > min)) return 1;
   if (!(step > 0)) return Infinity;
-  return Math.floor((max - min) / step + 1e-9) + 1;
+  return Math.round((max - min) / step) + 1; // the server / optimizer count
 };
 
 /**
@@ -332,6 +332,29 @@ export const toChannelMinWidthDTO = (setting, rules, runTfs, axes = null) => {
   if (w && out.week != null) links.week = { terms: [{ sign: 1, axis: w[0].axis }] };
   if (Object.keys(links).length) out.links = links;
   return out;
+};
+
+/**
+ * After a rule edit (fix round 1): a link whose field is no longer shown would not be sent (toChannelMinWidthDTO), and
+ * the server would then refuse its axis as unused (AXIS_UNUSED). So the link is dropped with that axis when nothing
+ * else uses it - the same rule as on a unit change. The value link goes when no own channel read is left, the Week
+ * link when the Week field is gone. `ruleUsage` = axisUsage of the rules.
+ * @returns {{draft, note: string|null}}
+ */
+export const dropHiddenMinWidthLinks = (draft, ruleUsage = {}, runTfs = null) => {
+  const s = draft?.channelMinWidth;
+  if (!s?.links) return { draft, note: null };
+  const f = minWidthFields(draft.rules, runTfs);
+  const hidden = CMW_LINK_FIELDS.filter((fld) => minWidthLinkOf(s, fld) && (fld === 'value' ? !f.any : !f.both));
+  if (!hidden.length) return { draft, note: null };
+  const res = dropMinWidthLinks(draft, hidden, ruleUsage);
+  if (!res.unlinked.length) return { draft, note: null };
+  const what = hidden.length === 2 || hidden[0] === 'value' ? 'Min channel width' : 'Min channel width, Week channels';
+  const names = res.unlinked.join(' and ');
+  const text = res.removed.length
+    ? `${what} is no longer used, so its link to ${names} was removed, and ${res.removed.join(' and ')} with it.`
+    : `${what} is no longer used, so its link to ${names} was removed.`;
+  return { draft: res.draft, note: text };
 };
 
 /** The comparable part of a draft (null = nothing visible / an older strategy). */

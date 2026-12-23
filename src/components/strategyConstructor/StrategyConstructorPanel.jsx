@@ -78,7 +78,7 @@ import { applyChannelToAll } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
-  changeMinWidthUnitInDraft, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
+  changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
   ownMinWidthValues, takeAsMinWidth, oneWidthForStrategy, unitOfSetting, valueText,
 } from './channelMinWidth';
 
@@ -542,7 +542,12 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // exit, and folded back to a fixed multiple (with a note) when an edit breaks that rule
   const editRules = (fn) => {
     if (!draft) return;
-    const edit = (d) => syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+    // fix round 1 (stage 3): a Min channel width link whose field disappears goes with its unused axis (AXIS_UNUSED)
+    const edit = (d) => {
+      const t = syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+      const c = dropHiddenMinWidthLinks(t.draft, axisUsage(t.draft.rules));
+      return { draft: c.draft, note: [t.note, c.note].filter(Boolean).join(' ') || null };
+    };
     // from the latest draft: "link" adds the new axis and links the threshold in one click
     setDraft((d) => (d ? edit(d).draft : d));
     const { note } = edit(draft);
