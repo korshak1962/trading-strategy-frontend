@@ -10,6 +10,16 @@ export const fractionToDisplayPct = (fraction) => fraction * 100;
 // Display number (5) -> fraction (0.05), for building a request payload.
 export const displayPctToFraction = (pct) => pct / 100;
 
+// Min width in × ATR (screener architect_channel_min_width_v1 §5, /api/channels/detect params.minWidthAtr): a
+// multiple of ATR 14 of the channel's timeframe, 5 to 20. Absent = the width is in % (minWidthPct), as before.
+export const MIN_WIDTH_ATR = Object.freeze({ min: 5, max: 20, step: 0.5, start: 5 });
+
+// A valid × ATR min width (a number in 5..20), else null (= the width is in %).
+export const minWidthAtrOf = (v) => {
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+  return Number.isFinite(n) && n >= MIN_WIDTH_ATR.min && n <= MIN_WIDTH_ATR.max ? n : null;
+};
+
 // Fraction (0.049) -> read-only percentage text ("4.9%"), for a plain label/readout.
 export const formatPct = (fraction, decimals = 1) => `${(fraction * 100).toFixed(decimals)}%`;
 

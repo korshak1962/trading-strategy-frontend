@@ -17,6 +17,7 @@
 
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
+import { minWidthAtrOf } from '../channelExplorer/format';
 import { CHANNEL_VIEW } from '../../api/channelApi';
 import { clampChartNearestN } from '../../utils/levelZones';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
@@ -89,15 +90,21 @@ export const volumeProfileParamErrors = (values) => {
   return out;
 };
 
-/** Detector params as the channel endpoint takes them (logPrice always on: the chart is log). */
-export const detectorApiParams = (detector) => ({
-  coveragePct: detector.coveragePct,
-  minBars: detector.minBars,
-  minWidthPct: detector.minWidthPct,
-  minAnnualYieldPct: detector.minAnnualYieldPct,
-  maxAnnualYieldPct: detector.maxAnnualYieldPct,
-  logPrice: true,
-});
+/**
+ * Detector params as the channel endpoint takes them (logPrice always on: the chart is log). Min width in × ATR
+ * (stage 2 of the strategy's Min channel width): `minWidthAtr` is sent instead of `minWidthPct`.
+ */
+export const detectorApiParams = (detector) => {
+  const atr = minWidthAtrOf(detector.minWidthAtr);
+  return {
+    coveragePct: detector.coveragePct,
+    minBars: detector.minBars,
+    ...(atr != null ? { minWidthAtr: atr } : { minWidthPct: detector.minWidthPct }),
+    minAnnualYieldPct: detector.minAnnualYieldPct,
+    maxAnnualYieldPct: detector.maxAnnualYieldPct,
+    logPrice: true,
+  };
+};
 
 /** The channel timeframes of a channels item on a chart of `chartTf`: the chart's own + coarser picks. */
 export const channelTimeframes = (item, chartTf) => {
@@ -199,6 +206,9 @@ const sanitizeDetector = (d) => {
     if (Number.isFinite(v)) out[k] = v;
   });
   out.logPrice = true;
+  // the unit of Min Width: kept with the set; a set saved before has none and opens in %
+  const atr = minWidthAtrOf(d?.minWidthAtr);
+  if (atr != null) out.minWidthAtr = atr;
   return out;
 };
 

@@ -54,7 +54,7 @@
 
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
-import { CMW_PCT_UNIT } from '../components/strategyConstructor/channelMinWidthUnits';
+import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
 import {
   channelMinWidthOnLoad, normalizeUnpackMinWidth, toChannelMinWidthDTO,
 } from '../components/strategyConstructor/channelMinWidth';
@@ -471,7 +471,7 @@ export const DEFAULT_META = Object.freeze({
   bricks: DEFAULT_BRICKS_META,
   position: DEFAULT_POSITION_META,
   maxAxes: MAX_AXES,
-  channelMinWidth: Object.freeze({ units: [CMW_PCT_UNIT], pct: CMW_PCT_UNIT, maxGridValues: 40 }),
+  channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40 }),
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -527,11 +527,13 @@ export const normalizeChannelMeta = (m) => {
 
 /**
  * `meta.channelMinWidth` (architect_channel_min_width_v1 §9 item 10): `{units: [{unit, label, min, max, maxExclusive,
- * step, start}], maxGridValues}` → the same plus `pct` (the % unit, stage 1). The % unit falls back to the static one.
+ * step, start}], maxGridValues}` → the same plus `pct` / `atr` (the unit, or null when the server does not offer it).
+ * A known unit falls back to the static description field by field. No meta at all → both units (stage 2); a meta
+ * that lists only % (an older backend) → % only, so the editor shows no unit select.
  */
 export const normalizeChannelMinWidthMeta = (m) => {
-  const units = (Array.isArray(m?.units) ? m.units : []).filter((u) => u && typeof u.unit === 'string').map((u) => {
-    const base = u.unit === CMW_PCT_UNIT.unit ? CMW_PCT_UNIT : {};
+  const listed = (Array.isArray(m?.units) ? m.units : []).filter((u) => u && typeof u.unit === 'string').map((u) => {
+    const base = u.unit === CMW_PCT_UNIT.unit || u.unit === CMW_ATR_UNIT.unit ? cmwUnitFallback(u.unit) : {};
     return {
       unit: u.unit,
       label: typeof u.label === 'string' && u.label ? u.label : base.label || u.unit,
@@ -542,10 +544,11 @@ export const normalizeChannelMinWidthMeta = (m) => {
       start: finiteOr(u.start, base.start ?? 5),
     };
   });
-  const pct = units.find((u) => u.unit === CMW_PCT_UNIT.unit) || CMW_PCT_UNIT;
+  const units = listed.length ? listed : [...CMW_UNITS];
   return {
-    units: units.length ? units : [CMW_PCT_UNIT],
-    pct,
+    units,
+    pct: units.find((u) => u.unit === CMW_PCT_UNIT.unit) || CMW_PCT_UNIT,
+    atr: units.find((u) => u.unit === CMW_ATR_UNIT.unit) || null,
     maxGridValues: isNum(m?.maxGridValues) ? m.maxGridValues : 40,
   };
 };

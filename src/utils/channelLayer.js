@@ -93,6 +93,9 @@ export const detectParamsFromSource = (src) => {
   if (isNum(s.coveragePct)) out.coveragePct = s.coveragePct;
   if (isNum(s.minBars)) out.minBars = s.minBars;
   if (isNum(s.minWidthPct)) out.minWidthPct = s.minWidthPct;
+  // the strategy's Min channel width in × ATR (architect_channel_min_width_v1 §5): without it the chart would draw
+  // the channels of the % width, not the ones the strategy read
+  if (isNum(s.minWidthAtr)) out.minWidthAtr = s.minWidthAtr;
   if (isNum(g.minAnnualYieldPct)) out.minAnnualYieldPct = g.minAnnualYieldPct;
   if (isNum(g.maxAnnualYieldPct)) out.maxAnnualYieldPct = g.maxAnnualYieldPct;
   return out;
@@ -107,7 +110,8 @@ export const isChannelSemanticsWarning = (w) => typeof w === 'string' && /full-r
 /** Stable identity of a channel source (re-fetch only when it changes). */
 export const channelSourceKey = (src) => (src ? JSON.stringify([
   src.ticker, src.timeFrame, src.startDate, src.endDate,
-  src.structure?.coveragePct, src.structure?.minBars, src.structure?.minWidthPct, src.structure?.logPrice,
+  src.structure?.coveragePct, src.structure?.minBars, src.structure?.minWidthPct, src.structure?.minWidthAtr ?? null,
+  src.structure?.logPrice,
   src.gate?.minAnnualYieldPct, src.gate?.maxAnnualYieldPct,
   src.barSet || BAR_SET.STRATEGY, src.channelTimeFrame || null, src.strategyKey || null,
 ]) : '');

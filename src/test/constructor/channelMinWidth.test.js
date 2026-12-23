@@ -129,7 +129,7 @@ describe('the grey line at a width condition (designer §5)', () => {
     const n = widthNoteOf({ rc: width(10), signalType: 'LongOpen', setting: S8, fields });
     expect(n.text).toBe('Min channel width is 8 %. While the channel is 8 to 10 % wide, this rule gives no signal. '
       + 'To read the wider channel instead, use 10 % as Min channel width.');
-    expect(n.offer).toEqual({ value: 10, tf: 'DAY' });
+    expect(n.offer).toEqual({ value: 10, tf: 'DAY', unit: 'PCT' });
   });
 
   it('exit / block wording, no button outside entry rules', () => {
@@ -157,12 +157,18 @@ describe('the grey line at a width condition (designer §5)', () => {
   it('a Comparison with Channel width in % (either side), a margin k × ATR is another unit', () => {
     const cmp = (left, op, right, extra = {}) => row({ type: 'COMPARE', left, op, right, tolerancePct: 0, ...extra });
     expect(widthNoteOf({ rc: cmp(chWidth(), 'GTE', konst(12)), signalType: 'LongOpen', setting: S10, fields }).offer)
-      .toEqual({ value: 12, tf: 'DAY' });
+      .toEqual({ value: 12, tf: 'DAY', unit: 'PCT' });
     expect(widthNoteOf({ rc: cmp(konst(12), 'LTE', chWidth()), signalType: 'LongOpen', setting: S10, fields }).offer)
-      .toEqual({ value: 12, tf: 'DAY' });
+      .toEqual({ value: 12, tf: 'DAY', unit: 'PCT' });
     const atr = cmp(chWidth({ mode: undefined }), 'GTE', konst(0), { margin: { sign: 'PLUS', k: 7, of: { kind: 'ATR', n: 14 } } });
     expect(widthNoteOf({ rc: atr, signalType: 'LongOpen', setting: S10, fields }).text)
-      .toBe('Min channel width is 10 %. This condition is checked on top of it: while the channel is narrower than 7 × ATR 14, the rule gives no signal.');
+      .toBe('Min channel width is 10 %. This condition is checked on top of it: while the channel is narrower than 7 × ATR, the rule gives no signal. '
+        + 'To search channels from 7 × ATR instead, use 7 × ATR as Min channel width.');
+    // a margin of another length / timeframe stays another unit, without a button
+    const atr20 = cmp(chWidth({ mode: undefined }), 'GTE', konst(0), { margin: { sign: 'PLUS', k: 7, of: { kind: 'ATR', n: 20, tf: 'DAY' } } });
+    const n20 = widthNoteOf({ rc: atr20, signalType: 'LongOpen', setting: S10, fields });
+    expect(n20.text).toBe('Min channel width is 10 %. This condition is checked on top of it: while the channel is narrower than 7 × ATR 20, the rule gives no signal.');
+    expect(n20.offer).toBeNull();
   });
 
   it('a linked search range: the lowest value, no button', () => {
@@ -175,14 +181,14 @@ describe('the grey line at a width condition (designer §5)', () => {
 
   it('an older strategy: from its own detector width', () => {
     expect(widthNoteOf({ rc: width(10), signalType: 'LongOpen', setting: null, fields }))
-      .toEqual({ text: 'Channels are searched from 5 % here. To search from 10 % in the whole strategy, use 10 % as Min channel width.', offer: { value: 10, tf: 'DAY' } });
+      .toEqual({ text: 'Channels are searched from 5 % here. To search from 10 % in the whole strategy, use 10 % as Min channel width.', offer: { value: 10, tf: 'DAY', unit: 'PCT' } });
     expect(widthNoteOf({ rc: width(10, '', { channel: SPEC(0.1) }), signalType: 'LongOpen', setting: null, fields }).text)
       .toBe('Channels are already searched from 10 %. To search from 10 % in the whole strategy, use 10 % as Min channel width.');
   });
 
   it('the condition shows the line in the editor (RowShell footer) only through the context', () => {
     const html = renderToStaticMarkup(createElement(ChannelMinWidthContext.Provider, {
-      value: { setting: S8, fields, decides: true, axes: [], pctFor: () => 8, focusSetting: () => {}, useAs: () => {} },
+      value: { setting: S8, fields, decides: true, axes: [], unit: 'PCT', valueFor: () => 8, focusSetting: () => {}, useAs: () => {} },
     }, createElement(ChannelDetectorBlock, { channel: SPEC(), onChange: () => {}, tf: 'DAY' })));
     expect(html).toContain('min width 8 % (strategy)');
     const plain = renderToStaticMarkup(createElement(ChannelDetectorBlock, { channel: SPEC(0.1), onChange: () => {}, tf: 'DAY' }));

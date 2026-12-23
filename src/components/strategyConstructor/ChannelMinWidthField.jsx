@@ -1,12 +1,12 @@
 // src/components/strategyConstructor/ChannelMinWidthField.jsx
 //
-// The strategy's Min channel width, stage 1 (% of price): one line between Attempts and Rules
-// (designer_channel_min_width_v1 §2.1, §2.2, §2.5, §2.6, §3, §11). Shown only while the strategy's own rules read a
+// The strategy's Min channel width: one line between Attempts and Rules (designer_channel_min_width_v1 §2.1-§2.3,
+// §2.5, §2.6, §3, §11). Stage 2: a unit select (% of price / × ATR) next to the number, when /meta offers both. Shown only while the strategy's own rules read a
 // channel. Day and Week when both can be read ("same as Day" = an empty Week box); an older strategy shows "set in
 // each condition (…)" and "Use one for the whole strategy" instead of the input.
 import { useState } from 'react';
 import FieldLabel from '../common/FieldLabel';
-import { mainFieldLabel, pctListText } from './channelMinWidth';
+import { CMW_ATR, cmwUnitOf, mainFieldLabel, pctListText, unitOfSetting } from './channelMinWidth';
 
 export const CMW_TEXTS = Object.freeze({
   tooltip: 'The narrowest channel this strategy may read, the same for entries and exits. If the newest channel is narrower, '
@@ -17,6 +17,8 @@ export const CMW_TEXTS = Object.freeze({
   note: 'Channels narrower than this are skipped; the rules read the wider channel around them.',
   runNote: 'Run TF uses the number of the timeframe you run on.',
   useOne: 'Use one for the whole strategy',
+  atrTooltip: 'A multiple of ATR 14 on the channel\'s own timeframe, measured on the channel\'s last bar; the newest channel until it is confirmed. '
+    + '5 = every confirmed channel. Useful on Day: 6 to 8, on Week: 5 to 6.',
 });
 
 const num = 'p-1 border rounded text-sm w-20';
@@ -39,13 +41,14 @@ const num = 'p-1 border rounded text-sm w-20';
  * @param {Object} props.inputRef the main number box (focus target)
  * @param {Object} props.weekRef the Week box
  * @param {Object} props.useOneRef the "Use one" button (focus after Undo)
- * @param {string} props.unitLabel "% of price"
+ * @param {Array<{unit, label}>} [props.units] the units /meta offers (one → plain text, two → a select)
+ * @param {(unit: string) => void} [props.onUnitChange] the unit select
  * @param {boolean} props.disabled
  */
 export default function ChannelMinWidthField({
   setting, fields, ownValues = [], errors = { value: [], week: [] }, showErrors = false, serverField = null, serverText = null,
   onChange, onUseOne, note = null, onUndo, onDismiss, highlight = false, inputRef, weekRef, useOneRef,
-  unitLabel = '% of price', disabled = false,
+  units = null, onUnitChange = null, disabled = false,
 }) {
   const [touched, setTouched] = useState({ value: false, week: false });
   if (!fields?.any) return null;
@@ -76,13 +79,18 @@ export default function ChannelMinWidthField({
     );
   }
 
+  const unit = unitOfSetting(setting);
+  const unitList = Array.isArray(units) && units.length ? units : [cmwUnitOf(null, unit)];
+  const unitLabel = cmwUnitOf({ units: unitList }, unit).label;
+  const select = unitList.length > 1 && !!onUnitChange;
+  const weekSuffix = unit === CMW_ATR ? '× ATR' : '%';
+  const tooltip = `${fields.weekOnly ? `${CMW_TEXTS.tooltip} ${CMW_TEXTS.weekTooltip}` : CMW_TEXTS.tooltip}${unit === CMW_ATR ? ` ${CMW_TEXTS.atrTooltip}` : ''}`;
   const describedBy = (f) => [noteId, (f === 'value' ? valueErr : weekErr) ? `cmw-${f}-error` : null].filter(Boolean).join(' ');
   return (
     <div className="mt-4" data-testid="cmw">
       <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
         <div className="flex flex-col">
-          <FieldLabel label={mainFieldLabel(fields)} tooltip={fields.weekOnly ? `${CMW_TEXTS.tooltip} ${CMW_TEXTS.weekTooltip}` : CMW_TEXTS.tooltip}
-            testId="info-cmw">
+          <FieldLabel label={mainFieldLabel(fields)} tooltip={tooltip} testId="info-cmw">
             <span className={`inline-flex items-center gap-1 whitespace-nowrap text-sm text-gray-700 ${ring}`}>
               <input ref={inputRef} type="text" inputMode="decimal" className={`${num} ${valueErr ? 'border-red-600' : ''}`}
                 value={setting.value ?? ''} disabled={disabled}
@@ -90,7 +98,12 @@ export default function ChannelMinWidthField({
                 aria-invalid={valueErr ? 'true' : undefined} aria-describedby={describedBy('value')}
                 onChange={(e) => onChange({ ...setting, value: e.target.value })} onBlur={() => leave('value')}
                 data-testid="cmw-value" />
-              <span data-testid="cmw-unit">{unitLabel}</span>
+              {select ? (
+                <select id="cmw-unit" className="p-1 border rounded text-sm bg-white" value={unit} disabled={disabled}
+                  aria-label="Min channel width unit" onChange={(e) => onUnitChange(e.target.value)} data-testid="cmw-unit-select">
+                  {unitList.map((u) => <option key={u.unit} value={u.unit}>{u.label}</option>)}
+                </select>
+              ) : <span data-testid="cmw-unit">{unitLabel}</span>}
             </span>
           </FieldLabel>
           {valueErr && <span id="cmw-value-error" className="text-xs text-red-600" data-testid="cmw-value-error">{valueErr}</span>}
@@ -105,7 +118,7 @@ export default function ChannelMinWidthField({
                   aria-describedby={describedBy('week')}
                   onChange={(e) => onChange({ ...setting, week: e.target.value })} onBlur={() => leave('week')}
                   data-testid="cmw-week" />
-                %
+                <span data-testid="cmw-week-unit">{weekSuffix}</span>
               </span>
             </FieldLabel>
             {weekErr && <span id="cmw-week-error" className="text-xs text-red-600" data-testid="cmw-week-error">{weekErr}</span>}
