@@ -25,8 +25,11 @@ export const RECURSIVE_DEFAULT_PARAMS = {
 // `allowAtr` (Indicators Chart only; the Screener and Stability keep % only): Min Width gets a unit select,
 // % of price or × ATR (`params.minWidthAtr`, 5 to 20; absent = %). A unit change starts the new unit at 5.
 const MIN_WIDTH_PCT_TOOLTIP = 'Narrowest channel in the picture, % of price. Narrower channels are not shown and are never the current channel.';
-const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of the channel\'s timeframe, measured when the channel is confirmed. '
-  + '5 = every confirmed channel. To compare with a strategy, use view B, as the strategy saw them.';
+const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of the channel\'s timeframe on the channel\'s last bar '
+  + '(the newest channel is measured again on every bar until it is confirmed). '
+  + '5 keeps every confirmed channel, but not the same picture as 0 %: the small channels below 5 ATR that 0 % would still draw '
+  + '(mostly the deepest nested levels, and many channels with "Show only last actual channels" off) are not shown. '
+  + 'To compare with a strategy, use view B, as the strategy saw them.';
 
 export default function RecursiveParamsPanel({ params, setParam, onReset, constants = null, allowAtr = false }) {
   const atr = allowAtr ? minWidthAtrOf(params.minWidthAtr) : null;

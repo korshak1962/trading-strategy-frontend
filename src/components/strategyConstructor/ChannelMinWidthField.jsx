@@ -17,7 +17,7 @@ export const CMW_TEXTS = Object.freeze({
   note: 'Channels narrower than this are skipped; the rules read the wider channel around them.',
   runNote: 'Run TF uses the number of the timeframe you run on.',
   useOne: 'Use one for the whole strategy',
-  atrTooltip: 'A multiple of ATR 14 on the channel\'s own timeframe, measured once, when the channel is confirmed. '
+  atrTooltip: 'A multiple of ATR 14 on the channel\'s own timeframe, measured on the channel\'s last bar; the newest channel until it is confirmed. '
     + '5 = every confirmed channel. Useful on Day: 6 to 8, on Week: 5 to 6.',
 });
 
