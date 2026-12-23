@@ -86,7 +86,9 @@ describe('axes: usage and validation (architect §6, §8)', () => {
     const atr = linkedDraft();
     atr.channelMinWidth = { ...atr.channelMinWidth, unit: 'ATR' };
     atr.axes = [{ ...atr.axes[0], value: 7, min: 4, max: 10, step: 1, lo: '', hi: '' }];
-    expect(validateDraft(atr, { minWidthUnit: META }).axes[0]).toContain('$MinChannelWidth: Min and Max must be 5 to 20 × ATR.');
+    expect(validateDraft(atr, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 5 to 20 × ATR.');
+    // fix round 2: the axes list prefixes "<axis name>: " itself; no message repeats the name
+    expect(validateDraft(atr, { minWidthUnit: META }).axes[0].filter((m) => m.includes('$MinChannelWidth'))).toEqual([]);
     const pct = linkedDraft();
     pct.axes = [{ ...pct.axes[0], value: 10, min: 1, max: 50, step: 1 }];
     expect(validateDraft(pct, { minWidthUnit: META }).axes[0])
@@ -252,5 +254,55 @@ describe('the last channel condition removed drops the link (fix round 1)', () =
     expect(dropHiddenMinWidthLinks(d, axisUsage(d.rules))).toEqual({ draft: d, note: null });
     const plain = { ...newDraft(), rules: [], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
     expect(dropHiddenMinWidthLinks(plain, {}).draft).toBe(plain);
+  });
+});
+
+describe('fix round 2 (stage 3)', () => {
+  it('an axis range error names the axis once in the axes list', () => {
+    const atr = linkedDraft();
+    atr.channelMinWidth = { ...atr.channelMinWidth, unit: 'ATR' };
+    atr.axes = [{ ...atr.axes[0], value: 7, min: 4, max: 21, step: 1, lo: '', hi: '' }];
+    const errs = validateDraft(atr, { minWidthUnit: META }).axes[0];
+    expect(errs).toContain('Min and Max must be 5 to 20 × ATR.');
+    // AxesEditor renders "<axis name>: <message>"; the message itself must not repeat the name
+    const lines = errs.map((m) => `$MinChannelWidth: ${m}`);
+    lines.forEach((l) => expect(l.split('$MinChannelWidth').length - 1).toBe(1));
+    const bad = { ...atr, axes: [{ ...atr.axes[0], value: 30, min: 30, max: 30 }] };
+    expect(validateDraft(bad, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 5 to 20 × ATR.');
+  });
+  it('a named range problem outside the axes list keeps its subject (Backtest / Optimize panels)', () => {
+    expect(minWidthRangeProblem({ value: 3 }, 'ATR', { name: '$MinChannelWidth', mode: 'backtest' }))
+      .toBe('$MinChannelWidth must be 5 to 20 × ATR.');
+    expect(minWidthRangeProblem({ value: 3 }, 'ATR', { mode: 'backtest', bare: true })).toBe('Value must be 5 to 20 × ATR.');
+  });
+  it('the linked chip ellipsizes on a narrow screen; its title has the full link', () => {
+    const html = renderToStaticMarkup(createElement(LinkPicker, {
+      suffix: 'channelMinWidth.value', kind: 'CONST', single: true, createNewFirst: true, testId: 'cmw-value',
+      terms: [{ sign: 1, axis: '$MinChannelWidth' }], axes: [{ name: '$MinChannelWidth', kind: 'CONST' }], onChange: () => {},
+    }));
+    expect(html).toMatch(/class="[^"]*\btruncate\b[^"]*\bmax-w-full\b|class="[^"]*\bmax-w-full\b[^"]*\btruncate\b/);
+    expect(html).toContain('title="= $MinChannelWidth. Linked threshold:');
+    const d = linkedDraft();
+    const field = renderToStaticMarkup(createElement(ChannelMinWidthField, {
+      setting: d.channelMinWidth, axes: d.axes, fields: minWidthFields(d.rules), onChange: () => {}, onLink: () => {},
+    }));
+    // the row of number, unit and chip wraps (the label above it stays one line)
+    expect(field).toMatch(/<span class="inline-flex flex-wrap items-center gap-1 max-w-full min-w-0 text-sm[^"]*">/);
+    expect(field).toContain('<div class="inline-flex flex-col max-w-full min-w-0">');
+  });
+  it('a PUT of a draft without own channel reads omits channelMinWidth', () => {
+    const saved = { id: 7, name: 'S', rules: [] };
+    const plain = { ...newDraft(), id: 7, name: 'S', rules: [rule([row({ type: 'PRICE', tf: 'DAY', min: '', max: 10 })])],
+      channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    expect(toConstructedRequest(plain, saved)).not.toHaveProperty('channelMinWidth');
+    // the last channel condition removed from a linked draft: before and after the hidden link is dropped
+    const linked = { ...linkedDraft(), id: 7, rules: [rule([row({ type: 'PRICE', tf: 'DAY', min: '', max: 10 })])] };
+    expect(toConstructedRequest(linked, saved)).not.toHaveProperty('channelMinWidth');
+    const dropped = dropHiddenMinWidthLinks(linked, axisUsage(linked.rules)).draft;
+    const req = toConstructedRequest(dropped, saved);
+    expect(req).not.toHaveProperty('channelMinWidth');
+    expect(req.axes).toBeUndefined();
+    // control: with a channel condition the setting is sent
+    expect(toConstructedRequest({ ...plain, rules: [rule([row(chCond())])] }, saved)).toHaveProperty('channelMinWidth');
   });
 });

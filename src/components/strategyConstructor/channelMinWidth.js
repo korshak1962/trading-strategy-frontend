@@ -220,20 +220,23 @@ const gridCount = (min, max, step) => {
  * @param {boolean} [o.week] a fixed Week number
  * @param {'backtest'|'optimize'} [o.mode]
  * @param {Object} [o.meta] normalized meta.channelMinWidth
+ * @param {boolean} [o.bare] no subject ("Min and Max must be ..."): the axes list already prefixes each line with the axis name
  */
-export const minWidthRangeProblem = (p, unit, { name = null, week = false, mode = 'optimize', meta = null } = {}) => {
+export const minWidthRangeProblem = (p, unit, { name = null, week = false, mode = 'optimize', meta = null, bare = false } = {}) => {
   const u = cmwUnitOf(meta, unit);
   const maxGrid = numOf(meta?.maxGridValues) ?? 40;
   const range = u.unit === CMW_ATR ? `${u.min} to ${u.max} × ATR` : `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`;
   if (mode === 'backtest') {
     const v = numOf(p?.value);
     if (v == null || inUnitRange(v, u)) return null;
+    if (bare) return `Value must be ${range}.`;
     return name ? `${name} must be ${range}.` : `${week ? 'Week channels' : 'Min channel width'} must be ${rangeText(u)}.`;
   }
   const lo = numOf(p?.min);
   const hi = numOf(p?.max);
   if (lo == null || hi == null) return null;
   if (!inUnitRange(lo, u) || !inUnitRange(hi, u)) {
+    if (bare) return `Min and Max must be ${range}.`;
     return `${name || (week ? 'Min channel width, Week' : 'Min channel width')}: Min and Max must be ${range}.`;
   }
   if (gridCount(lo, hi, numOf(p?.step)) > maxGrid) {
@@ -255,8 +258,9 @@ export const minWidthAxisErrors = (setting, axes, meta = null) => {
     if (!a) return;
     const e = [];
     if (a.kind !== 'CONST') e.push('Min channel width takes one axis of kind constant, without a sign.');
-    const v = minWidthRangeProblem({ value: a.value }, unit, { name: a.name, mode: 'backtest', meta });
-    const r = minWidthRangeProblem(a, unit, { name: a.name, mode: 'optimize', meta });
+    // bare: the axes list prints "<axis name>: <message>" itself (fix round 2: the name was repeated)
+    const v = minWidthRangeProblem({ value: a.value }, unit, { mode: 'backtest', meta, bare: true });
+    const r = minWidthRangeProblem(a, unit, { mode: 'optimize', meta, bare: true });
     if (r) e.push(r);
     else if (v) e.push(v);
     if (e.length) out[a.name] = [...(out[a.name] || []), ...e];

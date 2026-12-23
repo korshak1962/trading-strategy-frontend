@@ -111,9 +111,10 @@ export default function ChannelMinWidthField({
   return (
     <div className="mt-4" data-testid="cmw">
       <div className="flex flex-wrap items-start gap-x-8 gap-y-2">
-        <div className="flex flex-col">
-          <FieldLabel label={mainFieldLabel(fields)} tooltip={tooltip} testId="info-cmw">
-            <span className={`inline-flex items-center gap-1 whitespace-nowrap text-sm text-gray-700 ${ring}`}>
+        <div className="flex flex-col min-w-0 max-w-full">
+          <FieldLabel label={mainFieldLabel(fields)} tooltip={tooltip} testId="info-cmw" className="max-w-full min-w-0">
+            {/* fix round 2: wraps on a narrow screen; a long chip ellipsizes (its title has the full link) */}
+            <span className={`inline-flex flex-wrap items-center gap-1 max-w-full min-w-0 text-sm text-gray-700 ${ring}`}>
               {linkOf('value') ? linkedBox('value', fields.weekOnly ? 'Min channel width for Week channels' : 'Min channel width') : (
                 <input ref={inputRef} type="text" inputMode="decimal" className={`${num} ${valueErr ? 'border-red-600' : ''}`}
                   value={setting.value ?? ''} disabled={disabled}
@@ -134,9 +135,9 @@ export default function ChannelMinWidthField({
           {valueErr && <span id="cmw-value-error" className="text-xs text-red-600" data-testid="cmw-value-error">{valueErr}</span>}
         </div>
         {fields.both && (
-          <div className="flex flex-col">
-            <FieldLabel label="Week channels" tooltip={CMW_TEXTS.weekTooltip} testId="info-cmw-week">
-              <span className={`inline-flex items-center gap-1 whitespace-nowrap text-sm text-gray-700 ${ring}`}>
+          <div className="flex flex-col min-w-0 max-w-full">
+            <FieldLabel label="Week channels" tooltip={CMW_TEXTS.weekTooltip} testId="info-cmw-week" className="max-w-full min-w-0">
+              <span className={`inline-flex flex-wrap items-center gap-1 max-w-full min-w-0 text-sm text-gray-700 ${ring}`}>
                 {linkOf('week') ? linkedBox('week', 'Min channel width for Week channels') : (
                   <input ref={weekRef} type="text" inputMode="decimal" className={`${num} w-28 ${weekErr ? 'border-red-600' : ''}`}
                     value={setting.week ?? ''} placeholder="same as Day" disabled={disabled}

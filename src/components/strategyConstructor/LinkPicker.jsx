@@ -75,8 +75,8 @@ export default function LinkPicker({
   if (!open) {
     return (
       <button type="button" disabled={disabled} onClick={() => setOpen(true)}
-        className={`${chip} bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100`}
-        title="Linked threshold: its value comes from the axes. Click to edit the link."
+        className={`${chip} max-w-full truncate align-middle bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100`}
+        title={`= ${linkText(terms)}. Linked threshold: its value comes from the axes. Click to edit the link.`}
         data-testid={`link-chip-${tid}`}>
         = {linkText(terms)}
       </button>
