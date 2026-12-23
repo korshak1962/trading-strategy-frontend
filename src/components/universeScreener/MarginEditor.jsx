@@ -122,7 +122,7 @@ export function MarginFields({
       {readsChannelKind(of.kind) && (
         <ChannelDetectorBlock channel={of.channel} onChange={(channel) => setOf({ channel })} channelMeta={channelMeta} side="margin"
           sameAsPrevious={!!channelCtx?.sameAsPrevious} errorOpen={channelCtx?.errorOpen || false}
-          onApplyToAll={channelCtx?.onApplyToAll || null} inFilter={!allowRun} disabled={disabled} />
+          onApplyToAll={channelCtx?.onApplyToAll || null} inFilter={!allowRun} tf={of.tf} disabled={disabled} />
       )}
     </>
   );

@@ -10,6 +10,7 @@ import {
 } from './strategyConstructor/constructedFormat';
 import ConstructedAttempts from './strategyConstructor/ConstructedAttempts';
 import { getConstructedVersionCached } from '../api/constructedApi';
+import { minWidthFields, settingValueText } from './strategyConstructor/channelMinWidth';
 import useChannelMetrics from './strategyConstructor/useChannelMetrics';
 // shared hover/focus tooltip (editor UX Stage A: extracted to common/, same markup and classes)
 import InfoTooltip from './common/InfoTooltip';
@@ -93,6 +94,32 @@ const ConstructedConstraints = ({ strategyKey, params, mode }) => {
             : `${violationText(v)}: the backend will refuse this run.`}
         </div>
       )}
+    </div>
+  );
+};
+
+// One Min channel width per strategy (designer_channel_min_width_v1 §8, stages 1-2): not a parameter, one read-only
+// line "Min channel width 10 % (set in the Constructor)" when the version has the setting; absent while it loads,
+// when it fails and for an older strategy (the run does not depend on it).
+const ConstructedMinWidth = ({ strategyKey }) => {
+  const parsed = parseConstructedKey(strategyKey);
+  const id = parsed?.id ?? null;
+  const version = parsed?.version ?? null;
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (id == null || version == null) return undefined;
+    let alive = true;
+    getConstructedVersionCached(id, version)
+      .then((dto) => {
+        if (alive) setText(dto?.channelMinWidth ? settingValueText(dto.channelMinWidth, minWidthFields(dto.rules)) : '');
+      })
+      .catch(() => { if (alive) setText(''); });
+    return () => { alive = false; };
+  }, [id, version]);
+  if (!text) return null;
+  return (
+    <div className="px-1 pb-1 text-xs text-gray-600" data-testid="constructed-config-min-width">
+      Min channel width {text} (set in the Constructor)
     </div>
   );
 };
@@ -205,6 +232,7 @@ const StrategyConfig = ({
               </span>
             </div>
           </div>
+          {isConstructedKey(strategyName) && <ConstructedMinWidth strategyKey={strategyName} />}
           
           {/* Parameters */}
           {isExpanded(strategyName) && (

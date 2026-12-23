@@ -25,6 +25,7 @@ import { useEditorHelp } from '../../api/editorTexts';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
+import { filterCopyWidth } from './channelMinWidth';
 
 const sel = 'p-2 border rounded text-sm bg-white';
 const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' : 'bg-white hover:bg-gray-100 text-gray-700'}`;
@@ -53,6 +54,7 @@ const GLYPH = {
 /**
  * @param {Object} props
  * @param {Array} props.rules rules of the draft (targets "add to rule")
+ * @param {Object|null} [props.channelMinWidth] the draft's Min channel width (null = an older strategy): the Copy note
  * @param {string[]} props.signalTypes allowed types (meta) for a new rule
  * @param {number} props.maxConditions
  * @param {string[]} [props.currentRunTfs] the TFs the strategy runs on now (the "narrows" line)
@@ -62,7 +64,7 @@ const GLYPH = {
  * @param {() => void} props.onClose
  */
 export default function ImportFromFilterDialog({
-  rules, signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose,
+  rules, channelMinWidth = null, signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose,
 }) {
   const [filters, setFilters] = useState(null);
   const [filterId, setFilterId] = useState('');
@@ -293,6 +295,11 @@ export default function ImportFromFilterDialog({
             {!isLink && (
               <p className="mt-1 text-xs text-gray-600" data-testid="import-filter-note-preview">
                 The rule&apos;s note gets “{dto.noteSuggestion || `copied from filter «${dto.filter.name}» v${dto.filter.version}`}”.
+              </p>
+            )}
+            {!isLink && filterCopyWidth({ rules, channelMinWidth }, dto.channelMinWidth).note && (
+              <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-width-note">
+                {filterCopyWidth({ rules, channelMinWidth }, dto.channelMinWidth).note}
               </p>
             )}
             {warn.length > 0 && (

@@ -188,7 +188,10 @@ const specKey = (spec) => JSON.stringify(levelsSpecOf(spec, LEVELS_DEFAULTS));
  * The display options of a strategy's texts: `{mode, tagOf}`, `tagOf(spec)` = ` [Levels set n]`
  * when the rules have 2+ distinct Levels specs (links applied at the axes' values), else ''.
  */
-export const displayOpts = (rules, axes = [], mode = EDITOR_MODE) => {
+export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false } = {}) => {
+  // one Min channel width per strategy (architect_channel_min_width_v1 §3 "Condition texts"): when the strategy
+  // decides, a condition's own min width has no effect and is not printed
+  const mode = minWidthDecides ? { ...baseMode, minWidthDecides: true } : baseMode;
   const specs = levelsSpecsOf(rules || [], axes || [], LEVELS_DEFAULTS);
   if (specs.length < 2) return { mode, tagOf: () => '' };
   return {
@@ -328,7 +331,7 @@ const channelValueText = (o, mode) => {
   const unit = w == null ? 'bar' : tfWordOf(w);
   const off = Math.abs(toNum(o.offset) || 0);
   const when = off === 0 ? '' : off === 1 ? ` on the previous ${unit}` : `, ${off} ${unit}s ago`;
-  return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel)}`;
+  return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel, mode)}`;
 };
 
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
@@ -478,14 +481,14 @@ const compareText = (c, opts) => {
 };
 
 /** ` (coverage 90 %, min age 30 bars)`: the detector fields that differ from the default. */
-const detectorText = (s) => {
+const detectorText = (s, mode = null) => {
   if (!s || typeof s !== 'object') return '';
   const d = CHANNEL_SPEC_DEFAULT;
   const parts = [];
   const differs = (k) => toNum(s[k]) != null && toNum(s[k]) !== d[k];
   if (differs('coveragePct')) parts.push(`coverage ${pct(s.coveragePct)} %`);
   if (differs('minBars')) parts.push(`min length ${toNum(s.minBars)} bars`);
-  if (differs('minWidthPct')) parts.push(`min width ${pct(s.minWidthPct)} %`);
+  if (differs('minWidthPct') && !mode?.minWidthDecides) parts.push(`min width ${pct(s.minWidthPct)} %`);
   if (differs('minAgeBars')) parts.push(`min age ${toNum(s.minAgeBars)} bars`);
   return parts.length ? ` (${parts.join(', ')})` : '';
 };
@@ -506,7 +509,7 @@ const channelText = (c, opts) => {
     else if (min != null) out += ` is at least ${num(min)}`;
     else if (max != null) out += ` is at most ${num(max)}`;
   }
-  return out + detectorText(c.channel);
+  return out + detectorText(c.channel, mode);
 };
 
 const eventText = (c, opts, first) => {

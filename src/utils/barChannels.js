@@ -92,11 +92,15 @@ export const readsFromDepths = (source) => uniqueReads(
 export const readsFromDefinition = (definition, source) => {
   const s = source?.structure || {};
   const reads = [];
-  (definition?.rules || []).forEach((rule) => (rule.conditions || []).forEach(({ condition }) => channelReadsOf(condition).forEach(({ at: c }) => {
+  // One Min channel width per strategy (architect_channel_min_width_v1 §9 item 7): the server names the conditions
+  // that read a source (`readBy: ["R1.C2"]`); a condition's own min width then says nothing (the strategy decides)
+  const readBy = Array.isArray(source?.readBy) ? source.readBy : null;
+  (definition?.rules || []).forEach((rule) => (rule.conditions || []).forEach(({ id, condition }) => channelReadsOf(condition).forEach(({ at: c }) => {
     const tf = !c.tf || c.tf === 'RUN' ? source.timeFrame : c.tf;
     const ch = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0, ...(c.channel || {}) };
+    if (readBy && !readBy.includes(`R${rule.id}.C${id}`)) return;
     if (tf !== channelFetchTimeFrame(source) || !sameNumber(ch.coveragePct, s.coveragePct)
-      || !sameNumber(ch.minBars, s.minBars) || !sameNumber(ch.minWidthPct, s.minWidthPct)) return;
+      || !sameNumber(ch.minBars, s.minBars) || (!readBy && !sameNumber(ch.minWidthPct, s.minWidthPct))) return;
     const offset = Number(c.offset) || 0;
     reads.push({ level: Number(c.level) || 0, minAge: Number(ch.minAgeBars) || 0, ...(offset ? { offset } : {}) });
   })));

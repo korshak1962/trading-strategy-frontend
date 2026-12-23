@@ -111,7 +111,7 @@ export default function ChannelConditionRow({
       )}
 
       <ChannelDetectorBlock channel={condition.channel} onChange={(channel) => set({ channel })} channelMeta={meta}
-        sameAsPrevious={sameAsPrevious} errorOpen={errorOpen} onApplyToAll={onApplyToAll} disabled={shell.disabled} />
+        sameAsPrevious={sameAsPrevious} errorOpen={errorOpen} onApplyToAll={onApplyToAll} tf={condition.tf} disabled={shell.disabled} />
     </RowShell>
   );
 }

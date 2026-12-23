@@ -20,7 +20,8 @@ const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : n
 export const helperDraftEditorState = (dto, baseSaved = null) => {
   const def = fromConstructedDTO({ ...(dto?.definition || {}), id: null, version: null, key: null });
   const name = (dto?.definition?.name || dto?.name || '').trim();
-  const body = { rules: def.rules, axes: def.axes, constraints: def.constraints };
+  // the strategy's Min channel width travels with the draft's definition (absent = as the definition reads)
+  const body = { rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth };
   const base = dto?.base && dto.base.strategyId != null ? dto.base : null;
   const draft = base && baseSaved
     ? { ...baseSaved, ...body }

@@ -290,7 +290,7 @@ export default function OperandPicker({
       {channel && (
         <ChannelDetectorBlock channel={value.channel} onChange={(spec) => set({ channel: spec })} channelMeta={channelMeta} side={side}
           sameAsPrevious={!!channelCtx?.sameAsPrevious} errorOpen={channelCtx?.errorOpen || false}
-          onApplyToAll={channelCtx?.onApplyToAll || null} inFilter={!allowRun} disabled={disabled} />
+          onApplyToAll={channelCtx?.onApplyToAll || null} inFilter={!allowRun} tf={value.tf} disabled={disabled} />
       )}
     </span>
   );

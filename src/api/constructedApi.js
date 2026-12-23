@@ -54,6 +54,10 @@
 
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
+import { CMW_PCT_UNIT } from '../components/strategyConstructor/channelMinWidthUnits';
+import {
+  channelMinWidthOnLoad, normalizeUnpackMinWidth, toChannelMinWidthDTO,
+} from '../components/strategyConstructor/channelMinWidth';
 import { isMultiple, withMultipleForms } from '../utils/margin';
 import { toConditionDTO, fromConditionDTO, toOperand, fromOperand } from './screenerApi';
 import {
@@ -467,6 +471,7 @@ export const DEFAULT_META = Object.freeze({
   bricks: DEFAULT_BRICKS_META,
   position: DEFAULT_POSITION_META,
   maxAxes: MAX_AXES,
+  channelMinWidth: Object.freeze({ units: [CMW_PCT_UNIT], pct: CMW_PCT_UNIT, maxGridValues: 40 }),
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -520,6 +525,31 @@ export const normalizeChannelMeta = (m) => {
   };
 };
 
+/**
+ * `meta.channelMinWidth` (architect_channel_min_width_v1 §9 item 10): `{units: [{unit, label, min, max, maxExclusive,
+ * step, start}], maxGridValues}` → the same plus `pct` (the % unit, stage 1). The % unit falls back to the static one.
+ */
+export const normalizeChannelMinWidthMeta = (m) => {
+  const units = (Array.isArray(m?.units) ? m.units : []).filter((u) => u && typeof u.unit === 'string').map((u) => {
+    const base = u.unit === CMW_PCT_UNIT.unit ? CMW_PCT_UNIT : {};
+    return {
+      unit: u.unit,
+      label: typeof u.label === 'string' && u.label ? u.label : base.label || u.unit,
+      min: finiteOr(u.min, base.min ?? 0),
+      max: finiteOr(u.max, base.max ?? 100),
+      maxExclusive: typeof u.maxExclusive === 'boolean' ? u.maxExclusive : !!base.maxExclusive,
+      step: finiteOr(u.step, base.step ?? 1),
+      start: finiteOr(u.start, base.start ?? 5),
+    };
+  });
+  const pct = units.find((u) => u.unit === CMW_PCT_UNIT.unit) || CMW_PCT_UNIT;
+  return {
+    units: units.length ? units : [CMW_PCT_UNIT],
+    pct,
+    maxGridValues: isNum(m?.maxGridValues) ? m.maxGridValues : 40,
+  };
+};
+
 /** /meta (partial or absent) merged over the static fallbacks. */
 export const normalizeMeta = (m) => ({
   signalTypes: Array.isArray(m?.signalTypes) && m.signalTypes.length
@@ -540,6 +570,7 @@ export const normalizeMeta = (m) => ({
   operandHelp: normalizeOperandHelp(m?.operandHelp),
   signalTypeHelp: normalizeSignalTypeHelp(m?.signalTypeHelp),
   axisHelp: normalizeAxisHelp(m?.axisHelp),
+  channelMinWidth: normalizeChannelMinWidthMeta(m?.channelMinWidth),
 });
 
 // ---- adapters ----
@@ -992,6 +1023,10 @@ export const toDefinitionRequest = (draft) => {
   const out = { rules: (draft.rules || []).map((r) => toRuleRequest(r, draft.axes || [])) };
   if ((draft.axes || []).length) out.axes = draft.axes.map(toAxisDTO);
   if ((draft.constraints || []).length) out.constraints = draft.constraints.map(toConstraintDTO);
+  // one Min channel width per strategy (architect_channel_min_width_v1 §2): only while the strategy's own rules read
+  // a channel and the setting decides; an older strategy (null) sends nothing, so it stays as it is
+  const cmw = toChannelMinWidthDTO(draft.channelMinWidth, draft.rules);
+  if (cmw) out.channelMinWidth = cmw;
   return out;
 };
 
@@ -1105,6 +1140,8 @@ const axesOf = (d) => (Array.isArray(d?.axes) ? d.axes : Array.isArray(d?.defini
   .map(fromAxisDTO);
 const constraintsOf = (d) => (Array.isArray(d?.constraints) ? d.constraints
   : Array.isArray(d?.definition?.constraints) ? d.definition.constraints : []).filter(Boolean).map(fromConstraintDTO);
+/** The editor's Min channel width of a DTO (top level or in `definition`); see channelMinWidthOnLoad. */
+const channelMinWidthOf = (d, rules) => channelMinWidthOnLoad(d?.channelMinWidth ?? d?.definition?.channelMinWidth, rules);
 
 /** UsageDTO `{version, ticker, timeframe, backtests, optimizations, combinations, lastRunAt}`. */
 const normalizeUsage = (u) => ({
@@ -1127,15 +1164,18 @@ const normalizeUsage = (u) => ({
  */
 export const fromConstructedDTO = (d) => {
   if (!d) return null;
+  const rules = rulesOf(d).map(fromRuleDTO);
   return {
     id: d.id ?? null,
     name: d.name || '',
     note: d.note || '',
     version: d.version ?? null,
     key: d.key ?? (d.id != null && d.version != null ? `Constructed:${d.id}@${d.version}` : null),
-    rules: rulesOf(d).map(fromRuleDTO),
+    rules,
     axes: axesOf(d),
     constraints: constraintsOf(d),
+    // one Min channel width per strategy: null = an older strategy whose conditions set their own width
+    channelMinWidth: channelMinWidthOf(d, rules),
     templateId: d.templateId ?? null,
     deleted: d.deleted === true,
     createdAt: d.createdAt ?? null,
@@ -1176,6 +1216,7 @@ export const normalizeTemplate = (t) => ({
   name: t?.name || t?.templateId || '',
   description: t?.description || '',
   rules: rulesOf(t).map(fromRuleDTO),
+  channelMinWidth: channelMinWidthOf(t, rulesOf(t).map(fromRuleDTO)),
   axes: axesOf(t),
   constraints: constraintsOf(t),
   // stage 4b: create options (`level-breakout-bricks`: takeProfit / regime); the definition is the no-option variant
@@ -1469,7 +1510,7 @@ export const UNPACK_PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,12}$/;
  * @param {boolean} o.caseRanges Q-U1 (default false; sent only with a case source)
  */
 export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MODE.NEW_STRATEGY, prefix = null,
-  foldFixedAxes = true, caseRanges = false }) => {
+  foldFixedAxes = true, caseRanges = false, channelMinWidth = null }) => {
   const target = toConstructedRequest(draft, saved);
   if (draft?.id != null) target.id = draft.id;
   const src = source?.caseId != null
@@ -1478,6 +1519,8 @@ export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MOD
   const body = { target, source: src, mode, foldFixedAxes: foldFixedAxes !== false };
   if (typeof prefix === 'string' && prefix.trim()) body.prefix = prefix.trim();
   if (src.caseId != null) body.caseRanges = caseRanges === true;
+  // the user's choice of Min channel width (architect_channel_min_width_v1 §4.1): {choice, unit?, value?, week?}
+  if (channelMinWidth && channelMinWidth.choice) body.channelMinWidth = channelMinWidth;
   return body;
 };
 
@@ -1502,14 +1545,18 @@ export const normalizeUnpack = (d) => {
     .map((k) => [k, numOrNull(c[k])]));
   if (counts.maxAxes == null) counts.maxAxes = MAX_AXES;
   if (counts.maxRules == null) counts.maxRules = MAX_RULES;
+  const defRules = rulesOf(def).map(fromRuleDTO);
   return {
     definition: {
       name: def.name || '',
       note: def.note || '',
-      rules: rulesOf(def).map(fromRuleDTO),
+      rules: defRules,
       axes: axesOf(def),
       constraints: constraintsOf(def),
+      channelMinWidth: channelMinWidthOf(def, defRules),
     },
+    // Min channel width of both sides (architect §4.1): {state, target, source}; null on an older backend
+    channelMinWidth: normalizeUnpackMinWidth(d.channelMinWidth),
     source: {
       kind: src.kind === 'CASE' ? 'CASE' : 'STRATEGY',
       key: strOr(src.key),
@@ -1591,6 +1638,14 @@ export const filterConditionsRequestOf = ({ filterId, version = null, mode = FIL
 
 const strList = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []);
 
+const normalizeFilterMinWidth = (m) => {
+  const values = (Array.isArray(m?.values) ? m.values : []).filter(isNum);
+  if (!values.length) return null;
+  const s = m.suggested && typeof m.suggested === 'object' && isNum(m.suggested.value)
+    ? { unit: strOr(m.suggested.unit, 'PCT'), value: m.suggested.value } : null;
+  return { values, suggested: s };
+};
+
 /**
  * FilterConditionsDTO → `{mode, filter: {id, name, version, currentVersion, active, deleted}, link,
  * conditions: editorRow[], displayLabels: string[], skipped: [{index, label, reason}],
@@ -1638,6 +1693,8 @@ export const normalizeFilterConditions = (d) => {
     })),
     runTimeFrames: tfList(d.runTimeFrames),
     noteSuggestion: strOr(d.noteSuggestion),
+    // COPY of a filter that reads a channel (architect_channel_min_width_v1 §4): {values: [5, 8], suggested: {unit, value}}
+    channelMinWidth: normalizeFilterMinWidth(d.channelMinWidth),
     warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
     warningItems: warningEntries(d.warnings, d.warningItems),
   };

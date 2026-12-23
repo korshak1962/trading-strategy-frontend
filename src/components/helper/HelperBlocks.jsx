@@ -17,6 +17,7 @@ import {
 } from '../../helper/cardFormat';
 import { answerHref, guideUrl } from '../../helper/guideIndex';
 import { ClearConfirm } from './HelperClearConfirm';
+import { wireSettingText } from '../strategyConstructor/channelMinWidth';
 
 const LONG_RUN_MS = 3000;
 
@@ -240,6 +241,12 @@ function DraftCard({ data, ctx }) {
         {shown.map((r, i) => <div key={i} className="helper-draft-rule">{signalWord(r.signalType)} {r.displayLabel || ''}</div>)}
         {rules.length > shown.length && (
           <button type="button" className="helper-linkbtn" onClick={() => setAll(true)}>+{rules.length - shown.length} more ▾</button>
+        )}
+        {/* the strategy's Min channel width, after the rules (designer_channel_min_width_v1 §10) */}
+        {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth) && (
+          <div className="helper-card-sub" data-testid="helper-draft-min-width">
+            {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth)}
+          </div>
         )}
         {(data.longOnly || (Array.isArray(data.runTimeframes) && data.runTimeframes.length > 0)) && (
           <div className="helper-card-sub">

@@ -13,6 +13,7 @@ import {
 } from '../../helper/confirmState';
 import { signalWord } from '../../helper/cardFormat';
 import { HelperActionRow } from './HelperActions';
+import { wireSettingText } from '../strategyConstructor/channelMinWidth';
 
 /**
  * @param {{data: Object, ctx: Object, onData: (dto: Object) => void}} props
@@ -109,6 +110,12 @@ export default function HelperConfirm({ data, ctx, onData }) {
               <div className="helper-confirm-row">
                 <span className="helper-confirm-label">Rules</span>
                 <span>{rules.map((r, i) => <div key={i}>{signalWord(r.signalType)} {r.displayLabel || r.label || ''}</div>)}</span>
+              </div>
+            )}
+            {wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth) && (
+              <div className="helper-confirm-row" data-testid="helper-confirm-min-width">
+                <span className="helper-confirm-label">Settings</span>
+                <span>{wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth)}</span>
               </div>
             )}
             {tries.length > 0 && (

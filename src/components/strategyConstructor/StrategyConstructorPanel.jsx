@@ -75,6 +75,12 @@ import {
   usesPosition, positionRuleWarnings, syncTrailAxis,
 } from './constructedFormat';
 import { applyChannelToAll } from '../../utils/channelOperand';
+import ChannelMinWidthField from './ChannelMinWidthField';
+import { ChannelMinWidthContext } from './ChannelMinWidthContext';
+import {
+  isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor, ownMinWidthValues, pctText,
+  takeAsMinWidth, oneWidthForStrategy,
+} from './channelMinWidth';
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
@@ -154,6 +160,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [replaceAsk, setReplaceAsk] = useState(null);
   const [helperDraftError, setHelperDraftError] = useState(null);
   const editorRef = useRef(null);
+  // one Min channel width per strategy (designer_channel_min_width_v1 §2, §3, §5): its inputs, the green note with
+  // Undo (shown while the draft is the one the action made), the focus / 2 s outline after "Use as" / "Change"
+  const cmwInputRef = useRef(null);
+  const cmwWeekRef = useRef(null);
+  const cmwUseOneRef = useRef(null);
+  const [cmwNote, setCmwNote] = useState(null); // {text, kind, field, undo: draft, after: draft, returnId}
+  const [cmwFocus, setCmwFocus] = useState(null); // {field, flash} | {returnId} (after Undo)
+  const [cmwFlash, setCmwFlash] = useState(false);
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
 
   const metaReady = useRef(null); // settles with the metadata (or its fallback), never rejects
@@ -190,6 +204,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setEditorSession((n) => n + 1);
     setHelperDraft(null);
     setHelperDraftError(null);
+    setCmwNote(null);
     previewSeq.current += 1;
   };
 
@@ -235,7 +250,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     let strategyDraft = null;
     try {
       const rules = draft.rules || [];
-      const opts = displayOpts(rules, draft.axes || [], EDITOR_MODE);
+      const opts = displayOpts(rules, draft.axes || [], EDITOR_MODE, { minWidthDecides: !!draft.channelMinWidth });
       strategyDraft = rules.map((r) => ruleText(r, draft.axes || [], opts)).join('\n');
     } catch {
       strategyDraft = null;
@@ -253,10 +268,70 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
       levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
+      minWidthUnit: meta.channelMinWidth?.pct,
     }) : null),
     [draft, meta],
   );
   const runTfs = draft ? runTfsOf(draft.rules) : ['DAY', 'WEEK'];
+  // ---- Min channel width of the strategy ----
+  const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules]);
+  const cmwLegacy = isLegacyMinWidth(draft);
+  const cmwSetting = draft?.channelMinWidth ?? null;
+  const cmwDecides = !!cmwSetting && cmwFields.any;
+  const cmwCtx = useMemo(() => (draft ? {
+    setting: cmwSetting,
+    fields: cmwFields,
+    decides: cmwDecides,
+    legacy: cmwLegacy,
+    axes: draft.axes || [],
+    pctFor: (tf) => minWidthFor(cmwSetting, cmwFields, tf),
+    // "Change" in a detector block: to the field of the block's timeframe
+    focusSetting: (tf) => setCmwFocus({ field: tf === 'WEEK' && cmwFields.both ? 'week' : 'value', flash: true }),
+    useAs: (ri, ci, returnId) => {
+      const res = takeAsMinWidth(draft, ri, ci);
+      if (!res) return;
+      setDraft(res.draft);
+      setCmwNote({ ...res.note, undo: draft, after: res.draft, returnId });
+      setCmwFocus({ field: res.note.field, flash: true });
+    },
+  } : null), [draft, cmwSetting, cmwFields, cmwDecides, cmwLegacy]);
+  useEffect(() => {
+    if (!cmwFocus) return;
+    if (cmwFocus.returnId) { // after Undo: back to the button that was pressed
+      const el = cmwFocus.returnId === 'cmw-use-one' ? cmwUseOneRef.current : document.getElementById(cmwFocus.returnId);
+      el?.focus?.();
+      setCmwFocus(null);
+      return;
+    }
+    const el = (cmwFocus.field === 'week' ? cmwWeekRef.current : null) || cmwInputRef.current;
+    if (el) {
+      const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      el.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      el.focus?.();
+      if (cmwFocus.flash) setCmwFlash(true);
+    }
+    setCmwFocus(null);
+  }, [cmwFocus]);
+  useEffect(() => {
+    if (!cmwFlash) return undefined;
+    const t = setTimeout(() => setCmwFlash(false), 2000);
+    return () => clearTimeout(t);
+  }, [cmwFlash]);
+  const handleUseOne = () => {
+    const res = oneWidthForStrategy(draft);
+    setDraft(res.draft);
+    setCmwNote({ ...res.note, field: 'value', undo: draft, after: res.draft, returnId: 'cmw-use-one' });
+    setCmwFocus({ field: 'value', flash: false });
+  };
+  const handleCmwUndo = () => {
+    if (!cmwNote) return;
+    setDraft(cmwNote.undo);
+    setCmwFocus({ returnId: cmwNote.returnId || 'cmw-use-one' });
+    setCmwNote(null);
+  };
+  // a server error that names the setting is shown at its field too (designer §2.6)
+  const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
+  const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
   const previewTfs = meta.timeframes.filter((tf) => CONSTRUCTED_TFS.includes(tf));
   const usage = useMemo(() => axisUsage(draft?.rules), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
@@ -551,7 +626,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const rule = draft.rules[i];
     const link = (rule.filterLinks || []).find((l) => l.filterId === filterId);
     setRule(i, convertLinkToCopy(rule, filterId));
-    linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.`);
+    // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
+    const widths = linkedFilterWidths(rule, filterId);
+    const mine = cmwDecides ? minWidthFor(cmwSetting, cmwFields, 'DAY') : null;
+    const they = widths.length && mine != null ? ` They now use Min channel width ${pctText(mine)}.` : '';
+    linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${they}`);
   };
   const handleRemoveLink = (i, filterId) => {
     const rule = draft.rules[i];
@@ -661,6 +740,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const v = validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, requireName: false,
       channelMeta: meta.channel, levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
+      minWidthUnit: meta.channelMinWidth?.pct,
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
     const tfErr = runTfError(draft.rules, previewForm.timeFrame);
@@ -725,6 +805,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const err = (x) => (showErrors ? x : null);
 
   return (
+    <ChannelMinWidthContext.Provider value={cmwCtx}>
     <div className="flex flex-col gap-6" data-testid="strategy-constructor">
       {listError && <div className="form-error" role="alert">Loading the strategies failed: {listError}</div>}
       {notice && (
@@ -878,6 +959,27 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               )}
             </div>
           )}
+
+          <ChannelMinWidthField
+            setting={cmwSetting}
+            fields={cmwFields}
+            ownValues={cmwLegacy ? ownMinWidthValues(draft.rules) : []}
+            errors={validation.channelMinWidth}
+            showErrors={showErrors}
+            serverField={cmwServerField}
+            serverText={cmwServerField ? cmwServerProblem?.text : null}
+            onChange={(setting) => setDraft((d) => ({ ...d, channelMinWidth: setting }))}
+            onUseOne={handleUseOne}
+            note={cmwNote && cmwNote.after === draft ? cmwNote : null}
+            onUndo={handleCmwUndo}
+            onDismiss={() => setCmwNote(null)}
+            highlight={cmwFlash}
+            inputRef={cmwInputRef}
+            weekRef={cmwWeekRef}
+            useOneRef={cmwUseOneRef}
+            unitLabel={meta.channelMinWidth?.pct?.label || '% of price'}
+            disabled={saving}
+          />
 
           <div className="flex flex-wrap items-center justify-between gap-2 mt-6 mb-2">
             <h3 className="text-lg font-semibold">
@@ -1084,6 +1186,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       {importOpen && draft && (
         <ImportFromFilterDialog
           rules={draft.rules}
+          channelMinWidth={draft.channelMinWidth ?? null}
           signalTypes={meta.signalTypes}
           maxConditions={meta.maxConditions}
           currentRunTfs={runTfs}
@@ -1093,5 +1196,6 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
         />
       )}
     </div>
+    </ChannelMinWidthContext.Provider>
   );
 }
