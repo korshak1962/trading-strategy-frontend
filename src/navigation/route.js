@@ -26,6 +26,7 @@
 // (a pasted link) the detector defaults apply.
 
 import { RECURSIVE_DEFAULT_PARAMS } from '../components/channelExplorer/RecursiveParamsPanel';
+import { minWidthAtrOf } from '../components/channelExplorer/format';
 
 export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloader', 'watchlist'];
 export const DEFAULT_TAB = 'backtest';
@@ -65,6 +66,8 @@ export const normalizeChannelsRequest = (req) => {
     if (Number.isFinite(n)) params[k] = n;
   });
   params.logPrice = true;
+  const atr = minWidthAtrOf(req.params?.minWidthAtr); // Min width in × ATR (Indicators Chart), else in %
+  if (atr != null) params.minWidthAtr = atr;
   return {
     ticker,
     from,

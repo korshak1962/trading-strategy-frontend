@@ -78,8 +78,8 @@ import { applyChannelToAll } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
-  isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor, ownMinWidthValues, pctText,
-  takeAsMinWidth, oneWidthForStrategy,
+  changeMinWidthUnit, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
+  ownMinWidthValues, takeAsMinWidth, oneWidthForStrategy, unitOfSetting, valueText,
 } from './channelMinWidth';
 
 const input = 'w-full p-2 border rounded';
@@ -268,7 +268,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
       levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
-      minWidthUnit: meta.channelMinWidth?.pct,
+      minWidthUnit: meta.channelMinWidth,
     }) : null),
     [draft, meta],
   );
@@ -284,7 +284,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     decides: cmwDecides,
     legacy: cmwLegacy,
     axes: draft.axes || [],
-    pctFor: (tf) => minWidthFor(cmwSetting, cmwFields, tf),
+    unit: unitOfSetting(cmwSetting),
+    unitMeta: meta.channelMinWidth,
+    valueFor: (tf) => minWidthFor(cmwSetting, cmwFields, tf),
     // "Change" in a detector block: to the field of the block's timeframe
     focusSetting: (tf) => setCmwFocus({ field: tf === 'WEEK' && cmwFields.both ? 'week' : 'value', flash: true }),
     useAs: (ri, ci, returnId) => {
@@ -294,7 +296,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setCmwNote({ ...res.note, undo: draft, after: res.draft, returnId });
       setCmwFocus({ field: res.note.field, flash: true });
     },
-  } : null), [draft, cmwSetting, cmwFields, cmwDecides, cmwLegacy]);
+  } : null), [draft, cmwSetting, cmwFields, cmwDecides, cmwLegacy, meta.channelMinWidth]);
   useEffect(() => {
     if (!cmwFocus) return;
     if (cmwFocus.returnId) { // after Undo: back to the button that was pressed
@@ -322,6 +324,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setDraft(res.draft);
     setCmwNote({ ...res.note, field: 'value', undo: draft, after: res.draft, returnId: 'cmw-use-one' });
     setCmwFocus({ field: 'value', flash: false });
+  };
+  // the unit select (designer §2.3): the number starts at the new unit's start value, Week empties; Undo
+  const handleCmwUnit = (unit) => {
+    const res = changeMinWidthUnit(draft.channelMinWidth, unit, meta.channelMinWidth);
+    if (!res) return;
+    const next = { ...draft, channelMinWidth: res.setting };
+    setDraft(next);
+    setCmwNote({ ...res.note, field: 'value', undo: draft, after: next, returnId: 'cmw-unit' });
   };
   const handleCmwUndo = () => {
     if (!cmwNote) return;
@@ -629,7 +639,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
     const widths = linkedFilterWidths(rule, filterId);
     const mine = cmwDecides ? minWidthFor(cmwSetting, cmwFields, 'DAY') : null;
-    const they = widths.length && mine != null ? ` They now use Min channel width ${pctText(mine)}.` : '';
+    const they = widths.length && mine != null ? ` They now use Min channel width ${valueText(mine, unitOfSetting(cmwSetting))}.` : '';
     linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${they}`);
   };
   const handleRemoveLink = (i, filterId) => {
@@ -740,7 +750,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const v = validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, requireName: false,
       channelMeta: meta.channel, levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
-      minWidthUnit: meta.channelMinWidth?.pct,
+      minWidthUnit: meta.channelMinWidth,
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
     const tfErr = runTfError(draft.rules, previewForm.timeFrame);
@@ -977,7 +987,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             inputRef={cmwInputRef}
             weekRef={cmwWeekRef}
             useOneRef={cmwUseOneRef}
-            unitLabel={meta.channelMinWidth?.pct?.label || '% of price'}
+            units={meta.channelMinWidth?.units}
+            onUnitChange={handleCmwUnit}
             disabled={saving}
           />
 

@@ -69,7 +69,7 @@ export default function LinkedFilterGroup({
   const minWidth = useChannelMinWidth();
   const filterWidths = linkedFilterWidths(rule, link.filterId);
   const channelTf = channels[0]?.rc?.condition?.tf || 'DAY';
-  const widthText = linkedFilterWidthText(filterWidths, minWidth?.decides ? minWidth.pctFor(channelTf) : null);
+  const widthText = linkedFilterWidthText(filterWidths, minWidth?.decides ? minWidth.valueFor(channelTf) : null, minWidth?.unit);
 
   // D-L5: an error inside opens the block (it stays open until the user closes it)
   useEffect(() => { if (errorOpen) setOpen(true); }, [errorOpen]);

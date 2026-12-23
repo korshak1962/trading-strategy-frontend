@@ -1,5 +1,5 @@
 import './ChannelExplorer.css';
-import { fractionToDisplayPct, displayPctToFraction } from './format';
+import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, minWidthAtrOf } from './format';
 
 export const RECURSIVE_DEFAULT_PARAMS = {
   coveragePct: 0.95,
@@ -21,7 +21,29 @@ export const RECURSIVE_DEFAULT_PARAMS = {
 // backend): the fixed confirmation / exit constants of the incremental channels, shown read-only.
 // They are deliberately not editable (TASK_incremental_channels §8): the B view must stay exactly
 // what the strategies saw.
-export default function RecursiveParamsPanel({ params, setParam, onReset, constants = null }) {
+//
+// `allowAtr` (Indicators Chart only; the Screener and Stability keep % only): Min Width gets a unit select,
+// % of price or × ATR (`params.minWidthAtr`, 5 to 20; absent = %). A unit change starts the new unit at 5.
+const MIN_WIDTH_PCT_TOOLTIP = 'Narrowest channel in the picture, % of price. Narrower channels are not shown and are never the current channel.';
+const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of the channel\'s timeframe, measured when the channel is confirmed. '
+  + '5 = every confirmed channel. To compare with a strategy, use view B, as the strategy saw them.';
+
+export default function RecursiveParamsPanel({ params, setParam, onReset, constants = null, allowAtr = false }) {
+  const atr = allowAtr ? minWidthAtrOf(params.minWidthAtr) : null;
+  const setUnit = (unit) => {
+    if (unit === 'ATR') setParam('minWidthAtr', MIN_WIDTH_ATR.start);
+    else {
+      setParam('minWidthAtr', null);
+      setParam('minWidthPct', 0.05);
+    }
+  };
+  const unitSelect = allowAtr ? (
+    <select className="ta-param-input ta-param-unit" value={atr != null ? 'ATR' : 'PCT'} aria-label="Min width unit"
+      onChange={e => setUnit(e.target.value)} data-testid="ce-min-width-unit">
+      <option value="PCT">% of price</option>
+      <option value="ATR">× ATR</option>
+    </select>
+  ) : null;
   return (
     <div className="ta-params-panel">
       <div className="ta-params-grid">
@@ -70,15 +92,27 @@ export default function RecursiveParamsPanel({ params, setParam, onReset, consta
             }}
           />
         </div>
-        <ParamInput
-          label="Min Width (%)"
-          tooltip="Narrowest channel in the picture, % of price. Narrower channels are not shown and are never the current channel."
-          value={params.minWidthPct}
-          min={1} max={20} step={1}
-          toDisplay={fractionToDisplayPct}
-          fromDisplay={displayPctToFraction}
-          onChange={v => setParam('minWidthPct', v)}
-        />
+        {atr != null ? (
+          <ParamInput
+            label="Min Width (× ATR)"
+            tooltip={MIN_WIDTH_ATR_TOOLTIP}
+            value={atr}
+            min={MIN_WIDTH_ATR.min} max={MIN_WIDTH_ATR.max} step={MIN_WIDTH_ATR.step}
+            onChange={v => setParam('minWidthAtr', v)}
+            unitSlot={unitSelect}
+          />
+        ) : (
+          <ParamInput
+            label={allowAtr ? 'Min Width' : 'Min Width (%)'}
+            tooltip={MIN_WIDTH_PCT_TOOLTIP}
+            value={params.minWidthPct}
+            min={1} max={20} step={1}
+            toDisplay={fractionToDisplayPct}
+            fromDisplay={displayPctToFraction}
+            onChange={v => setParam('minWidthPct', v)}
+            unitSlot={unitSelect}
+          />
+        )}
       </div>
 
       <p className="ta-params-note">
@@ -126,7 +160,7 @@ function ConfirmationConstants({ constants }) {
 // `toDisplay`/`fromDisplay` let a param whose underlying/wire value is a fraction (e.g.
 // minWidthPct) be shown and edited as a whole percentage without changing what's stored or
 // sent - see ../utils/format.js. Identity by default for every other param.
-function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay = v => v, fromDisplay = v => v }) {
+function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay = v => v, fromDisplay = v => v, unitSlot = null }) {
   const displayValue = toDisplay(value);
   return (
     <div className="ta-param-item">
@@ -147,6 +181,7 @@ function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay
             if (!isNaN(v) && v >= min && v <= max) onChange(fromDisplay(v));
           }}
         />
+        {unitSlot}
         <input
           type="range"
           className="ta-param-slider"

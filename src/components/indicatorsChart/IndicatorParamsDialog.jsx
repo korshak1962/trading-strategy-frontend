@@ -338,6 +338,7 @@ export default function IndicatorParamsDialog({
               setParam={(key, value) => setValues(s => ({ ...s, detector: { ...s.detector, [key]: value } }))}
               onReset={() => setValues(s => ({ ...s, detector: { ...RECURSIVE_DEFAULT_PARAMS } }))}
               constants={channelConstants}
+              allowAtr
             />
           </>
         )}

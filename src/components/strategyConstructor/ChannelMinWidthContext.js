@@ -4,7 +4,8 @@
 // the Channel detector block of a condition, the grey line at a width condition, a linked filter group. Provided by
 // StrategyConstructorPanel; null outside the Constructor editor (the Screener), where everything stays as it was.
 //
-// Value: {setting, fields, decides, legacy, axes, pctFor(tf), focusSetting(field), useAs(ruleIndex, condIndex, returnId)}
+// Value: {setting, fields, decides, legacy, axes, unit ('PCT' | 'ATR'), unitMeta (meta.channelMinWidth),
+//   valueFor(tf) (the number in `unit`), focusSetting(field), useAs(ruleIndex, condIndex, returnId)}
 import { createContext, useContext } from 'react';
 
 export const ChannelMinWidthContext = createContext(null);

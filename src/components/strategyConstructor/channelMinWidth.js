@@ -1,18 +1,20 @@
 // src/components/strategyConstructor/channelMinWidth.js
 //
-// One Min channel width per strategy, stage 1: the setting in % of price (screener
+// One Min channel width per strategy, stages 1 and 2: the setting in % of price or × ATR (screener
 // logs/agents/architect_channel_min_width_v1.md §2, §4.1, §8, §9; designer_channel_min_width_v1.md §2-§7, §10).
 //
-// Wire: `channelMinWidth: {unit: 'PCT', value: 10, week?: 15}` in the definition, absent in an older strategy.
-// `value` is in the unit the user sees (10 = 10 %). Editor draft: `channelMinWidth: {unit, value, week}` (strings
+// Wire: `channelMinWidth: {unit: 'PCT' | 'ATR', value: 10, week?: 15}` in the definition, absent in an older strategy.
+// `value` is in the unit the user sees (10 = 10 %, 7 = 7 × ATR); one unit for Day and Week. Editor draft: `channelMinWidth: {unit, value, week}` (strings
 // while typed, `week: ''` = same as Day), or null = an older strategy that reads a channel ("set in each condition").
 // Only the strategy's own conditions count; a linked filter keeps the width of the filter.
 //
 // Pure logic: no React, nothing from constructedFormat.js (that module imports this one).
 import { channelReadsOf } from '../../utils/channelOperand';
-import { CMW_PCT, CMW_PCT_UNIT } from './channelMinWidthUnits';
+import {
+  CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf,
+} from './channelMinWidthUnits';
 
-export { CMW_PCT, CMW_PCT_UNIT };
+export { CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf };
 
 const RUN = 'RUN';
 const blank = (v) => v === '' || v == null || (typeof v === 'string' && v.trim() === '');
@@ -21,9 +23,15 @@ const numOf = (v) => (blank(v) || !Number.isFinite(Number(v)) ? null : Number(v)
 export const fractionToPct = (f) => (numOf(f) == null ? null : Number((Number(f) * 100).toFixed(6)));
 /** "10 %" */
 export const pctText = (v) => `${String(Number(Number(v).toFixed(6)))} %`;
-/** "5 % and 10 %", "5 %, 8 % and 10 %" */
-export const pctListText = (list) => {
-  const t = (list || []).map((v) => pctText(v));
+/** "7 × ATR" */
+export const atrText = (v) => `${String(Number(Number(v).toFixed(6)))} × ATR`;
+/** The unit of a setting (PCT when absent / unknown). */
+export const unitOfSetting = (s) => (s?.unit === CMW_ATR ? CMW_ATR : CMW_PCT);
+/** A number in a unit: "10 %" / "7 × ATR". */
+export const valueText = (v, unit = CMW_PCT) => (unit === CMW_ATR ? atrText(v) : pctText(v));
+/** "5 % and 10 %", "5 %, 8 % and 10 %" (or in × ATR) */
+export const pctListText = (list, unit = CMW_PCT) => {
+  const t = (list || []).map((v) => valueText(v, unit));
   return t.length <= 1 ? t.join('') : `${t.slice(0, -1).join(', ')} and ${t[t.length - 1]}`;
 };
 
@@ -119,48 +127,61 @@ export const isLegacyMinWidth = (draft) => !!draft && draft.channelMinWidth == n
  * that runs on Day and Week with two numbers: "10 % on Day, 15 % on Week".
  */
 export const strategyMinWidthText = (ctx, tf) => {
-  const day = ctx.pctFor('DAY');
-  const week = ctx.pctFor('WEEK');
+  const unit = ctx.unit || unitOfSetting(ctx.setting);
+  const day = ctx.valueFor('DAY');
+  const week = ctx.valueFor('WEEK');
   if ((tf || 'RUN') === 'RUN' && ctx.fields?.both && day != null && week != null && day !== week) {
-    return `${pctText(day)} on Day, ${pctText(week)} on Week`;
+    return `${valueText(day, unit)} on Day, ${valueText(week, unit)} on Week`;
   }
-  const v = ctx.pctFor(tf || 'RUN');
-  return v == null ? '' : pctText(v);
+  const v = ctx.valueFor(tf || 'RUN');
+  return v == null ? '' : valueText(v, unit);
 };
 
 
-/** "10 %" / "10 %, Week 15 %" (Helper cards, Backtest line); '' when nothing is visible. */
+/** "10 %" / "10 %, Week 15 %" / "7 × ATR" (Helper cards, Backtest line); '' when nothing is visible. */
 export const settingValueText = (setting, fields) => {
   if (!setting || !fields?.any) return '';
   const v = numOf(setting.value);
   if (v == null) return '';
+  const unit = unitOfSetting(setting);
   const w = fields.both ? numOf(setting.week) : null;
-  if (fields.weekOnly) return `${pctText(v)} on Week`;
-  return w != null ? `${pctText(v)}, Week ${pctText(w)}` : pctText(v);
+  if (fields.weekOnly) return `${valueText(v, unit)} on Week`;
+  return w != null ? `${valueText(v, unit)}, Week ${valueText(w, unit)}` : valueText(v, unit);
 };
 
 /** The setting of a stored definition (wire shape) as a text: "Min channel width 10 %, Week 15 %"; '' when absent. */
 export const wireSettingText = (w) => {
   const s = fromChannelMinWidthDTO(w);
   if (!s) return '';
+  const unit = unitOfSetting(s);
   const week = numOf(s.week);
-  return `Min channel width ${pctText(s.value)}${week != null ? `, Week ${pctText(week)}` : ''}`;
+  return `Min channel width ${valueText(s.value, unit)}${week != null ? `, Week ${valueText(week, unit)}` : ''}`;
 };
 
-const rangeText = (u) => `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`;
+/** "from 0 to below 100 %" / "5 to 20 × ATR. A channel is confirmed only from 5 ATR, ..." (designer §2.6). */
+const rangeText = (u) => (u.unit === CMW_ATR
+  ? `${u.min} to ${u.max} × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing`
+  : `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`);
+
+/** Is `n` inside the limits of a unit. */
+export const inUnitRange = (n, u) => n != null && n >= u.min && (u.maxExclusive ? n < u.max : n <= u.max);
 
 /**
  * Client checks of the setting (designer §2.6, architect §8): `{value: string[], week: string[]}`; an older strategy
  * or a hidden setting has none.
  */
-export const validateChannelMinWidth = (draft, runTfs, unitMeta = CMW_PCT_UNIT) => {
+export const validateChannelMinWidth = (draft, runTfs, unitMeta = null) => {
   const out = { value: [], week: [] };
   const s = draft?.channelMinWidth;
   if (!s) return out;
   const f = minWidthFields(draft.rules, runTfs);
   if (!f.any) return out;
-  const u = unitMeta || CMW_PCT_UNIT;
-  const inRange = (n) => n >= u.min && (u.maxExclusive ? n < u.max : n <= u.max);
+  if (!blank(s.unit) && s.unit !== CMW_PCT && s.unit !== CMW_ATR) {
+    out.value.push('Pick % of price or × ATR.');
+    return out;
+  }
+  const u = cmwUnitOf(unitMeta, unitOfSetting(s));
+  const inRange = (n) => inUnitRange(n, u);
   const mainName = f.weekOnly ? 'Week channels' : 'Min channel width';
   const v = numOf(s.value);
   if (v == null) out.value.push(f.weekOnly ? 'Enter Min channel width for Week channels.' : 'Enter Min channel width.');
@@ -177,6 +198,22 @@ export const minWidthFieldOfPath = (path) => {
   const m = /^channelMinWidth(?:\.(value|week|unit))?/.exec(path || '');
   if (!m) return null;
   return m[1] === 'week' ? 'week' : 'value';
+};
+
+// ---- the unit select (designer §2.3) ----
+
+/**
+ * The unit changes: the number starts at the new unit's start value (5) and Week is emptied.
+ * @returns {{setting, note: {text, kind: 'unit'}}|null} null when the unit stays
+ */
+export const changeMinWidthUnit = (setting, unit, meta = null) => {
+  const next = unit === CMW_ATR ? CMW_ATR : CMW_PCT;
+  if (!setting || unitOfSetting(setting) === next) return null;
+  const u = cmwUnitOf(meta, next);
+  return {
+    setting: { ...setting, unit: next, value: u.start, week: '' },
+    note: { kind: 'unit', text: `Unit changed to ${u.label}: the number starts at ${String(u.start)} again.` },
+  };
 };
 
 // ---- "Use one for the whole strategy" (designer §3) ----
@@ -220,9 +257,11 @@ const thresholdOf = (rc, suffix, literal, axes) => {
 };
 
 /**
- * The width bound of a condition: `{tf, atLeast, x, ranged, sameUnit, xText, own, metric}` or null.
+ * The width bound of a condition: `{tf, atLeast, x, ranged, unit, xText, own, suffix, hasMax}` or null.
  * + Channel metric "Width, % of price" of the current channel; a Comparison of the current Channel width with a
- * number. `sameUnit` - the bound is in % of price (a width in price, or a margin "k × ATR", is another unit).
+ * number. `unit` - the unit of the Min channel width the bound is in: PCT (a width in % of price), ATR (a width in
+ * price against "0 + k × ATR 14" of the same timeframe, x = k), null for anything else (a width in price, another
+ * margin, a tolerance).
  */
 export const widthBoundOf = (rc, axes = []) => {
   const c = rc?.condition;
@@ -233,10 +272,10 @@ export const widthBoundOf = (rc, axes = []) => {
     const hi = thresholdOf(rc, 'max', c.max, axes);
     const pick = lo.value != null ? { ...lo, atLeast: true, suffix: 'min' } : hi.value != null ? { ...hi, atLeast: false, suffix: 'max' } : null;
     if (!pick) return null;
-    const sameUnit = c.metric === 'WIDTH_PCT';
+    const unit = c.metric === 'WIDTH_PCT' ? CMW_PCT : null;
     return {
-      tf: c.tf || RUN, atLeast: pick.atLeast, x: pick.value, ranged: pick.ranged, sameUnit, suffix: pick.suffix,
-      xText: sameUnit ? pctText(pick.value) : String(Number(pick.value.toFixed(6))),
+      tf: c.tf || RUN, atLeast: pick.atLeast, x: pick.value, ranged: pick.ranged, unit, suffix: pick.suffix,
+      xText: unit ? pctText(pick.value) : String(Number(pick.value.toFixed(6))),
       own: fractionToPct(c.channel?.minWidthPct ?? 0.05), hasMax: lo.value != null && hi.value != null,
     };
   }
@@ -252,7 +291,19 @@ export const widthBoundOf = (rc, axes = []) => {
   if (t.value == null) return null;
   const margin = c.margin && c.margin.of ? c.margin : null;
   const tol = numOf(c.tolerancePct) ?? 0;
-  const sameUnit = w.mode === 'PCT' && !margin && tol === 0;
+  const wTf = w.tf || RUN;
+  // "width ≥ 0 + k × ATR 14" of the channel's own timeframe: a bound in × ATR (screener stores "≥ 7 × ATR" so)
+  const atrBound = !!margin && margin.of.kind === 'ATR' && Number(margin.of.n ?? 14) === 14
+    && (margin.of.tf == null || margin.of.tf === wTf) && margin.sign !== 'MINUS' && w.mode !== 'PCT' && tol === 0 && t.value === 0 && !t.ranged;
+  if (atrBound) {
+    const k = thresholdOf(rc, 'margin.k', margin.k, axes);
+    if (k.value == null) return null;
+    return {
+      tf: wTf, atLeast: AT_LEAST[op], x: k.value, ranged: k.ranged, unit: CMW_ATR, suffix: 'margin.k', xText: atrText(k.value),
+      own: fractionToPct(w.channel?.minWidthPct ?? 0.05), hasMax: false,
+    };
+  }
+  const unit = w.mode === 'PCT' && !margin && tol === 0 ? CMW_PCT : null;
   let xText;
   if (margin) {
     const k = String(Number(Number(margin.k).toFixed(6)));
@@ -260,51 +311,60 @@ export const widthBoundOf = (rc, axes = []) => {
     xText = t.value === 0 ? `${k} × ${of}` : `${String(t.value)} ${margin.sign === 'MINUS' ? '−' : '+'} ${k} × ${of}`;
   } else xText = w.mode === 'PCT' ? pctText(t.value) : String(Number(t.value.toFixed(6)));
   return {
-    tf: w.tf || RUN, atLeast: AT_LEAST[op], x: t.value, ranged: t.ranged, sameUnit, suffix: `${constSide}.const`, xText,
+    tf: wTf, atLeast: AT_LEAST[op], x: t.value, ranged: t.ranged, unit, suffix: `${constSide}.const`, xText,
     own: fractionToPct(w.channel?.minWidthPct ?? 0.05), hasMax: false,
   };
 };
 
 /**
- * The grey note of a width condition (designer §5 table): `{text, offer: {value, tf} | null}` or null.
+ * The grey note of a width condition (designer §5 table): `{text, offer: {value, tf, unit} | null}` or null.
+ * A bound in the setting's unit is compared with the setting; a bound in the other unit (% against × ATR) is "checked
+ * on top of it" and may still be offered (stage 2: the click takes the number and its unit).
  * @param {Object} o
  * @param {Object} o.rc the rule's condition `{id, condition, links, fromFilter?}`
  * @param {string} o.signalType the rule's signal type (wording)
  * @param {Object|null} o.setting the strategy's setting (null = an older strategy)
  * @param {Object} o.fields minWidthFields of the draft
  * @param {Array} [o.axes]
+ * @param {Object} [o.unitMeta] normalized meta.channelMinWidth (the limits of each unit)
  */
-export const widthNoteOf = ({ rc, signalType, setting, fields, axes = [] }) => {
+export const widthNoteOf = ({ rc, signalType, setting, fields, axes = [], unitMeta = null }) => {
   const b = widthBoundOf(rc, axes);
   if (!b) return null;
   const silent = SILENT[signalType] || 'gives no signal';
   const entry = signalType === 'LongOpen' || signalType === 'ShortOpen';
-  if (!setting) { // an older strategy: each condition has its own width
-    if (!entry || !b.sameUnit || !b.atLeast || b.ranged || b.own == null || b.own > b.x) return null;
+  const offerable = entry && b.atLeast && !b.ranged && !!b.unit && inUnitRange(b.x, cmwUnitOf(unitMeta, b.unit));
+  if (!setting) { // an older strategy: each condition has its own width (in %)
+    if (!offerable || b.unit !== CMW_PCT || b.own == null || b.own > b.x) return null;
     const head = b.own < b.x ? `Channels are searched from ${pctText(b.own)} here.` : `Channels are already searched from ${pctText(b.x)}.`;
     return {
       text: `${head} To search from ${pctText(b.x)} in the whole strategy, use ${pctText(b.x)} as Min channel width.`,
-      offer: { value: b.x, tf: b.tf },
+      offer: { value: b.x, tf: b.tf, unit: CMW_PCT },
     };
   }
   const m = minWidthFor(setting, fields, b.tf);
   if (m == null) return null;
-  const M = pctText(m);
-  if (!b.sameUnit) {
+  const unit = unitOfSetting(setting);
+  const M = valueText(m, unit);
+  if (b.unit !== unit) {
+    const offer = offerable ? { value: b.x, tf: b.tf, unit: b.unit } : null;
+    const X = offer ? valueText(b.x, b.unit) : '';
     return {
-      text: `Min channel width is ${M}. This condition is checked on top of it: while the channel is ${b.atLeast ? 'narrower' : 'wider'} than ${b.xText}, the rule ${silent}.`,
-      offer: null,
+      text: `Min channel width is ${M}. This condition is checked on top of it: while the channel is ${b.atLeast ? 'narrower' : 'wider'} than ${b.xText}, the rule ${silent}.`
+        + (offer ? ` To search channels from ${X} instead, use ${X} as Min channel width.` : ''),
+      offer,
     };
   }
+  const X = valueText(b.x, unit);
   const below = b.ranged && b.x <= m ? ` This holds for values below ${M}.` : '';
   if (b.atLeast && b.x <= m) {
     return { text: `Min channel width is already ${M}, so this is true almost always. You can remove it.${below}`, offer: null };
   }
   if (b.atLeast) {
-    const offer = !b.ranged && entry ? { value: b.x, tf: b.tf } : null;
-    const base = `Min channel width is ${M}. While the channel is ${M.replace(' %', '')} to ${pctText(b.x)} wide, this rule ${silent}.`;
+    const offer = offerable ? { value: b.x, tf: b.tf, unit } : null;
+    const base = `Min channel width is ${M}. While the channel is ${String(Number(Number(m).toFixed(6)))} to ${X} wide, this rule ${silent}.`;
     return {
-      text: offer ? `${base} To read the wider channel instead, use ${pctText(b.x)} as Min channel width.` : `${base}${below}`,
+      text: offer ? `${base} To read the wider channel instead, use ${X} as Min channel width.` : `${base}${below}`,
       offer,
     };
   }
@@ -326,21 +386,24 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs) => {
   const rule = draft.rules?.[ri];
   const rc = rule?.conditions?.[ci];
   const b = widthBoundOf(rc, draft.axes);
-  if (!b || !b.sameUnit) return null;
+  if (!b || !b.unit) return null;
+  const unit = b.unit;
   const fields = minWidthFields(draft.rules, runTfs);
   const before = draft.channelMinWidth;
-  const toWeek = !!before && fields.both && b.tf === 'WEEK';
+  // the other unit: the number and its unit go to the setting, for Day and Week (one unit for both)
+  const sameUnit = !!before && unitOfSetting(before) === unit;
+  const toWeek = sameUnit && fields.both && b.tf === 'WEEK';
   const field = toWeek ? 'week' : 'value';
   let was = '';
   if (before) {
     const old = toWeek ? (numOf(before.week) ?? numOf(before.value)) : numOf(before.value);
-    if (old != null) was = ` (was ${pctText(old)})`;
+    if (old != null) was = ` (was ${valueText(old, unitOfSetting(before))})`;
   } else {
     const others = ownChannelReads(draft.rules).filter((x) => !(x.ruleIndex === ri && x.condIndex === ci));
     const values = [...new Set(others.map((x) => fractionToPct(x.at?.channel?.minWidthPct ?? 0.05)))].sort((a, c) => a - c);
     if (others.length) was = ` (was ${pctListText(values)} in ${others.length} other condition${others.length === 1 ? '' : 's'})`;
   }
-  const setting = before ? { ...before, [field]: b.x } : { unit: CMW_PCT, value: b.x, week: '' };
+  const setting = sameUnit ? { ...before, [field]: b.x } : { unit, value: b.x, week: '' };
   // the bound goes; a + Channel condition with a Max left keeps it
   const c = rc.condition;
   const links = { ...(rc.links || {}) };
@@ -365,7 +428,7 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs) => {
     note: {
       kind: 'useAs',
       field,
-      text: `${who} is now ${pctText(b.x)} for the whole strategy${was}. ${removed} Run the Preview again: the rules may read other channels.${empty}`,
+      text: `${who} is now ${valueText(b.x, unit)} for the whole strategy${was}. ${removed} Run the Preview again: the rules may read other channels.${empty}`,
     },
   };
 };
@@ -382,12 +445,13 @@ export const linkedFilterWidths = (rule, filterId) => [...new Set((rule?.conditi
  * The lines of a linked filter group (designer §6): `{line, header}`; `line` '' when the filter reads no channel,
  * `header` (closed group) only when the numbers differ from the strategy's.
  */
-export const linkedFilterWidthText = (values, strategyPct) => {
+export const linkedFilterWidthText = (values, strategyValue, unit = CMW_PCT) => {
   if (!values.length) return { line: '', header: '', differs: false };
   const from = `Min width ${pctListText(values)}, from the filter.`;
-  const differs = strategyPct != null && values.some((v) => v !== strategyPct);
+  // a filter's width is in % of price; a strategy in × ATR always differs
+  const differs = strategyValue != null && (unit === CMW_ATR || values.some((v) => v !== strategyValue));
   if (!differs) return { line: from, header: '', differs: false };
-  const S = pctText(strategyPct);
+  const S = valueText(strategyValue, unit);
   return {
     line: `${from} This strategy uses ${S}, so these conditions may read another channel than your own rules. Turn them into editable conditions to use ${S} here too.`,
     header: `min width ${pctListText(values)}, from the filter`,
@@ -419,8 +483,10 @@ export const filterCopyWidth = (draft, cmw) => {
     return { note: `Min channel width of this strategy becomes ${pctText(pick)}, as in the filter.`, setting };
   }
   const mine = numOf(s.value);
-  if (values.length === 1 && values[0] === mine) return { note: '', setting: null };
-  return { note: `The filter uses ${pctListText(values)}, this strategy ${pctText(mine)}. The copied conditions will use ${pctText(mine)}.`, setting: null };
+  const unit = unitOfSetting(s);
+  if (unit === CMW_PCT && values.length === 1 && values[0] === mine) return { note: '', setting: null };
+  const M = valueText(mine, unit);
+  return { note: `The filter uses ${pctListText(values)}, this strategy ${M}. The copied conditions will use ${M}.`, setting: null };
 };
 
 // ---- unpack (architect §4.1, designer §7) ----
@@ -442,8 +508,9 @@ export const normalizeUnpackMinWidth = (d) => {
 /** "10 %, Week 15 %" of a side, or "5 % and 10 %, set in each condition"; '' when it has nothing. */
 export const unpackSideText = (side) => {
   if (side?.setting) {
+    const unit = unitOfSetting(side.setting);
     const w = numOf(side.setting.week);
-    return `${pctText(side.setting.value)}${w != null ? `, Week ${pctText(w)}` : ''}`;
+    return `${valueText(side.setting.value, unit)}${w != null ? `, Week ${valueText(w, unit)}` : ''}`;
   }
   if (side?.ownValues?.length === 1) return pctText(side.ownValues[0]);
   if (side?.ownValues?.length > 1) return `${pctListText(side.ownValues)}, set in each condition`;

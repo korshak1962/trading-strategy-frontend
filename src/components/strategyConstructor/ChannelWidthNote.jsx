@@ -2,9 +2,9 @@
 //
 // The grey line at a width condition and "Use as Min channel width" (designer_channel_min_width_v1 §5): the last item
 // of the condition's row. The text says how the condition relates to the strategy's Min channel width; the button
-// (entry rules, % of price only in stage 1) moves the number to the setting and removes the bound.
+// (entry rules; % of price or × ATR, stage 2) moves the number and its unit to the setting and removes the bound.
 import { useChannelMinWidth } from './ChannelMinWidthContext';
-import { pctText, widthNoteOf } from './channelMinWidth';
+import { valueText, widthNoteOf } from './channelMinWidth';
 
 /**
  * @param {Object} props
@@ -18,7 +18,7 @@ import { pctText, widthNoteOf } from './channelMinWidth';
 export default function ChannelWidthNote({ rc, signalType, ruleIndex, condIndex, hasErrors = false, disabled = false }) {
   const ctx = useChannelMinWidth();
   if (!ctx || hasErrors || !ctx.fields?.any) return null;
-  const note = widthNoteOf({ rc, signalType, setting: ctx.setting, fields: ctx.fields, axes: ctx.axes });
+  const note = widthNoteOf({ rc, signalType, setting: ctx.setting, fields: ctx.fields, axes: ctx.axes, unitMeta: ctx.unitMeta });
   if (!note) return null;
   const id = `cmw-use-r${ruleIndex}-c${condIndex}`;
   return (
@@ -27,7 +27,7 @@ export default function ChannelWidthNote({ rc, signalType, ruleIndex, condIndex,
       {note.offer && (
         <button id={id} type="button" disabled={disabled} onClick={() => ctx.useAs(ruleIndex, condIndex, id)}
           className="py-0.5 px-2 border rounded text-xs text-gray-700 hover:bg-gray-100 disabled:text-gray-400"
-          title={`Makes ${pctText(note.offer.value)} the Min channel width of the whole strategy and removes this condition. Nothing is saved until you press Save.`}
+          title={`Makes ${valueText(note.offer.value, note.offer.unit)} the Min channel width of the whole strategy and removes this condition. Nothing is saved until you press Save.`}
           data-testid="channel-width-use-as">
           Use as Min channel width
         </button>

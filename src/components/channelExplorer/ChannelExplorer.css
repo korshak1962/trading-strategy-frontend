@@ -217,6 +217,12 @@
   border-color: var(--tv-accent);
 }
 
+.ta-param-unit {
+  width: auto;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .ta-param-select {
   width: 100%;
   cursor: pointer;
