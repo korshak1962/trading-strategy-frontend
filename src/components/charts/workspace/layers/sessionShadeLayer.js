@@ -5,8 +5,10 @@
 // tooltip line. The candles themselves are muted by PriceWorkspaceChart (barMarks). On DAY / WEEK
 // / MONTH every bar is in the session and the layer draws nothing.
 //
-// data: { offSession: Set<number> (bar times, Unix s), rule: '(09:30, 16:00]' | null }
+// data: { offSession: Set<number> (bar times, Unix s), rule: string | null (the session of the
+// ticker's market in the server's words) }
 import { readToken } from '../../../../theme/theme';
+import { outsideSessionText } from '../runSession';
 
 const SHADE_TOKEN = '--ws-offsession-bg';
 
@@ -119,8 +121,7 @@ export function createSessionShadeLayer() {
     },
     tooltipRows(barIndex) {
       if (!offByIndex[barIndex]) return [];
-      const rule = data?.rule || '(09:30, 16:00]';
-      return [{ label: 'Off session', note: `outside the strategy run session ${rule} — no strategy decision on this bar` }];
+      return [{ label: 'Off session', note: `${outsideSessionText(data?.rule)} — no strategy decision on this bar` }];
     },
     detach() {
       if (unsubscribe) { unsubscribe(); unsubscribe = null; }

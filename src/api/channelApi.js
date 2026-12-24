@@ -37,7 +37,8 @@ export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMEN
  * treats a missing view as FULL). The response carries, per timeframe, `viewInfo[tf]`
  * ({view, semantics, firstBarDate, lastProcessedBarDate, barCount, formingBarDate,
  * currentChannelId, currentChannelAgeBars, constants {minConfirmBars, minConfirmWidthAtr, exitToleranceAtr},
- * lastExits[], message, replayMs}) - absent on an older backend, see normalizeViewInfo.
+ * lastExits[], message, replayMs}) - absent on an older backend, see normalizeViewInfo - and
+ * `barsPerYear` ({HOUR: n, DAY: n}), the base of every slope per year on the ticker's market.
  */
 export const detectChannels = async (
   ticker, startDate, endDate, timeframes, params = null, lastActualChannelsOnly = false,
@@ -95,7 +96,8 @@ export const normalizeViewInfo = (result, tf) => {
 /**
  * OHLCV bars of one ticker / timeframe (GET /api/channels/prices):
  * [{date, open, high, low, close, volume}] ascending. `volume` (shares, MOEX too) is missing on an
- * older backend: callers treat a non-numeric volume as "no volume".
+ * older backend: callers treat a non-numeric volume as "no volume". HOUR / MIN5 bars also carry
+ * `inRunSession` (does a strategy decide on the bar); other timeframes and an older backend do not.
  */
 export const fetchPrices = async (ticker, timeframe, startDate, endDate) => {
   const params = new URLSearchParams({

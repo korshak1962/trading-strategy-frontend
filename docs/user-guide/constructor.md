@@ -291,7 +291,7 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 
 Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(a position operand reads a Week value at Bars back 0: WEEK only)"; "(a position operand reads a Day value: DAY only)"; "(only RUN operands at [0]: any TF)".
 
-Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30, 16:00] exchange time (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
+Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
 
 ---
 

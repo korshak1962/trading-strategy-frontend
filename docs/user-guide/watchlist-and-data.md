@@ -100,7 +100,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 - MOEX: the weekday evening session closes at 23:50 MSK (closed after 00:10, i.e. after midnight); weekend sessions close at 19:00 MSK (closed at 19:20).
 - WEEK bars: a US week closes on its last trading day (usually Friday 16:30 ET; on a holiday-shortened week, the last trading day of that week). A MOEX week closes on Saturday at 19:20 MSK; a Sunday session already belongs to the next week.
 - A bar that is still forming (today's DAY bar during the session, the current week's WEEK bar) is shown and used, but anything that happens on it is **provisional** until it closes.
-- For intraday runs (HOUR / MIN5) strategies decide only on bars inside the regular run session; the Indicators Chart shades the bars outside it (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)).
+- For intraday runs (HOUR / MIN5) strategies decide only on bars of the main session: 09:30–16:00 ET for US, 10:00–18:50 MSK for MOEX, the opening bar included. The MOEX morning and evening bars give no signals. The Indicators Chart shades the bars outside it (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)).
 
 ### 1.8 Help assistant (Helper)
 

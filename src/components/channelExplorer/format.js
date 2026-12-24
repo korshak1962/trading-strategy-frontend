@@ -58,32 +58,19 @@ export const channelKey = (ch) =>
 
 // ---- card metrics (mirror the universe screener so the card matches its filter values) ----
 
-// Bars per year per timeframe - mirrors RecursiveChannelDetector.barsPerYear(TimeFrame)
-// (screener: korshak/com/channelrecursive/serviceImpl/RecursiveChannelDetector.java). Keep in sync.
-export const BARS_PER_YEAR = Object.freeze({
-  DAY: 252,
-  WEEK: 52,
-  MONTH: 12,
-  HOUR: 252 * 6.5,
-  MIN5: 252 * 6.5 * 12,
-});
-
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-// Signed channel slope in % per year. Mirrors ChannelMetrics.slopePctYear (screener:
-// korshak/com/channelrecursive/serviceImpl/ChannelMetrics.java):
-//   100 * (exp(slopePctPerBar * barsPerYear(tf)) - 1)
-// slopePctPerBar is the average of the upper/lower slopes in FIT space: a log-price slope
-// (fraction per bar, compounded) when ch.logPrice - always the case for the Explorer, which
-// requests logPrice=true (a missing flag is treated as log). ChannelMetrics.slopePctYear has no
-// linear branch; for a linear-price channel (slope in price units per bar) this is only an
-// APPROXIMATION: normalised by the channel's starting mid price and annualised with the fixed
-// BARS_PER_YEAR - unlike the linear branch of ChannelChainServiceImpl.annualSlopePct, which uses
-// calendar-derived bars per year (channel bars / calendar years of the channel). Never reached
-// from the Explorer today. Returns null when it cannot be computed.
-export const slopePctYear = (ch) => {
-  const b = BARS_PER_YEAR[ch?.timeframe];
-  if (!b || !isNum(ch.slopePctPerBar)) return null;
+// Signed channel slope in % per year, the server's formula:
+//   100 * (exp(slopePctPerBar * bars per year) - 1)
+// `barsPerYear` is the map of the detect response ({HOUR: n, DAY: n}: the bars a year of each
+// requested timeframe on the ticker's market). Without it (an older server) the slope is unknown:
+// null, never a guess. slopePctPerBar is the average of the upper / lower slopes in FIT space: a
+// log-price slope when ch.logPrice (a missing flag is treated as log; the chart always requests
+// log). For a linear-price channel (price units per bar) this is an APPROXIMATION: normalised by
+// the channel's starting mid price. Returns null when it cannot be computed.
+export const slopePctYear = (ch, barsPerYear) => {
+  const b = barsPerYear?.[ch?.timeframe];
+  if (!isNum(b) || b <= 0 || !isNum(ch.slopePctPerBar)) return null;
   if (ch.logPrice !== false) return 100 * Math.expm1(ch.slopePctPerBar * b);
   const u = ch.upperPoints?.[0]?.price;
   const l = ch.lowerPoints?.[0]?.price;
@@ -92,8 +79,8 @@ export const slopePctYear = (ch) => {
 };
 
 // "+12.3 %/yr" / "−4.0 %/yr", or null.
-export const formatSlopePctYear = (ch) => {
-  const v = slopePctYear(ch);
+export const formatSlopePctYear = (ch, barsPerYear) => {
+  const v = slopePctYear(ch, barsPerYear);
   if (v === null || !Number.isFinite(v)) return null;
   const text = Math.abs(v).toFixed(1);
   // Sign from the rounded value: -0.04 prints "0.0 %/yr", not "−0.0 %/yr".

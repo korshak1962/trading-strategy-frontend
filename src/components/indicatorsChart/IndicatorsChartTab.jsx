@@ -22,6 +22,7 @@ import { createLevelLayer } from '../charts/workspace/layers/levelLayer';
 import { createVolumeProfileLayer } from '../charts/workspace/layers/volumeProfileLayer';
 import { paneKeyOf, paneRangeOf, PRICE_PANE_KEY } from '../charts/workspace/panes';
 import { toBarTime, formatBarKey } from '../charts/workspace/bars';
+import { offSessionTimes, outsideSessionText } from '../charts/workspace/runSession';
 import { channelsRequestKey } from '../../navigation/route';
 import { exchangeToday, exchangeZoneForTicker, addYearsIso } from '../../utils/dates';
 import { formatPct, formatStatus, formatAge, formatExitSide } from '../channelExplorer/format';
@@ -56,31 +57,6 @@ const defaultFrom = () => addYearsIso(defaultTo(), -2);
 const finestTf = (tfs) => (!tfs || !tfs.length) ? 'DAY' : tfs.reduce((a, b) => (TF_RANK[b] < TF_RANK[a] ? b : a));
 
 const activeKeyOf = (a) => (a ? `${a.ticker}|${a.tf}|${a.from}|${a.to}` : null);
-
-/** '(09:30, 16:00]' out of the meta rule 'bar key time in (09:30, 16:00]'. */
-const ruleInterval = (rule) => {
-  const m = /\((\d{2}:\d{2}),\s*(\d{2}:\d{2})\]/.exec(rule || '');
-  return m ? { text: `(${m[1]}, ${m[2]}]`, start: m[1], end: m[2] } : null;
-};
-
-/**
- * Off-session bar times: from the series response (inRunSession, the backend's RunSession) when
- * one is loaded, else from the run-session rule of /meta (no registry indicator on the chart).
- */
-const offSessionTimes = (prices, columns, tf, runSession) => {
-  const out = new Set();
-  if (columns && Array.isArray(columns.dates) && Array.isArray(columns.inRunSession)) {
-    columns.dates.forEach((d, i) => { if (columns.inRunSession[i] === false) out.add(toBarTime(d)); });
-    return out;
-  }
-  const interval = ruleInterval(runSession?.rule);
-  if (!interval || !(runSession?.appliesTo || []).includes(tf)) return out;
-  for (const p of prices) {
-    const hm = String(p.date || '').substring(11, 16);
-    if (hm.length === 5 && !(hm > interval.start && hm <= interval.end)) out.add(toBarTime(p.date));
-  }
-  return out;
-};
 
 /**
  * The descriptor's warm-up text with the instance's length put in and the arithmetic done:
@@ -353,7 +329,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       .then((resp) => {
         if (storeRef.current !== st || !resp) return;
         if (!st.columns) {
-          st.columns = { dates: resp.dates, inRunSession: resp.inRunSession, openFrom: resp.openFrom, lastBar: resp.lastBar, zone: resp.zone };
+          st.columns = { dates: resp.dates, openFrom: resp.openFrom, lastBar: resp.lastBar, zone: resp.zone };
         }
         resp.bySpec.forEach((v, k) => st.bySpec.set(k, v));
       })
@@ -435,13 +411,13 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
 
   const barMarks = useMemo(() => {
     if (!active || pricesKey !== activeKey) return null;
-    const off = offSessionTimes(prices, columns, active.tf, registry?.runSession);
+    const off = offSessionTimes(prices);
     const openFromTime = columns && Number.isInteger(columns.openFrom) && columns.dates[columns.openFrom]
       ? toBarTime(columns.dates[columns.openFrom]) : null;
     return { offSession: off, openFromTime };
     // seriesVersion: columns arrive in the store (a ref)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prices, pricesKey, activeKey, columns, registry, seriesVersion]);
+  }, [prices, pricesKey, activeKey, columns, seriesVersion]);
 
   // ---- volume profile (TASK_indicators_chart_volume D7) ----
   // The volume column of the /prices rows, by bar time (the layer aligns it to the candle grid). A
@@ -515,13 +491,15 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [registryItems, descriptorByName, descriptors, activeTf, runnable, marketIssueOf, active, activeKey, pricesKey, prices, seriesVersion]);
 
+  // The session of the loaded ticker's market, as the server words it (the meta without a ticker has none).
+  const sessionRule = meta?.runSession?.rule || null;
   const layers = useMemo(() => {
     const list = [];
     if (barMarks && barMarks.offSession.size > 0) {
       list.push({
         id: '__session__',
         factory: createSessionShadeLayer,
-        data: { offSession: barMarks.offSession, rule: ruleInterval(registry?.runSession?.rule)?.text || null },
+        data: { offSession: barMarks.offSession, rule: sessionRule },
       });
     }
     if (levelsItem && !levelsItem.hidden && levelZonesShown.length > 0) {
@@ -575,7 +553,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       });
     }
     return list;
-  }, [barMarks, registry, levelsItem, levels.map, levelZonesShown, selectedZoneId, onSelectZone, vpItem, vpData, itemViews, columnTimes, channelsItem, overlay.result,
+  }, [barMarks, sessionRule, levelsItem, levels.map, levelZonesShown, selectedZoneId, onSelectZone, vpItem, vpData, itemViews, columnTimes, channelsItem, overlay.result,
     overlay.channels, overlay.zoomChannels, overlay.runId, overlay.exits, overlay.selectedKey, hierarchyMode,
     handleChartSelect, onSelectedChannel, activeTf]);
 
@@ -739,7 +717,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       )}
       Log = logarithmic price scale · drag the chart to pan, scroll over the price axis to zoom vertically, double-click it or Fit to reset
       · drag the slider below to pick the period · Esc to reset zoom · ⛶ for full screen
-      {offCount > 0 && ` · shaded bars (${offCount} of ${prices.length}, ${((offCount / Math.max(1, prices.length)) * 100).toFixed(0)} %) are outside the strategy run session ${ruleInterval(registry?.runSession?.rule)?.text || ''}: no strategy decision on them`}
+      {offCount > 0 && ` · shaded bars (${offCount} of ${prices.length}, ${((offCount / Math.max(1, prices.length)) * 100).toFixed(0)} %) are ${outsideSessionText(sessionRule)}: no strategy decision on them`}
       {barMarks?.openFromTime != null && ' · a hollow candle is a bar not closed yet; a dashed end of a line is provisional'}
       {vpItem && !vpItem.hidden && volumeState.positive > 0
         && " · the volume profile covers the visible bars; hover it for a row's volume"}
