@@ -137,13 +137,14 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 | **ChannelQuartileStrategy** | Long-only strategy that trades the price position inside a price channel, with a trailing stop. Position-dependent. | see [ChannelQuartileStrategy parameters](#channelquartilestrategy-parameters) |
 | **CausalChannelBreakoutStrategy** | Buys down-leg pullbacks inside an up-trending channel and exits when the following recovery leg rolls over. Channels are recognised as the backtest walks forward, using only data available at each bar. | **MinBars**, **CoveragePct**, **MinWidthPct**, **MinAnnualYieldPct**, **MaxAnnualYieldPct**, **WarmupBars** (fixed) |
 
-Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
+Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels; the widest channel is always kept, even when it is narrower than **MinWidthPct**. **CoveragePct** is how much of the bars' highs and lows a channel must contain (0.95 = 95 %); the rest may stick out. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
 
 #### ChannelQuartileStrategy parameters
 
 The strategy works with the position of the close in a channel: 0 = on the lower line, 0.5 = the middle, 1 = on the upper line.
-- **Buy** (all must hold): the channel rises; the close is in its lower part; the close is above the stop; the SMA rises *or* the close is a new N-bar high; the larger channels have the required direction.
-- **Exit** (any one, checked in this order): the close is below the stop; the channel no longer rises; the close is in the upper part of the channel *and* the SMA falls or the close is a new N-bar low.
+- *Buy* (all must hold): the channel rises; the close is in its lower part; the close is above the stop; the SMA rises *or* the close is a new N-bar high; the larger channels have the required direction.
+- *Exit* (any one, checked in this order): the close is below the stop; the channel no longer rises; the close is in the upper part of the channel *and* the SMA falls or the close is a new N-bar low.
+- While there is no position and the channel does not rise, the strategy votes **LongClose**: no other strategy can open a long on that bar (see [1.3](#13-signals-and-how-several-strategies-are-merged)).
 
 | Parameter | Meaning | Default; range |
 |---|---|---|
