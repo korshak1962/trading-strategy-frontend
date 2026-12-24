@@ -22,6 +22,7 @@ import {
 } from './strategyConstructor/runMinWidth';
 import { RunMinWidthLine, RunMinWidthNote } from './strategyConstructor/RunMinWidthNote';
 import { signalWord } from '../utils/displayLabels';
+import { trackPress } from '../utils/pressTracker';
 import CommitNumberInput from './common/CommitNumberInput';
 // shared hover/focus tooltip (editor UX Stage A: extracted to common/, same markup and classes)
 import InfoTooltip from './common/InfoTooltip';
@@ -232,28 +233,10 @@ const StrategyConfig = ({
   // would slide away under the cursor and the click would be lost: until the click has finished, the messages (and in
   // Optimize the "fixed thresholds" list) are drawn from the state before it. The numbers themselves move at once.
   const [held, setHeld] = useState(null); // {strategies, notes, emptyBox}
-  const pointerDown = useRef(false);
+  const press = useRef(null);
   useEffect(() => {
-    let timer = null;
-    const down = () => { pointerDown.current = true; };
-    const up = () => {
-      if (!pointerDown.current) return;
-      pointerDown.current = false;
-      clearTimeout(timer);
-      timer = setTimeout(() => setHeld(null), 30); // after the click that follows
-    };
-    const move = (e) => { if (e.buttons === 0) up(); }; // released where no event came (a scroll bar)
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('pointerup', up, true);
-    window.addEventListener('pointercancel', up, true);
-    window.addEventListener('pointermove', move, true);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('pointerup', up, true);
-      window.removeEventListener('pointercancel', up, true);
-      window.removeEventListener('pointermove', move, true);
-    };
+    press.current = trackPress(window, () => setHeld(null));
+    return () => press.current.dispose();
   }, []);
   // another mode or a loaded case: the notes go, and nothing is remembered of the earlier moves
   useEffect(() => {
@@ -270,7 +253,7 @@ const StrategyConfig = ({
   const view = held || { strategies: selectedStrategies, notes, emptyBox };
   const viewParams = (strategyName) => view.strategies[strategyName] || selectedStrategies[strategyName] || {};
   const hold = () => {
-    if (pointerDown.current) setHeld((h) => h || { strategies: selectedStrategies, notes, emptyBox });
+    if (press.current?.isDown()) setHeld((h) => h || { strategies: selectedStrategies, notes, emptyBox });
   };
   const markEmptyBox = (strategyName, paramName, empty) => {
     if (!empty) hold();

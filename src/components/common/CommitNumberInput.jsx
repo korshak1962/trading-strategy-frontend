@@ -1,9 +1,10 @@
 // src/components/common/CommitNumberInput.jsx
 //
-// A number box that keeps what is typed to itself and gives it back once: on leaving the box or on Enter (which also
-// submits the form around it). Typing "12" never passes through 1, and an empty box never becomes 0: it returns to the
+// A number box that keeps what is typed to itself and gives it back once: on leaving the box (with Tab
+// just before the focus moves) or on Enter (which also submits the form around it). Typing "12" never passes through 1, and an empty box never becomes 0: it returns to the
 // previous number, or gives null when `allowEmpty`. The spinner arrows count as typing.
 import { useState } from 'react';
+import { commitOnKey } from './commitKey';
 
 /**
  * @param {Object} props
@@ -46,7 +47,7 @@ const CommitNumberInput = ({ value, onCommit, allowEmpty = false, onEmptyChange 
       }}
       onBlur={(e) => commit(e.target)}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') commit(e.target);
+        commitOnKey(e, commit);
         onKeyDown?.(e);
       }}
     />
