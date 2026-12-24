@@ -14,7 +14,7 @@
 // of the strategy (constructed chart layers Part 2: bar indices of PreviewDTO.prices) and the bar
 // tooltip its rule checklist.
 import { timeframeCodes, timeframeLabel } from '../../api/timeframes';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import ReporterStyleChart from '../ReporterStyleChart';
 import IndicatorPicker from '../IndicatorPicker';
 import { useIndicatorSelection } from '../../hooks/useIndicatorSelection';
@@ -33,6 +33,8 @@ import {
 } from './previewFormat';
 import PositionDependentBadge from './PositionDependentBadge';
 import WarningLine from '../common/WarningLine';
+import ChannelPrepPanel from '../channelPrep/ChannelPrepPanel';
+import { useReturnFocus } from '../channelPrep/useChannelPrep';
 import { warningEntries } from '../../utils/warningItems';
 import '../../ChartFullscreen.css';
 
@@ -130,6 +132,8 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  * @param {(patch: Object) => void} props.onFormChange
  * @param {() => void} props.onRun
  * @param {boolean} props.busy
+ * @param {Object} [props.channelPrep] useChannelPrep(): the channel calculation in front of a long preview
+ * @param {string|null} [props.signature] the draft and the settings as the next preview would take them
  * @param {string|null} props.error
  * @param {Object|null} props.preview normalizePreview() result (+ `longOnlyRequested`)
  * @param {'rules'|'settings'|'both'|null} props.stale what changed after this preview (previewStaleReason)
@@ -143,8 +147,11 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  */
 export default function ConstructedPreview({
   form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, stateRuleFireRate, runTfs = null, runTfProblem = null, errorHint = null,
-  strategyName = '',
+  strategyName = '', channelPrep = null, signature = null,
 }) {
+  const runButtonRef = useRef(null);
+  const returnFocus = useReturnFocus(runButtonRef, busy);
+  const finding = !!channelPrep?.state.shown; // its card says what goes on
   const [ruleFilter, setRuleFilter] = useState('all');
   // an unsaved draft runs under the backend key `Constructed:preview`: show the draft's name instead
   const draftLabel = unsavedDraftLabel(strategyName);
@@ -300,12 +307,16 @@ export default function ConstructedPreview({
           </label>
           <p className="mt-1 text-xs text-gray-500">Ignore short signals; only the long leg is evaluated.</p>
         </div>
-        <button type="button" onClick={onRun} disabled={busy}
+        <button ref={runButtonRef} type="button" onClick={onRun} disabled={busy}
           className="py-2 px-4 border border-blue-600 text-blue-600 rounded hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400"
           data-testid="constructed-preview-run">
-          {busy ? 'Previewing…' : 'Preview'}
+          {busy ? (channelPrep?.buttonText ?? 'Previewing…') : 'Preview'}
         </button>
       </div>
+
+      {channelPrep && (
+        <ChannelPrepPanel prep={channelPrep} form={signature} hasPrevious={!!preview} returnFocus={returnFocus} />
+      )}
 
       {error && (
         <div className="form-error mb-3" role="alert" data-testid="preview-error">
@@ -318,20 +329,20 @@ export default function ConstructedPreview({
           Run a preview to see the strategy&apos;s trades and PnL, as a Backtest of it alone would show them, and the signals of every rule.
         </p>
       )}
-      {!preview && busy && (
+      {!preview && busy && !finding && (
         <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64" data-testid="preview-loading">
           <p className="text-gray-500">Running the preview…</p>
         </div>
       )}
 
       {preview && (
-        <div className={busy ? 'opacity-60' : ''} aria-busy={busy || undefined}>
+        <div className={busy && !finding ? 'opacity-60' : ''} aria-busy={busy || undefined}>
           {stale && (
             <div className="mb-3 p-2 rounded bg-gray-50 border text-sm text-gray-600" role="status" data-testid="preview-stale">
               {previewStaleText(stale)}
             </div>
           )}
-          {busy ? (
+          {busy && !finding ? (
             <p className="text-sm text-gray-700 mb-2" role="status" data-testid="preview-updating">Updating the preview…</p>
           ) : (
             <p className="text-sm text-gray-700 mb-2" data-testid="preview-summary">

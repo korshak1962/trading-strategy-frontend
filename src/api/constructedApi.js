@@ -1456,17 +1456,22 @@ export const deleteConstructed = async (id, confirm = false) => {
 };
 
 /**
- * POST /preview → normalized PreviewDTO; 400 (validation / no SMA / wrong TF).
+ * The body of POST /preview.
  * @param {{definition?: Object, key?: string, ticker: string, timeFrame: string,
  *   startDay: string, endDay: string, longOnly?: boolean}} req `definition` = `{rules: RuleDTO[]}` (an unsaved or
  *   edited draft) or `key` = `Constructed:<id>@<v>` (the saved version as is); `longOnly` as the
  *   Backtest's checkbox (sent only when true: absent = false, the Backtest default)
  */
-export const previewConstructed = async ({ definition = null, key = null, ticker, timeFrame, startDay, endDay, longOnly = false }) => {
+export const previewRequest = ({ definition = null, key = null, ticker, timeFrame, startDay, endDay, longOnly = false }) => {
   const body = { ticker, timeFrame, startDate: previewStart(startDay), endDate: previewEnd(endDay) };
   if (longOnly) body.longOnly = true;
   if (definition) body.definition = definition;
   else if (key) body.key = key;
+  return body;
+};
+
+/** POST /preview with a previewRequest() body → normalized PreviewDTO; 400 (validation / no SMA / wrong TF). */
+export const previewConstructed = async (body) => {
   const res = await apiRequest(`${API_BASE_URL}/preview`, { method: 'POST', ...jsonBody(body) }, 'Preview failed');
   return normalizePreview(await readJson(res));
 };

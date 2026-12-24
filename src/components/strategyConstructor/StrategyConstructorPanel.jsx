@@ -43,6 +43,7 @@ import ConstructedStrategyList from './ConstructedStrategyList';
 import RuleEditor from './RuleEditor';
 import ImportFromFilterDialog from './ImportFromFilterDialog';
 import ConstructedPreview from './ConstructedPreview';
+import { useChannelPrep } from '../channelPrep/useChannelPrep';
 import { previewSettingsOf, previewStaleReason } from './previewFormat';
 import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
@@ -63,7 +64,7 @@ import {
 } from './editorLeave';
 import {
   DEFAULT_META, getConstructedMeta, listConstructed, getConstructed, createConstructed, updateConstructed,
-  deleteConstructed, previewConstructed, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
+  deleteConstructed, previewConstructed, previewRequest, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
   linkValue, setThreshold,
 } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
@@ -158,6 +159,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [previewProblem, setPreviewError] = useReducer(problemReducer, null);
   const previewError = previewProblem?.text ?? null;
   const previewSeq = useRef(0);
+  const { reset: resetChannelPrep, ...channelPrep } = useChannelPrep(); // the channels of a long preview first
   const loadSeq = useRef(0);
   const [leaveOpen, setLeaveOpen] = useState(false);       // the "Unsaved changes" dialog
   const [focusTarget, setFocusTarget] = useState(null);    // list row (id) / 'new' to focus after Close
@@ -219,6 +221,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setHelperDraftError(null);
     setCmwNote(null);
     previewSeq.current += 1;
+    setPreviewBusy(false);
+    resetChannelPrep();
   };
 
   const openStrategy = useCallback(async (id) => {
@@ -254,7 +258,17 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, openStrategy]);
 
+  // The editor is closed (also by Back): the run and the channel calculation of its preview are let go
+  const editorOpen = !!draft;
+  useEffect(() => {
+    if (editorOpen) return;
+    previewSeq.current += 1;
+    setPreviewBusy(false);
+    resetChannelPrep();
+  }, [editorOpen, resetChannelPrep]);
+
   const draftSig = draft ? definitionSignature(draft) : null;
+  const previewSignature = JSON.stringify([draftSig, previewForm]);
   const dirtyRules = !!draft && (!saved || draftSig !== definitionSignature(saved));
   const dirty = !!draft && (dirtyRules || !saved || (draft.name || '') !== (saved.name || '') || (draft.note || '') !== (saved.note || ''));
   // What the Helper is told about this tab: the open strategy and its rule rows as displayed
@@ -568,7 +582,6 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   }, { enabled: !!draft && routeId !== undefined, level: ESCAPE_LEVEL.EDITOR });
 
   // A newly opened editor scrolls into view (the list above it is gone)
-  const editorOpen = !!draft;
   useEffect(() => {
     if (editorOpen) editorRef.current?.scrollIntoView?.({ block: 'start' });
   }, [editorOpen, editorSession]);
@@ -891,26 +904,36 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const seq = ++previewSeq.current;
     const sig = definitionSignature(draft);
     setPreviewBusy(true);
+    const useKey = !!saved && !dirtyRules && !!saved.key;
+    const body = previewRequest({
+      key: useKey ? saved.key : null,
+      definition: useKey ? null : toDefinitionRequest(draft),
+      ticker,
+      timeFrame: previewForm.timeFrame,
+      startDay: previewForm.startDay,
+      endDay: previewForm.endDay,
+      longOnly: !!previewForm.longOnly,
+    });
+    // The channels first; until they are ready (or when nothing is run) the previous preview stays
+    const go = await channelPrep.start({ kind: 'preview', body, form: previewSignature });
+    if (seq !== previewSeq.current || go === null) return;
+    if (!go) { setPreviewBusy(false); return; }
+    let ok = false;
     try {
-      const useKey = !!saved && !dirtyRules && !!saved.key;
-      const p = await previewConstructed({
-        key: useKey ? saved.key : null,
-        definition: useKey ? null : toDefinitionRequest(draft),
-        ticker,
-        timeFrame: previewForm.timeFrame,
-        startDay: previewForm.startDay,
-        endDay: previewForm.endDay,
-        longOnly: !!previewForm.longOnly,
-      });
+      const p = await previewConstructed(body);
       if (seq !== previewSeq.current) return;
       setPreview({ ...p, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm) });
       setPreviewSig(sig);
+      ok = true;
     } catch (err) {
       if (seq !== previewSeq.current) return;
       setPreview(null);
       setPreviewError(withProblem(`Preview failed: ${describeApiError(err)}`, err));
     } finally {
-      if (seq === previewSeq.current) setPreviewBusy(false);
+      if (seq === previewSeq.current) {
+        channelPrep.finish(ok);
+        setPreviewBusy(false);
+      }
     }
   };
 
@@ -1271,6 +1294,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           onFormChange={(patch) => setPreviewForm((f) => ({ ...f, ...patch }))}
           onRun={handlePreview}
           busy={previewBusy}
+          channelPrep={channelPrep}
+          signature={previewSignature}
           error={previewError}
           preview={preview}
           stale={preview ? previewStaleReason({ previewSig, draftSig, ranWith: preview.ranWith, form: previewForm }) : null}

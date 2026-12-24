@@ -1,0 +1,26 @@
+{
+  "ready": {"status": "READY"},
+  "running": {"status": "RUNNING", "jobId": "cp-1", "estimateSeconds": 24},
+  "confirm": {
+    "status": "CONFIRM", "estimateSeconds": 245,
+    "items": [
+      {"ticker": "SPY", "timeframe": "MIN5", "bars": 128620, "widths": 1},
+      {"ticker": "SPY", "timeframe": "HOUR", "bars": 10307, "widths": 1}
+    ]
+  },
+  "confirmOptimize": {
+    "status": "CONFIRM", "estimateSeconds": 4800,
+    "items": [{"ticker": "SBER", "timeframe": "HOUR", "bars": 23482, "widths": 10}]
+  },
+  "queued": {"status": "QUEUED", "ticker": "SPY", "timeframe": "HOUR", "done": 0, "total": 10307, "elapsedSeconds": 0},
+  "early": {"status": "RUNNING", "ticker": "SBER", "timeframe": "HOUR", "done": 940, "total": 23482, "elapsedSeconds": 1},
+  "progress": {"status": "RUNNING", "ticker": "SBER", "timeframe": "HOUR", "done": 9862, "total": 23482, "elapsedSeconds": 12, "secondsLeft": 17},
+  "done": {"status": "DONE", "ticker": "SBER", "timeframe": "HOUR", "done": 23482, "total": 23482, "elapsedSeconds": 29, "secondsLeft": 0},
+  "cancelled": {"status": "CANCELLED", "ticker": "SBER", "timeframe": "HOUR", "done": 9984, "total": 23482, "elapsedSeconds": 13},
+  "failed": {"status": "FAILED", "ticker": "SBER", "timeframe": "HOUR", "done": 9984, "total": 23482, "elapsedSeconds": 13, "reason": "prices are being updated"},
+  "optimizeJob": {
+    "jobId": "opt-1", "kind": "OPTIMIZE", "status": "RUNNING", "phase": "PREPARING", "ticker": "SBER", "timeFrame": "HOUR",
+    "total": 400, "done": 0, "percent": 0, "elapsedMs": 14000,
+    "channels": {"ticker": "SBER", "timeframe": "HOUR", "index": 3, "count": 10, "done": 4200, "total": 23482}
+  }
+}

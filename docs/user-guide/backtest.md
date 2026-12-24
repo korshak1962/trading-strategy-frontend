@@ -190,7 +190,7 @@ On the result's **Summary** tab a **Constructed strategies** card shows "Thresho
 
 ### 2.6 Run button and form errors
 
-The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Optimizing… N %** or **Screening… N %**.
+The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Finding channels… N %** (see 2.7), **Optimizing… N %** or **Screening… N %**.
 
 The button is disabled when no strategy is selected, while a run is in progress, or when a loaded case cannot run.
 
@@ -206,6 +206,27 @@ Errors shown under the button (and the previous result is cleared):
 | **Failed to load available strategies** | The server did not answer; reload the page later. |
 | A message mentioning **prepare for strategies** | The ticker is a screener-universe ticker that has only the minimal indicator set. A box offers **Prepare for strategies**: it computes the full set (≈ 10–30 s), then run again. |
 | **This case cannot run: …** | A loaded case uses a deleted or removed strategy. Remove that strategy (or load another case) to run. |
+
+### 2.7 When finding the channels takes long
+
+A strategy with channel conditions needs the channel of every bar, over the whole price history. On short timeframes this can take minutes. Backtest, Signals and the constructor's Preview find the channels first and then run.
+
+**Before a calculation of more than a minute the app asks you.** The question "Finding channels will take about 4 min" lists what is missing: ticker, timeframe and number of bars.
+- **Not now** (also Escape, ✕ or a click outside): nothing is run, the form and the previous result stay.
+- **Calculate and run**: the calculation starts, and the run follows by itself.
+
+The channels are then remembered: runs with other entry and exit numbers are fast. Another end date or Min channel width needs a new calculation, and so does a restart of the server. A later start date does not make it shorter: channels always use the whole price history.
+
+**While it works** a card above the previous result shows the timeframe, the bars done, the time passed and about how much is left. A shorter calculation starts without a question; the card appears when it takes more than a second.
+- **Cancel** stops the calculation: "Cancelled. Nothing was run; the previous result is unchanged."
+- The run uses the numbers of the moment you pressed the button. If you edit the form meanwhile, the card says "The form has changed. This run uses the earlier numbers."
+- You can open another tab of the app: the run goes on. If you close or reload the page, the run is lost but the calculation is not: press the button again and it continues from where it is.
+- "Waiting for another calculation to finish…": only one calculation works at a time.
+- "No answer from the server. Trying again…": temporary, nothing to do.
+- "The calculation was lost because the server restarted. Press Run Backtest again.": do what it says.
+- "Channels could not be calculated: …": the text says why; nothing was run.
+
+**In Optimize** the question is the same, with **Calculate and optimize**. The time is for the channels only; testing the combinations takes extra time. If you search Min channel width, the channels are found again for each of its values and are not remembered. There is no second card: see 3.3.
 
 ---
 
@@ -237,7 +258,7 @@ Choosing: Long PnL favours big total profit regardless of risk; Calmar favours p
 ### 3.3 Progress panel, Stop, log
 
 While the job runs, the results column shows:
-- the phase: **Queued…**, **Loading prices and preparing the grid…**, **Testing combinations**, **Building the result for the best combination…**; with ticker · time frame · objective;
+- the phase: **Queued…**, **Loading prices and preparing the grid…**, **Testing combinations**, **Building the result for the best combination…**; while channels are being found, "Finding channels on Hour bars (3 of 10)…" (3 of 10: the third of ten values of Min channel width); with ticker · time frame · objective;
 - a progress bar and "done / total combinations (x %) · Elapsed m:ss · ETA m:ss";
 - **Best so far**: objective value (unless it is Long PnL), **Long PnL** (and %), **Annual yield** (simple, calendar-annualised, long side), **In-market yield**, **Max drawdown**, **Trades**, **Found at** combination #, and the parameter values. "Long side only during the search; short leg and buy-and-hold are added to the final result." Changed values flash;
 - **Log (n lines)**: timestamps are elapsed time since the start; green = new best, amber = warning, red = error. **↓ Jump to latest** returns to the bottom.
@@ -554,6 +575,9 @@ Number of combinations = product over parameters of ((Max − Min) / Step + 1). 
 
 **Which objective should I choose?**
 Long PnL for raw profit, Calmar for profit per drawdown, Sharpe for steady per-trade returns (needs at least 2 trades), Annual return to compare different periods, Complex yield when time out of the market should earn cash interest. All use the long leg only.
+
+**The app asks me about minutes of finding channels. Can I make it shorter?**
+A later start date does not help: channels always use the whole price history. A longer timeframe has fewer bars. Once found, the channels are remembered, so the next runs with other entry and exit numbers are fast (see 2.7).
 
 **I closed the page during an optimization. Is it lost?**
 No. Reopen the Backtest tab: it reattaches to the running job and shows its progress. A server restart does lose it.

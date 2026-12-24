@@ -795,6 +795,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 **How to**
 1. Below the editor set **Ticker** (default SPY), **Run TF** (Day; timeframes your rules can't run on are marked "(not for these conditions)", and an amber line says why), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
 2. Press **Preview**. The draft is validated first ("Fix the rules first (see the messages above).").
+3. If the channels it needs take more than a minute to find, the app asks first (**Not now** / **Calculate and run**), then shows the progress with **Cancel** under the form; the preview follows by itself. See [When finding the channels takes long](backtest.md#27-when-finding-the-channels-takes-long). Closing the editor drops the preview.
 
 **Results**
 - Summary line: ticker · TF · bars · signals (per type) · trades · "thresholds in sweep: n" · "long only" · the **position-dependent** badge.

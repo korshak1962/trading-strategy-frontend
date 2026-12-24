@@ -31,6 +31,8 @@ import SignalChartsView from './components/signals/SignalChartsView';
 import { adaptSignalCharts } from './components/signals/signalPanes';
 import { adaptNextTriggers, chartTriggers } from './components/nextTriggers/nextTriggersAdapter';
 import OptimizationProgress from './components/OptimizationProgress';
+import ChannelPrepPanel from './components/channelPrep/ChannelPrepPanel';
+import { useChannelPrep, useReturnFocus } from './components/channelPrep/useChannelPrep';
 import SaveCaseControl from './components/SaveCaseControl';
 import SavedCasesPanel from './components/SavedCasesPanel';
 import TickerCombobox from './components/TickerCombobox';
@@ -302,6 +304,12 @@ const App = () => {
     signalSeq.current += 1;
     setSignalCharts(null);
   };
+
+  // ---- Long channel calculation in front of a run (components/channelPrep) ----
+  const channelPrep = useChannelPrep();
+  const runButtonRef = useRef(null);
+  const returnFocusToRun = useReturnFocus(runButtonRef, loading);
+  const stopFocus = useRef(false); // "Calculate and optimize": the focus goes to Stop of the job
 
   // ---- Async optimization job (Optimize mode only; Backtest stays synchronous) ----
   const [optJobId, setOptJobId] = useState(null);
@@ -706,6 +714,12 @@ const App = () => {
 
   // Optimize mode: start an async job and attach to it (or to the already running one on 409).
   const runOptimization = async (config) => {
+    stopFocus.current = false;
+    // Finding the channels alone may take long: the question first (the job itself finds them)
+    const go = await channelPrep.start({ kind: 'optimize', body: config });
+    if (go === null) return;
+    if (!go) { setLoading(false); return; }
+    channelPrep.finish();
     // A new run clears the previous run's panel, log and result.
     setResults(null);
     setOptJob(null);
@@ -800,6 +814,18 @@ const App = () => {
       mode === 'optimize' ? stabilityRequest(stabilitySettings) : null,
       mode === 'optimize' ? appliedProfileRef : null
     );
+    if (mode === 'optimize') {
+      // Async job: `loading` stays true until the poll loop sees a terminal status.
+      await runOptimization(config);
+      return;
+    }
+
+    // The channels of the run first; until they are ready (or when nothing is run) the previous result stays
+    const go = await channelPrep.start({ kind: mode, body: config, form: formSignature });
+    if (go === null) return; // replaced by a newer run
+    if (!go) { setLoading(false); return; }
+    let ok = false;
+
     if (mode === 'signals') {
       clearSignalCharts();
       const seq = signalSeq.current;
@@ -807,18 +833,15 @@ const App = () => {
         const raw = await fetchSignalCharts(config);
         if (seq !== signalSeq.current) return; // the form changed meanwhile
         setSignalCharts({ seq, charts: adaptSignalCharts(raw, { displayNameOf: (key) => strategyDisplayName(key, availableStrategies) }) });
+        ok = true;
       } catch (err) {
         if (seq !== signalSeq.current) return;
         setSignalCharts(null);
         setError(withProblem('Signals failed: ' + err.message, err));
       } finally {
+        channelPrep.finish(ok);
         setLoading(false);
       }
-      return;
-    }
-    if (mode === 'optimize') {
-      // Async job: `loading` stays true until the poll loop sees a terminal status.
-      await runOptimization(config);
       return;
     }
 
@@ -829,11 +852,13 @@ const App = () => {
       backtestConfigRef.current = config;
       backtestRunSeq.current += 1;
       setResults(result);
+      ok = true;
     } catch (err) {
       backtestConfigRef.current = null;
       setResults(null);
       setError(withProblem('Backtest failed: ' + err.message, err));
     } finally {
+      channelPrep.finish(ok);
       setLoading(false);
     }
   };
@@ -1108,6 +1133,10 @@ const App = () => {
   // what a run sends: the form without empty Min channel widths, the ones this run does not use fixed
   const runStrategies = useMemo(() => paramsToRun(selectedStrategies, constructedVersions, timeFrame, mode),
     [selectedStrategies, constructedVersions, timeFrame, mode]);
+
+  // The form as the next run would take it: tells whether it was edited while the channels are found
+  const formSignature = JSON.stringify([mode, ticker, timeFrame, calendarDayKey(startDate), calendarDayKey(endDate),
+    tradeStartTouched && tradeStart ? calendarDayKey(tradeStart) : null, longOnly, runStrategies]);
 
   // Request of the result on screen, for the Channels tab: the recorded job request, else (reattach)
   // rebuilt from the snapshot (the job's dates) and the form's strategies.
@@ -1592,6 +1621,15 @@ const App = () => {
     ? !!optJobId && !!optJob?.hasResult
     : !!backtestConfigRef.current;
 
+  const modeLocked = optActive ? 'An optimization is running — stop it or wait for it to finish'
+    : channelPrep.finding ? 'Channels are being found for a run — cancel it or wait for it to finish' : undefined;
+  const switchMode = (next) => {
+    setMode(next);
+    setResults(null);
+    clearSignalCharts();
+    if (!loading) channelPrep.reset(); // "Cancelled…" belongs to the form it was pressed in
+  };
+
   // Backtest, Channels, Screener and Strategy constructor: kept alive once opened (TabPane). Downloader and Watchlist
   // are cheap and poll on their own, so they mount only while shown (as before).
   const renderKeptAlive = () => (
@@ -1794,9 +1832,9 @@ const App = () => {
                   className={mode === 'backtest'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
                     : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
-                  onClick={() => { setMode('backtest'); setResults(null); clearSignalCharts(); }}
-                  disabled={optActive}
-                  title={optActive ? 'An optimization is running — stop it or wait for it to finish' : undefined}
+                  onClick={() => switchMode('backtest')}
+                  disabled={optActive || channelPrep.finding}
+                  title={modeLocked}
                 >
                   Backtest
                 </button>
@@ -1804,8 +1842,10 @@ const App = () => {
                   type="button"
                   className={mode === 'optimize'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
-                    : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50'}
-                  onClick={() => { setMode('optimize'); setResults(null); clearSignalCharts(); }}
+                    : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
+                  onClick={() => switchMode('optimize')}
+                  disabled={channelPrep.finding}
+                  title={channelPrep.finding ? modeLocked : undefined}
                 >
                   Optimize
                 </button>
@@ -1814,11 +1854,10 @@ const App = () => {
                   className={mode === 'signals'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
                     : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
-                  onClick={() => { setMode('signals'); setResults(null); clearSignalCharts(); }}
-                  disabled={optActive}
-                  title={optActive
-                    ? 'An optimization is running — stop it or wait for it to finish'
-                    : 'Each strategy\'s own signals on its own chart, and the merged result'}
+                  onClick={() => switchMode('signals')}
+                  disabled={optActive || channelPrep.finding}
+                  title={modeLocked
+                    || 'Each strategy\'s own signals on its own chart, and the merged result'}
                   data-testid="mode-signals"
                 >
                   Signals
@@ -1998,6 +2037,7 @@ const App = () => {
 
               {/* Submit Button */}
               <button
+                ref={runButtonRef}
                 type="submit"
                 disabled={loading || Object.keys(selectedStrategies).length === 0 || !!runBlocked}
                 title={runBlocked || undefined}
@@ -2009,7 +2049,7 @@ const App = () => {
                     ? (jobKind === 'SCREENING'
                       ? (optActive && Number.isFinite(optJob?.percent) ? `Screening… ${Math.floor(optJob.percent)} %` : 'Screening…')
                       : (optActive && Number.isFinite(optJob?.percent) ? `Optimizing… ${Math.floor(optJob.percent)} %` : 'Optimizing…'))
-                    : 'Processing…')
+                    : (channelPrep.buttonText ?? 'Processing…'))
                   : (mode === 'optimize' ? 'Run Optimization' : mode === 'signals' ? 'Show Signals' : 'Run Backtest')}
               </button>
               
@@ -2031,6 +2071,13 @@ const App = () => {
           
           {/* Results Panel */}
           <div className="min-w-0">
+            <ChannelPrepPanel
+              prep={channelPrep}
+              form={formSignature}
+              hasPrevious={mode === 'signals' ? !!signalCharts : !!results}
+              returnFocus={returnFocusToRun}
+              onConfirm={() => { stopFocus.current = mode === 'optimize'; }}
+            />
             {/* Optimize mode: live progress of the async job; after it ends, the collapsed run
                 (final best card + log) stays above the result until the next run. */}
             {showOptPanel && (
@@ -2045,6 +2092,7 @@ const App = () => {
                   notice={optNotice}
                   lost={optLost}
                   batch={screeningBatch}
+                  stopFocus={stopFocus}
                 />
               </div>
             )}
@@ -2059,7 +2107,7 @@ const App = () => {
                   </h2>
                   <SignalChartsView key={signalCharts.seq} charts={signalCharts.charts} />
                 </div>
-              ) : (
+              ) : !channelPrep.state.shown && (
                 <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64">
                   <p className="text-gray-500">
                     {loading ? 'Processing your request...' : 'Configure strategies and press Show Signals'}
@@ -2231,7 +2279,7 @@ const App = () => {
                 onRedetect={storedStability.config ? handleRedetect : null}
                 busy={loading || optActive}
               />
-            ) : !showOptPanel && (
+            ) : !showOptPanel && !channelPrep.state.shown && (
               <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64">
                 <p className="text-gray-500">
                   {loading ? 'Processing your request...' : 'Configure and run a strategy to see results'}
