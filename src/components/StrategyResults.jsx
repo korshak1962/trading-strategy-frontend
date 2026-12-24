@@ -8,10 +8,9 @@ import TradeStatisticsTable from './TradeStatisticsTable';
 import ChannelStabilityView from './stability/ChannelStabilityView';
 import ConstructedResultInfo from './strategyConstructor/ConstructedResultInfo';
 import {
-  CONSTRUCTED_CLASS, constructedKeyOfParam, inSweep, orderMinBeforeMax, parseThresholdName, strategyLabel,
+  CONSTRUCTED_CLASS, constructedKeyOfParam, inSweep, orderMinBeforeMax, parseThresholdName, strategyLabel, thresholdTextsOf,
 } from './strategyConstructor/constructedFormat';
-import useChannelMetrics from './strategyConstructor/useChannelMetrics';
-import useConstructedMinWidth from './strategyConstructor/useConstructedMinWidth';
+import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
@@ -46,22 +45,21 @@ const NO_EXTRA_TABS = [];
 const StrategyResults = ({ results, mode, fileContext, stability = null, constructed = null, extraTabs = NO_EXTRA_TABS }) => {
   const [activeTab, setActiveTab] = useState(mode === 'optimize' ? 'best-params' : 'summary');
   const hasParams = results.paramsDTO && results.paramsDTO.length > 0;
-  // Best Parameters: a channel condition's bounds min before max, labelled with their metric
-  const channelMetrics = useChannelMetrics(Object.keys(constructed?.config?.strategyNameToParams || {}));
+  // Best Parameters: a channel condition's bounds min before max; the names are those of the form
+  const versions = useConstructedVersions(Object.keys(constructed?.config?.strategyNameToParams || {}));
   const bestParams = useMemo(() => orderMinBeforeMax(results.paramsDTO || [], (p) => p.paramName,
     (p) => p.strategy || p.strategyClass || ''), [results.paramsDTO]);
   // stage 3 (designer §8): the Min channel width row, and a grey line under the table when it was searched
-  const minWidthSettings = useConstructedMinWidth(Object.keys(constructed?.config?.strategyNameToParams || {}));
   const minWidthSearched = useMemo(() => (results.paramsDTO || []).some((p) => {
     const key = constructedKeyOfRow(p, constructed);
     if (!key) return false;
-    const isCmw = isMinWidthParam(p.paramName) || !!minWidthAxesOf(minWidthSettings[key])[p.paramName];
+    const isCmw = isMinWidthParam(p.paramName) || !!minWidthAxesOf(versions[key]?.channelMinWidth)[p.paramName];
     return isCmw && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
-  }), [results.paramsDTO, constructed, minWidthSettings]);
+  }), [results.paramsDTO, constructed, versions]);
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
-    const t = parseThresholdName(p.paramName, channelMetrics[constructedKeyOfRow(p, constructed)]);
-    return t && (t.field === 'min' || t.field === 'max') ? t.label : p.paramName;
+    const key = constructedKeyOfRow(p, constructed);
+    return (key && parseThresholdName(p.paramName, thresholdTextsOf(versions[key]?.rules))?.label) || p.paramName;
   };
   // Parameter stability by channel: present only on Optimize results of a request with channelStability
   const hasChannels = mode === 'optimize' && !!results.channelStability;

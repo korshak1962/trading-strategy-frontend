@@ -10,6 +10,7 @@ import TabPane from './components/TabPane';
 import { channelsRequestFromScreener } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
+import { PARTIAL_RANGE_TEXT, hasPartialWidthRange } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
 import StrategyResults from './components/StrategyResults';
@@ -330,6 +331,9 @@ const App = () => {
   // 'edited', 'case' (a saved case / watch / job config), 'profile' (applied), 'screening' (Apply of a
   // live screening). Auto-apply of a profile happens only when every strategy is 'default'.
   const [rangeOrigin, setRangeOrigin] = useState({});
+  // Bumped when a config from elsewhere fills the form (case, watch, Helper run, result): StrategyConfig then forgets
+  // which numbers it moved together (Min channel width and the width conditions)
+  const [loadSeq, setLoadSeq] = useState(0);
   // Last profile lookup {lookupKey, profile|null}; profileVersion re-runs the lookup (save / delete).
   const [profileState, setProfileState] = useState(null);
   const [profileVersion, setProfileVersion] = useState(0);
@@ -741,6 +745,12 @@ const App = () => {
       setError('Ticker is required');
       return;
     }
+    // Min channel width of a strategy with different widths: a range needs both ends
+    if (mode === 'optimize' && hasPartialWidthRange(selectedStrategies)) {
+      setResults(null);
+      setError(`Min channel width: ${PARTIAL_RANGE_TEXT}`);
+      return;
+    }
     // Compare calendar days, not instants: a start and end on the same day are valid
     // (formatStrategyConfig sends T00:00:00 and T23:59:59).
     if (calendarDayKey(startDate) > calendarDayKey(endDate)) {
@@ -834,6 +844,7 @@ const App = () => {
       return;
     }
     const stabilityError = stabilityValidationError(stabilitySettings, timeFrame);
+    if (hasPartialWidthRange(selectedStrategies)) { fail(`Min channel width: ${PARTIAL_RANGE_TEXT}`); return; }
     if (stabilityError) { fail(stabilityError); return; }
     const settingsError = screeningValidationError(screeningSettings);
     if (settingsError) { fail(settingsError); return; }
@@ -1005,6 +1016,15 @@ const App = () => {
     }));
   };
 
+  // Several parameters of one strategy in one step: Min channel width and the width conditions move together
+  const handleReplaceParams = (strategyName, nextParams) => {
+    markWatchEdited();
+    if (mode === 'optimize') setRangeOrigin((prev) => ({ ...prev, [strategyName]: 'edited' }));
+    setResults(null);
+    clearSignalCharts();
+    setSelectedStrategies((prev) => (prev[strategyName] ? { ...prev, [strategyName]: nextParams } : prev));
+  };
+
   // Puts a StrategiesConfigDTO into the form (a saved case, or a watch's run). `fallback` fills
   // fields the config lacks (the case summary's ticker / timeframe / dates). forceTradeStart: keep
   // the config's trade start as a user-set one even when it equals the start date (a watch run
@@ -1042,6 +1062,7 @@ const App = () => {
       applyTradeStart(null, false);
     }
     setSelectedStrategies(withTimeframe(cfg.strategyNameToParams || {}, tf));
+    setLoadSeq((n) => n + 1);
     // A loaded case / watch / job config is never silently replaced by a profile (§5.1)
     setRangeOrigin(Object.fromEntries(Object.keys(cfg.strategyNameToParams || {}).map((n) => [n, 'case'])));
     setAppliedProfile(null);
@@ -1482,6 +1503,7 @@ const App = () => {
   // "Apply as Backtest values" of a top sample: values only (ranges kept), Backtest mode.
   const applyBacktestValues = (params) => {
     setSelectedStrategies((prev) => withParamValues(prev, params));
+    setLoadSeq((n) => n + 1);
     setWatchContext(null);
     setMode('backtest');
     setResults(null);
@@ -1929,6 +1951,8 @@ const App = () => {
                     selectedStrategies={selectedStrategies}
                     onRemoveStrategy={handleRemoveStrategy}
                     onUpdateParam={handleUpdateParam}
+                    onReplaceParams={handleReplaceParams}
+                    loadSeq={loadSeq}
                     mode={mode}
                     timeFrame={timeFrame}
                     profileChips={mode === 'optimize' ? formProfileChips : null}

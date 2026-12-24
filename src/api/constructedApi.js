@@ -1146,6 +1146,18 @@ const constraintsOf = (d) => (Array.isArray(d?.constraints) ? d.constraints
 /** The editor's Min channel width of a DTO (top level or in `definition`); see channelMinWidthOnLoad. */
 const channelMinWidthOf = (d, rules) => channelMinWidthOnLoad(d?.channelMinWidth ?? d?.definition?.channelMinWidth, rules);
 
+/**
+ * SavedMinWidthDTO of a version saved before the Min channel width setting: `{unit, value|null, week|null, ownValues[]}`
+ * (value null = its conditions use different widths); null with the setting, without own channel reads, or on an older backend.
+ */
+const savedMinWidthOf = (w) => {
+  if (!w || typeof w !== 'object') return null;
+  const ownValues = (Array.isArray(w.ownValues) ? w.ownValues : []).filter(isNum);
+  const value = isNum(w.value) ? w.value : null;
+  if (value == null && ownValues.length === 0) return null;
+  return { unit: typeof w.unit === 'string' && w.unit ? w.unit : CMW_PCT_UNIT.unit, value, week: isNum(w.week) ? w.week : null, ownValues };
+};
+
 /** UsageDTO `{version, ticker, timeframe, backtests, optimizations, combinations, lastRunAt}`. */
 const normalizeUsage = (u) => ({
   version: u?.version ?? null,
@@ -1179,6 +1191,8 @@ export const fromConstructedDTO = (d) => {
     constraints: constraintsOf(d),
     // one Min channel width per strategy: null = an older strategy whose conditions set their own width
     channelMinWidth: channelMinWidthOf(d, rules),
+    // what an older version's conditions were saved with: the run's Min channel width (runMinWidth.js)
+    savedMinWidth: savedMinWidthOf(d.savedMinWidth),
     templateId: d.templateId ?? null,
     deleted: d.deleted === true,
     createdAt: d.createdAt ?? null,
