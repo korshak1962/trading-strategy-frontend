@@ -230,7 +230,7 @@ export const minWidthRangeProblem = (p, unit, { name = null, week = false, mode 
     const v = numOf(p?.value);
     if (v == null || inUnitRange(v, u)) return null;
     if (bare) return `Value must be ${range}.`;
-    return name ? `${name} must be ${range}.` : `${week ? 'Week channels' : 'Min channel width'} must be ${rangeText(u)}.`;
+    return name ? `${name} must be ${range}.` : `Min channel width${week ? ', Week' : ''} must be ${rangeText(u)}.`;
   }
   const lo = numOf(p?.min);
   const hi = numOf(p?.max);
@@ -538,7 +538,8 @@ export const oneWidthForStrategy = (draft) => {
 
 // ---- the grey line at a width condition and "Use as Min channel width" (designer §5) ----
 
-const SILENT = Object.freeze({
+/** What a rule does not do while its condition fails. */
+export const SILENT = Object.freeze({
   LongOpen: 'gives no signal', ShortOpen: 'gives no signal', LongClose: 'does not sell', ShortClose: 'does not cover',
   LongBlock: 'does not block',
 });

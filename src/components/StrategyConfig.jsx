@@ -1,12 +1,12 @@
 // src/components/StrategyConfig.jsx
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './StrategyConfig.css';
 import { getParamDescription, OPTIMIZE_FIELD_DESCRIPTIONS } from '../utils/paramDescriptions';
 import './screening/SensitivityView.css';
 import { flagLabel } from './screening/screeningFormat';
 import {
   constructedLabel, currentVersionOf, groupThresholds, isAxisName, isConstructedKey, parseConstructedKey, parseThresholdName,
-  constraintText, firstConstraintViolation, violationText,
+  constraintText, firstConstraintViolation, violationText, channelMetricsOf, thresholdTextsOf,
 } from './strategyConstructor/constructedFormat';
 import ConstructedAttempts from './strategyConstructor/ConstructedAttempts';
 import { getConstructedVersionCached } from '../api/constructedApi';
@@ -14,8 +14,16 @@ import {
   isMinWidthParam, minWidthAxesOf, minWidthFields, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem,
   settingValueText,
 } from './strategyConstructor/channelMinWidth';
-import useConstructedMinWidth from './strategyConstructor/useConstructedMinWidth';
-import useChannelMetrics from './strategyConstructor/useChannelMetrics';
+import useConstructedVersions from './strategyConstructor/useConstructedVersions';
+import {
+  EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem,
+  fieldTooltipPrefix, isEmptyField, isWidthConditionParam, isWidthLowerLimit, noteHolds, noteTouchedBy, paramsWithFields,
+  runWidthModel, searchWidthInstead, undo, useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthFieldOf, widthLine,
+} from './strategyConstructor/runMinWidth';
+import { RunMinWidthLine, RunMinWidthNote } from './strategyConstructor/RunMinWidthNote';
+import { signalWord } from '../utils/displayLabels';
+import { trackPress } from '../utils/pressTracker';
+import CommitNumberInput from './common/CommitNumberInput';
 // shared hover/focus tooltip (editor UX Stage A: extracted to common/, same markup and classes)
 import InfoTooltip from './common/InfoTooltip';
 
@@ -34,22 +42,32 @@ const ProfileChip = ({ chip }) => {
   );
 };
 
-// Constructed thresholds R1.C2.tolerancePct → "condition 2 · tolerance %" inside the rule's group
-// (a channel bound with its metric: "condition 1 · EXISTS min"); an axis ($Gap, stage 3a) keeps its name.
-const paramLabel = (paramName, metrics = null) => {
+// Constructed thresholds R1.C2.tolerancePct → "2 · tolerance %" inside the rule's group (a channel bound with what it
+// measures: "2 · Width, % of price, min"); an axis ($Gap, stage 3a) keeps its name.
+const paramLabel = (paramName, texts = null) => {
   if (isAxisName(paramName)) return paramName;
   if (isMinWidthParam(paramName)) return minWidthParamLabel(paramName); // stage 3: "Min channel width, %"
 
-  const t = parseThresholdName(paramName, metrics);
+  const t = parseThresholdName(paramName, texts);
   return t ? t.label.replace(/^R\d+ · /, '') : paramName;
 };
 
+// The spoken name of a parameter's box: "R1, condition 2: Width, % of price, min"
+const paramAriaLabel = (paramName, texts) => {
+  const t = isMinWidthParam(paramName) ? null : parseThresholdName(paramName, texts);
+  return t ? `R${t.rule}, condition ${t.cond}: ${t.label.split(' · ').slice(2).join(' · ')}` : paramLabel(paramName, texts);
+};
+
 // Params of one strategy as titled groups: a constructed strategy's thresholds by rule, else one group.
-const paramGroups = (strategyName, params) => {
+const paramGroups = (strategyName, params, rules = null) => {
+  const ruleTitle = (id) => {
+    const type = (rules || []).find((r) => r.id === id)?.signalType;
+    return `Rule R${id}${type ? ` · ${signalWord(type)}` : ''}`;
+  };
   if (!isConstructedKey(strategyName)) return [{ title: null, entries: Object.entries(params) }];
   return groupThresholds(params).map(({ rule, entries }) => ({
     title: rule === 'axes' ? 'Axes (linked parameters)' : rule === 'settings' ? 'Strategy settings'
-      : rule != null ? `Rule R${rule}` : 'Other',
+      : rule != null ? ruleTitle(rule) : 'Other',
     entries,
   }));
 };
@@ -177,10 +195,12 @@ const ConstructedName = ({ strategyKey, availableStrategies, onUpdateVersion }) 
  * availableStrategies: the StrategyInfoDTO list (display names, current versions).
  * onUpdateVersion(key): replace the pinned version with the current one.
  * ticker / attemptsRefresh: the attempt counter line (Q14).
+ * onReplaceParams(strategy, params): several numbers in one step (Min channel width and the width conditions move
+ * together, strategyConstructor/runMinWidth.js). loadSeq: changes when a case / watch / job is loaded into the form.
  */
 const StrategyConfig = ({
   selectedStrategies, onRemoveStrategy, onUpdateParam, mode, timeFrame, profileChips = null,
-  availableStrategies = [], onUpdateVersion = null, ticker = '', attemptsRefresh = 0,
+  availableStrategies = [], onUpdateVersion = null, ticker = '', attemptsRefresh = 0, onReplaceParams = null, loadSeq = 0,
 }) => {
   // Holds only explicit collapses, not the full strategy set: a strategy absent from this map
   // counts as expanded (see isExpanded). Seeding it from selectedStrategies instead would freeze
@@ -191,11 +211,147 @@ const StrategyConfig = ({
   const [openFixed, setOpenFixed] = useState({});
 
   const isExpanded = (strategyName) => !collapsedStrategies[strategyName];
-  // Channel metric of each constructed condition: labels its fixed bounds "EXISTS min" / "EXISTS max"
-  const channelMetrics = useChannelMetrics(Object.keys(selectedStrategies || {}));
+  const versions = useConstructedVersions(Object.keys(selectedStrategies || {}));
+  const perVersion = (fn) => Object.fromEntries(Object.entries(versions).map(([k, dto]) => [k, fn(dto)]));
+  // what each condition measures: the metric (tooltips) and the readable names of the thresholds
+  const channelMetrics = perVersion((dto) => channelMetricsOf(dto.rules));
+  const thresholdTexts = perVersion((dto) => thresholdTextsOf(dto.rules));
   // stage 3: the Min channel width of each constructed strategy - which axis carries it, in which unit
-  const minWidthSettings = useConstructedMinWidth(Object.keys(selectedStrategies || {}));
-  const minWidthAxes = Object.fromEntries(Object.entries(minWidthSettings).map(([k, st]) => [k, minWidthAxesOf(st)]));
+  const minWidthAxes = perVersion((dto) => minWidthAxesOf(dto.channelMinWidth));
+
+  // ---- Min channel width and the width conditions (runMinWidth.js) ----
+  const rootRef = useRef(null);
+  const runMode = mode === 'optimize' ? 'optimize' : 'backtest';
+  const modelOf = (strategyName, params) => (isConstructedKey(strategyName) && onReplaceParams
+    ? runWidthModel(versions[strategyName], params, timeFrame) : null);
+  const [notes, setNotes] = useState({}); // {strategyName: the green note}
+  const [emptyBox, setEmptyBox] = useState(null); // "strategy|param" of a required box that is empty while typing
+  const [statusTexts, setStatusTexts] = useState({}); // what the screen reader hears
+  const [flash, setFlash] = useState(null); // {strategyName, names}: the boxes that moved, outlined for 2 s
+  const memories = useRef({}); // {strategyName: memory of the last move}
+  // A box commits on mouse-down elsewhere (blur). Its messages change the height of the panel, so Run Backtest below
+  // would slide away under the cursor and the click would be lost: until the click has finished, the messages (and in
+  // Optimize the "fixed thresholds" list) are drawn from the state before it. The numbers themselves move at once.
+  const [held, setHeld] = useState(null); // {strategies, notes, emptyBox}
+  const press = useRef(null);
+  useEffect(() => {
+    press.current = trackPress(window, () => setHeld(null));
+    return () => press.current.dispose();
+  }, []);
+  // another mode or a loaded case: the notes go, and nothing is remembered of the earlier moves
+  useEffect(() => {
+    memories.current = {};
+    setNotes({});
+    setStatusTexts({});
+    setFlash(null);
+  }, [mode, loadSeq]);
+  useEffect(() => {
+    if (!flash) return undefined;
+    const t = setTimeout(() => setFlash(null), 2000);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const view = held || { strategies: selectedStrategies, notes, emptyBox };
+  const viewParams = (strategyName) => view.strategies[strategyName] || selectedStrategies[strategyName] || {};
+  const hold = () => {
+    if (press.current?.isDown()) setHeld((h) => h || { strategies: selectedStrategies, notes, emptyBox });
+  };
+  const markEmptyBox = (strategyName, paramName, empty) => {
+    if (!empty) hold();
+    setEmptyBox(empty ? `${strategyName}|${paramName}` : null);
+  };
+  // the focus after a button of a note or a line: tried in this order once the row is there
+  const wantFocus = useRef(null); // {strategyName, selectors, scroll}
+  useEffect(() => {
+    const w = wantFocus.current;
+    if (!w) return;
+    wantFocus.current = null;
+    const item = [...(rootRef.current?.querySelectorAll('[data-strategy]') || [])].find((el) => el.dataset.strategy === w.strategyName);
+    const el = w.selectors.map((s) => item?.querySelector(s)).find(Boolean);
+    if (!el) return;
+    if (w.scroll) el.scrollIntoView({ block: 'center' });
+    el.focus({ preventScroll: w.scroll });
+  });
+  const boxSelector = (paramName) => `input[data-param="${CSS.escape(paramName)}"]`;
+  /** Puts the result of a runMinWidth function into the form; `edited` = the parameter the user changed. */
+  const applyMove = (strategyName, res, edited) => {
+    hold();
+    memories.current[strategyName] = res.memory ?? null;
+    if (res.params !== selectedStrategies[strategyName]) onReplaceParams(strategyName, res.params);
+    const old = notes[strategyName];
+    if (res.note || noteTouchedBy(old, edited)) {
+      setNotes((prev) => ({ ...prev, [strategyName]: res.note || null }));
+      setStatusTexts((prev) => ({ ...prev, [strategyName]: res.note?.text || '' }));
+    }
+    if (res.note) setFlash({ strategyName, names: res.note.moved });
+  };
+  /** A committed box of a Min channel width or of a width condition. */
+  const commitWidthBox = (strategyName, model, paramName, field, x) => {
+    const params = selectedStrategies[strategyName];
+    if (!model) { // the version is not loaded: a plain parameter
+      if (x != null) onUpdateParam(strategyName, paramName, field, x);
+      return;
+    }
+    if (field !== 'value') {
+      applyMove(strategyName, { params: commitRange(model, params, paramName, field, x), note: null, memory: null }, paramName);
+      return;
+    }
+    const memory = memories.current[strategyName] || null;
+    applyMove(strategyName, widthFieldOf(model, paramName)
+      ? commitMinWidth(model, params, paramName, x, memory)
+      : commitCondition(model, params, paramName, x, memory), paramName);
+  };
+  const runLineAction = (strategyName, model, paramName, action) => {
+    const params = selectedStrategies[strategyName];
+    const fn = { useAs: takeAsMinWidth, search: searchWidthInstead, useHere: lowerConditions }[action.kind];
+    const res = fn(model, params, paramName, runMode);
+    if (!res.note) return; // the numbers changed with the same click: the line says something else now
+    applyMove(strategyName, res, paramName);
+    if (action.kind === 'search') {
+      // Min channel width stands on top with its range; the fixed condition joins the list when it is open
+      setOpenFixed((prev) => (prev[strategyName]
+        ? { ...prev, [strategyName]: [...prev[strategyName].filter((n) => n !== res.note.field), paramName] } : prev));
+      wantFocus.current = { strategyName, selectors: [boxSelector(res.note.field)], scroll: true };
+    } else {
+      wantFocus.current = { strategyName, selectors: ['[data-run-note-undo]'], scroll: false };
+    }
+  };
+  const closeNote = (strategyName, note, { undone = false } = {}) => {
+    memories.current[strategyName] = null;
+    setFlash(null);
+    if (undone) onReplaceParams(strategyName, undo(selectedStrategies[strategyName], note));
+    setNotes((prev) => ({ ...prev, [strategyName]: null }));
+    setStatusTexts((prev) => ({ ...prev, [strategyName]: undone ? note.undone : '' }));
+    wantFocus.current = {
+      strategyName, selectors: [note.at, ...Object.keys(note.expected)].map(boxSelector).concat('[data-testid="fixed-thresholds-toggle"]'), scroll: false,
+    };
+  };
+  /** What stands under a row: the error, or the green note, or the grey line. `{node, describedBy, invalid}` */
+  const rowMessage = (strategyName, model, paramName, param) => {
+    const params = viewParams(strategyName);
+    const id = `pmsg-${`${strategyName}-${paramName}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
+    const field = widthFieldOf(model, paramName);
+    const problem = view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || { week: minWidthParamOf(paramName)?.week })
+      : field ? fieldProblem(model, params, paramName, runMode)
+        : minWidthProblem(strategyName, paramName, params[paramName] || param);
+    if (problem) {
+      return { invalid: true, describedBy: id, node: <div id={id} className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{problem}</div> };
+    }
+    if (!model) return {};
+    const note = view.notes[strategyName];
+    const noteHere = note?.at === paramName && noteHolds(note, params);
+    const line = noteHere && note.id !== 'N1b' ? null
+      : fieldLine(model, params, paramName, runMode) || widthLine(model, params, paramName, runMode);
+    if (!noteHere && !line) return {};
+    return {
+      describedBy: line ? id : undefined,
+      node: (
+        <>
+          {noteHere && <RunMinWidthNote note={note} onUndo={() => closeNote(strategyName, note, { undone: true })} onClose={() => closeNote(strategyName, note)} />}
+          {line && <RunMinWidthLine id={id} line={line} onAction={(a) => runLineAction(strategyName, model, paramName, a)} />}
+        </>
+      ),
+    };
+  };
   // the range problem of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
   const minWidthProblem = (strategyName, paramName, param) => {
     const p = minWidthParamOf(paramName);
@@ -205,11 +361,12 @@ const StrategyConfig = ({
       name: ax ? paramName : null, week: (p || ax).week, mode: mode === 'optimize' ? 'optimize' : 'backtest',
     });
   };
-  const paramTooltip = (strategyName, paramName) => getParamDescription(strategyName, paramName,
-    axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName]);
-  const problemLine = (strategyName, paramName, param) => {
-    const text = minWidthProblem(strategyName, paramName, param);
-    return text ? <div className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{text}</div> : null;
+  const paramTooltip = (strategyName, paramName, model) => {
+    const text = getParamDescription(strategyName, paramName,
+      axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName]);
+    if (!model || !text) return text;
+    return `${fieldTooltipPrefix(model, paramName)}${text}`
+      + (isWidthLowerLimit(model, selectedStrategies[strategyName], paramName) ? ` ${WIDTH_LIMIT_TOOLTIP}` : '');
   };
 
   // Toggle expansion state for a strategy
@@ -221,10 +378,11 @@ const StrategyConfig = ({
   };
 
   return (
-    <div className="strategy-list">
+    <div className="strategy-list" ref={rootRef}>
       {Object.entries(selectedStrategies).map(([strategyName, params]) => (
         <div 
           key={strategyName}
+          data-strategy={strategyName}
           className="strategy-item"
         >
           {/* Strategy Header */}
@@ -260,6 +418,10 @@ const StrategyConfig = ({
           {isConstructedKey(strategyName) && !Object.keys(params || {}).some((n) => isMinWidthParam(n) || minWidthAxes[strategyName]?.[n])
             && <ConstructedMinWidth strategyKey={strategyName} />}
           
+          {isConstructedKey(strategyName) && (
+            <div className="sr-only" role="status" data-testid="run-width-status">{statusTexts[strategyName] || ''}</div>
+          )}
+
           {/* Parameters */}
           {isExpanded(strategyName) && (
             <div className="strategy-params">
@@ -275,20 +437,36 @@ const StrategyConfig = ({
                 <ConstructedConstraints strategyKey={strategyName} params={params} mode={mode} />
               )}
               {(() => {
-                const renderParam = ([paramName, param]) => (
-                mode === 'optimize' ? (
+                const model = modelOf(strategyName, params);
+                const shownParams = paramsWithFields(model, params);
+                const texts = thresholdTexts[strategyName];
+                const constructed = isConstructedKey(strategyName);
+                const renderParam = ([paramName, param]) => {
+                const msg = constructed ? rowMessage(strategyName, model, paramName, param) : {};
+                const commits = isMinWidthParam(paramName) || isWidthConditionParam(model, params, paramName);
+                const flashed = flash?.strategyName === strategyName && flash.names.includes(paramName);
+                const ring = flashed ? ' ring-2 ring-indigo-400' : '';
+                const aria = constructed ? {
+                  'data-param': paramName, 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined,
+                } : {};
+                const box = (field) => ({
+                  allowEmpty: !!model?.different && !!widthFieldOf(model, paramName),
+                  onCommit: (x) => commitWidthBox(strategyName, model, paramName, field, x),
+                  onEmptyChange: isMinWidthParam(paramName) && field !== 'step' ? (e) => markEmptyBox(strategyName, paramName, e) : null,
+                });
+                return mode === 'optimize' ? (
                   <div key={paramName} className="param-optimize-card">
                     <div className="param-optimize-name" title={paramName}>
-                      {paramLabel(paramName, channelMetrics[strategyName])}
-                      <InfoTooltip text={paramTooltip(strategyName, paramName)} />
+                      {paramLabel(paramName, texts)}
+                      <InfoTooltip text={paramTooltip(strategyName, paramName, model)} />
                       {profileChips?.[strategyName]?.[paramName] && (
                         <ProfileChip chip={profileChips[strategyName][paramName]} />
                       )}
                     </div>
                     <div className="param-optimize-fields">
                       {[
-                        { label: 'Min',  field: 'min',  val: param.min ?? -1 },
-                        { label: 'Max',  field: 'max',  val: param.max ?? 50 },
+                        { label: 'Min',  field: 'min',  val: param.min ?? (commits ? null : -1) },
+                        { label: 'Max',  field: 'max',  val: param.max ?? (commits ? null : 50) },
                         { label: 'Step', field: 'step', val: param.step ?? 1 },
                       ].map(({ label, field, val }) => (
                         <div key={field} className="param-optimize-field">
@@ -296,22 +474,38 @@ const StrategyConfig = ({
                             {label}
                             <InfoTooltip text={OPTIMIZE_FIELD_DESCRIPTIONS[field]} />
                           </span>
+                          {commits ? (
+                            <CommitNumberInput
+                              value={val} {...box(field)} {...aria} data-field={field}
+                              aria-label={`${paramAriaLabel(paramName, texts)}, ${label}`}
+                              className={`param-optimize-input${ring}`}
+                            />
+                          ) : (
                           <input
                             type="number" step="any" value={val}
                             onChange={(e) => onUpdateParam(strategyName, paramName, field, e.target.value)}
                             className="param-optimize-input"
+                            {...aria} aria-label={constructed ? `${paramAriaLabel(paramName, texts)}, ${label}` : undefined}
                           />
+                          )}
                         </div>
                       ))}
                     </div>
-                    {problemLine(strategyName, paramName, param)}
+                    {msg.node && <div className="mt-1">{msg.node}</div>}
                   </div>
                 ) : (
-                  <div key={paramName} className="param-row">
+                  <div key={paramName} className={`param-row${constructed ? ' param-row--constructed' : ''}`}>
                     <label className="param-label">
-                      <span className="param-name" title={paramName}>{paramLabel(paramName, channelMetrics[strategyName])}:</span>
-                      <InfoTooltip text={paramTooltip(strategyName, paramName)} />
+                      <span className="param-name" title={paramName}>{paramLabel(paramName, texts)}:</span>
+                      <InfoTooltip text={paramTooltip(strategyName, paramName, model)} />
                     </label>
+                    {commits ? (
+                      <CommitNumberInput
+                        value={param.value} {...box('value')} {...aria} data-field="value"
+                        aria-label={paramAriaLabel(paramName, texts)}
+                        className={`param-input${ring}`}
+                      />
+                    ) : (
                     <input
                       type="number"
                       value={param.value}
@@ -324,7 +518,9 @@ const StrategyConfig = ({
                       step="any"
                       onChange={(e) => onUpdateParam(strategyName, paramName, 'value', e.target.value)}
                       className="param-input"
+                      {...aria} aria-label={constructed ? paramAriaLabel(paramName, texts) : undefined}
                     />
+                    )}
                     {/* #12: a constructed strategy's conditions carry their own TF (or RUN): the param TF is dead */}
                     {!isConstructedKey(strategyName) && (
                     <select
@@ -342,11 +538,11 @@ const StrategyConfig = ({
                       <option value="MONTH">MONTH</option>
                     </select>
                     )}
-                    {problemLine(strategyName, paramName, param)}
+                    {msg.node}
                   </div>
-                )
                 );
-                const groups = paramGroups(strategyName, params);
+                };
+                const groups = paramGroups(strategyName, shownParams, versions[strategyName]?.rules);
                 const renderGroup = ({ title, entries }, keyPrefix = '') => (
                   <div key={`${keyPrefix}${title || 'all'}`}>
                     {title && <div className="param-group-title text-xs font-semibold text-gray-600 mt-2 mb-1">{title}</div>}
@@ -356,9 +552,10 @@ const StrategyConfig = ({
                 if (mode !== 'optimize' || !isConstructedKey(strategyName)) return groups.map((g) => renderGroup(g));
                 // #37 (Optimize): fixed unlinked thresholds collapse into one expandable row
                 const frozen = openFixed[strategyName];
+                const seen = viewParams(strategyName);
                 const fixedSet = new Set(frozen
-                  ? frozen.filter((n) => n in params)
-                  : Object.entries(params).filter(([n, p]) => isFixedThreshold(n, p)).map(([n]) => n));
+                  ? frozen.filter((n) => n in shownParams)
+                  : Object.entries(shownParams).filter(([n, p]) => isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n)).map(([n]) => n));
                 const swept = groups
                   .map((g) => ({ ...g, entries: g.entries.filter(([n]) => !fixedSet.has(n)) }))
                   .filter((g) => g.entries.length > 0);

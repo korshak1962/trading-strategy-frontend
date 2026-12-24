@@ -173,3 +173,31 @@
     outline: none;
     border-color: var(--c-indigo-500);
   }
+
+  /* A constructed strategy has no timeframe column: its readable parameter names take the room and wrap */
+  .param-row--constructed {
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
+
+  .param-row--constructed .param-name {
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  /* Min channel width messages (RunMinWidthNote.jsx): text buttons without the general button frame */
+  .strategy-params button.run-note-btn {
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
+  .strategy-params button.run-line-btn {
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--c-gray-300);
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    text-align: left;
+  }

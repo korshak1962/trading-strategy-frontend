@@ -248,6 +248,7 @@ export const ChecklistSections = ({ checklist }) => {
       {checklist.map((s) => (
         <div key={s.strategyKey}>
           {named && <div className="chart-tooltip-checklist__strategy">{s.strategyName}</div>}
+          {s.channelWidthText && <div className="chart-tooltip-muted" data-testid="checklist-channel-width">{s.channelWidthText}</div>}
           {s.rules.map((r) => (
             <div key={r.rule} className={`chart-tooltip-checklist__rule${r.fired ? ' chart-tooltip-checklist__rule--fired' : ''}`}>
               <div className={`chart-tooltip-checklist__head chart-tooltip-checklist--${r.code || 'none'}`}>{ruleHead(r)}</div>

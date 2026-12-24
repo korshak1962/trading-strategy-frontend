@@ -471,7 +471,9 @@ describe('F5: the backend snapshot survives the editor unchanged (Save passes ve
     rules.forEach(([id, wire]) => {
       const back = toRuleRequest(fromRuleDTO(wire), []);
       wire.conditions.forEach((c, i) => {
-        expect(noNulls(back.conditions[i].condition), `${id} C${i + 1}`).toEqual(noNulls(c.condition));
+        // the strategy's own comparison without a tolerance is sent with 0, the same condition (a linked one is verified)
+        const own = c.fromFilter == null && c.condition.type === 'COMPARE' ? { tolerancePct: 0 } : {};
+        expect(noNulls(back.conditions[i].condition), `${id} C${i + 1}`).toEqual({ ...own, ...noNulls(c.condition) });
         expect(back.conditions[i].fromFilter ?? null).toBe(c.fromFilter ?? null);
         if (c.fromFilter != null) n += 1;
       });

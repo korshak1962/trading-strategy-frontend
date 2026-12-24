@@ -104,7 +104,7 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
 /**
  * Tooltip of a parameter. `note`: the description the backend gives (an axis note of a constructed
  * strategy, StrategyInfoDTO.paramNotes) - wins over everything else. `metrics`: the channel metric
- * of each condition of the strategy (useChannelMetrics, `{"R1.C1": "SLOPE_PCT_YEAR"}`).
+ * of each condition of the strategy (channelMetricsOf, `{"R1.C1": "SLOPE_PCT_YEAR"}`).
  * Null for an unknown parameter: InfoTooltip then shows no icon.
  */
 export function getParamDescription(strategyName, paramName, note = null, metrics = null) {

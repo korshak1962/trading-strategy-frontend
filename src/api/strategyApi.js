@@ -2,6 +2,7 @@
 
 import { problemOf } from './httpClient';
 import { recordProblem } from '../helper/helperContextStore';
+import { withoutEmptyWidths } from '../components/strategyConstructor/runMinWidth';
 
 // Base URL for API
 const API_BASE_URL = '/api/strategy';
@@ -360,7 +361,7 @@ export const formatStrategyConfig = (
     timeFrame,
     startDate: formatDate(startDate, '00:00:00'),
     endDate: formatDate(endDate, '23:59:59'),
-    strategyNameToParams: strategyParams,
+    strategyNameToParams: withoutEmptyWidths(strategyParams),
     longOnly
   };
   if (tradeStart) config.tradeStart = formatDate(tradeStart, '00:00:00');

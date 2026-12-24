@@ -6416,39 +6416,39 @@
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Sell: parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)",
-       "R2 Buy: current channel: position in channel is at most 0.1 (min age 30 bars)"
+       "R1 Sell: parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)",
+       "R2 Buy: current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
       ],
       "conditions" : [
        [
-        "parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)"
+        "parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)"
        ],
        [
-        "current channel: position in channel is at most 0.1 (min age 30 bars)"
+        "current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
        ]
       ],
       "rulesTab" : [
-       "parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)",
-       "current channel: position in channel is at most 0.1 (min age 30 bars)"
+       "parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)",
+       "current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
       ],
       "legend" : [ ]
      },
      "WEEK" : {
       "rules" : [
-       "R1 Sell: parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)",
-       "R2 Buy: current channel: position in channel is at most 0.1 (min age 30 bars)"
+       "R1 Sell: parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)",
+       "R2 Buy: current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
       ],
       "conditions" : [
        [
-        "parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)"
+        "parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)"
        ],
        [
-        "current channel: position in channel is at most 0.1 (min age 30 bars)"
+        "current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
        ]
       ],
       "rulesTab" : [
-       "parent channel does not exist (coverage 90 %, min length 10 bars, min width 2 %, min age 30 bars)",
-       "current channel: position in channel is at most 0.1 (min age 30 bars)"
+       "parent channel does not exist (coverage 90 %, min length 10 bars, channels from 2 % wide, min age 30 bars)",
+       "current channel: position in channel is at most 0.1 (channels from 5 % wide, min age 30 bars)"
       ],
       "legend" : [ ]
      }
@@ -41648,73 +41648,73 @@
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
-       "R2 Sell: the bar's close is above the upper line of the current week channel and the bar's close is above the upper line of the current week channel on the previous week and the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current week channel"
+       "R1 Buy: close is above the upper line of the current channel (channels from 5 % wide) and close is below the lower line of the current channel (channels from 5 % wide) and close is at or above the middle of the current channel (channels from 5 % wide) and close is above the line 20 % above the lower line of the current channel (channels from 5 % wide) and close is above the line 20 % above the upper line of the current channel (channels from 5 % wide) and close is below the line 10 % below the lower line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide) and close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar",
+       "R2 Sell: the bar's close is above the upper line of the current week channel (channels from 5 % wide) and the bar's close is above the upper line of the current week channel on the previous week (channels from 5 % wide) and the bar's close is below the lower line of the current week channel, 2 weeks ago (channels from 5 % wide) − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel (channels from 5 % wide) and close is above the upper line of the grandparent channel (channels from 5 % wide) and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars) and the lower line of the current channel (channels from 5 % wide) is above close and low is above the lower line of the current channel on the previous bar (channels from 5 % wide) and the upper line of the current channel (channels from 5 % wide) is above the upper line of the current week channel (channels from 5 % wide)"
       ],
       "conditions" : [
        [
-        "close is above the upper line of the current channel",
-        "close is below the lower line of the current channel",
-        "close is at or above the middle of the current channel",
-        "close is above the line 20 % above the lower line of the current channel",
-        "close is above the line 20 % above the upper line of the current channel",
-        "close is below the line 10 % below the lower line of the current channel",
-        "close is above the upper line of the current channel on the previous bar",
-        "close is above the upper line of the current channel, 3 bars ago",
-        "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar",
-        "close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar"
+        "close is above the upper line of the current channel (channels from 5 % wide)",
+        "close is below the lower line of the current channel (channels from 5 % wide)",
+        "close is at or above the middle of the current channel (channels from 5 % wide)",
+        "close is above the line 20 % above the lower line of the current channel (channels from 5 % wide)",
+        "close is above the line 20 % above the upper line of the current channel (channels from 5 % wide)",
+        "close is below the line 10 % below the lower line of the current channel (channels from 5 % wide)",
+        "close is above the upper line of the current channel on the previous bar (channels from 5 % wide)",
+        "close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide)",
+        "close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar",
+        "close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar"
        ],
        [
-        "the bar's close is above the upper line of the current week channel",
-        "the bar's close is above the upper line of the current week channel on the previous week",
-        "the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week",
-        "close is above the upper line of the parent channel",
-        "close is above the upper line of the grandparent channel",
-        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars)",
-        "the lower line of the current channel is above close",
-        "low is above the lower line of the current channel on the previous bar",
-        "the upper line of the current channel is above the upper line of the current week channel"
+        "the bar's close is above the upper line of the current week channel (channels from 5 % wide)",
+        "the bar's close is above the upper line of the current week channel on the previous week (channels from 5 % wide)",
+        "the bar's close is below the lower line of the current week channel, 2 weeks ago (channels from 5 % wide) − 1 × ATR 14 of the previous week",
+        "close is above the upper line of the parent channel (channels from 5 % wide)",
+        "close is above the upper line of the grandparent channel (channels from 5 % wide)",
+        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars)",
+        "the lower line of the current channel (channels from 5 % wide) is above close",
+        "low is above the lower line of the current channel on the previous bar (channels from 5 % wide)",
+        "the upper line of the current channel (channels from 5 % wide) is above the upper line of the current week channel (channels from 5 % wide)"
        ]
       ],
       "rulesTab" : [
-       "close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
-       "the bar's close is above the upper line of the current week channel and the bar's close is above the upper line of the current week channel on the previous week and the bar's close is below the lower line of the current week channel, 2 weeks ago − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current week channel"
+       "close is above the upper line of the current channel (channels from 5 % wide) and close is below the lower line of the current channel (channels from 5 % wide) and close is at or above the middle of the current channel (channels from 5 % wide) and close is above the line 20 % above the lower line of the current channel (channels from 5 % wide) and close is above the line 20 % above the upper line of the current channel (channels from 5 % wide) and close is below the line 10 % below the lower line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide) and close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar",
+       "the bar's close is above the upper line of the current week channel (channels from 5 % wide) and the bar's close is above the upper line of the current week channel on the previous week (channels from 5 % wide) and the bar's close is below the lower line of the current week channel, 2 weeks ago (channels from 5 % wide) − 1 × ATR 14 of the previous week and close is above the upper line of the parent channel (channels from 5 % wide) and close is above the upper line of the grandparent channel (channels from 5 % wide) and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars) and the lower line of the current channel (channels from 5 % wide) is above close and low is above the lower line of the current channel on the previous bar (channels from 5 % wide) and the upper line of the current channel (channels from 5 % wide) is above the upper line of the current week channel (channels from 5 % wide)"
       ],
       "legend" : [ ]
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
-       "R2 Sell: close is above the upper line of the current channel and close is above the upper line of the current channel on the previous bar and close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current channel"
+       "R1 Buy: close is above the upper line of the current channel (channels from 5 % wide) and close is below the lower line of the current channel (channels from 5 % wide) and close is at or above the middle of the current channel (channels from 5 % wide) and close is above the line 20 % above the lower line of the current channel (channels from 5 % wide) and close is above the line 20 % above the upper line of the current channel (channels from 5 % wide) and close is below the line 10 % below the lower line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide) and close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar",
+       "R2 Sell: close is above the upper line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is below the lower line of the current channel, 2 bars ago (channels from 5 % wide) − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel (channels from 5 % wide) and close is above the upper line of the grandparent channel (channels from 5 % wide) and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars) and the lower line of the current channel (channels from 5 % wide) is above close and low is above the lower line of the current channel on the previous bar (channels from 5 % wide) and the upper line of the current channel (channels from 5 % wide) is above the upper line of the current channel (channels from 5 % wide)"
       ],
       "conditions" : [
        [
-        "close is above the upper line of the current channel",
-        "close is below the lower line of the current channel",
-        "close is at or above the middle of the current channel",
-        "close is above the line 20 % above the lower line of the current channel",
-        "close is above the line 20 % above the upper line of the current channel",
-        "close is below the line 10 % below the lower line of the current channel",
-        "close is above the upper line of the current channel on the previous bar",
-        "close is above the upper line of the current channel, 3 bars ago",
-        "close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar",
-        "close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar"
+        "close is above the upper line of the current channel (channels from 5 % wide)",
+        "close is below the lower line of the current channel (channels from 5 % wide)",
+        "close is at or above the middle of the current channel (channels from 5 % wide)",
+        "close is above the line 20 % above the lower line of the current channel (channels from 5 % wide)",
+        "close is above the line 20 % above the upper line of the current channel (channels from 5 % wide)",
+        "close is below the line 10 % below the lower line of the current channel (channels from 5 % wide)",
+        "close is above the upper line of the current channel on the previous bar (channels from 5 % wide)",
+        "close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide)",
+        "close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar",
+        "close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar"
        ],
        [
-        "close is above the upper line of the current channel",
-        "close is above the upper line of the current channel on the previous bar",
-        "close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar",
-        "close is above the upper line of the parent channel",
-        "close is above the upper line of the grandparent channel",
-        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars)",
-        "the lower line of the current channel is above close",
-        "low is above the lower line of the current channel on the previous bar",
-        "the upper line of the current channel is above the upper line of the current channel"
+        "close is above the upper line of the current channel (channels from 5 % wide)",
+        "close is above the upper line of the current channel on the previous bar (channels from 5 % wide)",
+        "close is below the lower line of the current channel, 2 bars ago (channels from 5 % wide) − 1 × ATR 14 of the previous bar",
+        "close is above the upper line of the parent channel (channels from 5 % wide)",
+        "close is above the upper line of the grandparent channel (channels from 5 % wide)",
+        "close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars)",
+        "the lower line of the current channel (channels from 5 % wide) is above close",
+        "low is above the lower line of the current channel on the previous bar (channels from 5 % wide)",
+        "the upper line of the current channel (channels from 5 % wide) is above the upper line of the current channel (channels from 5 % wide)"
        ]
       ],
       "rulesTab" : [
-       "close is above the upper line of the current channel and close is below the lower line of the current channel and close is at or above the middle of the current channel and close is above the line 20 % above the lower line of the current channel and close is above the line 20 % above the upper line of the current channel and close is below the line 10 % below the lower line of the current channel and close is above the upper line of the current channel on the previous bar and close is above the upper line of the current channel, 3 bars ago and close is above the upper line of the current channel + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel − 0.25 × ATR 14 of the previous bar",
-       "close is above the upper line of the current channel and close is above the upper line of the current channel on the previous bar and close is below the lower line of the current channel, 2 bars ago − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel and close is above the upper line of the grandparent channel and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, min width 3 %, min age 30 bars) and the lower line of the current channel is above close and low is above the lower line of the current channel on the previous bar and the upper line of the current channel is above the upper line of the current channel"
+       "close is above the upper line of the current channel (channels from 5 % wide) and close is below the lower line of the current channel (channels from 5 % wide) and close is at or above the middle of the current channel (channels from 5 % wide) and close is above the line 20 % above the lower line of the current channel (channels from 5 % wide) and close is above the line 20 % above the upper line of the current channel (channels from 5 % wide) and close is below the line 10 % below the lower line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is above the upper line of the current channel, 3 bars ago (channels from 5 % wide) and close is above the upper line of the current channel (channels from 5 % wide) + 0.3 × ATR 14 of the previous bar and close is at or below the lower line of the current channel (channels from 5 % wide) − 0.25 × ATR 14 of the previous bar",
+       "close is above the upper line of the current channel (channels from 5 % wide) and close is above the upper line of the current channel on the previous bar (channels from 5 % wide) and close is below the lower line of the current channel, 2 bars ago (channels from 5 % wide) − 1 × ATR 14 of the previous bar and close is above the upper line of the parent channel (channels from 5 % wide) and close is above the upper line of the grandparent channel (channels from 5 % wide) and close is above the upper line of the current channel (coverage 90 %, min length 10 bars, channels from 3 % wide, min age 30 bars) and the lower line of the current channel (channels from 5 % wide) is above close and low is above the lower line of the current channel on the previous bar (channels from 5 % wide) and the upper line of the current channel (channels from 5 % wide) is above the upper line of the current channel (channels from 5 % wide)"
       ],
       "legend" : [ ]
      }
@@ -42503,6 +42503,226 @@
       "expect" : "R1 width (%) of the current week channel"
      }
     ]
+   }
+  },
+  {
+   "id" : "channel-one-own-width",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "CHANNEL_METRIC",
+         "tf" : "RUN",
+         "level" : 0,
+         "metric" : "SLOPE_PCT_YEAR",
+         "min" : 12.0,
+         "max" : null,
+         "left" : null,
+         "op" : null,
+         "right" : null,
+         "tolerancePct" : null,
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.1,
+          "minAgeBars" : 0
+         }
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "CHANNEL_METRIC",
+         "tf" : "RUN",
+         "level" : 0,
+         "metric" : "WIDTH_PCT",
+         "min" : 10.0,
+         "max" : null,
+         "left" : null,
+         "op" : null,
+         "right" : null,
+         "tolerancePct" : null,
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.1,
+          "minAgeBars" : 0
+         }
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "CHANNEL_METRIC",
+         "tf" : "RUN",
+         "level" : 0,
+         "metric" : "POSITION",
+         "min" : null,
+         "max" : 0.25,
+         "left" : null,
+         "op" : null,
+         "right" : null,
+         "tolerancePct" : null,
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.05,
+          "minAgeBars" : 0
+         }
+        },
+        "fromFilter" : 7
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "tf" : "RUN",
+          "offset" : 0,
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CH_LINE",
+          "n" : null,
+          "tf" : "RUN",
+          "offset" : 0,
+          "value" : null,
+          "params" : {
+           "position" : 0.0
+          },
+          "level" : 0,
+          "channel" : {
+           "coveragePct" : 0.9,
+           "minBars" : 5,
+           "minWidthPct" : 0.1,
+           "minAgeBars" : 0
+          }
+         },
+         "tolerancePct" : null
+        }
+       }
+      ],
+      "filterLinks" : [
+       {
+        "filterId" : 7,
+        "version" : 1,
+        "name" : "Lower quarter"
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "CHANNEL_METRIC",
+         "tf" : "RUN",
+         "level" : 0,
+         "metric" : "POSITION",
+         "min" : 0.75,
+         "max" : null,
+         "left" : null,
+         "op" : null,
+         "right" : null,
+         "tolerancePct" : null,
+         "channel" : {
+          "coveragePct" : 0.95,
+          "minBars" : 5,
+          "minWidthPct" : 0.1,
+          "minAgeBars" : 0
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: current channel: slope (% per year) is at least 12 (min width 10 %) and current channel: width (% of price) is at least 10 (min width 10 %) and filter «Lower quarter» v1 (current channel: position in channel is at most 0.25) and close is above the lower line of the current channel (coverage 90 %, min width 10 %)",
+      "R2 Sell: current channel: position in channel is at least 0.75 (min width 10 %)"
+     ],
+     "conditions" : [
+      [
+       "current channel: slope (% per year) is at least 12 (min width 10 %)",
+       "current channel: width (% of price) is at least 10 (min width 10 %)",
+       "current channel: position in channel is at most 0.25",
+       "close is above the lower line of the current channel (coverage 90 %, min width 10 %)"
+      ],
+      [
+       "current channel: position in channel is at least 0.75 (min width 10 %)"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: current channel: slope (% per year) is at least 12 and current channel: width (% of price) is at least 10 and filter «Lower quarter» v1 (current channel: position in channel is at most 0.25 (channels from 5 % wide)) and close is above the lower line of the current channel (coverage 90 %)",
+       "R2 Sell: current channel: position in channel is at least 0.75"
+      ],
+      "conditions" : [
+       [
+        "current channel: slope (% per year) is at least 12",
+        "current channel: width (% of price) is at least 10",
+        "current channel: position in channel is at most 0.25 (channels from 5 % wide)",
+        "close is above the lower line of the current channel (coverage 90 %)"
+       ],
+       [
+        "current channel: position in channel is at least 0.75"
+       ]
+      ],
+      "rulesTab" : [
+       "current channel: slope (% per year) is at least 12 and current channel: width (% of price) is at least 10 and filter «Lower quarter» v1 (current channel: position in channel is at most 0.25 (channels from 5 % wide)) and close is above the lower line of the current channel (coverage 90 %)",
+       "current channel: position in channel is at least 0.75"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: current channel: slope (% per year) is at least 12 and current channel: width (% of price) is at least 10 and filter «Lower quarter» v1 (current channel: position in channel is at most 0.25 (channels from 5 % wide)) and close is above the lower line of the current channel (coverage 90 %)",
+       "R2 Sell: current channel: position in channel is at least 0.75"
+      ],
+      "conditions" : [
+       [
+        "current channel: slope (% per year) is at least 12",
+        "current channel: width (% of price) is at least 10",
+        "current channel: position in channel is at most 0.25 (channels from 5 % wide)",
+        "close is above the lower line of the current channel (coverage 90 %)"
+       ],
+       [
+        "current channel: position in channel is at least 0.75"
+       ]
+      ],
+      "rulesTab" : [
+       "current channel: slope (% per year) is at least 12 and current channel: width (% of price) is at least 10 and filter «Lower quarter» v1 (current channel: position in channel is at most 0.25 (channels from 5 % wide)) and close is above the lower line of the current channel (coverage 90 %)",
+       "current channel: position in channel is at least 0.75"
+      ],
+      "legend" : [ ]
+     }
+    }
    }
   }
  ]

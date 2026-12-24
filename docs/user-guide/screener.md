@@ -248,7 +248,7 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 1. **+ Strategy** adds a row.
 2. **Strategy**: pick one of your constructed strategies ("Choose a strategy"). If you have none: "Build one in the Strategy Constructor first."
 3. **Version**: the version to run (the current one is marked "(current)"). The condition stays on this version until you switch.
-4. **Parameter values**: **Strategy defaults** or **Saved case** (then choose a case from the list). "N values · ▸ show" lists the values; values different from the defaults are bold (hover shows the default).
+4. **Parameter values**: **Strategy defaults** or **Saved case** (then choose a case from the list). "N values · ▸ show" lists the values; values different from the defaults are bold (hover shows the default). A **Min channel width, %** that comes from the case is listed too when the strategy's conditions have different widths; it has no default then and is not bold.
 5. **Timeframe**: DAY or WEEK (only the timeframes the strategy can run on are enabled).
 6. **State on the basis bar**: what must be true (table below); for **Bought within the last N bars** enter the number in **bars**; for **A rule holds** pick the rule ("Pick a rule").
 7. **Run from**: the start of the strategy run (follows the filter's **Channel window start** until you change it).

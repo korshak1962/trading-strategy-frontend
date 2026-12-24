@@ -157,7 +157,7 @@ describe('links, axes, parameters', () => {
   });
 
   it('has a name, an order, a step and a description', () => {
-    expect(parseThresholdName('R1.C2.left.position').label).toBe('R1 · condition 2 · left position');
+    expect(parseThresholdName('R1.C2.left.position').label).toBe('R1 · 2 · left position');
     const p = Object.fromEntries(['R1.C1.margin.k', 'R1.C1.right.position', 'R1.C1.left.n', 'R1.C1.left.position'].map((n) => [n, {}]));
     expect(groupThresholds(p)[0].entries.map(([n]) => n)).toEqual(['R1.C1.left.n', 'R1.C1.left.position', 'R1.C1.right.position', 'R1.C1.margin.k']);
     expect(axisHintFor('left.position')).toEqual({ base: 'Position', step: 0.1 });

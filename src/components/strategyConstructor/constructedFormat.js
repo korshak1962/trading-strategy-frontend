@@ -25,7 +25,7 @@ import { marginKProblem, marginProblems } from '../../utils/margin';
 import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
-  isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage,
+  isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
@@ -42,6 +42,7 @@ import {
   channelSpecText, conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
   validateOperand, opSymbol,
 } from '../universeScreener/conditionFormat';
+import { CHANNEL_METRIC_TEXTS } from '../../api/editorTexts';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
   lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf, numberParamOf, numberParamByName, numberParamProblem,
@@ -200,20 +201,49 @@ const sideParamLabel = (field) => {
 };
 
 /**
- * `R1.C2.tolerancePct` → `{rule: 1, cond: 2, field: 'tolerancePct', label: 'R1 · condition 2 · tolerance %'}`.
- * `metrics` (optional, channelMetricsOf): the channel metric of `R<r>.C<c>` - a channel bound then
- * reads `R4 · condition 1 · EXISTS min` instead of `… · channel min`.
+ * `R1.C2.tolerancePct` → `{rule: 1, cond: 2, field: 'tolerancePct', label: 'R1 · 2 · tolerance %'}`.
+ * `texts` (optional, thresholdTextsOf): what a threshold of the strategy measures - a channel bound then reads
+ * `R4 · 1 · Channel exists, min` instead of `… · channel min`.
  */
-export const parseThresholdName = (name, metrics = null) => {
+export const parseThresholdName = (name, texts = null) => {
   const m = typeof name === 'string' ? THRESHOLD_RE.exec(name) : null;
   if (!m) return null;
   const rule = Number(m[1]);
   const cond = Number(m[2]);
   const own = FIELD_LABEL[m[3]] || sideParamLabel(m[3]);
   if (!own) return null;
-  const metric = (m[3] === 'min' || m[3] === 'max') ? metrics?.[`R${rule}.C${cond}`] : null;
-  const field = metric ? `${metric} ${m[3]}` : own;
-  return { rule, cond, field: m[3], label: `R${rule} · condition ${cond} · ${field}` };
+  return { rule, cond, field: m[3], label: `R${rule} · ${cond} · ${texts?.[name] || own}` };
+};
+
+const LEVEL_SUFFIX = ['', ' (parent)', ' (grandparent)'];
+const levelSuffix = (level) => LEVEL_SUFFIX[Number(level) || 0] ?? '';
+
+/**
+ * `{"R1.C2.min": "Width, % of price, min", …}`: the thresholds of a constructed version whose field name alone does not
+ * say what they are - the bounds of a channel condition and the number a Channel width is compared with
+ * (designer_channel_width_backtest_v1 §4). The same names in Backtest, Optimize and Best Parameters.
+ */
+export const thresholdTextsOf = (rules) => {
+  const out = {};
+  (rules || []).forEach((r) => (r.conditions || []).forEach((rc) => {
+    const c = rc?.condition;
+    if (r.id == null || rc?.id == null || !c) return;
+    const name = `R${r.id}.C${rc.id}`;
+    if (isChannelCondition(c) && c.metric) {
+      const metric = c.metric === 'EXISTS' ? 'Channel exists' : CHANNEL_METRIC_TEXTS[c.metric]?.label || c.metric;
+      ['min', 'max'].forEach((bound) => { out[`${name}.${bound}`] = `${metric}, ${bound}${levelSuffix(c.level)}`; });
+      return;
+    }
+    const side = ['left', 'right'].find((s) => c[s]?.kind === 'CH_WIDTH');
+    if (c.type !== 'COMPARE' || !side) return;
+    // the bound logic of a width condition, at any depth of the channel
+    const width = { ...c[side], level: 0 };
+    const b = widthBoundOf({ id: rc.id, condition: { ...c, [side]: width } });
+    if (!b || (c.margin?.of && b.unit !== CMW_ATR)) return;
+    const what = b.unit === CMW_ATR ? '× ATR 14' : width.mode === 'PCT' ? '% of price' : 'price';
+    out[`${name}.${b.suffix}`] = `Channel width, ${what}, ${b.atLeast ? 'min' : 'max'}${levelSuffix(c[side].level)}`;
+  }));
+  return out;
 };
 
 /**

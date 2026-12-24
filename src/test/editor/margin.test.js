@@ -167,8 +167,8 @@ describe('links, axes, parameters', () => {
   });
 
   it('parameter names have a label, an order and a description in Backtest, cases and Optimize', () => {
-    expect(parseThresholdName('R1.C2.margin.k').label).toBe('R1 · condition 2 · margin multiple');
-    expect(parseThresholdName('R1.C2.margin.n').label).toBe('R1 · condition 2 · margin length');
+    expect(parseThresholdName('R1.C2.margin.k').label).toBe('R1 · 2 · margin multiple');
+    expect(parseThresholdName('R1.C2.margin.n').label).toBe('R1 · 2 · margin length');
     const p = Object.fromEntries(['R1.C1.margin.n', 'R1.C1.margin.k', 'R1.C1.tolerancePct'].map((n) => [n, {}]));
     expect(groupThresholds(p)).toHaveLength(1);
     expect(groupThresholds(p)[0].entries.map(([n]) => n)).toEqual(['R1.C1.tolerancePct', 'R1.C1.margin.k', 'R1.C1.margin.n']);
