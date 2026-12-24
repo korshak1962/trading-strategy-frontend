@@ -57,7 +57,7 @@ export default function ChannelsPanel({ overlay, scrollToSelection, onToggleCard
           {cards.map((ch) => {
             const key = channelKey(ch);
             const selected = key === selectedKey;
-            const slope = formatSlopePctYear(ch);
+            const slope = formatSlopePctYear(ch, result.barsPerYear);
             const widthAtr = typeof ch.widthAtr === 'number' && Number.isFinite(ch.widthAtr) ? `${ch.widthAtr.toFixed(2)} ATR` : null;
             const widthPct = typeof ch.widthPct === 'number' && Number.isFinite(ch.widthPct) ? formatPct(ch.widthPct) : null;
             const width = [widthAtr, widthPct].filter(Boolean).join(' / ');

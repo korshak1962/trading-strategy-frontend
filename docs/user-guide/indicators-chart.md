@@ -83,9 +83,18 @@ With more than 40 visible indicator lines a notice says "N lines are drawn: the 
 
 ### 2.4 Session shading (Hour and 5 Min)
 
-On **Hour** and **5 Min** charts, bars outside the strategy run session are shaded in every pane and their candles are muted. The run session is the bars whose time stamp is after 09:30 and not later than 16:00 exchange time, written **(09:30, 16:00]**. The same rule applies to US and MOEX tickers. Example: on SPY Hour the first bar of the day (stamped 09:30) is off session, the next six are in session.
+On **Hour** and **5 Min** charts, bars outside the strategy run session are shaded in every pane and their candles are muted. The run session is the main trading session of the ticker's market. A bar belongs to it when any part of the bar falls into the session (a bar's time stamp is its start):
 
-Meaning: strategies make no decisions on a shaded bar (no entry, no exit is decided there). The bar is still stored and still counts in indicator windows (an Hour SMA or ATR is computed over all hours). The tooltip shows **Off session — outside the strategy run session (09:30, 16:00] — no strategy decision on this bar**, and the hint under the chart gives the count, e.g. "shaded bars (120 of 840, 14 %) are outside the strategy run session". On **Day**, **Week** and **Month** nothing is shaded.
+| Market | Session (exchange time) | Hour bars in the session | 5 Min bars in the session |
+|---|---|---|---|
+| US | 09:30–16:00 New York | 7 a day: stamped 09:30 … 15:30, or 09:00 … 15:00 on older days whose hours start at :00 | 78 a day: 09:30 … 15:55 |
+| MOEX | 10:00–18:50 Moscow | 9 a day: 10:00 … 18:00 | 106 a day: 10:00 … 18:45 |
+
+The opening bar is in the session on both markets, also the older US 09:00 bar, because it holds the first half hour of trading. A shortened trading day has no special rule: the bars that exist are used. Example: on SBER_MOEX Hour the morning bars before 10:00 and the evening bars from 19:00 on are shaded; on SPY Hour usually nothing is.
+
+Meaning: strategies make no decisions on a shaded bar (no entry, no exit is decided there). The bar is still stored and still counts in indicator windows (an Hour SMA or ATR is computed over all hours). The tooltip shows **Off session** with "outside the strategy run session (10:00-18:50 Moscow) — no strategy decision on this bar", and the hint under the chart gives the count, e.g. "shaded bars (120 of 240, 50 %) are outside the strategy run session (10:00-18:50 Moscow): no strategy decision on them". On **Day**, **Week** and **Month** nothing is shaded.
+
+*What changed.* Before, one rule served both markets: bars stamped after 09:30 and up to 16:00. Now Hour and 5-minute strategies also decide on the opening bar of a US day, and on MOEX they decide until the end of the main session (the last Hour bar is 18:00, before it was 16:00). So an Hour or 5-minute backtest can give other trades and another P&L than the same backtest did before; run it again before you compare it with a new one. Day, Week and Month results do not change.
 
 ### 2.5 Hollow candles and dashed line ends
 
@@ -245,7 +254,7 @@ To change them later: **✎** on the **Channels** chip. The chip also has a quic
 | **Show only last actual channels** | Keep only the most recent channels. | On | On: only the two most recent innermost channels and the larger channels that contain them are drawn. Off: every channel of the period. |
 | **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: WEEK, MONTH). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
 | **Channel Coverage (%)** | How much of the bars' highs and lows the channel must contain; the rest may stick out. | 0.95 (0.80–0.99) | Lower = narrower channels with more wicks poking outside; higher = wider channels that contain almost every bar. |
-| **Min Annual Yield (%)** | Hide channels falling faster than this per year. | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
+| **Min Annual Yield (%)** | Hide channels falling faster than this per year (how a year is counted: "Slope per year" in section 5.6). | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
 | **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
 | **Min Bars** | Shortest channel. | 5 (2 and up) | Higher = fewer, longer channels and fewer nested levels; lower = more short channels. |
 | **Min Width** | The narrowest channel the picture may contain. The select next to the number picks the unit: **% of price**, or **× ATR**: a multiple of ATR 14 of the channel's timeframe, measured on the channel's last bar; the newest channel is measured again on every bar until it is confirmed. 5 keeps every confirmed channel, but it is not the same picture as a width of 0: the small channels below 5 ATR that 0 would still show (mostly the deepest nested levels, and many channels with **Show only last actual channels** off) are not drawn. To compare with a strategy that uses × ATR, use view **B**. Every channel you see is at least this wide; a narrower channel is not shown and is never "the current channel". Changing the unit starts the number at 5; **Reset to defaults** gives 5 %. A saved set keeps the unit; a set saved before opens in %. One number for all timeframes of the chart. | 5 % (1–20); × ATR 5 (5–20, step 0.5) | Higher = fewer, wider channels and a calmer current channel; lower = fine nested channels, and the current channel reacts to every swing. Example: with 10, after a short dip the current channel stays the large rising channel instead of a young 5 % channel formed during the dip. A young channel appears once it is at least Min Width wide. The very first (widest) channel of the history is always kept, even when it is narrower. |
@@ -280,8 +289,10 @@ The chip says **full-history view (A)** or **strategy view (B)**.
 **Channel cards** — one per drawn channel, in this order: the current channel chain first (its draft children, the current channel, then its parents up to the outermost), then the others (finer timeframe first, deeper first, newer first). Each card shows:
 - direction **▲ Ascending** / **▼ Descending** / **→ Flat**, the timeframe, the depth (**d0** = outermost), a status badge **confirmed** or **draft**, and **current** for the channel the price is in now;
 - **Score** — the quality of the fit (higher = a cleaner channel) and **Touches 4↑ 3↓** — how many times price touched the upper and the lower line;
-- **Slope** in %/year (e.g. **+18.4 %/yr**) and **Width** in ATR and in % of price;
+- **Slope** in %/year (e.g. **+18.4 %/yr**, see "Slope per year" below) and **Width** in ATR and in % of price;
 - start → end date and **age** in bars.
+
+*Slope per year* — how much the channel would rise or fall in a year if it kept its slope, compounded bar after bar. A year is counted in trading bars: 252 for Day, 52 for Week, 12 for Month. For Hour and 5 Min it is 252 days times the bars of the market's session (section 2.4): 1764 Hour bars a year for US and 2268 for MOEX; 19,656 and 26,712 bars of 5 minutes. So the same slope per bar means a steeper year on MOEX Hour than on US Hour. **Min / Max Annual Yield (%)** and the same limits of the channel strategies use this slope too. Before, Hour was counted as 1638 bars and 5 Min as 19,656 on both markets: Hour slopes are now somewhat steeper, on MOEX more so, and a channel near a yield limit can fall on the other side of it. Day, Week and Month slopes are the same as before.
 
 Click a card to select / deselect the channel on the chart. When nothing is found: "No channels detected for the selected timeframe(s) in this range."
 
@@ -384,7 +395,7 @@ It writes the missing SMA rows for that ticker, timeframe and length to the data
 The bar is not closed yet (or is a week / month cut at your **To** date). Indicator values on it are provisional (dashed line end) and will change.
 
 **Why are some Hour bars grey?**
-They are outside the strategy run session (09:30, 16:00] exchange time. Strategies make no decisions on them, but they still count in indicator calculations.
+They are outside the main session of the ticker's market: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX (section 2.4). Strategies make no decisions on them, but they still count in indicator calculations.
 
 **What is the difference between channel views A and B?**
 A is one detection over the whole period with hindsight; B is the channels as known bar by bar, the ones strategies traded. Check trades only in B.

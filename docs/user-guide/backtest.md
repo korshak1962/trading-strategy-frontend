@@ -20,6 +20,7 @@ These rules apply to every mode. They explain most "why did it trade there / why
 ### 1.2 Bars, time frames, sessions
 
 - **Time Frame** options: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame.
+- **Hour** and **5 Minutes** runs decide only on bars of the market's main session: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar counts: a strategy can enter or exit at its close. On MOEX the last Hour bar with decisions is the one stamped 18:00. Bars outside the session still count in the indicators. Hour and 5-minute results made before this rule can differ from new ones: see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min).
 - Bar times are in the exchange's own time zone: New York for US tickers, Moscow for tickers ending in `_MOEX`. Dates in the form (start, end, trade start, "today") are calendar days of that exchange.
 
 ### 1.3 Signals and how several strategies are merged
