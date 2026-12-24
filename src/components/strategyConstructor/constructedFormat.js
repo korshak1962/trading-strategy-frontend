@@ -177,7 +177,6 @@ export const currentVersionOf = (key, availableStrategies = []) => {
 
 // ---- threshold names (D5) ----
 
-const THRESHOLD_RE = /^R(\d+)\.C(\d+)\.(tolerancePct|(?:left|right)\.[A-Za-z][A-Za-z0-9]*|min|max|strength|bars|margin\.k|margin\.n)$/;
 const FIELD_LABEL = {
   strength: 'event strength', // stage 4b: SUPPORT_BREAK / RESISTANCE_REACHED
   bars: 'within bars', // stage 4b: WITHIN(A, k)
@@ -190,6 +189,9 @@ const FIELD_LABEL = {
   'margin.k': 'margin multiple',
   'margin.n': 'margin length',
 };
+/** Every threshold field with a fixed name (a side's decimal parameter, `left.position`, comes by form). */
+export const THRESHOLD_FIELDS = Object.freeze(Object.keys(FIELD_LABEL));
+const THRESHOLD_RE = new RegExp(`^R(\\d+)\\.C(\\d+)\\.(${THRESHOLD_FIELDS.map((f) => f.replace('.', '\\.')).join('|')}|(?:left|right)\\.[A-Za-z][A-Za-z0-9]*)$`);
 
 /** `left position`: a decimal parameter of a side by its own label (the name before the metadata is there); null for another field. */
 const sideParamLabel = (field) => {

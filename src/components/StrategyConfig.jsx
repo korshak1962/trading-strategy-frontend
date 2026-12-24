@@ -206,7 +206,7 @@ const StrategyConfig = ({
     });
   };
   const paramTooltip = (strategyName, paramName) => getParamDescription(strategyName, paramName,
-    axisNote(strategyName, paramName, availableStrategies));
+    axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName]);
   const problemLine = (strategyName, paramName, param) => {
     const text = minWidthProblem(strategyName, paramName, param);
     return text ? <div className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{text}</div> : null;
