@@ -330,7 +330,7 @@ Next to each number is **link** ("Give this number a search range for Optimize."
 - *When the width is measured.* The width is compared with ATR 14 of the channel's last bar. The newest channel is measured again on every new bar until it is confirmed; after that, a later ATR does not change whether it is in the picture. A finished nested part of a channel is measured at its own last bar. A condition on **Channel width** compares on every bar with that bar's ATR, so its answer can differ.
 - *Day and Week.* If the strategy can read weekly channels, a second field **Week channels** appears. Empty means the same as Day. In ATR, 6 to 8 is useful on Day and 5 to 6 on Week. **Run TF** uses the number of the timeframe you run on.
 - *Linked filters* keep the width of the filter. The rule shows it when it differs from yours. Turn the conditions into editable ones to use your number.
-- *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save.
+- *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save. In Backtest you can try another width for all rules without saving, see [backtest.md](backtest.md).
 - *Searching the number.* Press **link** at **Min channel width** and set **Min** and **Max** in the axes, or give it a range in Optimize. One search uses one unit. If neighbouring values give very different results, do not trust the best one. Every value finds the channels anew, so a search over the width takes longer than one over a rule threshold.
 - *Charts and Preview* show the channels the strategy reads, with the same width.
 - *After a change, check the trades again.* The rules read other channels, so entries and exits change.
@@ -618,7 +618,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 
 ### Thresholds (fixed parameters)
 
-Every number inside a condition — **Tolerance %**, a margin's **Multiple k** and **Length**, indicator **Length**, a Channel line's **Position**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule ("R1 · condition 2 · tolerance %"). The **i** next to a parameter says what it is; for a channel **Min** / **Max** it names the measured value and its unit, for example "Slope, % per year", and whether the number is the lower or the upper bound. By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
+Every number inside a condition — **Tolerance %**, a margin's **Multiple k** and **Length**, indicator **Length**, a Channel line's **Position**, a right-side **Number**, a channel **Min** / **Max**, a Levels **Min strength**, Within's **k** — becomes a parameter of the strategy named after the rule and condition ids, for example `R1.C2.tolerancePct`, `R1.C1.right.n`, `R3.C1.min`. In the Backtest they show grouped by rule under the rule's title ("Rule R1 · Buy"), with the condition's number and what the number is: "2 · tolerance %", "2 · Width, % of price, min", "3 · Channel exists, min (parent)". **Best Parameters** uses the same names with the rule in front ("R1 · 2 · Width, % of price, min"). The **i** next to a parameter says what it is; for a channel **Min** / **Max** it names the measured value and its unit, for example "Slope, % per year", and whether the number is the lower or the upper bound. By default each is **fixed** at the value in the editor; in **Optimize** you can give one a range to sweep it (see [backtest.md](backtest.md)). Structure — the rules, signal types, operators, kinds of operands, timeframes, offsets — is never optimized; only you change it.
 
 ### Axes (linked parameters)
 
@@ -870,7 +870,7 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 
 1. **Save** the strategy (an unsaved draft can only be previewed).
 2. Open the **Backtest** tab, **Select a strategy** → group **Constructed strategies** → your strategy (listed with its current version).
-3. Its parameters appear grouped by rule: thresholds (`R1 · condition 2 · tolerance %`) and axes (`$Gap`, with your Description as tooltip). In **Optimize** give a parameter a range to sweep it; axes start with their default grid.
+3. Its parameters appear grouped by rule: thresholds (`2 · tolerance %` under "Rule R1 · Buy") and axes (`$Gap`, with your Description as tooltip). In **Optimize** give a parameter a range to sweep it; axes start with their default grid.
 4. The Summary tab shows **Constructed strategies**: "Thresholds in sweep: K · trades: T · T/K = x" and a warning below 10 trades per swept threshold ("the best values are likely fitted to noise"), plus the attempt counter.
 
 Everything about running, combining, optimizing, saving cases and watching is in [backtest.md](backtest.md); using a strategy as a screener condition is in [screener.md](screener.md).
