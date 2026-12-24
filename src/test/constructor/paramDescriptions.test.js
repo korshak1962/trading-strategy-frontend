@@ -71,9 +71,22 @@ describe('parameter tooltips', () => {
     expect(html({ Nope: { value: 1 } })).not.toContain('param-info-icon');
     expect(html({ StopPct: { value: 0.1 } })).toContain('param-info-icon');
   });
+
+  it.each(['left.n', 'right.n'])('%s: the length of any indicator, no range of one of them', (field) => {
+    const text = getParamDescription(KEY, `R1.C1.${field}`);
+    expect(text).toMatch(/^Length of the indicator on the (left|right) side/);
+    expect(text).not.toMatch(/SMA|\d+\.\.\d+/);
+  });
 });
 
 describe('chart series tooltips', () => {
+  it('the PnL series texts name no internal class', () => {
+    ['long PnL', 'current PnL'].forEach((name) => {
+      expect(getIndicatorDescription(name)).toMatch(/umulative realized PnL/);
+      expect(getIndicatorDescription(name)).not.toMatch(/Impl|Service/);
+    });
+  });
+
   it('an unknown series keeps its name and place, nothing else', () => {
     expect(getIndicatorTooltip({ name: 'Foo', kind: 'price' })).toBe('Foo (drawn on the price axis, over the candles)');
   });

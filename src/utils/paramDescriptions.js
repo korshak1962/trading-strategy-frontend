@@ -66,8 +66,8 @@ const GENERIC_PARAM_DESCRIPTIONS = {
 const FIXED_NOTE = 'Fixed at the rule\'s value unless you set a range.';
 const CONSTRUCTED_THRESHOLD_DESCRIPTIONS = {
   tolerancePct: 'Tolerance of the comparison, %: the right side is multiplied by (1 + tolerance / 100). Plus makes ">" stricter, minus loosens it.',
-  'left.n': 'Length of the SMA on the left side of the comparison (5..200 bars of its TF).',
-  'right.n': 'Length of the SMA on the right side of the comparison (5..200 bars of its TF).',
+  'left.n': 'Length of the indicator on the left side of the comparison, in bars of its timeframe. The allowed range depends on the indicator.',
+  'right.n': 'Length of the indicator on the right side of the comparison, in bars of its timeframe. The allowed range depends on the indicator.',
   'margin.k': 'Multiple of the margin: the right side is moved by this many times the margin\'s indicator (0..50).',
   'margin.n': 'Length of the margin\'s indicator, in bars of its timeframe.',
   'right.const': 'The constant on the right side of the comparison.',

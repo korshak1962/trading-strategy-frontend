@@ -14,7 +14,7 @@ import {
 const EXACT_DESCRIPTIONS = {
   // --- PnL series (PnLServiceImpl), in price units per share ---
   'long PnL': 'Cumulative realized PnL of the long leg, in price units per share: the running sum of (close − open) of every closed long trade, stepping on each trade’s close date. A still-open position is marked to the last bar.',
-  'current PnL': 'Despite its name, this is the SHORT side’s cumulative realized PnL (PnLServiceImpl, short pass), in price units per share: the running sum of (open − close) of every closed short trade, stepping on each trade’s close date; a still-open short is marked to the last bar. It is not the current (open-trade) PnL and not the long PnL. For long-only results the short side is not evaluated, so this series is not meaningful there.',
+  'current PnL': 'Despite its name, this is the SHORT side’s cumulative realized PnL, in price units per share: the running sum of (open − close) of every closed short trade, stepping on each trade’s close date; a still-open short is marked to the last bar. It is not the current (open-trade) PnL and not the long PnL. For long-only results the short side is not evaluated, so this series is not meaningful there.',
   // --- MeanReversion ---
   'Upper Band': 'MeanReversion: upper Bollinger band, rolling mean + 2 standard deviations of the close over the lookback window.',
   'Lower Band': 'MeanReversion: lower Bollinger band, rolling mean − 2 standard deviations of the close over the lookback window.',
