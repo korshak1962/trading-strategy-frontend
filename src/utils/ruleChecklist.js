@@ -136,7 +136,7 @@ const ruleFired = (rule, code, signals) => code === 'P' && (signals || []).some(
  * @param {Object|null} model - buildChecklistModel
  * @param {number} ms - bar time
  * @param {Array} [signals] - the signals on that bar (marks the rule that fired)
- * @returns {Array<{strategyKey, strategyName, rules: Array}>} [] when the bar is not in the result
+ * @returns {Array<{strategyKey, strategyName, channelWidthText, rules: Array}>} [] when the bar is not in the result
  */
 export const checklistAt = (model, ms, signals = []) => {
   if (!model) return [];
@@ -176,7 +176,13 @@ export const checklistAt = (model, ms, signals = []) => {
         conditions,
       };
     });
-    return { strategyKey: s.strategyKey, strategyName: s.strategyName || s.strategyKey, rules };
+    return {
+      strategyKey: s.strategyKey,
+      strategyName: s.strategyName || s.strategyKey,
+      // "Min channel width 10 %: narrower channels are skipped." - the number this run used
+      channelWidthText: s.channelWidthText || null,
+      rules,
+    };
   });
 };
 

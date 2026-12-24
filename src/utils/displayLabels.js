@@ -27,7 +27,7 @@ import {
 import { FIELD_KINDS, CONST_KIND, descriptorOf } from '../api/indicatorCatalog';
 import { LEVELS_PARAM_TEXTS } from '../api/editorTexts';
 import { MARGIN_SIGN_SYMBOL } from './margin';
-import { positionWord, readsChannel } from './channelOperand';
+import { channelReadsOf, positionWord, readsChannel } from './channelOperand';
 import { levelsSpecsOf, levelsSpecOf, anyOperandCaption, anyConditionCaption, orderedLinkSuffixes } from '../components/strategyConstructor/constructedFormat';
 
 /** The Unicode minus of display numbers. */
@@ -185,13 +185,38 @@ const wordedTf = (tf, mode) => {
 const specKey = (spec) => JSON.stringify(levelsSpecOf(spec, LEVELS_DEFAULTS));
 
 /**
- * The display options of a strategy's texts: `{mode, tagOf}`, `tagOf(spec)` = ` [Levels set n]`
- * when the rules have 2+ distinct Levels specs (links applied at the axes' values), else ''.
+ * The Min channel width the texts of a run do not repeat (architect_channel_width_backtest_v1 §4), as a function of a
+ * channel's timeframe: the strategy's setting, else the one width of its own conditions (one, or one for Day and one for
+ * Week), as `{pct}` / `{atr}`; own conditions with different widths → null = every channel names its own; no own channel
+ * read → the default (a linked filter names another width).
  */
-export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false } = {}) => {
+const runWidthOf = (rules, runTf, setting) => {
+  const num2 = (v) => (v == null ? null : Number(v.toFixed(6)));
+  if (setting) {
+    const key = setting.unit === 'ATR' ? 'atr' : 'pct';
+    return (tf) => ({ [key]: num2(((tf === RUN_TF ? runTf : tf) === 'WEEK' ? toNum(setting.week) : null) ?? toNum(setting.value)) });
+  }
+  const own = (rules || []).flatMap((r) => (r.conditions || []).flatMap((rc) => (rc.fromFilter != null ? [] : channelReadsOf(rc.condition))))
+    .map(({ at }) => ({ tf: at.tf || RUN_TF, pct: num2((toNum(at.channel?.minWidthPct) ?? CHANNEL_SPEC_DEFAULT.minWidthPct) * 100) }));
+  if (own.length === 0) return () => ({ pct: CHANNEL_SPEC_DEFAULT.minWidthPct * 100 });
+  const widths = (list) => [...new Set(list.map((x) => x.pct))];
+  if (widths(own).length === 1) return () => ({ pct: own[0].pct });
+  const week = widths(own.filter((x) => x.tf === 'WEEK'));
+  const day = widths(own.filter((x) => x.tf !== 'WEEK'));
+  if (own.some((x) => x.tf === RUN_TF) || week.length !== 1 || day.length !== 1) return () => null;
+  return (tf) => ({ pct: (tf === RUN_TF ? runTf : tf) === 'WEEK' ? week[0] : day[0] });
+};
+
+/**
+ * The display options of a strategy's texts: `{mode, tagOf}`, `tagOf(spec)` = ` [Levels set n]`
+ * when the rules have 2+ distinct Levels specs (links applied at the axes' values), else ''. `setting`: the strategy's
+ * Min channel width `{unit, value, week}`, for the texts of a run.
+ */
+export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false, setting = null } = {}) => {
   // one Min channel width per strategy (architect_channel_min_width_v1 §3 "Condition texts"): when the strategy
   // decides, a condition's own min width has no effect and is not printed
-  const mode = minWidthDecides ? { ...baseMode, minWidthDecides: true } : baseMode;
+  let mode = minWidthDecides ? { ...baseMode, minWidthDecides: true } : baseMode;
+  if (mode.kind === 'run') mode = { ...mode, widthOf: runWidthOf(rules, mode.runTf, setting) };
   const specs = levelsSpecsOf(rules || [], axes || [], LEVELS_DEFAULTS);
   if (specs.length < 2) return { mode, tagOf: () => '' };
   return {
@@ -331,7 +356,7 @@ const channelValueText = (o, mode) => {
   const unit = w == null ? 'bar' : tfWordOf(w);
   const off = Math.abs(toNum(o.offset) || 0);
   const when = off === 0 ? '' : off === 1 ? ` on the previous ${unit}` : `, ${off} ${unit}s ago`;
-  return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel, mode)}`;
+  return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel, mode, o.tf)}`;
 };
 
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
@@ -481,7 +506,7 @@ const compareText = (c, opts) => {
 };
 
 /** ` (coverage 90 %, min age 30 bars)`: the detector fields that differ from the default. */
-const detectorText = (s, mode = null) => {
+const detectorText = (s, mode = null, tf = RUN_TF) => {
   if (!s || typeof s !== 'object') return '';
   const d = CHANNEL_SPEC_DEFAULT;
   const parts = [];
@@ -490,8 +515,16 @@ const detectorText = (s, mode = null) => {
   if (differs('minBars')) parts.push(`min length ${toNum(s.minBars)} bars`);
   // a screener filter's value reads the filter's Min Width (stage 4): its own number has no effect, not printed;
   // a condition linked from an × ATR filter carries `minWidthAtr`: "min width 7 × ATR"
+  // the texts of a run: "channels from 10 % wide", only where the width is not the run's (the checklist header names it)
   const ownWidth = !mode?.minWidthDecides && mode?.kind !== 'screener';
-  if (ownWidth && toNum(s.minWidthAtr) != null) parts.push(`min width ${toNum(s.minWidthAtr)} × ATR`);
+  if (mode?.kind === 'run') {
+    const ref = mode.widthOf ? mode.widthOf(tf || RUN_TF) : { pct: d.minWidthPct * 100 };
+    const atr = toNum(s.minWidthAtr);
+    const w = pct(s.minWidthPct ?? d.minWidthPct);
+    if (atr != null ? ref?.atr !== atr : ref?.pct == null || pct(ref.pct / 100) !== w) {
+      parts.push(`channels from ${atr != null ? `${atr} × ATR` : `${w} %`} wide`);
+    }
+  } else if (ownWidth && toNum(s.minWidthAtr) != null) parts.push(`min width ${toNum(s.minWidthAtr)} × ATR`);
   else if (ownWidth && differs('minWidthPct')) parts.push(`min width ${pct(s.minWidthPct)} %`);
   if (differs('minAgeBars')) parts.push(`min age ${toNum(s.minAgeBars)} bars`);
   return parts.length ? ` (${parts.join(', ')})` : '';
@@ -513,7 +546,7 @@ const channelText = (c, opts) => {
     else if (min != null) out += ` is at least ${num(min)}`;
     else if (max != null) out += ` is at most ${num(max)}`;
   }
-  return out + detectorText(c.channel, mode);
+  return out + detectorText(c.channel || (mode.kind === 'run' ? {} : null), mode, c.tf);
 };
 
 const eventText = (c, opts, first) => {
