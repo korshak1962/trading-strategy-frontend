@@ -10,7 +10,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './screener.css';
 import '../watch/watch.css';
 import {
-  getScreenerMeta, listFilters, getFilter, patchFilter, duplicateFilter, deleteFilter, runFilterNow,
+  getScreenerMeta, screenerMinWidthAtrUnit, listFilters, getFilter, patchFilter, duplicateFilter, deleteFilter, runFilterNow,
   listFilterRuns, getRun, getRunDiff, fromFilterDTO, RUN_TERMINAL, DEFAULT_START_DATE, FILTER_UNREADABLE_CODE,
   getRunBacktestConfig, getPreviewBacktestConfig,
 } from '../../api/screenerApi';
@@ -136,6 +136,8 @@ function ScreenerPanel({
   const pushRoute = (next) => onRouteChange?.(next);
 
   const detectorDefaults = useMemo(() => detectorDefaultsOf(meta), [meta]);
+  // stage 4: the × ATR unit of a filter's Min Width (null on an older backend: % only)
+  const minWidthAtrUnit = useMemo(() => screenerMinWidthAtrUnit(meta), [meta]);
   const schedulesById = useMemo(() => new Map(schedules.map((s) => [s.id, s])), [schedules]);
 
   const loadFilters = useCallback(async () => {
@@ -629,6 +631,7 @@ function ScreenerPanel({
           key={editorKey}
           initialDraft={editorDraft}
           detectorDefaults={detectorDefaults}
+          minWidthAtrUnit={minWidthAtrUnit}
           schedules={schedules}
           onSaved={handleSaved}
           onCancel={() => setEditorDraft(null)}
@@ -725,6 +728,7 @@ function ScreenerPanel({
               ) : null}
               busyTicker={backtestBusy}
               filterStart={resultsDraft?.startDate || null}
+              detectorParams={resultsDraft?.detectorParams || null}
               smaPrep={smaPrep}
               smaPrepFinished={smaPrepFinished}
               strategyStatus={resultsFilter?.version != null && run.filterVersion != null && resultsFilter.version !== run.filterVersion

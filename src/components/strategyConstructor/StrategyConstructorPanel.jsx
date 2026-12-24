@@ -80,7 +80,9 @@ import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
   changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
   ownMinWidthValues, takeAsMinWidth, oneWidthForStrategy, unitOfSetting, valueText,
+  convertWidthPlan, stripLinkedMinWidthAtr, filterWidthChoiceNote,
 } from './channelMinWidth';
+import { ConvertWidthDialog } from './FilterWidthChoice';
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
@@ -135,6 +137,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const saveError = saveProblem?.text ?? null;
   const [saveMessage, setSaveMessage] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [convertChoice, setConvertChoice] = useState(null); // stage 4: {i, filterId, choose} of an × ATR group
   const [templateOpen, setTemplateOpen] = useState(false);
   const [unpackOpen, setUnpackOpen] = useState(false);
   const [unpackMessage, setUnpackMessage] = useState(null);
@@ -666,14 +669,22 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   // Stage 4c-2b: Link (a snapshot + the link entry) or Copy (plain conditions + the note), both from the
   // server converter; the rule goes into the draft, outlined for 2 s, and Save writes it.
-  const handleImport = (target, dto) => {
-    const next = applyFilterImport(draft, target, dto);
+  const handleImport = (target, dto, opts = {}) => {
+    const next = applyFilterImport(draft, target, dto, opts);
     setDraft(next.draft);
     setImportOpen(false);
     setSaveError(null);
     setSaveMessage(null);
     setUnpackMessage({ text: next.message, tone: next.tone });
     setUnpackFlash({ from: next.ruleIndex, to: next.ruleIndex + 1 });
+    // stage 4 (designer_channel_min_width_filters_v1 §6.3): the chosen Min channel width, note with Undo at the field
+    if (opts.minWidth?.setting && next.draft.channelMinWidth) {
+      setCmwNote({
+        text: filterWidthChoiceNote(next.draft.channelMinWidth, opts.minWidth.ownValues, draft.id != null),
+        kind: 'filterChoice', field: 'value', undo: draft, after: next.draft, returnId: 'constructed-import',
+      });
+      setCmwFocus({ field: 'value', flash: true });
+    }
   };
 
   // ---- filter links (stage 4c-2b): every action changes the draft only, Save writes (owner 2026-11-28) ----
@@ -688,10 +699,29 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setRule(i, applyLinkUpdate(rule, filterId, dto));
     linkNotice(i, linkUpdatedText(rule, dto, saved));
   };
-  const handleConvertLink = (i, filterId) => {
+  const handleConvertLink = (i, filterId, chosen = null) => {
     const rule = draft.rules[i];
     const link = (rule.filterLinks || []).find((l) => l.filterId === filterId);
-    setRule(i, convertLinkToCopy(rule, filterId));
+    // stage 4: an × ATR group - own conditions never hold × ATR; an older strategy chooses one width first
+    const plan = convertWidthPlan(draft, i, filterId);
+    if (plan.kind === 'choose' && !chosen) {
+      setConvertChoice({ i, filterId, choose: plan.choose });
+      return;
+    }
+    if (plan.kind !== 'none') {
+      const setting = chosen || plan.setting;
+      const converted = convertLinkToCopy(stripLinkedMinWidthAtr(rule, filterId), filterId);
+      const next = { ...draft, rules: draft.rules.map((r, j) => (j === i ? converted : r)), channelMinWidth: { ...setting } };
+      setDraft(next);
+      linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.`);
+      setCmwNote({
+        text: filterWidthChoiceNote(setting, plan.kind === 'choose' ? plan.choose.ownValues : [], draft.id != null),
+        kind: 'filterChoice', field: 'value', undo: draft, after: next, returnId: null,
+      });
+      setCmwFocus({ field: 'value', flash: true });
+      return;
+    }
+    setRule(i, convertLinkToCopy(stripLinkedMinWidthAtr(rule, filterId), filterId));
     // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
     const widths = linkedFilterWidths(rule, filterId);
     const mine = cmwDecides ? minWidthFor(cmwSetting, cmwFields, 'DAY') : null;
@@ -1133,7 +1163,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               className={RULE_ACTION_BTN} data-testid="constructed-add-rule">
               + Rule
             </button>
-            <button type="button" onClick={() => setImportOpen(true)} disabled={saving}
+            <button type="button" id="constructed-import" onClick={() => setImportOpen(true)} disabled={saving}
               className={RULE_ACTION_BTN} data-testid="constructed-import"
               title="Use the conditions of a saved screener filter in a rule: link them (they follow the filter's versions) or copy them (you can edit them).">
               Import from a screener filter…
@@ -1263,6 +1293,15 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           evalTf={evalTf}
           onImport={handleImport}
           onClose={() => setImportOpen(false)}
+          strategyName={draft.name || ''}
+        />
+      )}
+      {convertChoice && draft && (
+        <ConvertWidthDialog
+          choose={convertChoice.choose}
+          strategyName={draft.name || ''}
+          onCancel={() => setConvertChoice(null)}
+          onConfirm={(setting) => { const c = convertChoice; setConvertChoice(null); handleConvertLink(c.i, c.filterId, setting); }}
         />
       )}
     </div>

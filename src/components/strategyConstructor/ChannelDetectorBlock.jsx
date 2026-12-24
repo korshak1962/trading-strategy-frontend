@@ -27,6 +27,12 @@ const DETECTOR_FIELDS = Object.freeze({
   minAgeBars: { summaryLabel: 'Min age', unitSuffix: ' bars', aria: 'channel min age bars' },
 });
 
+/** The closed line of a filter's value block: "min width 7 × ATR (filter)"; null outside a filter. */
+const filterTail = (w) => {
+  if (!w) return null;
+  return [w.invalid ? 'min width: fix it in Detector params' : `min width ${w.text} (filter)`];
+};
+
 /**
  * A number box that shows a fraction as a percentage (0.95 ↔ 95) and keeps the typed text while
  * it is not a number yet ("95." on the way to "95.5").
@@ -69,6 +75,9 @@ export default function ChannelDetectorBlock({
   // one Min channel width per strategy: the strategy decides, the block only shows its number (designer §4)
   const minWidth = useChannelMinWidth();
   const strategyText = !inFilter && minWidth?.decides ? strategyMinWidthText(minWidth, tf) : '';
+  // a screener filter (stage 4, designer_channel_min_width_filters_v1 §3): the filter's Min Width, read-only here
+  const filterWidth = inFilter && minWidth?.source === 'filter' ? minWidth : null;
+  const sharedWidth = !!strategyText || !!filterWidth;
   const meta = channelMeta || DEFAULT_CHANNEL_META;
   const help = meta.help || CHANNEL_HELP;
   const ch = channel || {};
@@ -77,7 +86,7 @@ export default function ChannelDetectorBlock({
   const idOf = (s) => (side ? `${side}-${s}` : s);
   const ariaOf = (s) => (side ? `${side} ${s}` : s);
 
-  const fields = CHANNEL_KEYS.filter((k) => !(strategyText && k === 'minWidthPct')).map((k) => {
+  const fields = CHANNEL_KEYS.filter((k) => !(sharedWidth && k === 'minWidthPct')).map((k) => {
     const d = DETECTOR_FIELDS[k];
     const r = meta.ranges?.[k] || {};
     const control = d.percent ? (
@@ -122,8 +131,21 @@ export default function ChannelDetectorBlock({
       fields={fields}
       sameAsPrevious={sameAsPrevious}
       errorOpen={errorOpen}
-      tail={strategyText ? [`min width ${strategyText} (strategy)`] : []}
-      topSlot={strategyText ? () => (
+      tail={filterTail(filterWidth) || (strategyText ? [`min width ${strategyText} (strategy)`] : [])}
+      topSlot={filterWidth ? () => (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600" data-testid={idOf('channel-filter-width')}>
+          {filterWidth.invalid ? (
+            <span className="text-red-600" data-testid={idOf('channel-filter-width-invalid')}>Min width: fix it in Detector params</span>
+          ) : (
+            <>
+              <span>Min width <b className="font-medium text-gray-800">{filterWidth.text}</b></span>
+              <span className="text-gray-500">set in Detector params</span>
+            </>
+          )}
+          <button type="button" className="text-xs text-blue-700 hover:underline" onClick={() => filterWidth.focusSetting?.()}
+            data-testid={idOf('channel-filter-width-change')}>Change</button>
+        </div>
+      ) : strategyText ? () => (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600" data-testid={idOf('channel-strategy-width')}>
           <span>Min width <b className="font-medium text-gray-800">{strategyText}</b></span>
           <span className="text-gray-500">set for the whole strategy</span>

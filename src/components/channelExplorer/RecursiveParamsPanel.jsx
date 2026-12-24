@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import './ChannelExplorer.css';
 import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, minWidthAtrOf } from './format';
 
@@ -31,22 +32,69 @@ const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of th
   + '(mostly the deepest nested levels, and many channels with "Show only last actual channels" off) are not shown. '
   + 'To compare with a strategy, use view B, as the strategy saw them.';
 
-export default function RecursiveParamsPanel({ params, setParam, onReset, constants = null, allowAtr = false }) {
-  const atr = allowAtr ? minWidthAtrOf(params.minWidthAtr) : null;
+// `context="filter"` (Screener filter editor, stage 4 - designer_channel_min_width_filters_v1 §2): the filter's
+// texts; the unit is × ATR exactly while `params.minWidthAtr` is present (also while the box holds an invalid text);
+// the Min Width box keeps what is typed and passes it on as typed (the filter's validation reports it; `minWidthError`
+// is shown under the field on leaving it or when `showErrors`), the slider follows only valid values. `atrUnit`
+// (screener meta) gives the × ATR range; `minWidthRef` / `highlight` serve the "Change" link of a value block.
+export const FILTER_MIN_WIDTH_TEXTS = Object.freeze({
+  pctTooltip: 'The narrowest channel this filter may read, in % of price. It applies to every channel of the filter: '
+    + '+ Channel metric, Channel line and Channel width. A narrower channel is not shown and is never the current channel: '
+    + 'the wider channel around it is read instead. The very first, widest channel is always kept. '
+    + 'To drop tickers with a narrow channel, add a condition on Channel width.',
+  atrTooltip: "The narrowest channel this filter may read, as a multiple of ATR 14 of the channel's timeframe "
+    + '(Day channels: daily ATR, Week channels: weekly ATR), measured once, when the channel is confirmed, and again only '
+    + 'when it is drawn anew. 5 = every confirmed channel. Useful on Day: 6 to 8, on Week: 5 to 6. '
+    + '10 % is wide for a bond fund and narrow for a volatile stock; 7 × ATR adapts to each ticker.',
+  unitTitle: '% of price or a multiple of ATR. One unit for the whole filter.',
+  appliesNote: 'Min Width applies to every channel this filter reads: + Channel metric, Channel line and Channel width.',
+  unitChanged: (unit) => `Unit changed to ${unit === 'ATR' ? '× ATR' : '% of price'}: the number starts at 5 again.`,
+});
+
+export default function RecursiveParamsPanel({
+  params, setParam: setParamRaw, onReset, constants = null, allowAtr = false, context = 'chart', atrUnit = null,
+  minWidthError = null, showErrors = false, minWidthRef = null, highlight = false, disabled = false,
+}) {
+  const inFilter = context === 'filter';
+  const atrRange = { ...MIN_WIDTH_ATR, ...(atrUnit ? { min: atrUnit.min, max: atrUnit.max, step: atrUnit.step, start: atrUnit.start } : {}) };
+  const [unitNote, setUnitNote] = useState(null);
+  const setParam = (k, v) => { setUnitNote(null); setParamRaw(k, v); };
+  // the filter: the key decides the unit (an invalid typed text stays × ATR); the chart: a valid number
+  const atrMode = allowAtr && (inFilter ? params.minWidthAtr != null : minWidthAtrOf(params.minWidthAtr) != null);
+  const atr = atrMode ? (inFilter ? params.minWidthAtr : minWidthAtrOf(params.minWidthAtr)) : null;
   const setUnit = (unit) => {
-    if (unit === 'ATR') setParam('minWidthAtr', MIN_WIDTH_ATR.start);
+    if (unit === 'ATR') setParam('minWidthAtr', atrRange.start);
     else {
       setParam('minWidthAtr', null);
       setParam('minWidthPct', 0.05);
     }
+    if (inFilter) setUnitNote(FILTER_MIN_WIDTH_TEXTS.unitChanged(unit));
   };
   const unitSelect = allowAtr ? (
-    <select className="ta-param-input ta-param-unit" value={atr != null ? 'ATR' : 'PCT'} aria-label="Min width unit"
+    <select className="ta-param-input ta-param-unit" value={atrMode ? 'ATR' : 'PCT'} aria-label="Min width unit"
+      title={inFilter ? FILTER_MIN_WIDTH_TEXTS.unitTitle : undefined} disabled={disabled}
       onChange={e => setUnit(e.target.value)} data-testid="ce-min-width-unit">
       <option value="PCT">% of price</option>
       <option value="ATR">× ATR</option>
     </select>
   ) : null;
+  const minWidthProps = atrMode ? {
+    label: 'Min Width (× ATR)',
+    tooltip: inFilter ? FILTER_MIN_WIDTH_TEXTS.atrTooltip : MIN_WIDTH_ATR_TOOLTIP,
+    value: atr,
+    min: atrRange.min, max: atrRange.max, step: atrRange.step,
+    onChange: v => setParam('minWidthAtr', v),
+    unitSlot: unitSelect,
+  } : {
+    label: allowAtr ? 'Min Width' : 'Min Width (%)',
+    tooltip: inFilter ? FILTER_MIN_WIDTH_TEXTS.pctTooltip : MIN_WIDTH_PCT_TOOLTIP,
+    value: params.minWidthPct,
+    min: 1, max: 20, step: 1,
+    toDisplay: fractionToDisplayPct,
+    fromDisplay: displayPctToFraction,
+    onChange: v => setParam('minWidthPct', v),
+    unitSlot: unitSelect,
+  };
   return (
     <div className="ta-params-panel">
       <div className="ta-params-grid">
@@ -95,33 +143,20 @@ export default function RecursiveParamsPanel({ params, setParam, onReset, consta
             }}
           />
         </div>
-        {atr != null ? (
-          <ParamInput
-            label="Min Width (× ATR)"
-            tooltip={MIN_WIDTH_ATR_TOOLTIP}
-            value={atr}
-            min={MIN_WIDTH_ATR.min} max={MIN_WIDTH_ATR.max} step={MIN_WIDTH_ATR.step}
-            onChange={v => setParam('minWidthAtr', v)}
-            unitSlot={unitSelect}
-          />
+        {inFilter ? (
+          <FilterMinWidthInput key={atrMode ? 'ATR' : 'PCT'} {...minWidthProps} error={minWidthError} showErrors={showErrors}
+            inputRef={minWidthRef} highlight={highlight} disabled={disabled} />
         ) : (
-          <ParamInput
-            label={allowAtr ? 'Min Width' : 'Min Width (%)'}
-            tooltip={MIN_WIDTH_PCT_TOOLTIP}
-            value={params.minWidthPct}
-            min={1} max={20} step={1}
-            toDisplay={fractionToDisplayPct}
-            fromDisplay={displayPctToFraction}
-            onChange={v => setParam('minWidthPct', v)}
-            unitSlot={unitSelect}
-          />
+          <ParamInput {...minWidthProps} />
         )}
       </div>
+      {inFilter && unitNote && <p className="ta-params-note" role="status" data-testid="ce-min-width-unit-note">{unitNote}</p>}
 
       <p className="ta-params-note">
         Min / Max Annual Yield are a display filter only: they hide channels, they do not change the
         channel structure (which channels exist, where they start, when they are confirmed).
       </p>
+      {inFilter && <p className="ta-params-note" data-testid="ce-min-width-applies">{FILTER_MIN_WIDTH_TEXTS.appliesNote}</p>}
 
       <ConfirmationConstants constants={constants} />
 
@@ -198,6 +233,80 @@ function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay
           }}
         />
       </div>
+    </div>
+  );
+}
+
+const textOf = (v, toDisplay) => {
+  if (v === '' || v == null) return '';
+  const n = Number(v);
+  return Number.isFinite(n) && typeof v !== 'string' ? String(Number(toDisplay(n).toFixed(6))) : String(v);
+};
+
+// The filter's Min Width (designer_channel_min_width_filters_v1 §2.4): the box keeps the typed text and hands it on
+// as typed (a number through `fromDisplay`, else the raw text, '' when empty); the slider follows valid values only.
+// The error shows on leaving the field or with `showErrors`, red border, aria-invalid, aria-describedby.
+function FilterMinWidthInput({
+  label, tooltip, value, min, max, step, onChange, toDisplay = v => v, fromDisplay = v => v, unitSlot = null,
+  error = null, showErrors = false, inputRef = null, highlight = false, disabled = false,
+}) {
+  const [text, setText] = useState(() => textOf(value, toDisplay));
+  const [seen, setSeen] = useState(value);
+  const [touched, setTouched] = useState(false);
+  if (value !== seen) { // changed from outside (Reset to defaults, a unit change)
+    setSeen(value);
+    setText(textOf(value, toDisplay));
+  }
+  const n = Number(value);
+  const valid = value !== '' && value != null && Number.isFinite(n) && toDisplay(n) >= min && toDisplay(n) <= max;
+  const [slider, setSlider] = useState(valid ? toDisplay(n) : min);
+  if (valid && toDisplay(n) !== slider) setSlider(toDisplay(n));
+  const shown = !!error && (touched || showErrors);
+  const errId = 'ce-min-width-error';
+  const emit = (t) => {
+    const trimmed = t.trim();
+    const next = trimmed === '' ? '' : Number.isFinite(Number(trimmed)) ? fromDisplay(Number(trimmed)) : t;
+    setText(t);
+    setSeen(next);
+    onChange(next);
+  };
+  return (
+    <div className="ta-param-item">
+      <label className="ta-param-label">
+        {label}
+        <span className="ta-tooltip-anchor" data-tooltip={tooltip}>?</span>
+      </label>
+      <div className={`ta-param-row ta-param-row--wrap${highlight ? ' ta-param-row--flash' : ''}`}>
+        <span className="ta-param-pair">
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="decimal"
+            className={`ta-param-input${shown ? ' ta-param-input--invalid' : ''}`}
+            value={text}
+            disabled={disabled}
+            aria-label="Min width"
+            aria-invalid={shown ? 'true' : undefined}
+            aria-describedby={shown ? errId : undefined}
+            data-testid="ce-min-width"
+            onChange={e => emit(e.target.value)}
+            onBlur={() => setTouched(true)}
+          />
+          {unitSlot}
+        </span>
+        <input
+          type="range"
+          className="ta-param-slider"
+          value={slider}
+          min={min}
+          max={max}
+          step={step}
+          disabled={disabled}
+          aria-label="Min width slider"
+          onChange={e => emit(String(parseFloat(e.target.value)))}
+        />
+      </div>
+      {shown && <div id={errId} className="ta-param-error" data-testid="ce-min-width-error">{error}</div>}
     </div>
   );
 }

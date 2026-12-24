@@ -19,7 +19,8 @@ import FieldLabel from '../common/FieldLabel';
 import OperandPicker from './OperandPicker';
 import MarginEditor, { MarginFields } from './MarginEditor';
 import { isMultiple, withRight } from '../../utils/margin';
-import { conditionCaption, fmtNum, operandUnit } from './conditionFormat';
+import { conditionCaption, fmtNum, operandUnit, ownWidthNotice } from './conditionFormat';
+import { useChannelMinWidth } from '../strategyConstructor/ChannelMinWidthContext';
 import { screenerConditionText } from '../../utils/displayLabels';
 import { channelReadsOf } from '../../utils/channelOperand';
 import { blockErrorOf } from '../../utils/problemPath';
@@ -95,7 +96,7 @@ export function MetricConditionRow({ condition, onChange, evalTf, ...shell }) {
   const mh = (m) => editorHelp.metrics[m.value] || {};
   const tfHelp = editorHelp.operand.timeframes;
   return (
-    <RowShell {...shell} caption={screenerConditionText(condition)} codeCaption={conditionCaption(condition, evalTf)} testId="metric-condition"
+    <RowShell {...shell} caption={screenerConditionText(condition)} codeCaption={conditionCaption(condition, evalTf, { filter: true })} testId="metric-condition"
       heading={{ text: 'Channel', tooltip: CHANNEL_HELP.source, className: 'text-indigo-700' }}
       help={firstSentence(mh(metric || {}).tooltip || metric?.tooltip)}>
       <FieldLabel label="Timeframe" tooltip={CHANNEL_HELP.tf}>
@@ -182,6 +183,9 @@ export function CompareConditionRow({
     errorOpen: blockErrorOf(problemRest, prefix, 'channel') || (shell.errors || []).some((e) => e.includes('channel.')),
   });
   const filterReadsChannel = !allowRun && channelReadsOf(condition).length > 0;
+  // BA F5 (stage 4): an older version's own min width on a value of this row, until the next save
+  const widthCtx = useChannelMinWidth();
+  const ownNotice = filterReadsChannel && widthCtx?.source === 'filter' ? ownWidthNotice(condition, widthCtx) : '';
   const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf, allowRun })) : set({ [side]: v }));
   const marginProps = {
     evalTf, allowRun, runTf, renderLink, linkedValue, disabled: shell.disabled,
@@ -215,7 +219,7 @@ export function CompareConditionRow({
   return (
     <RowShell {...shell}
       caption={caption ?? screenerConditionText(condition)}
-      codeCaption={caption != null ? (shell.codeCaption ?? null) : conditionCaption(condition, evalTf)}
+      codeCaption={caption != null ? (shell.codeCaption ?? null) : conditionCaption(condition, evalTf, { filter: true })}
       testId="compare-condition"
       heading={{ text: 'Compare', tooltip: RULE_TEXTS.rowCompare, className: 'text-teal-700' }}
       help={help ?? compareHelpLine([sourceTooltipOf(condition.left, sourceKinds), sourceTooltipOf(condition.right, sourceKinds)])}>
@@ -242,6 +246,9 @@ export function CompareConditionRow({
       {!multiple && <MarginEditor condition={condition} onChange={setMargin} {...marginProps} />}
       {filterReadsChannel && (
         <div className="basis-full text-[11px] text-gray-500" data-testid="channel-value-note">{FILTER_CHANNEL_TEXTS.rowNote}</div>
+      )}
+      {ownNotice && (
+        <div className="basis-full text-xs text-amber-800" data-testid="channel-own-width-notice">⚠ {ownNotice}</div>
       )}
     </RowShell>
   );

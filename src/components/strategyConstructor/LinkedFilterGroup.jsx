@@ -21,7 +21,7 @@ import {
 } from './filterLinkFormat';
 import { ruleConditionCaption, runTfsOf } from './constructedFormat';
 import { useChannelMinWidth } from './ChannelMinWidthContext';
-import { linkedFilterWidthText, linkedFilterWidths } from './channelMinWidth';
+import { linkedFilterWidthText, linkedFilterWidthsOf } from './channelMinWidth';
 
 const BADGE_CLASS = {
   update: 'py-0.5 px-2 border rounded text-xs font-medium bg-white border-blue-300 text-blue-700 hover:bg-blue-50 disabled:text-gray-400',
@@ -67,9 +67,11 @@ export default function LinkedFilterGroup({
   const tfs = runTfsOf([{ conditions: rows.map((r) => r.rc) }]);
   // one Min channel width per strategy: a linked filter keeps its own width (designer_channel_min_width_v1 §6)
   const minWidth = useChannelMinWidth();
-  const filterWidths = linkedFilterWidths(rule, link.filterId);
+  // stage 4: an × ATR filter's conditions carry minWidthAtr ("Min width 7 × ATR, from the filter")
+  const filterWidths = linkedFilterWidthsOf(rule, link.filterId);
   const channelTf = channels[0]?.rc?.condition?.tf || 'DAY';
-  const widthText = linkedFilterWidthText(filterWidths, minWidth?.decides ? minWidth.valueFor(channelTf) : null, minWidth?.unit);
+  const widthText = linkedFilterWidthText(filterWidths.values, minWidth?.decides ? minWidth.valueFor(channelTf) : null, minWidth?.unit,
+    filterWidths.unit);
 
   // D-L5: an error inside opens the block (it stays open until the user closes it)
   useEffect(() => { if (errorOpen) setOpen(true); }, [errorOpen]);
