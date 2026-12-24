@@ -1722,7 +1722,7 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   general.push(...constraintCheck.general);
   // the strategy's Min channel width (designer_channel_min_width_v1 §2.6): at the field and in the list above Save
   const minWidth = validateChannelMinWidth(draft, undefined, minWidthUnit);
-  general.push(...minWidth.value, ...minWidth.week);
+  general.push(...Object.values(minWidth).flat());
   const boundWarnings = [];
   let trailProblemMemo;
   const trailProblem = () => {

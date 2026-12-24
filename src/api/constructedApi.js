@@ -455,7 +455,7 @@ export const DEFAULT_META = Object.freeze({
   bricks: DEFAULT_BRICKS_META,
   position: DEFAULT_POSITION_META,
   maxAxes: MAX_AXES,
-  channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40 }),
+  channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40, ownTimeframes: null }),
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -512,6 +512,8 @@ export const normalizeChannelMeta = (m) => {
  * step, start}], maxGridValues}` → the same plus `pct` / `atr` (the unit, or null when the server does not offer it).
  * A known unit falls back to the static description field by field. No meta at all → both units (stage 2); a meta
  * that lists only % (an older backend) → % only, so the editor shows no unit select.
+ * `ownTimeframes: ["HOUR", ...]` - the timeframes the server takes an own number for, in a strategy and as a parameter
+ * `channelMinWidth.<timeframe>.pct|atr` of a run; null when it does not say (ownTimeframesOf, useOwnWidthTimeframes).
  */
 export const normalizeChannelMinWidthMeta = (m) => {
   const listed = (Array.isArray(m?.units) ? m.units : []).filter((u) => u && typeof u.unit === 'string').map((u) => {
@@ -532,6 +534,7 @@ export const normalizeChannelMinWidthMeta = (m) => {
     pct: units.find((u) => u.unit === CMW_PCT_UNIT.unit) || CMW_PCT_UNIT,
     atr: units.find((u) => u.unit === CMW_ATR_UNIT.unit) || null,
     maxGridValues: isNum(m?.maxGridValues) ? m.maxGridValues : 40,
+    ownTimeframes: Array.isArray(m?.ownTimeframes) ? m.ownTimeframes.filter((tf) => typeof tf === 'string' && tf) : null,
   };
 };
 
@@ -1128,15 +1131,16 @@ const constraintsOf = (d) => (Array.isArray(d?.constraints) ? d.constraints
 const channelMinWidthOf = (d, rules) => channelMinWidthOnLoad(d?.channelMinWidth ?? d?.definition?.channelMinWidth, rules);
 
 /**
- * SavedMinWidthDTO of a version saved before the Min channel width setting: `{unit, value|null, week|null, ownValues[]}`
- * (value null = its conditions use different widths); null with the setting, without own channel reads, or on an older backend.
+ * SavedMinWidthDTO of a version saved before the Min channel width setting: `{unit, value|null, <own key>?, ownValues[]}`
+ * (value null = its conditions use different widths; an own key, e.g. `week`, = the width of that timeframe's conditions); null with the setting, without own channel reads, or on an older backend.
  */
 const savedMinWidthOf = (w) => {
   if (!w || typeof w !== 'object') return null;
   const ownValues = (Array.isArray(w.ownValues) ? w.ownValues : []).filter(isNum);
   const value = isNum(w.value) ? w.value : null;
   if (value == null && ownValues.length === 0) return null;
-  return { unit: typeof w.unit === 'string' && w.unit ? w.unit : CMW_PCT_UNIT.unit, value, week: isNum(w.week) ? w.week : null, ownValues };
+  const own = Object.fromEntries(Object.entries(w).filter(([k, v]) => !['unit', 'value', 'ownValues'].includes(k) && isNum(v)));
+  return { unit: typeof w.unit === 'string' && w.unit ? w.unit : CMW_PCT_UNIT.unit, value, ...own, ownValues };
 };
 
 /** UsageDTO `{version, ticker, timeframe, backtests, optimizations, combinations, lastRunAt}`. */
@@ -1347,6 +1351,15 @@ export const getConstructedMeta = async () => {
   // the raw meta lists, as getScreenerMeta registers them: both tabs register the same live texts
   setEditorHelp({ operandHelp: raw?.operandHelp, signalTypeHelp: raw?.signalTypeHelp, axisHelp: raw?.axisHelp });
   return meta;
+};
+
+let ownWidthAnswer = null;
+/** `meta.channelMinWidth.ownTimeframes` for the run forms ([] when the server does not say); asked once, a failure is asked again. */
+export const getOwnWidthTimeframes = () => {
+  ownWidthAnswer ??= apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed').then(readJson)
+    .then((raw) => normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes || [])
+    .catch((err) => { ownWidthAnswer = null; throw err; });
+  return ownWidthAnswer;
 };
 
 /** GET / → summaries of the non-deleted strategies, newest first. */

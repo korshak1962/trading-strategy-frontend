@@ -13,7 +13,7 @@ import TabPane from './components/TabPane';
 import { channelsRequestFromScreener } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
-import { PARTIAL_RANGE_TEXT, hasPartialWidthRange } from './components/strategyConstructor/runMinWidth';
+import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
 import StrategyResults from './components/StrategyResults';
@@ -795,7 +795,7 @@ const App = () => {
     setRunStarts((n) => n + 1);
 
     const config = formatStrategyConfig(
-      ticker, timeFrame, startDate, endDate, selectedStrategies, longOnly, requestTradeStart,
+      ticker, timeFrame, startDate, endDate, runStrategies, longOnly, requestTradeStart,
       requestInitialPosition, mode === 'optimize' ? objective : null,
       mode === 'optimize' ? stabilityRequest(stabilitySettings) : null,
       mode === 'optimize' ? appliedProfileRef : null
@@ -862,7 +862,7 @@ const App = () => {
     if (settingsError) { fail(settingsError); return; }
 
     const config = formatStrategyConfig(
-      ticker, timeFrame, startDate, endDate, selectedStrategies, longOnly, requestTradeStart
+      ticker, timeFrame, startDate, endDate, runStrategies, longOnly, requestTradeStart
     );
     const req = screeningRequest(config, stabilityRequest(stabilitySettings), screeningSettings);
     setLoading(true);
@@ -1104,6 +1104,11 @@ const App = () => {
       : null);
   };
 
+  const constructedVersions = useConstructedVersions(Object.keys(selectedStrategies || {}));
+  // what a run sends: the form without empty Min channel widths, the ones this run does not use fixed
+  const runStrategies = useMemo(() => paramsToRun(selectedStrategies, constructedVersions, timeFrame, mode),
+    [selectedStrategies, constructedVersions, timeFrame, mode]);
+
   // Request of the result on screen, for the Channels tab: the recorded job request, else (reattach)
   // rebuilt from the snapshot (the job's dates) and the form's strategies.
   const stabilityBaseConfig = (() => {
@@ -1115,7 +1120,7 @@ const App = () => {
       timeFrame: snap.strategyTimeFrame || timeFrame,
       startDate: snap.startDate,
       endDate: snap.endDate,
-      strategyNameToParams: selectedStrategies,
+      strategyNameToParams: runStrategies,
       longOnly: results.longOnly === true,
     };
     if (snap.tradeStart) cfg.tradeStart = snap.tradeStart;
@@ -1401,7 +1406,6 @@ const App = () => {
   // ---- Parameter profile of the current key (BA-021 §5.1) ----
   const strategyKey = useMemo(() => profileKey(selectedStrategies), [selectedStrategies]);
   // Where the constructed strategies of the form can run; a version not loaded (yet) and class strategies set no limit
-  const constructedVersions = useConstructedVersions(Object.keys(selectedStrategies || {}));
   const limitedStrategies = Object.keys(selectedStrategies || {}).filter((k) => constructedVersions[k]?.rules)
     .map((k) => ({ name: strategyDisplayName(k, availableStrategies), rules: constructedVersions[k].rules }));
   const fitTfs = limitedStrategies.reduce((tfs, s) => {
@@ -1535,10 +1539,10 @@ const App = () => {
   const screeningBatch = screeningActive
     ? batchInfo(optJob?.total, effectivePlan(screeningSettings, optJob?.timeFrame || timeFrame))
     : null;
-  const formGrid = useMemo(() => formGridSize(selectedStrategies), [selectedStrategies]);
+  const formGrid = useMemo(() => formGridSize(runStrategies), [runStrategies]);
   // Attempt counters (constructed strategies, Q14) refetch when a run starts / its result arrives.
   const attemptsRefresh = `${runStarts}-${results ? 'r' : ''}-${optJob?.status || ''}`;
-  const formTunable = useMemo(() => tunableCount(selectedStrategies), [selectedStrategies]);
+  const formTunable = useMemo(() => tunableCount(runStrategies), [runStrategies]);
   // A stored-profile view belongs to its key; a live screening result stays until the next run.
   const showScreeningView = mode === 'optimize' && !!screeningView
     && (!screeningView.profile || screeningView.lookupKey === lookupKey);

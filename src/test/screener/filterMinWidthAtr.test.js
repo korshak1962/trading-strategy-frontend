@@ -223,18 +223,18 @@ describe('in a strategy: LINK and COPY of an × ATR filter', () => {
   });
 
   it('Link note (designer §6.1)', () => {
-    const mine = { rules: [rule([row(cond())])], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    const mine = { rules: [rule([row(cond())])], channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(filterLinkWidthNote(mine, ATR_CMW)).toBe("The linked conditions keep the filter's Min width 7 × ATR. This strategy's own rules read 10 %.");
     expect(filterLinkWidthNote({ ...mine, channelMinWidth: { unit: 'ATR', value: 7 } }, ATR_CMW)).toBe('');
     expect(filterLinkWidthNote({ ...mine, channelMinWidth: null }, ATR_CMW)).toContain('keep their own Min width');
   });
 
   it('Copy: the four targets (designer §6.2, §6.3)', () => {
-    const empty = { rules: [], channelMinWidth: { unit: 'PCT', value: 5, week: '' } };
+    const empty = { rules: [], channelMinWidth: { unit: 'PCT', value: 5 } };
     expect(filterCopyWidth(empty, ATR_CMW)).toEqual({
-      note: 'Min channel width of this strategy becomes 7 × ATR, as in the filter.', setting: { unit: 'ATR', value: 7, week: '' }, choose: null,
+      note: 'Min channel width of this strategy becomes 7 × ATR, as in the filter.', setting: { unit: 'ATR', value: 7 }, choose: null,
     });
-    const mine = { rules: [rule([row(cond())])], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    const mine = { rules: [rule([row(cond())])], channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(filterCopyWidth(mine, ATR_CMW).note).toBe('The filter uses 7 × ATR, this strategy 10 %. The copied conditions will use 10 %.');
     expect(filterCopyWidth({ ...mine, channelMinWidth: { unit: 'ATR', value: 7 } }, ATR_CMW).note).toBe('');
     const older = { rules: [rule([row(cond({ channel: SPEC(0.1) }))])], channelMinWidth: null };
@@ -250,11 +250,11 @@ describe('in a strategy: LINK and COPY of an × ATR filter', () => {
   it('the choice: setting, note, applied by Copy; nothing chosen = nothing applied', () => {
     const choose = { filter: { unit: 'ATR', value: 7 }, strategy: null, ownValues: [5, 10] };
     expect(filterWidthChoiceSetting(choose, null)).toBeNull();
-    expect(filterWidthChoiceSetting(choose, 'FILTER')).toEqual({ unit: 'ATR', value: 7, week: '' });
+    expect(filterWidthChoiceSetting(choose, 'FILTER')).toEqual({ unit: 'ATR', value: 7 });
     expect(filterWidthChoiceSetting(choose, 'VALUE', '')).toBeNull();
     expect(filterWidthChoiceSetting(choose, 'VALUE', '100')).toBeNull();
-    expect(filterWidthChoiceSetting(choose, 'VALUE', '8')).toEqual({ unit: 'PCT', value: 8, week: '' });
-    expect(filterWidthChoiceSetting({ ...choose, strategy: { unit: 'PCT', value: 10 } }, 'STRATEGY')).toEqual({ unit: 'PCT', value: 10, week: '' });
+    expect(filterWidthChoiceSetting(choose, 'VALUE', '8')).toEqual({ unit: 'PCT', value: 8 });
+    expect(filterWidthChoiceSetting({ ...choose, strategy: { unit: 'PCT', value: 10 } }, 'STRATEGY')).toEqual({ unit: 'PCT', value: 10 });
     expect(filterWidthChoiceNote({ unit: 'ATR', value: 7 }, [10], true)).toBe('Min channel width is now 7 × ATR for the whole strategy '
       + '(the conditions used 10 %). Run the Preview again: the rules may read other channels. Saving makes this permanent; the earlier version is kept.');
     const html = renderToStaticMarkup(createElement(FilterWidthChoice, {
@@ -270,8 +270,8 @@ describe('in a strategy: LINK and COPY of an × ATR filter', () => {
     expect(dto.channelMinWidth).toEqual(ATR_CMW);
     const older = { name: 'S', rules: [rule([row(cond({ channel: SPEC(0.1) }))])], channelMinWidth: null };
     expect(applyFilterImport(older, { signalType: 'LongOpen' }, dto).draft.channelMinWidth).toBeNull();
-    expect(applyFilterImport(older, { signalType: 'LongOpen' }, dto, { minWidth: { setting: { unit: 'ATR', value: 7, week: '' } } })
-      .draft.channelMinWidth).toEqual({ unit: 'ATR', value: 7, week: '' });
+    expect(applyFilterImport(older, { signalType: 'LongOpen' }, dto, { minWidth: { setting: { unit: 'ATR', value: 7 } } })
+      .draft.channelMinWidth).toEqual({ unit: 'ATR', value: 7 });
   });
 
   it('Turn into editable conditions: strip × ATR; the plan by target', () => {
@@ -280,7 +280,7 @@ describe('in a strategy: LINK and COPY of an × ATR filter', () => {
     const stripped = stripLinkedMinWidthAtr(r, 3);
     expect(stripped.conditions[0].condition.channel).toEqual(SPEC(0.05));
     expect(linked.condition.channel.minWidthAtr).toBe(7); // pure
-    expect(convertWidthPlan({ rules: [r], channelMinWidth: null }, 0, 3)).toEqual({ kind: 'auto', setting: { unit: 'ATR', value: 7, week: '' } });
+    expect(convertWidthPlan({ rules: [r], channelMinWidth: null }, 0, 3)).toEqual({ kind: 'auto', setting: { unit: 'ATR', value: 7 } });
     const older = { rules: [{ ...r, conditions: [linked, row(cond({ channel: SPEC(0.1) }))] }], channelMinWidth: null };
     expect(convertWidthPlan(older, 0, 3)).toEqual({
       kind: 'choose', choose: { filter: { unit: 'ATR', value: 7 }, strategy: { unit: 'PCT', value: 10 }, ownValues: [10] },

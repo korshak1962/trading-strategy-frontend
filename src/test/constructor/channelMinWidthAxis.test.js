@@ -29,7 +29,7 @@ const linkedDraft = (over = {}) => {
   const axis = newMinWidthAxis([], 'value', 10, PCT);
   return {
     ...newDraft(), name: 'S', rules: [rule([row(chCond())])], axes: [axis],
-    channelMinWidth: setMinWidthLink({ unit: 'PCT', value: 10, week: '' }, 'value', [{ sign: 1, axis: axis.name }]),
+    channelMinWidth: setMinWidthLink({ unit: 'PCT', value: 10 }, 'value', [{ sign: 1, axis: axis.name }]),
     ...over,
   };
 };
@@ -69,7 +69,7 @@ describe('wire', () => {
   });
   it('the signature changes with the link', () => {
     const d = linkedDraft();
-    const plain = { ...d, channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    const plain = { ...d, channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(definitionSignature(d)).not.toBe(definitionSignature(plain));
   });
 });
@@ -110,7 +110,7 @@ describe('unit change drops the link (designer §2.3, §2.4)', () => {
   it('unlinks, removes the unused axis and says why', () => {
     const d = linkedDraft();
     const res = changeMinWidthUnitInDraft(d, 'ATR', META, axisUsage(d.rules));
-    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 5, week: '' });
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 5 });
     expect(res.draft.axes).toEqual([]);
     expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5 again. The link to $MinChannelWidth was removed, '
       + 'because its range was in % of price.');
@@ -125,21 +125,23 @@ describe('unit change drops the link (designer §2.3, §2.4)', () => {
     expect(res.draft.channelMinWidth.value).toBe(10);
   });
   it('without a link: the stage 2 note only', () => {
-    const d = { ...newDraft(), rules: [rule([row(chCond())])], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    const d = { ...newDraft(), rules: [rule([row(chCond())])], channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(changeMinWidthUnitInDraft(d, 'ATR', META, {}).note.text).toBe('Unit changed to × ATR: the number starts at 5 again.');
   });
   it('"Use as" on a linked number takes it as a fixed one', () => {
     const width = row({ type: 'CHANNEL_METRIC', tf: 'DAY', level: 0, metric: 'WIDTH_PCT', min: 15, max: '', channel: SPEC });
     const d = linkedDraft({ rules: [rule([row(chCond()), width])] });
     const res = takeAsMinWidth(d, 0, 1);
-    expect(res.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 15, week: '' });
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 15 });
     expect(res.draft.axes).toEqual([]);
   });
 });
 
 describe('the parameter (architect §6, designer §8)', () => {
   it('names and labels carry the unit', () => {
-    expect(minWidthParamOf('channelMinWidth.week.atr')).toEqual({ unit: 'ATR', week: true });
+    expect(minWidthParamOf('channelMinWidth.week.atr')).toEqual({ unit: 'ATR', tf: 'WEEK' });
+    expect(minWidthParamOf('channelMinWidth.min5.pct')).toEqual({ unit: 'PCT', tf: 'MIN5' });
+    expect(minWidthParamLabel('channelMinWidth.hour.pct')).toBe('Min channel width, Hour, %');
     expect(minWidthParamOf('R1.C1.min')).toBeNull();
     expect(minWidthParamLabel('channelMinWidth.pct')).toBe('Min channel width, %');
     expect(minWidthParamLabel('channelMinWidth.atr')).toBe('Min channel width, × ATR');
@@ -165,7 +167,7 @@ describe('the parameter (architect §6, designer §8)', () => {
     expect(minWidthRangeProblem({ value: 10 }, 'PCT', { mode: 'backtest' })).toBeNull();
   });
   it('the axes of a setting', () => {
-    expect(minWidthAxesOf(linkedDraft().channelMinWidth)).toEqual({ $MinChannelWidth: { unit: 'PCT', week: false } });
+    expect(minWidthAxesOf(linkedDraft().channelMinWidth)).toEqual({ $MinChannelWidth: { unit: 'PCT', tf: null } });
   });
 });
 
@@ -190,7 +192,7 @@ describe('the field (designer §2.4)', () => {
     setting, fields, axes, onChange: () => {}, onLink: () => {}, onCreateLinkAxis: () => null, units: META.units, onUnitChange: () => {},
   }));
   it('fixed: the input and a link button with its tooltip', () => {
-    const html = render({ unit: 'PCT', value: 10, week: '' });
+    const html = render({ unit: 'PCT', value: 10 });
     expect(html).toContain('data-testid="cmw-value"');
     expect(html).toContain('data-testid="link-cmw-value"');
     expect(html).toContain('title="Give this number a search range for Optimize."');
@@ -203,7 +205,7 @@ describe('the field (designer §2.4)', () => {
     expect(html).toContain('= $MinChannelWidth');
   });
   it('no link editor without onLink (an older caller)', () => {
-    const html = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10, week: '' }, fields, onChange: () => {} }));
+    const html = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10 }, fields, onChange: () => {} }));
     expect(html).not.toContain('link-cmw-value');
   });
   it('LinkPicker single: no sign select, no "+ axis"', () => {
@@ -222,7 +224,7 @@ describe('the last channel condition removed drops the link (fix round 1)', () =
     const d = { ...linkedDraft(), rules: [rule([])] };
     const res = dropHiddenMinWidthLinks(d, axisUsage(d.rules));
     expect(res.draft.axes).toEqual([]);
-    expect(res.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 10, week: '' });
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 10 });
     expect(res.note).toBe('Min channel width is no longer used, so its link to $MinChannelWidth was removed, and $MinChannelWidth with it.');
     expect(validateDraft(res.draft).axes).toEqual([]);
   });
@@ -247,12 +249,12 @@ describe('the last channel condition removed drops the link (fix round 1)', () =
     expect(res.draft.axes.map((a) => a.name)).toEqual(['$MinChannelWidth']);
     expect(res.draft.channelMinWidth.links).toEqual({ value: [{ sign: 1, axis: '$MinChannelWidth' }] });
     expect(res.draft.channelMinWidth.week).toBe(20);
-    expect(res.note).toMatch(/^Min channel width, Week channels is no longer used, so its link to \$MinChannelWidthWeek was removed/);
+    expect(res.note).toMatch(/^Min channel width for Week channels is no longer used, so its link to \$MinChannelWidthWeek was removed/);
   });
   it('nothing to do while the field is shown, or without a link', () => {
     const d = linkedDraft();
     expect(dropHiddenMinWidthLinks(d, axisUsage(d.rules))).toEqual({ draft: d, note: null });
-    const plain = { ...newDraft(), rules: [], channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+    const plain = { ...newDraft(), rules: [], channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(dropHiddenMinWidthLinks(plain, {}).draft).toBe(plain);
   });
 });
@@ -293,7 +295,7 @@ describe('fix round 2 (stage 3)', () => {
   it('a PUT of a draft without own channel reads omits channelMinWidth', () => {
     const saved = { id: 7, name: 'S', rules: [] };
     const plain = { ...newDraft(), id: 7, name: 'S', rules: [rule([row({ type: 'PRICE', tf: 'DAY', min: '', max: 10 })])],
-      channelMinWidth: { unit: 'PCT', value: 10, week: '' } };
+      channelMinWidth: { unit: 'PCT', value: 10 } };
     expect(toConstructedRequest(plain, saved)).not.toHaveProperty('channelMinWidth');
     // the last channel condition removed from a linked draft: before and after the hidden link is dropped
     const linked = { ...linkedDraft(), id: 7, rules: [rule([row({ type: 'PRICE', tf: 'DAY', min: '', max: 10 })])] };

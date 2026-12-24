@@ -12,16 +12,17 @@ import {
 import ConstructedAttempts from './strategyConstructor/ConstructedAttempts';
 import { getConstructedVersionCached } from '../api/constructedApi';
 import {
-  isMinWidthParam, minWidthAxesOf, minWidthFields, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem,
-  settingValueText,
+  COMMON_WIDTH_TOOLTIP, isMinWidthParam, minWidthAxesOf, minWidthFields, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem,
+  ownChannelReads, settingValueText,
 } from './strategyConstructor/channelMinWidth';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
-  EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem,
-  fieldTooltipPrefix, isEmptyField, isWidthConditionParam, isWidthLowerLimit, noteHolds, noteTouchedBy, paramsWithFields,
-  runWidthModel, searchWidthInstead, undo, useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthFieldOf, widthLine,
+  EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem,
+  fieldRows, fieldTooltipPrefix, hasOwnNumbers, isEmptyField, isWidthConditionParam, isWidthLowerLimit, mayBeEmpty, noteHolds, noteTouchedBy, paramsWithFields,
+  placeholderOf, removeOwn, runWidthModel, scopeText, searchWidthInstead, undo, unusedText, useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthFieldOf, widthLine,
 } from './strategyConstructor/runMinWidth';
-import { RunMinWidthLine, RunMinWidthNote } from './strategyConstructor/RunMinWidthNote';
+import useOwnWidthTimeframes from './strategyConstructor/useOwnWidthTimeframes';
+import { RunMinWidthLine, RunMinWidthNote, RunMinWidthScope } from './strategyConstructor/RunMinWidthNote';
 import { signalWord } from '../utils/displayLabels';
 import { trackPress } from '../utils/pressTracker';
 import CommitNumberInput from './common/CommitNumberInput';
@@ -77,8 +78,9 @@ const paramGroups = (strategyName, params, rules = null) => {
 // these are collapsed into one "fixed thresholds (n)" row (they are not swept).
 const isFixedThreshold = (paramName, param) => {
   if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName))) return false;
-  const min = Number(param?.min);
-  const max = Number(param?.max);
+  if (param?.min == null || param?.max == null) return false; // a number just added, still empty
+  const min = Number(param.min);
+  const max = Number(param.max);
   return Number.isFinite(min) && Number.isFinite(max) && min === max;
 };
 
@@ -223,8 +225,9 @@ const StrategyConfig = ({
   // ---- Min channel width and the width conditions (runMinWidth.js) ----
   const rootRef = useRef(null);
   const runMode = mode === 'optimize' ? 'optimize' : 'backtest';
+  const ownTfs = useOwnWidthTimeframes(Object.values(versions).some((dto) => ownChannelReads(dto.rules).length > 0));
   const modelOf = (strategyName, params) => (isConstructedKey(strategyName) && onReplaceParams
-    ? runWidthModel(versions[strategyName], params, timeFrame) : null);
+    ? runWidthModel(versions[strategyName], params, timeFrame, ownTfs) : null);
   const [notes, setNotes] = useState({}); // {strategyName: the green note}
   const [emptyBox, setEmptyBox] = useState(null); // "strategy|param" of a required box that is empty while typing
   const [statusTexts, setStatusTexts] = useState({}); // what the screen reader hears
@@ -239,13 +242,13 @@ const StrategyConfig = ({
     press.current = trackPress(window, () => setHeld(null));
     return () => press.current.dispose();
   }, []);
-  // another mode or a loaded case: the notes go, and nothing is remembered of the earlier moves
+  // another mode, time frame or a loaded case: the notes go, and nothing is remembered of the earlier moves
   useEffect(() => {
     memories.current = {};
     setNotes({});
     setStatusTexts({});
     setFlash(null);
-  }, [mode, loadSeq]);
+  }, [mode, timeFrame, loadSeq]);
   useEffect(() => {
     if (!flash) return undefined;
     const t = setTimeout(() => setFlash(null), 2000);
@@ -316,6 +319,22 @@ const StrategyConfig = ({
       wantFocus.current = { strategyName, selectors: ['[data-run-note-undo]'], scroll: false };
     }
   };
+  /** "+ Own number": the new empty box takes the focus; in the open "fixed thresholds" list it stays there. */
+  const addOwnNumber = (strategyName, model, tf) => {
+    const params = addOwn(model, selectedStrategies[strategyName], tf);
+    const name = Object.keys(params).find((n) => !(n in selectedStrategies[strategyName]));
+    onReplaceParams(strategyName, params);
+    setOpenFixed((prev) => (prev[strategyName] ? { ...prev, [strategyName]: [...prev[strategyName], name] } : prev));
+    wantFocus.current = { strategyName, selectors: [boxSelector(name)], scroll: false };
+  };
+  const removeOwnNumber = (strategyName, model, paramName) => {
+    applyMove(strategyName, { params: removeOwn(model, selectedStrategies[strategyName], paramName), note: null, memory: null }, paramName);
+    wantFocus.current = { strategyName, selectors: ['[data-own-number]'], scroll: false };
+  };
+  const changeOnlyOne = (strategyName, model, note) => {
+    applyMove(strategyName, changeOnly(model, selectedStrategies[strategyName], note, runMode), note.at);
+    wantFocus.current = { strategyName, selectors: ['[data-run-note-undo]'], scroll: false };
+  };
   const closeNote = (strategyName, note, { undone = false } = {}) => {
     memories.current[strategyName] = null;
     setFlash(null);
@@ -327,27 +346,42 @@ const StrategyConfig = ({
     };
   };
   /** What stands under a row: the error, or the green note, or the grey line. `{node, describedBy, invalid}` */
-  const rowMessage = (strategyName, model, paramName, param) => {
+  const rowMessage = (strategyName, model, paramName, param, isLastField) => {
     const params = viewParams(strategyName);
     const id = `pmsg-${`${strategyName}-${paramName}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
     const field = widthFieldOf(model, paramName);
-    const problem = view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || { week: minWidthParamOf(paramName)?.week })
+    const problem = view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
       : field ? fieldProblem(model, params, paramName, runMode)
         : minWidthProblem(strategyName, paramName, params[paramName] || param);
+    const scope = scopeText(model, params, paramName, runMode);
+    const unused = isLastField ? unusedText(model, params, runMode) : '';
+    const addable = isLastField ? addableOwn(model, params, runMode) : [];
+    const scopeNode = (scope || unused || addable.length > 0 || field?.added) && (
+      <RunMinWidthScope id={`${id}-scope`} scope={scope} unused={unused} addable={addable} onAdd={(tf) => addOwnNumber(strategyName, model, tf)}
+        onRemove={field?.added ? () => removeOwnNumber(strategyName, model, paramName) : null}
+        removeLabel={field?.added ? `Remove the own number for ${timeframeLabel(field.tf)} channels` : undefined} />
+    );
+    const ids = (own) => [own && id, (scope || unused) && `${id}-scope`].filter(Boolean).join(' ') || undefined;
     if (problem) {
-      return { invalid: true, describedBy: id, node: <div id={id} className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{problem}</div> };
+      return {
+        invalid: true,
+        describedBy: ids(true),
+        node: <><div id={id} className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{problem}</div>{scopeNode}</>,
+      };
     }
     if (!model) return {};
     const note = view.notes[strategyName];
     const noteHere = note?.at === paramName && noteHolds(note, params);
     const line = noteHere && note.id !== 'N1b' ? null
       : fieldLine(model, params, paramName, runMode) || widthLine(model, params, paramName, runMode);
-    if (!noteHere && !line) return {};
+    if (!noteHere && !line && !scopeNode) return {};
     return {
-      describedBy: line ? id : undefined,
+      describedBy: ids(!!line),
       node: (
         <>
-          {noteHere && <RunMinWidthNote note={note} onUndo={() => closeNote(strategyName, note, { undone: true })} onClose={() => closeNote(strategyName, note)} />}
+          {scopeNode}
+          {noteHere && <RunMinWidthNote note={note} onUndo={() => closeNote(strategyName, note, { undone: true })} onClose={() => closeNote(strategyName, note)}
+            onOnly={() => changeOnlyOne(strategyName, model, note)} />}
           {line && <RunMinWidthLine id={id} line={line} onAction={(a) => runLineAction(strategyName, model, paramName, a)} />}
         </>
       ),
@@ -359,14 +393,15 @@ const StrategyConfig = ({
     const ax = minWidthAxes[strategyName]?.[paramName];
     if (!p && !ax) return null;
     return minWidthRangeProblem(param, (p || ax).unit, {
-      name: ax ? paramName : null, week: (p || ax).week, mode: mode === 'optimize' ? 'optimize' : 'backtest',
+      name: ax ? paramName : null, tf: (p || ax).tf, mode: mode === 'optimize' ? 'optimize' : 'backtest',
     });
   };
   const paramTooltip = (strategyName, paramName, model) => {
     const text = getParamDescription(strategyName, paramName,
       axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName]);
     if (!model || !text) return text;
-    return `${fieldTooltipPrefix(model, paramName)}${text}`
+    const common = widthFieldOf(model, paramName)?.tf === null && hasOwnNumbers(model) ? ` ${COMMON_WIDTH_TOOLTIP}` : '';
+    return `${fieldTooltipPrefix(model, paramName)}${text}${common}`
       + (isWidthLowerLimit(model, selectedStrategies[strategyName], paramName) ? ` ${WIDTH_LIMIT_TOOLTIP}` : '');
   };
 
@@ -439,19 +474,24 @@ const StrategyConfig = ({
               )}
               {(() => {
                 const model = modelOf(strategyName, params);
-                const shownParams = paramsWithFields(model, params);
+                const seen = viewParams(strategyName);
+                const shownParams = paramsWithFields(model, params, runMode, seen);
+                const widthRows = fieldRows(model, shownParams);
+                let lastWidthRow = widthRows[widthRows.length - 1];
                 const texts = thresholdTexts[strategyName];
                 const constructed = isConstructedKey(strategyName);
                 const renderParam = ([paramName, param]) => {
-                const msg = constructed ? rowMessage(strategyName, model, paramName, param) : {};
+                const msg = constructed ? rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow) : {};
                 const commits = isMinWidthParam(paramName) || isWidthConditionParam(model, params, paramName);
                 const flashed = flash?.strategyName === strategyName && flash.names.includes(paramName);
                 const ring = flashed ? ' ring-2 ring-indigo-400' : '';
                 const aria = constructed ? {
                   'data-param': paramName, 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined,
                 } : {};
+                const optional = mayBeEmpty(model, paramName);
                 const box = (field) => ({
-                  allowEmpty: !!model?.different && !!widthFieldOf(model, paramName),
+                  allowEmpty: optional && field !== 'step',
+                  placeholder: optional && field !== 'step' ? placeholderOf(model, params, paramName, runMode, field) : undefined,
                   onCommit: (x) => commitWidthBox(strategyName, model, paramName, field, x),
                   onEmptyChange: isMinWidthParam(paramName) && field !== 'step' ? (e) => markEmptyBox(strategyName, paramName, e) : null,
                 });
@@ -549,10 +589,10 @@ const StrategyConfig = ({
                 if (mode !== 'optimize' || !isConstructedKey(strategyName)) return groups.map((g) => renderGroup(g));
                 // #37 (Optimize): fixed unlinked thresholds collapse into one expandable row
                 const frozen = openFixed[strategyName];
-                const seen = viewParams(strategyName);
                 const fixedSet = new Set(frozen
                   ? frozen.filter((n) => n in shownParams)
                   : Object.entries(shownParams).filter(([n, p]) => isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n)).map(([n]) => n));
+                lastWidthRow = widthRows.filter((n) => !fixedSet.has(n)).pop() ?? lastWidthRow;
                 const swept = groups
                   .map((g) => ({ ...g, entries: g.entries.filter(([n]) => !fixedSet.has(n)) }))
                   .filter((g) => g.entries.length > 0);

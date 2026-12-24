@@ -30,7 +30,7 @@ const atrWidth = (k, op = 'GTE', over = {}) => row({
   type: 'COMPARE', left: chWidth(), op, right: konst(0), tolerancePct: 0,
   margin: { sign: 'PLUS', k, of: { kind: 'ATR', n: 14, tf: 'DAY', offset: -1, value: '' } }, ...over,
 });
-const A7 = { unit: 'ATR', value: 7, week: '' };
+const A7 = { unit: 'ATR', value: 7 };
 const dayFields = minWidthFields([rule([row(chCond())])]);
 const META = normalizeMeta(null).channelMinWidth;
 
@@ -52,11 +52,12 @@ describe('meta and wire', () => {
 });
 
 describe('unit select and validation', () => {
-  it('changing the unit starts at 5 and empties Week; same unit = nothing', () => {
+  it('changing the unit starts at 5 and removes the own numbers; same unit = nothing', () => {
     const res = changeMinWidthUnit({ unit: 'PCT', value: 10, week: 15 }, 'ATR', META);
-    expect(res.setting).toEqual({ unit: 'ATR', value: 5, week: '' });
-    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5 again.');
-    expect(changeMinWidthUnit(A7, 'PCT', META).setting).toEqual({ unit: 'PCT', value: 5, week: '' });
+    expect(res.setting).toEqual({ unit: 'ATR', value: 5 });
+    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5 again. '
+      + 'The own number for Week channels was removed: it was in % of price.');
+    expect(changeMinWidthUnit(A7, 'PCT', META).setting).toEqual({ unit: 'PCT', value: 5 });
     expect(changeMinWidthUnit(A7, 'ATR', META)).toBeNull();
   });
 
@@ -67,10 +68,10 @@ describe('unit select and validation', () => {
     expect(v.week).toEqual(['Week channels must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.']);
     expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'ATR', value: 20, week: 5 } }, undefined, META))
       .toEqual({ value: [], week: [] });
-    expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'PCT', value: 100, week: '' } }, undefined, META).value)
+    expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'PCT', value: 100 } }, undefined, META).value)
       .toEqual(['Min channel width must be from 0 to below 100 %.']);
     // the whole draft: the error joins the list above Save, also with the old single-unit argument
-    const d = { ...newDraft(), name: 'x', rules, channelMinWidth: { unit: 'ATR', value: 3, week: '' } };
+    const d = { ...newDraft(), name: 'x', rules, channelMinWidth: { unit: 'ATR', value: 3 } };
     expect(validateDraft(d, { minWidthUnit: META }).ok).toBe(false);
     expect(validateDraft(d, { minWidthUnit: META.pct }).ok).toBe(false);
   });
@@ -78,14 +79,14 @@ describe('unit select and validation', () => {
   it('the field: a unit select when the meta offers two units, Week in × ATR, the ATR tooltip', () => {
     const both = minWidthFields([rule([row(chCond({ tf: 'RUN' }))])]);
     const html = renderToStaticMarkup(createElement(ChannelMinWidthField, {
-      setting: A7, fields: both, units: META.units, onUnitChange: () => {}, onChange: () => {},
+      setting: { ...A7, week: '' }, fields: both, units: META.units, onUnitChange: () => {}, onChange: () => {},
     }));
     expect(html).toContain('aria-label="Min channel width unit"');
     expect(html).toContain('<option value="ATR" selected="">× ATR</option>');
     expect(html).toMatch(/data-testid="cmw-week-unit">× ATR</);
     expect(html).toContain('last bar; the newest channel until it is confirmed');
     const old = renderToStaticMarkup(createElement(ChannelMinWidthField, {
-      setting: { unit: 'PCT', value: 10, week: '' }, fields: dayFields, units: [META.pct], onUnitChange: () => {}, onChange: () => {},
+      setting: { unit: 'PCT', value: 10 }, fields: dayFields, units: [META.pct], onUnitChange: () => {}, onChange: () => {},
     }));
     expect(old).not.toContain('<select');
     expect(old).toContain('% of price');
@@ -102,7 +103,7 @@ describe('texts in × ATR', () => {
     const both = minWidthFields([rule([row(chCond()), row(chCond({ tf: 'WEEK' }))])]);
     expect(settingValueText({ unit: 'ATR', value: 7, week: 5.5 }, both)).toBe('7 × ATR, Week 5.5 × ATR');
     expect(wireSettingText({ unit: 'ATR', value: 7 })).toBe('Min channel width 7 × ATR');
-    expect(unpackSideText({ setting: { unit: 'ATR', value: 7, week: '' }, ownValues: [] })).toBe('7 × ATR');
+    expect(unpackSideText({ setting: { unit: 'ATR', value: 7 }, ownValues: [] })).toBe('7 × ATR');
   });
 
   it('linked filter and copy: a filter in % always differs from a strategy in × ATR', () => {
@@ -143,13 +144,13 @@ describe('width conditions and "Use as Min channel width" in × ATR', () => {
   it('the click: same unit keeps Week; the other unit sets unit and number for Day and Week', () => {
     const d = { ...newDraft(), id: 2, channelMinWidth: A7, rules: [rule([row(chCond(), 11), atrWidth(10)])] };
     const res = takeAsMinWidth(d, 0, 1);
-    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 10, week: '' });
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 10 });
     expect(res.draft.rules[0].conditions).toHaveLength(1);
     expect(res.note.text).toBe('Min channel width is now 10 × ATR for the whole strategy (was 7 × ATR). The width condition in R1 was removed. '
       + 'Run the Preview again: the rules may read other channels.');
     const p = { ...d, channelMinWidth: { unit: 'PCT', value: 8, week: 12 }, rules: [rule([row(chCond(), 11), row(chCond({ tf: 'WEEK' }), 13), atrWidth(9, 'GTE', {})])] };
     const res2 = takeAsMinWidth(p, 0, 2);
-    expect(res2.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 9, week: '' });
+    expect(res2.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 9 });
     expect(res2.note.text).toMatch(/^Min channel width is now 9 × ATR for the whole strategy \(was 8 %\)\./);
   });
 });

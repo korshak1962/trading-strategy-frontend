@@ -20,13 +20,10 @@ components/screening/screeningFormat.js | 6 | measured run times and sample size
 components/stability/stabilityFormat.js | 1 | a starting value, or a default for a value without a timeframe | stays
 components/strategyConstructor/ChannelConditionRow.jsx | 1 | tooltip: where the history starts | F4
 components/strategyConstructor/ChannelDetectorBlock.jsx | 1 | tooltip: where the history starts | F4
-components/strategyConstructor/channelMinWidth.js | 11 | Min channel width of Day and Week | F2
 components/strategyConstructor/constructedFormat.js | 26 | advice under a refusal of an older server; default of a stored stop | B5 is live
 components/strategyConstructor/ImportFromFilterDialog.jsx | 1 | a starting value, or a default for a value without a timeframe | stays
-components/strategyConstructor/LinkedFilterGroup.jsx | 1 | Min channel width of Day and Week | F2
 components/strategyConstructor/RuleEditor.jsx | 6 | tooltips of the add buttons | F4
-components/strategyConstructor/runMinWidth.js | 1 | Min channel width of Day and Week | F2
-components/strategyConstructor/StrategyConstructorPanel.jsx | 5 | Min channel width of Day and Week; starting value; a tooltip | F2
+components/strategyConstructor/StrategyConstructorPanel.jsx | 3 | starting value; a tooltip | F4
 components/strategyConstructor/TemplatePickerDialog.jsx | 1 | timeframe the code captions are written for | stays
 components/strategyConstructor/UnpackDialog.jsx | 3 | starting value; a warning text | F4
 components/universeScreener/conditionFormat.js | 8 | starting values; the text of a stored-data status | stays
@@ -40,4 +37,4 @@ navigation/route.js | 1 | a starting value, or a default for a value without a t
 utils/barChannels.js | 11 | channels of a longer timeframe on the chart | F4
 utils/channelLayer.js | 2 | channels of a longer timeframe on the chart | F4
 utils/ChartDrawingUtils.js | 1 | channels of a longer timeframe on the chart | F4
-utils/displayLabels.js | 5 | Min channel width of Day and Week; default of a stored stop | F2
+utils/displayLabels.js | 1 | a starting value, or a default for a value without a timeframe | stays

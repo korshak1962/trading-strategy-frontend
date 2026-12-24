@@ -4,11 +4,17 @@
 // what that server accepts, in the format of the answer (timeframes.js). While this table is in use the
 // selects show only the timeframes that are possible, as before.
 // To remove it (every server in use answers the endpoint): delete this file, its import in timeframes.js
-// and the code marked FALLBACK in timeframes.js and utils/whereCanRun.js.
+// and the code marked FALLBACK in timeframes.js, utils/whereCanRun.js and strategyConstructor/channelMinWidth.js.
 // This is the only file of the app that lists timeframes.
 
 const DAY_WEEK = Object.freeze(['DAY', 'WEEK']);
 const ONLY_DAY_WEEK = 'only Day and Week runs can do this so far';
+
+/**
+ * The own Min channel widths such a server stores in a strategy, when its meta has no
+ * `channelMinWidth.ownTimeframes`; it takes none that is added in a run (channelMinWidth.ownTimeframesOf).
+ */
+export const FALLBACK_OWN_WIDTH_TIMEFRAMES = Object.freeze(DAY_WEEK.slice(1));
 
 export const FALLBACK_TIMEFRAMES = Object.freeze({
   timeframes: [

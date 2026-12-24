@@ -344,7 +344,7 @@ describe('older strategies: which fields', () => {
     const { model } = setup(rules, params, { savedMinWidth: saved(10, [10, 15], 15) });
     const week = commitCondition(model, params, X, 12);
     expect(values(week.params, M, W)).toEqual([10, 12]);
-    expect(plain(week.note.text)).toMatch(/^Min channel width, Week is now 12 % too \(was 15 %\)/);
+    expect(plain(week.note.text)).toMatch(/^Min channel width for Week channels is now 12 % too \(was 15 %\)/);
     expect(values(commitCondition(model, params, 'R1.C1.min', 6).params, M, W)).toEqual([6, 15]);
     const s = { channelMinWidth: { unit: 'PCT', value: 10, week: 15 } };
     const run = [rule(1, 'LongOpen', [width(1, 9), metric(2, 'EXISTS', { min: 1 }, { tf: 'WEEK' })])];

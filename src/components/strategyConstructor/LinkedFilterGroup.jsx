@@ -10,6 +10,7 @@
 // The ⋯ menu: Open in Screener ↗, Turn into editable conditions (D-L2), Remove link.
 import { useEffect, useRef, useState } from 'react';
 import { FILTER_MODE, filterConditions } from '../../api/constructedApi';
+import { RUN } from '../../api/timeframes';
 import { describeApiError } from '../../api/httpClient';
 import { formatHash } from '../../navigation/route';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
@@ -69,7 +70,7 @@ export default function LinkedFilterGroup({
   const minWidth = useChannelMinWidth();
   // stage 4: an × ATR filter's conditions carry minWidthAtr ("Min width 7 × ATR, from the filter")
   const filterWidths = linkedFilterWidthsOf(rule, link.filterId);
-  const channelTf = channels[0]?.rc?.condition?.tf || 'DAY';
+  const channelTf = channels[0]?.rc?.condition?.tf || RUN;
   const widthText = linkedFilterWidthText(filterWidths.values, minWidth?.decides ? minWidth.valueFor(channelTf) : null, minWidth?.unit,
     filterWidths.unit);
 

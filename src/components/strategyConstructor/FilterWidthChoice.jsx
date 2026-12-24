@@ -65,7 +65,7 @@ export default function FilterWidthChoice({ choose, strategyName, choice, typed,
  * @param {Object} props
  * @param {Object} props.choose see FilterWidthChoice
  * @param {string} props.strategyName
- * @param {(setting: Object) => void} props.onConfirm the chosen Min channel width setting `{unit, value, week}`
+ * @param {(setting: Object) => void} props.onConfirm the chosen Min channel width setting `{unit, value, <own key>?}`
  * @param {() => void} props.onCancel
  */
 export function ConvertWidthDialog({ choose, strategyName, onConfirm, onCancel }) {

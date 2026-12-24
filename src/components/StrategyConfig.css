@@ -194,6 +194,22 @@
     line-height: 1rem;
   }
 
+  /* + Own number (OwnNumberMenu.jsx), also in the Constructor */
+  button.cmw-text-btn {
+    padding: 0;
+    border: none;
+    background: none;
+  }
+
+  button.own-number-item {
+    padding: 0.25rem 0.5rem;
+    border: none;
+    background: none;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  button.own-number-btn,
   .strategy-params button.run-line-btn {
     padding: 0.125rem 0.5rem;
     border: 1px solid var(--c-gray-300);
