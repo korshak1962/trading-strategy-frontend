@@ -134,10 +134,30 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 | **SimpleStoplossStrategy** (stop) | Closes the long when the low falls below entry × (1 − StopLossPercent/100); filled at that line. | **StopLossPercent** (5; range 1..15 step 1) |
 | **DropFromPeakStrategy** (stop) | Closes an open long when price drops **DropPercent** % below the highest high of the last **LookbackPeriod** bars; filled at that line. | **LookbackPeriod** (10; 2..65), **DropPercent** (5; 1..20 step 0.5) |
 | **MeanReversionStrategy** | Long when price is stretched below its rolling mean (Z-score) with RSI and volume confirmation; exits on the opposite stretch. Position-dependent. | **lookback**, **zEntry**, **zExit**, **rsiBuy**, **rsiSell**, **volumeFactor**, **rsiLength** (see tooltips) |
-| **ChannelQuartileStrategy** | Long-only strategy that trades the price position inside a price channel, with a trailing stop. Position-dependent. | channel and filter parameters; several are fixed (Min = Max) |
+| **ChannelQuartileStrategy** | Long-only strategy that trades the price position inside a price channel, with a trailing stop. Position-dependent. | see [ChannelQuartileStrategy parameters](#channelquartilestrategy-parameters) |
 | **CausalChannelBreakoutStrategy** | Buys down-leg pullbacks inside an up-trending channel and exits when the following recovery leg rolls over. Channels are recognised as the backtest walks forward, using only data available at each bar. | **MinBars**, **CoveragePct**, **MinWidthPct**, **MinAnnualYieldPct**, **MaxAnnualYieldPct**, **WarmupBars** (fixed) |
 
-Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
+Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels; the widest channel is always kept, even when it is narrower than **MinWidthPct**. **CoveragePct** is how much of the bars' highs and lows a channel must contain (0.95 = 95 %); the rest may stick out. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
+
+#### ChannelQuartileStrategy parameters
+
+The strategy works with the position of the close in a channel: 0 = on the lower line, 0.5 = the middle, 1 = on the upper line.
+- *Buy* (all must hold): the channel rises; the close is in its lower part; the close is above the stop; the SMA rises *or* the close is a new N-bar high; the larger channels have the required direction.
+- *Exit* (any one, checked in this order): the close is below the stop; the channel no longer rises; the close is in the upper part of the channel *and* the SMA falls or the close is a new N-bar low.
+- While there is no position and the channel does not rise, the strategy votes **LongClose**: no other strategy can open a long on that bar (see [1.3](#13-signals-and-how-several-strategies-are-merged)).
+
+| Parameter | Meaning | Default; range |
+|---|---|---|
+| **BuyOffsetPct** | Buy only when the position is below 0.5 − this value (0.10 = below 0.40). A fraction of the channel width. | 0.10; 0..0.30 step 0.05 |
+| **SellOffsetPct** | The upper-part exit needs a position above 0.5 + this value (0.10 = above 0.60). A fraction of the channel width. | 0.10; 0..0.30 step 0.05 |
+| **StopPct** | Distance of the stop below the lower line, as a fraction of the channel *width*, not of the price. 0 = on the line. | 0.10; 0..0.30 step 0.05 |
+| **MinFrontierBars** | Minimum age of the channel, in bars. A younger current channel is replaced by the larger channel around it; when none is old enough, there is no signal on that bar, the stop included. | 30; 10..40 step 10 |
+| **SmaLength** | Length of the SMA that confirms the timing. | 5; 5..9 step 4 |
+| **N** | Number of previous bars for the new high / new low, by closes. | 5; 5..9 step 4 |
+| **ParentDirectionReq**, **GrandparentDirectionReq** | Direction the next larger channel (and the one above it) must have for a buy: 1 = rising, −1 = falling, 0 = not checked. With 1 or −1 that channel must exist. | 0; −1..1 step 1 |
+| **StopRatchet** | 1 = the stop only moves up; 0 = it follows the lower line and can also move down. | 1; 0..1 step 1 |
+| **CoveragePct**, **MinBars**, **MinWidthPct**, **MinAnnualYieldPct**, **MaxAnnualYieldPct** | Channel parameters, see above. A **MaxAnnualYieldPct** of 100 or more means "no upper limit". | 0.95; 5; 0.05; −2.0; 100, fixed (Min = Max) |
+| **WarmupBars** | Bars at the start of the run without any signal. | 120, fixed (Min = Max) |
 
 ### 2.5 Constructed strategies in the Backtest form
 

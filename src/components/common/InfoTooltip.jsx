@@ -11,12 +11,13 @@ import { tooltipSide, tooltipClamp, BUBBLE_W, EDITOR_BUBBLE_W } from '../../util
  *   It is a wish: on hover / focus the side flips when the bubble would leave the viewport.
  * - `code`: appended as "(code X)" so a tooltip links to the codes captions and validation messages use.
  * - `editor`: the rule-editor variant (wider bubble, normal text inside uppercase headings).
+ * Without a text (and a code) nothing is rendered: no icon that opens an empty or placeholder bubble.
  * A closed bubble is `display: none` (no layout width).
  */
 const InfoTooltip = ({ text, align = 'center', code = null, editor = false, testId }) => {
   const [side, setSide] = useState(align);
   const [clamp, setClamp] = useState(null); // {left, width}: no side fits (a phone), placed inside the viewport
-  if (editor && !text && !code) return null;
+  if (!text && !code) return null;
   const body = code ? `${text ? `${text} ` : ''}(code ${code})` : text;
   const place = (e) => {
     const r = e.currentTarget.getBoundingClientRect();
