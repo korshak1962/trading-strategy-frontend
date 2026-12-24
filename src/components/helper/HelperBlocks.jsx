@@ -243,9 +243,9 @@ function DraftCard({ data, ctx }) {
           <button type="button" className="helper-linkbtn" onClick={() => setAll(true)}>+{rules.length - shown.length} more ▾</button>
         )}
         {/* the strategy's Min channel width, after the rules (designer_channel_min_width_v1 §10) */}
-        {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth) && (
+        {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth, data.axes ?? data.definition?.axes) && (
           <div className="helper-card-sub" data-testid="helper-draft-min-width">
-            {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth)}
+            {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth, data.axes ?? data.definition?.axes)}
           </div>
         )}
         {(data.longOnly || (Array.isArray(data.runTimeframes) && data.runTimeframes.length > 0)) && (

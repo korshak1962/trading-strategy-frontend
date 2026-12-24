@@ -5,6 +5,7 @@
 
 import { sideParamOf } from '../api/constructedApi';
 import { numberParamByName } from '../api/indicatorCatalog';
+import { isMinWidthParam, MIN_WIDTH_PARAM_TOOLTIP } from '../components/strategyConstructor/channelMinWidth';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
   CausalChannelBreakoutStrategy: {
@@ -63,6 +64,8 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
  */
 export function getParamDescription(strategyName, paramName, note = null) {
   if (note) return note;
+  // the strategy's Min channel width (channelMinWidth.pct / .week.atr …, stage 3 of designer_channel_min_width_v1 §8)
+  if (isMinWidthParam(paramName)) return MIN_WIDTH_PARAM_TOOLTIP;
   if (AXIS_RE.test(paramName || '')) return AXIS_DESCRIPTION;
   const side = sideParamOf(/^R\d+\.C\d+\.(.+)$/.exec(paramName || '')?.[1]);
   if (side) {

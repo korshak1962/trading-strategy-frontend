@@ -22,10 +22,20 @@ const chip = 'px-1.5 py-0.5 rounded border text-xs font-mono';
  * @param {(kind: string) => string|null} props.onCreateAxis creates an axis of `kind` from the
  *   threshold's current value and returns its name
  * @param {boolean} props.disabled
+ * @param {string} [props.kind] the axis kind when `suffix` is not a threshold suffix (the Min channel width: CONST)
+ * @param {boolean} [props.createNewFirst] "link" always creates a new axis (the Min channel width, designer §2.4);
+ *   another axis of the kind can still be picked in the open editor
+ * @param {boolean} [props.single] one term without a sign: the sign select and "+ axis" are hidden
+ * @param {string} [props.title] the tooltip of the "link" button
+ * @param {string} [props.testId] the test id stem (default `suffix`)
  */
-export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis, disabled }) {
+export default function LinkPicker({
+  suffix, terms, axes, onChange, onCreateAxis, disabled, kind: kindProp = null, createNewFirst = false, single = false,
+  title = null, testId = null,
+}) {
   const [open, setOpen] = useState(false);
-  const kind = suffixKind(suffix);
+  const kind = kindProp || suffixKind(suffix);
+  const tid = testId || suffix;
   const candidates = (axes || []).filter((a) => a.kind === kind);
   const linked = Array.isArray(terms) && terms.length > 0;
   // Escape on an open link editor = "done" (before the editor's own Escape)
@@ -37,7 +47,11 @@ export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis
     onChange(next.length ? next : null);
   };
   const startLink = () => {
-    if (candidates.length) onChange([{ sign: 1, axis: candidates[0].name }]);
+    if (createNewFirst) {
+      const name = onCreateAxis?.(kind);
+      if (!name) return; // e.g. at the axis limit: the caller says why
+      onChange([{ sign: 1, axis: name }]);
+    } else if (candidates.length) onChange([{ sign: 1, axis: candidates[0].name }]);
     else {
       const name = onCreateAxis?.(kind);
       if (name) onChange([{ sign: 1, axis: name }]);
@@ -49,10 +63,10 @@ export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis
     return (
       <button type="button" disabled={disabled} onClick={startLink}
         className="px-1 text-xs text-indigo-700 hover:underline disabled:text-gray-400"
-        title={candidates.length
+        title={title || (candidates.length
           ? `Link this ${AXIS_KIND_LABEL[kind]} to an axis`
-          : `Create a ${AXIS_KIND_LABEL[kind]} axis from this value and link it`}
-        data-testid={`link-${suffix}`}>
+          : `Create a ${AXIS_KIND_LABEL[kind]} axis from this value and link it`)}
+        id={testId ? `link-${tid}` : undefined} data-testid={`link-${tid}`}>
         link
       </button>
     );
@@ -61,9 +75,9 @@ export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis
   if (!open) {
     return (
       <button type="button" disabled={disabled} onClick={() => setOpen(true)}
-        className={`${chip} bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100`}
-        title="Linked threshold: its value comes from the axes. Click to edit the link."
-        data-testid={`link-chip-${suffix}`}>
+        className={`${chip} max-w-full truncate align-middle bg-indigo-50 border-indigo-300 text-indigo-900 hover:bg-indigo-100`}
+        title={`= ${linkText(terms)}. Linked threshold: its value comes from the axes. Click to edit the link.`}
+        data-testid={`link-chip-${tid}`}>
         = {linkText(terms)}
       </button>
     );
@@ -71,17 +85,19 @@ export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1 px-1 py-0.5 rounded border border-indigo-300 bg-indigo-50"
-      data-testid={`link-editor-${suffix}`}>
+      data-testid={`link-editor-${tid}`}>
       <span className="text-xs text-indigo-900">=</span>
       {terms.map((t, i) => (
         <span key={i} className="inline-flex items-center gap-0.5">
-          <select className={sel} value={t.sign < 0 ? '-1' : '1'} disabled={disabled}
-            onChange={(e) => setTerm(i, { sign: Number(e.target.value) })} aria-label="sign">
-            <option value="1">+</option>
-            <option value="-1">−</option>
-          </select>
+          {!single && (
+            <select className={sel} value={t.sign < 0 ? '-1' : '1'} disabled={disabled}
+              onChange={(e) => setTerm(i, { sign: Number(e.target.value) })} aria-label="sign">
+              <option value="1">+</option>
+              <option value="-1">−</option>
+            </select>
+          )}
           <select className={`${sel} font-mono`} value={t.axis} disabled={disabled}
-            onChange={(e) => setTerm(i, { axis: e.target.value })} aria-label="axis">
+            onChange={(e) => setTerm(i, { axis: e.target.value })} aria-label="axis" data-testid={`link-axis-${tid}`}>
             {candidates.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
             {!candidates.some((a) => a.name === t.axis) && <option value={t.axis}>{t.axis} (missing)</option>}
           </select>
@@ -91,14 +107,14 @@ export default function LinkPicker({ suffix, terms, axes, onChange, onCreateAxis
           )}
         </span>
       ))}
-      {terms.length < MAX_LINK_TERMS && candidates.length > 0 && (
+      {!single && terms.length < MAX_LINK_TERMS && candidates.length > 0 && (
         <button type="button" className="px-1 text-xs text-indigo-700 hover:underline" disabled={disabled}
           onClick={() => onChange([...terms, { sign: 1, axis: candidates[0].name }])}
           title="Add a second axis: e.g. slow length = $FastLength + $Spread">+ axis</button>
       )}
       <button type="button" className="px-1 text-xs text-red-700 hover:underline" disabled={disabled}
         onClick={() => { onChange(null); setOpen(false); }} title="Unlink: the threshold becomes a parameter of its own again"
-        data-testid={`unlink-${suffix}`}>unlink</button>
+        data-testid={`unlink-${tid}`}>unlink</button>
       <button type="button" className="px-1 text-xs text-gray-700 hover:underline" onClick={() => setOpen(false)}>done</button>
     </span>
   );

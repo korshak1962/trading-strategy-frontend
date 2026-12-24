@@ -78,7 +78,7 @@ import { applyChannelToAll } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
-  changeMinWidthUnit, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
+  changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
   ownMinWidthValues, takeAsMinWidth, oneWidthForStrategy, unitOfSetting, valueText,
 } from './channelMinWidth';
 
@@ -277,16 +277,18 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules]);
   const cmwLegacy = isLegacyMinWidth(draft);
   const cmwSetting = draft?.channelMinWidth ?? null;
+  // stage 3: a linked number runs at its axis value - the detector blocks and notes read that
+  const cmwEffective = useMemo(() => effectiveMinWidth(cmwSetting, draft?.axes), [cmwSetting, draft?.axes]);
   const cmwDecides = !!cmwSetting && cmwFields.any;
   const cmwCtx = useMemo(() => (draft ? {
-    setting: cmwSetting,
+    setting: cmwEffective,
     fields: cmwFields,
     decides: cmwDecides,
     legacy: cmwLegacy,
     axes: draft.axes || [],
     unit: unitOfSetting(cmwSetting),
     unitMeta: meta.channelMinWidth,
-    valueFor: (tf) => minWidthFor(cmwSetting, cmwFields, tf),
+    valueFor: (tf) => minWidthFor(cmwEffective, cmwFields, tf),
     // "Change" in a detector block: to the field of the block's timeframe
     focusSetting: (tf) => setCmwFocus({ field: tf === 'WEEK' && cmwFields.both ? 'week' : 'value', flash: true }),
     useAs: (ri, ci, returnId) => {
@@ -296,7 +298,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setCmwNote({ ...res.note, undo: draft, after: res.draft, returnId });
       setCmwFocus({ field: res.note.field, flash: true });
     },
-  } : null), [draft, cmwSetting, cmwFields, cmwDecides, cmwLegacy, meta.channelMinWidth]);
+  } : null), [draft, cmwSetting, cmwEffective, cmwFields, cmwDecides, cmwLegacy, meta.channelMinWidth]);
   useEffect(() => {
     if (!cmwFocus) return;
     if (cmwFocus.returnId) { // after Undo: back to the button that was pressed
@@ -326,13 +328,50 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setCmwFocus({ field: 'value', flash: false });
   };
   // the unit select (designer §2.3): the number starts at the new unit's start value, Week empties; Undo
+  // stage 3: a linked number is unlinked (its axis removed when nothing else uses it): one unit per sweep
   const handleCmwUnit = (unit) => {
-    const res = changeMinWidthUnit(draft.channelMinWidth, unit, meta.channelMinWidth);
+    const res = changeMinWidthUnitInDraft(draft, unit, meta.channelMinWidth, axisUsage(draft.rules));
     if (!res) return;
-    const next = { ...draft, channelMinWidth: res.setting };
+    const next = res.draft;
     setDraft(next);
     setCmwNote({ ...res.note, field: 'value', undo: draft, after: next, returnId: 'cmw-unit' });
   };
+  // stage 3 (designer §2.4): "link" creates a new fixed axis from the number and links it, with a note
+  const handleCmwCreateAxis = (field) => {
+    if ((draft?.axes || []).length >= meta.maxAxes) {
+      setNotice(`At most ${meta.maxAxes} axes per strategy: remove an axis, or link this threshold to an existing one.`);
+      return null;
+    }
+    const s = draft.channelMinWidth;
+    const u = cmwUnitOf(meta.channelMinWidth, unitOfSetting(s));
+    const shown = effectiveMinWidth(s, draft.axes);
+    const axis = newMinWidthAxis(draft.axes || [], field, shown?.[field], u);
+    const next = {
+      ...draft,
+      axes: [...(draft.axes || []), axis],
+      channelMinWidth: setMinWidthLink(s, field, [{ sign: 1, axis: axis.name }]),
+    };
+    setDraft(next);
+    const v = String(Number(Number(axis.value).toFixed(6)));
+    setCmwNote({
+      kind: 'link', field, undo: draft, after: next, returnId: `link-cmw-${field}`,
+      text: `${axis.name} added to the axes below, fixed at ${v}. Set its Min and Max there to search a range in Optimize.`,
+    });
+    return axis.name;
+  };
+  // the open link editor: another constant axis, or unlink (the number keeps the value it had through the link)
+  const handleCmwLink = (field, terms) => setDraft((d) => {
+    const s = d.channelMinWidth;
+    if (!s) return d;
+    const cur = minWidthLinkOf(s, field);
+    const want = Array.isArray(terms) && terms.length ? terms[0].axis : null;
+    if ((cur?.[0]?.axis ?? null) === want) return d; // the link "link" has just made
+    if (!want) {
+      const eff = effectiveMinWidth(s, d.axes);
+      return { ...d, channelMinWidth: { ...setMinWidthLink(s, field, null), [field]: eff[field] } };
+    }
+    return { ...d, channelMinWidth: setMinWidthLink(s, field, [{ sign: 1, axis: want }]) };
+  });
   const handleCmwUndo = () => {
     if (!cmwNote) return;
     setDraft(cmwNote.undo);
@@ -343,7 +382,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
   const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
   const previewTfs = meta.timeframes.filter((tf) => CONSTRUCTED_TFS.includes(tf));
-  const usage = useMemo(() => axisUsage(draft?.rules), [draft]);
+  const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
   // stage 4c-1: a LongOpen / LongBlock rule reading the trade changes nothing; PD = a rule reads the trade
   const positionWarnings = useMemo(() => positionRuleWarnings(draft?.rules), [draft]);
@@ -503,7 +542,12 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // exit, and folded back to a fixed multiple (with a note) when an edit breaks that rule
   const editRules = (fn) => {
     if (!draft) return;
-    const edit = (d) => syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+    // fix round 1 (stage 3): a Min channel width link whose field disappears goes with its unused axis (AXIS_UNUSED)
+    const edit = (d) => {
+      const t = syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
+      const c = dropHiddenMinWidthLinks(t.draft, axisUsage(t.draft.rules));
+      return { draft: c.draft, note: [t.note, c.note].filter(Boolean).join(' ') || null };
+    };
     // from the latest draft: "link" adds the new axis and links the threshold in one click
     setDraft((d) => (d ? edit(d).draft : d));
     const { note } = edit(draft);
@@ -537,6 +581,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       left: c.left === old.name ? patch.name : c.left,
       right: c.right === old.name ? patch.name : c.right,
     }));
+    let cmw = d.channelMinWidth;
+    ['value', 'week'].forEach((f) => {
+      if (minWidthLinkOf(cmw, f)?.[0]?.axis === old.name) cmw = setMinWidthLink(cmw, f, [{ sign: 1, axis: patch.name }]);
+    });
+    next.channelMinWidth = cmw;
     return mapConditions(next, (c) => ({
       ...c,
       links: Object.fromEntries(Object.entries(c.links || {}).map(([sfx, terms]) => [sfx,
@@ -564,8 +613,15 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
         });
         return { ...c, condition: cond, links };
       });
+      // the Min channel width linked to it keeps the number it had through the link
+      let cmw = d.channelMinWidth;
+      const eff = effectiveMinWidth(cmw, d.axes);
+      ['value', 'week'].forEach((f) => {
+        if (minWidthLinkOf(cmw, f)?.[0]?.axis === axis.name) cmw = { ...setMinWidthLink(cmw, f, null), [f]: eff[f] };
+      });
       return {
         ...kept,
+        channelMinWidth: cmw,
         axes: kept.axes.filter((_, j) => j !== i),
         constraints: (kept.constraints || []).filter((c) => c.left !== axis.name && c.right !== axis.name),
       };
@@ -989,6 +1045,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             useOneRef={cmwUseOneRef}
             units={meta.channelMinWidth?.units}
             onUnitChange={handleCmwUnit}
+            axes={draft.axes || []}
+            onLink={handleCmwLink}
+            onCreateLinkAxis={handleCmwCreateAxis}
             disabled={saving}
           />
 

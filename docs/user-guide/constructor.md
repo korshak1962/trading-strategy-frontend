@@ -309,11 +309,18 @@ Hourly and 5-minute runs decide only on bars of the strategy run session, (09:30
 
 When the strategy reads only weekly channels there is one field, **Min channel width, Week channels**.
 
+Next to each number is **link** ("Give this number a search range for Optimize."). **Week channels** shows it only when the box holds a number: an empty box follows Day, also during a search.
+
 **How to**
 - Type the number. An error appears when you leave the field or press **Save** / **Preview**: "Enter Min channel width.", "Min channel width must be from 0 to below 100 %." or, in × ATR, "Min channel width must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing." ("Week channels must be …" for the Week box). The strategy is not saved and not previewed until it is fixed.
 - Pick the unit in the select. The number starts at 5 in the new unit and **Week channels** becomes empty; a green note says "Unit changed to × ATR: the number starts at 5 again." with **Undo** (until your next edit) and ✕. Day and Week always use one unit.
-- **Channel detector** blocks of the conditions no longer have their own **Min width**: the block reads "Channel detector: default settings · min width 10 % (strategy)" (or "min width 7 × ATR (strategy)"), and when open, "Min width 10 % set for the whole strategy" with **Change**, which takes you to the setting. **Apply to all channel conditions in this strategy** then copies coverage, min length and min age.
+- **Channel detector** blocks of the conditions no longer have their own **Min width**: the block reads "Channel detector: default settings · min width 10 % (strategy)" (or "min width 7 × ATR (strategy)"; a linked number names its axis: "min width $MinChannelWidth = 10 % (strategy)"), and when open, "Min width 10 % set for the whole strategy" with **Change**, which takes you to the setting. **Apply to all channel conditions in this strategy** then copies coverage, min length and min age.
 - A field that disappears (you removed the last channel condition, or Week is no longer read) keeps its number in the editor and comes back with it; a hidden number is not saved.
+- *Search the number.* Press **link**. A new axis **$MinChannelWidth** (for Week: **$MinChannelWidthWeek**) appears in the [Axes](#axes) table, of kind constant, fixed at the current number (Value = Min = Max), with step 1 (% of price) or 0.5 (× ATR), bounds 0 and 99.9 (or 5 and 20) and the description "Min channel width, % of price". A green note says "$MinChannelWidth added to the axes below, fixed at 10. Set its Min and Max there to search a range in Optimize." with **Undo** and ✕. **link** always creates a new axis; it never takes an existing one. The number becomes an indigo box with the chip "= $MinChannelWidth"; click the chip to pick another constant axis, **unlink** (the number keeps its value, the axis stays in the table) or **done** (Escape closes it too). There is no sign and no **+ axis** here: a width is one positive number.
+- *Changing the unit of a linked number* removes the link (Day and Week) and the axis, if nothing else uses it: a range in % means nothing in × ATR. The note says "Unit changed to × ATR: the number starts at 5 again. The link to $MinChannelWidth was removed, because its range was in % of price." with **Undo**. So one search always uses one unit.
+- *Removing the last channel condition* (or the last Week one) hides the field, so its link and the axis, if nothing else uses it, are removed as well. A note above the editor says so, for example "Min channel width is no longer used, so its link to $MinChannelWidth was removed, and $MinChannelWidth with it." Add the condition back and click **link** again to search the number.
+- The axis is checked like any other, plus the limits of the unit: "$MinChannelWidth: Min and Max must be 5 to 20 × ATR." (or "… from 0 to below 100 %."), and "Min channel width can take at most 40 values in one search. Use a larger step." (5 to 20 × ATR by 0.5 is 31 values).
+- At the axis limit, **link** shows "At most N axes per strategy: remove an axis, or link this threshold to an existing one."
 
 **Behavior**
 - *One number for the whole strategy.* It is the narrowest channel the strategy may read, the same for entries and exits, for **Channel line** and **Channel width**. The **Channel detector** of a condition only shows it.
@@ -324,7 +331,7 @@ When the strategy reads only weekly channels there is one field, **Min channel w
 - *Day and Week.* If the strategy can read weekly channels, a second field **Week channels** appears. Empty means the same as Day. In ATR, 6 to 8 is useful on Day and 5 to 6 on Week. **Run TF** uses the number of the timeframe you run on.
 - *Linked filters* keep the width of the filter. The rule shows it when it differs from yours. Turn the conditions into editable ones to use your number.
 - *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save.
-- *Comparing widths.* To compare two widths, save two versions.
+- *Searching the number.* Press **link** at **Min channel width** and set **Min** and **Max** in the axes, or give it a range in Optimize. One search uses one unit. If neighbouring values give very different results, do not trust the best one. Every value finds the channels anew, so a search over the width takes longer than one over a rule threshold.
 - *Charts and Preview* show the channels the strategy reads, with the same width.
 - *After a change, check the trades again.* The rules read other channels, so entries and exits change.
 

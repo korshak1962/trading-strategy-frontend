@@ -1,11 +1,14 @@
 // src/components/strategyConstructor/channelMinWidth.js
 //
-// One Min channel width per strategy, stages 1 and 2: the setting in % of price or × ATR (screener
-// logs/agents/architect_channel_min_width_v1.md §2, §4.1, §8, §9; designer_channel_min_width_v1.md §2-§7, §10).
+// One Min channel width per strategy, stages 1-3: the setting in % of price or × ATR, and (stage 3) the number as an
+// optimizer parameter (screener logs/agents/architect_channel_min_width_v1.md §2, §4.1, §6, §8, §9;
+// designer_channel_min_width_v1.md §2-§8, §10).
 //
-// Wire: `channelMinWidth: {unit: 'PCT' | 'ATR', value: 10, week?: 15}` in the definition, absent in an older strategy.
+// Wire: `channelMinWidth: {unit: 'PCT' | 'ATR', value: 10, week?: 15, links?: {value?: {terms}, week?: {terms}}}` in the
+// definition, absent in an older strategy. A link (stage 3) has one term, sign +1, an axis of kind CONST; the literal
+// sent is the axis value, as for a linked rule threshold.
 // `value` is in the unit the user sees (10 = 10 %, 7 = 7 × ATR); one unit for Day and Week. Editor draft: `channelMinWidth: {unit, value, week}` (strings
-// while typed, `week: ''` = same as Day), or null = an older strategy that reads a channel ("set in each condition").
+// while typed, `week: ''` = same as Day; `links: {value?: terms, week?: terms}` with terms `[{sign: 1, axis}]`), or null = an older strategy that reads a channel ("set in each condition").
 // Only the strategy's own conditions count; a linked filter keeps the width of the filter.
 //
 // Pure logic: no React, nothing from constructedFormat.js (that module imports this one).
@@ -40,7 +43,229 @@ export const pctListText = (list, unit = CMW_PCT) => {
 /** ChannelMinWidth of a DTO → the editor's setting, or null when absent / not readable. */
 export const fromChannelMinWidthDTO = (w) => {
   if (!w || typeof w !== 'object' || numOf(w.value) == null) return null;
-  return { unit: typeof w.unit === 'string' && w.unit ? w.unit : CMW_PCT, value: Number(w.value), week: numOf(w.week) ?? '' };
+  const out = { unit: typeof w.unit === 'string' && w.unit ? w.unit : CMW_PCT, value: Number(w.value), week: numOf(w.week) ?? '' };
+  const links = linksOf(w.links);
+  if (links) out.links = links;
+  return out;
+};
+
+// ---- links (stage 3, architect §6): the number linked to an axis ----
+
+export const CMW_LINK_FIELDS = Object.freeze(['value', 'week']);
+
+/** Wire / editor link (`{terms}` or a terms array) → editor terms `[{sign, axis}]`, null when empty. */
+const termsOf = (x) => {
+  const terms = Array.isArray(x) ? x : Array.isArray(x?.terms) ? x.terms : [];
+  const out = terms.filter((t) => t && typeof t.axis === 'string' && t.axis)
+    .map((t) => ({ sign: Number(t.sign) < 0 ? -1 : 1, axis: t.axis }));
+  return out.length ? out : null;
+};
+
+/** `links` of a DTO or a draft → `{value?: terms, week?: terms}`, null when none. */
+const linksOf = (links) => {
+  if (!links || typeof links !== 'object') return null;
+  const out = {};
+  CMW_LINK_FIELDS.forEach((f) => { const t = termsOf(links[f]); if (t) out[f] = t; });
+  return Object.keys(out).length ? out : null;
+};
+
+/** The terms of a field of a setting, null when not linked. */
+export const minWidthLinkOf = (setting, field) => termsOf(setting?.links?.[field]);
+
+/** The axis of a linked field (`{name, kind, value, min, max, step}`), null when not linked / missing. */
+export const minWidthAxisOf = (setting, field, axes) => {
+  const t = minWidthLinkOf(setting, field);
+  return t ? (axes || []).find((a) => a.name === t[0].axis) || null : null;
+};
+
+/**
+ * The setting with every linked field at its axis value (the number the strategy runs with at the axes' defaults);
+ * a missing axis keeps the literal. Unchanged when nothing is linked.
+ */
+export const effectiveMinWidth = (setting, axes) => {
+  if (!setting?.links) return setting;
+  let out = setting;
+  CMW_LINK_FIELDS.forEach((f) => {
+    const a = minWidthAxisOf(setting, f, axes);
+    if (a && numOf(a.value) != null) out = { ...out, [f]: Number(a.value) };
+  });
+  return out;
+};
+
+/** The setting with `field` linked to `axis` (null = unlinked). */
+export const setMinWidthLink = (setting, field, terms) => {
+  const links = { ...(setting?.links || {}) };
+  const t = termsOf(terms);
+  if (t) links[field] = [{ sign: 1, axis: t[0].axis }];
+  else delete links[field];
+  const next = { ...setting, links };
+  if (!Object.keys(links).length) delete next.links;
+  return next;
+};
+
+/** How many links of the setting use each axis: `{$MinChannelWidth: 1}`. */
+export const minWidthAxisUsage = (setting) => {
+  const n = {};
+  CMW_LINK_FIELDS.forEach((f) => (minWidthLinkOf(setting, f) || []).forEach((t) => { n[t.axis] = (n[t.axis] || 0) + 1; }));
+  return n;
+};
+
+/** `{axisName: {unit, week}}` of a setting's links (Backtester rows, Best Parameters). */
+export const minWidthAxesOf = (setting) => {
+  const out = {};
+  if (!setting) return out;
+  const unit = unitOfSetting(setting);
+  CMW_LINK_FIELDS.forEach((f) => {
+    const t = minWidthLinkOf(setting, f);
+    if (t) out[t[0].axis] = { unit, week: f === 'week' };
+  });
+  return out;
+};
+
+/**
+ * A new axis for a field (designer §2.4): `$MinChannelWidth` / `$MinChannelWidthWeek` (a free name), kind CONST,
+ * fixed at the current number (value = min = max), step and bounds of the unit, the description filled.
+ */
+export const newMinWidthAxis = (axes, field, value, unitMeta) => {
+  const u = unitMeta || CMW_PCT_UNIT;
+  const base = field === 'week' ? 'MinChannelWidthWeek' : 'MinChannelWidth';
+  const names = new Set((axes || []).map((a) => a.name));
+  let name = `$${base}`;
+  for (let k = 2; names.has(name); k += 1) name = `$${base}${k}`;
+  const v = numOf(value) ?? u.start;
+  const hi = u.maxExclusive ? Number((u.max - 0.1).toFixed(6)) : u.max;
+  return {
+    name, kind: 'CONST', value: v, min: v, max: v, step: u.step, lo: u.min, hi,
+    note: `Min channel width${field === 'week' ? ', Week channels' : ''}, ${u.label}`,
+  };
+};
+
+/**
+ * The draft with the links of `fields` dropped (each keeps the number it had through the link) and every axis that
+ * nothing else uses any more removed (with its constraints). `ruleUsage` = axisUsage of the rules.
+ * @returns {{draft, removed: string[], unlinked: string[]}} unlinked = the axis names that were linked
+ */
+export const dropMinWidthLinks = (draft, fields, ruleUsage = {}) => {
+  const s = draft?.channelMinWidth;
+  if (!s?.links) return { draft, removed: [], unlinked: [] };
+  const eff = effectiveMinWidth(s, draft.axes);
+  let next = s;
+  const unlinked = [];
+  fields.forEach((f) => {
+    const t = minWidthLinkOf(next, f);
+    if (!t) return;
+    unlinked.push(t[0].axis);
+    next = { ...setMinWidthLink(next, f, null), [f]: eff[f] };
+  });
+  if (!unlinked.length) return { draft, removed: [], unlinked };
+  const still = minWidthAxisUsage(next);
+  const removed = [...new Set(unlinked)].filter((n) => !ruleUsage[n] && !still[n]);
+  const gone = new Set(removed);
+  return {
+    draft: {
+      ...draft,
+      channelMinWidth: next,
+      axes: (draft.axes || []).filter((a) => !gone.has(a.name)),
+      constraints: (draft.constraints || []).filter((c) => !gone.has(c.left) && !gone.has(c.right)),
+    },
+    removed,
+    unlinked: [...new Set(unlinked)],
+  };
+};
+
+// ---- the number as a parameter (stage 3, architect §6) ----
+
+/** `channelMinWidth.pct`, `channelMinWidth.week.pct`, `channelMinWidth.atr`, `channelMinWidth.week.atr`. */
+const CMW_PARAM_RE = /^channelMinWidth\.(?:(week)\.)?(pct|atr)$/;
+
+/** The parameter name of a fixed number: `{unit, week}` or null. */
+export const minWidthParamOf = (name) => {
+  const m = typeof name === 'string' ? CMW_PARAM_RE.exec(name) : null;
+  return m ? { unit: m[2] === 'atr' ? CMW_ATR : CMW_PCT, week: !!m[1] } : null;
+};
+
+/** Is `name` one of the four Min channel width parameters. */
+export const isMinWidthParam = (name) => minWidthParamOf(name) != null;
+
+/** "Min channel width, %" / "Min channel width, × ATR" / "Min channel width, Week, %" (designer §8). */
+export const minWidthParamLabel = (name) => {
+  const p = minWidthParamOf(name);
+  if (!p) return null;
+  return `Min channel width, ${p.week ? 'Week, ' : ''}${p.unit === CMW_ATR ? '× ATR' : '%'}`;
+};
+
+/** Tooltip of the parameter in Backtest / Optimize (designer §8). */
+export const MIN_WIDTH_PARAM_TOOLTIP = 'The narrowest channel the strategy may read, for all its rules. In Optimize every value '
+  + 'finds the channels anew, so the run takes longer. Neighbouring values can give very different results: then the best one '
+  + 'is not reliable.';
+
+/** The grey line under Best Parameters when the number was searched (designer §8). */
+export const MIN_WIDTH_SEARCHED_TEXT = 'Min channel width was searched. Before you trust the best value, run Backtest with the '
+  + 'values next to it. If the results are very different, the best value is not reliable.';
+
+/** How many values a grid min..max by step has (1 when fixed); Infinity for a bad step. */
+const gridCount = (min, max, step) => {
+  if (!(max > min)) return 1;
+  if (!(step > 0)) return Infinity;
+  return Math.round((max - min) / step) + 1; // the server / optimizer count
+};
+
+/**
+ * The range problem of a Min channel width parameter or axis (designer §2.6, architect §8): the value (Backtest) or
+ * Min / Max (Optimize) outside the unit's limits, or more than `maxGridValues` values. null when fine or not numbers.
+ * @param {{value?, min?, max?, step?}} p
+ * @param {string} unit PCT / ATR
+ * @param {Object} o
+ * @param {string} [o.name] the axis name ("$MinChannelWidth: Min and Max must be ..."); absent = a fixed number
+ * @param {boolean} [o.week] a fixed Week number
+ * @param {'backtest'|'optimize'} [o.mode]
+ * @param {Object} [o.meta] normalized meta.channelMinWidth
+ * @param {boolean} [o.bare] no subject ("Min and Max must be ..."): the axes list already prefixes each line with the axis name
+ */
+export const minWidthRangeProblem = (p, unit, { name = null, week = false, mode = 'optimize', meta = null, bare = false } = {}) => {
+  const u = cmwUnitOf(meta, unit);
+  const maxGrid = numOf(meta?.maxGridValues) ?? 40;
+  const range = u.unit === CMW_ATR ? `${u.min} to ${u.max} × ATR` : `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`;
+  if (mode === 'backtest') {
+    const v = numOf(p?.value);
+    if (v == null || inUnitRange(v, u)) return null;
+    if (bare) return `Value must be ${range}.`;
+    return name ? `${name} must be ${range}.` : `${week ? 'Week channels' : 'Min channel width'} must be ${rangeText(u)}.`;
+  }
+  const lo = numOf(p?.min);
+  const hi = numOf(p?.max);
+  if (lo == null || hi == null) return null;
+  if (!inUnitRange(lo, u) || !inUnitRange(hi, u)) {
+    if (bare) return `Min and Max must be ${range}.`;
+    return `${name || (week ? 'Min channel width, Week' : 'Min channel width')}: Min and Max must be ${range}.`;
+  }
+  if (gridCount(lo, hi, numOf(p?.step)) > maxGrid) {
+    return `Min channel width can take at most ${maxGrid} values in one search. Use a larger step.`;
+  }
+  return null;
+};
+
+/**
+ * Axis errors of the setting's links in the editor (architect §8): `{axisName: string[]}` - the axis kind (CONST),
+ * Value / Min / Max in the unit's limits, at most `maxGridValues` values; a link to a missing axis is a field error.
+ */
+export const minWidthAxisErrors = (setting, axes, meta = null) => {
+  const out = {};
+  if (!setting?.links) return out;
+  const unit = unitOfSetting(setting);
+  CMW_LINK_FIELDS.forEach((f) => {
+    const a = minWidthAxisOf(setting, f, axes);
+    if (!a) return;
+    const e = [];
+    if (a.kind !== 'CONST') e.push('Min channel width takes one axis of kind constant, without a sign.');
+    // bare: the axes list prints "<axis name>: <message>" itself (fix round 2: the name was repeated)
+    const v = minWidthRangeProblem({ value: a.value }, unit, { mode: 'backtest', meta, bare: true });
+    const r = minWidthRangeProblem(a, unit, { mode: 'optimize', meta, bare: true });
+    if (r) e.push(r);
+    else if (v) e.push(v);
+    if (e.length) out[a.name] = [...(out[a.name] || []), ...e];
+  });
+  return out;
 };
 
 /** A new strategy's setting: the start value of % (designer §2.2: "value 5. No message"). */
@@ -96,13 +321,44 @@ export const minWidthFor = (setting, fields, tf) => {
 };
 
 /** The wire field of a draft: only when the setting decides and is visible (a hidden number is never sent). */
-export const toChannelMinWidthDTO = (setting, rules, runTfs) => {
+export const toChannelMinWidthDTO = (setting, rules, runTfs, axes = null) => {
   if (!setting) return null;
   const f = minWidthFields(rules, runTfs);
   if (!f.any) return null;
-  const out = { unit: setting.unit || CMW_PCT, value: numOf(setting.value) };
-  if (f.both && numOf(setting.week) != null) out.week = numOf(setting.week);
+  const eff = effectiveMinWidth(setting, axes);
+  const out = { unit: setting.unit || CMW_PCT, value: numOf(eff.value) };
+  if (f.both && numOf(eff.week) != null) out.week = numOf(eff.week);
+  // stage 3: a link is sent with the axis value as the literal; a Week link only while Week is shown and set
+  const links = {};
+  const v = minWidthLinkOf(setting, 'value');
+  if (v) links.value = { terms: [{ sign: 1, axis: v[0].axis }] };
+  const w = minWidthLinkOf(setting, 'week');
+  if (w && out.week != null) links.week = { terms: [{ sign: 1, axis: w[0].axis }] };
+  if (Object.keys(links).length) out.links = links;
   return out;
+};
+
+/**
+ * After a rule edit (fix round 1): a link whose field is no longer shown would not be sent (toChannelMinWidthDTO), and
+ * the server would then refuse its axis as unused (AXIS_UNUSED). So the link is dropped with that axis when nothing
+ * else uses it - the same rule as on a unit change. The value link goes when no own channel read is left, the Week
+ * link when the Week field is gone. `ruleUsage` = axisUsage of the rules.
+ * @returns {{draft, note: string|null}}
+ */
+export const dropHiddenMinWidthLinks = (draft, ruleUsage = {}, runTfs = null) => {
+  const s = draft?.channelMinWidth;
+  if (!s?.links) return { draft, note: null };
+  const f = minWidthFields(draft.rules, runTfs);
+  const hidden = CMW_LINK_FIELDS.filter((fld) => minWidthLinkOf(s, fld) && (fld === 'value' ? !f.any : !f.both));
+  if (!hidden.length) return { draft, note: null };
+  const res = dropMinWidthLinks(draft, hidden, ruleUsage);
+  if (!res.unlinked.length) return { draft, note: null };
+  const what = hidden.length === 2 || hidden[0] === 'value' ? 'Min channel width' : 'Min channel width, Week channels';
+  const names = res.unlinked.join(' and ');
+  const text = res.removed.length
+    ? `${what} is no longer used, so its link to ${names} was removed, and ${res.removed.join(' and ')} with it.`
+    : `${what} is no longer used, so its link to ${names} was removed.`;
+  return { draft: res.draft, note: text };
 };
 
 /** The comparable part of a draft (null = nothing visible / an older strategy). */
@@ -110,7 +366,9 @@ export const minWidthSignature = (setting, rules, runTfs) => {
   if (!setting) return null;
   const f = minWidthFields(rules, runTfs);
   if (!f.any) return null;
-  return [setting.unit || CMW_PCT, String(setting.value ?? '').trim(), f.both ? String(setting.week ?? '').trim() : ''];
+  const link = (fl) => (minWidthLinkOf(setting, fl) || []).map((t) => t.axis).join('');
+  return [setting.unit || CMW_PCT, String(setting.value ?? '').trim(), f.both ? String(setting.week ?? '').trim() : '',
+    link('value'), f.both ? link('week') : ''];
 };
 
 /** The distinct own detector widths in % (ascending), for an older strategy. */
@@ -134,7 +392,11 @@ export const strategyMinWidthText = (ctx, tf) => {
     return `${valueText(day, unit)} on Day, ${valueText(week, unit)} on Week`;
   }
   const v = ctx.valueFor(tf || 'RUN');
-  return v == null ? '' : valueText(v, unit);
+  if (v == null) return '';
+  // stage 3 (designer §4): a linked number names its axis, "$MinChannelWidth = 10 %"
+  const usesWeek = tf === 'WEEK' && ctx.fields?.both && numOf(ctx.setting?.week) != null;
+  const t = minWidthLinkOf(ctx.setting, usesWeek ? 'week' : 'value');
+  return t ? `${t[0].axis} = ${valueText(v, unit)}` : valueText(v, unit);
 };
 
 
@@ -150,12 +412,22 @@ export const settingValueText = (setting, fields) => {
 };
 
 /** The setting of a stored definition (wire shape) as a text: "Min channel width 10 %, Week 15 %"; '' when absent. */
-export const wireSettingText = (w) => {
+export const wireSettingText = (w, axes = null) => {
   const s = fromChannelMinWidthDTO(w);
   if (!s) return '';
   const unit = unitOfSetting(s);
   const week = numOf(s.week);
-  return `Min channel width ${valueText(s.value, unit)}${week != null ? `, Week ${valueText(week, unit)}` : ''}`;
+  // stage 3 (designer §10): a linked number with a range → ", search 6 to 14, step 2"
+  const search = (f) => {
+    const a = minWidthAxisOf(s, f, axes);
+    const lo = numOf(a?.min);
+    const hi = numOf(a?.max);
+    if (lo == null || hi == null || !(hi > lo)) return '';
+    const n = (x) => String(Number(Number(x).toFixed(6)));
+    return `, search ${n(lo)} to ${n(hi)}${numOf(a.step) != null ? `, step ${n(a.step)}` : ''}`;
+  };
+  return `Min channel width ${valueText(s.value, unit)}${search('value')}`
+    + `${week != null ? `, Week ${valueText(week, unit)}${search('week')}` : ''}`;
 };
 
 /** "from 0 to below 100 %" / "5 to 20 × ATR. A channel is confirmed only from 5 ATR, ..." (designer §2.6). */
@@ -183,10 +455,19 @@ export const validateChannelMinWidth = (draft, runTfs, unitMeta = null) => {
   const u = cmwUnitOf(unitMeta, unitOfSetting(s));
   const inRange = (n) => inUnitRange(n, u);
   const mainName = f.weekOnly ? 'Week channels' : 'Min channel width';
-  const v = numOf(s.value);
-  if (v == null) out.value.push(f.weekOnly ? 'Enter Min channel width for Week channels.' : 'Enter Min channel width.');
-  else if (!inRange(v)) out.value.push(`${mainName} must be ${rangeText(u)}.`);
-  if (f.both && !blank(s.week)) {
+  // stage 3: a linked field is checked at its axis (minWidthAxisErrors); here only a link to a missing axis
+  const linked = (fl, name) => {
+    const t = minWidthLinkOf(s, fl);
+    if (!t) return false;
+    if (!(draft.axes || []).some((a) => a.name === t[0].axis)) out[fl].push(`${name} is linked to ${t[0].axis}, which is not in the axes.`);
+    return true;
+  };
+  if (!linked('value', mainName)) {
+    const v = numOf(s.value);
+    if (v == null) out.value.push(f.weekOnly ? 'Enter Min channel width for Week channels.' : 'Enter Min channel width.');
+    else if (!inRange(v)) out.value.push(`${mainName} must be ${rangeText(u)}.`);
+  }
+  if (f.both && !linked('week', 'Week channels') && !blank(s.week)) {
     const w = numOf(s.week);
     if (w == null || !inRange(w)) out.week.push(`Week channels must be ${rangeText(u)}.`);
   }
@@ -213,6 +494,28 @@ export const changeMinWidthUnit = (setting, unit, meta = null) => {
   return {
     setting: { ...setting, unit: next, value: u.start, week: '' },
     note: { kind: 'unit', text: `Unit changed to ${u.label}: the number starts at ${String(u.start)} again.` },
+  };
+};
+
+/**
+ * The unit select on a draft (designer §2.3, §2.4): as changeMinWidthUnit, and a linked field is unlinked (Day and
+ * Week) with its axis removed when nothing else uses it: a range in % means nothing in × ATR (one unit per sweep).
+ * `ruleUsage` = axisUsage of the rules.
+ * @returns {{draft, note: {text, kind: 'unit'}}|null}
+ */
+export const changeMinWidthUnitInDraft = (draft, unit, meta = null, ruleUsage = {}) => {
+  const res = changeMinWidthUnit(draft?.channelMinWidth, unit, meta);
+  if (!res) return null;
+  const dropped = dropMinWidthLinks(draft, CMW_LINK_FIELDS, ruleUsage);
+  const setting = { ...res.setting };
+  delete setting.links;
+  const next = { ...dropped.draft, channelMinWidth: setting };
+  if (!dropped.unlinked.length) return { draft: next, note: res.note };
+  const was = unitOfSetting(draft.channelMinWidth) === CMW_ATR ? '× ATR' : '% of price';
+  const names = dropped.unlinked.join(' and ');
+  return {
+    draft: next,
+    note: { ...res.note, text: `${res.note.text} The link to ${names} was removed, because its range was in ${was}.` },
   };
 };
 
@@ -403,7 +706,18 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs) => {
     const values = [...new Set(others.map((x) => fractionToPct(x.at?.channel?.minWidthPct ?? 0.05)))].sort((a, c) => a - c);
     if (others.length) was = ` (was ${pctListText(values)} in ${others.length} other condition${others.length === 1 ? '' : 's'})`;
   }
-  const setting = sameUnit ? { ...before, [field]: b.x } : { unit, value: b.x, week: '' };
+  // a linked field takes the number as a fixed one: its link goes (the axis too when nothing else uses it)
+  let base = draft;
+  if (before?.links) {
+    const ruleUsage = {};
+    (draft.rules || []).forEach((r, j) => (r.conditions || []).forEach((x, k) => {
+      if (j === ri && k === ci) return;
+      Object.values(x.links || {}).forEach((terms) => (terms || []).forEach((t) => { ruleUsage[t.axis] = (ruleUsage[t.axis] || 0) + 1; }));
+    }));
+    base = dropMinWidthLinks(draft, sameUnit ? [field] : CMW_LINK_FIELDS, ruleUsage).draft;
+  }
+  const kept = base.channelMinWidth;
+  const setting = sameUnit ? { ...kept, [field]: b.x } : { unit, value: b.x, week: '' };
   // the bound goes; a + Channel condition with a Max left keeps it
   const c = rc.condition;
   const links = { ...(rc.links || {}) };
@@ -418,13 +732,14 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs) => {
   }
   const rules = draft.rules.map((r, j) => (j === ri ? { ...r, conditions } : r));
   const name = ruleName(rule, ri);
+  const { axes, constraints } = base;
   const who = toWeek ? 'Min channel width for Week channels' : 'Min channel width';
   const removed = maxStays
     ? `The lower limit of the width condition in ${name} was removed; its upper limit stays.`
     : `The width condition in ${name} was removed.`;
   const empty = conditions.length === 0 ? ` ${name} has no conditions now: add one or remove the rule.` : '';
   return {
-    draft: { ...draft, rules, channelMinWidth: setting },
+    draft: { ...draft, rules, axes, constraints, channelMinWidth: setting },
     note: {
       kind: 'useAs',
       field,
