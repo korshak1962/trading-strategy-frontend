@@ -27,6 +27,7 @@ import { RowShell } from './ConditionRows';
 import { conditionCaption } from './conditionFormat';
 import {
   STRATEGY_TEXTS, strategyStateOptions, pinnedStatusOf, smaCoverageText, strategyVersionText, strategyCaseOptions, smaPreparationText,
+  strategyParamRows,
 } from './strategyConditionFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -316,9 +317,7 @@ export default function StrategyConditionRow({
   const coverage = prepLine || coverageRefreshing ? null : smaCoverageText(info);
   const noCases = cases != null && caseOptions.length === 0;
   const versions = live ? versionOptions(live.version) : (parsed ? [parsed.version] : []);
-  const paramRows = info?.params?.length
-    ? info.params.map((p) => ({ name: p.name, value: s.values?.[p.name] ?? p.value, def: p.value }))
-    : Object.entries(s.values || {}).map(([name, value]) => ({ name, value, def: null }));
+  const paramRows = strategyParamRows(info?.params, s.values);
 
   let badge = null;
   if (unreadable) {
@@ -458,7 +457,9 @@ export default function StrategyConditionRow({
                 const differs = p.def != null && Number(p.value) !== Number(p.def);
                 return (
                   <div key={p.name} className={differs ? 'font-bold' : ''} title={differs ? `default ${fmtValue(p.def)}` : undefined}>
-                    {p.name} {fmtValue(Number(p.value))}
+                    {p.label}
+                    {p.tooltip && <InfoTooltip text={p.tooltip} editor align="left" />}
+                    {' '}{fmtValue(Number(p.value))}
                   </div>
                 );
               })}

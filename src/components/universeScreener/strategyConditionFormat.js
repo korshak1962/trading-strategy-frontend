@@ -9,6 +9,7 @@
 import {
   STRATEGY_TYPE, STRATEGY_STATE_VALUES, STRATEGY_TFS, STRATEGY_STATUS, getStrategyMeta, parseStrategyKey,
 } from '../../api/screenerApi';
+import { isMinWidthParam, minWidthParamLabel, MIN_WIDTH_PARAM_TOOLTIP } from '../strategyConstructor/channelMinWidth';
 
 // ---- states ----
 
@@ -652,4 +653,26 @@ export const leftText = (sec) => {
   if (sec == null) return 'starting…';
   if (sec < 90) return `about ${sec} s left`;
   return `about ${Math.round(sec / 60)} min left`;
+};
+
+// ---- parameter values ----
+
+/**
+ * The "Parameter values" list `[{name, label, tooltip, value, def}]`: the version's parameters (`params`, with
+ * the condition's value over the default), then every stored value that is not among them (`def` null) - the
+ * run uses it too, e.g. a case's `channelMinWidth.pct` when the version's conditions have different widths.
+ */
+export const strategyParamRows = (params, values) => {
+  const own = params || [];
+  const known = new Set(own.map((p) => p.name));
+  return [
+    ...own.map((p) => ({ name: p.name, value: values?.[p.name] ?? p.value, def: p.value })),
+    ...Object.entries(values || {})
+      .filter(([name, value]) => !known.has(name) && value != null)
+      .map(([name, value]) => ({ name, value, def: null })),
+  ].map((row) => ({
+    ...row,
+    label: minWidthParamLabel(row.name) || row.name,
+    tooltip: isMinWidthParam(row.name) ? MIN_WIDTH_PARAM_TOOLTIP : null,
+  }));
 };
