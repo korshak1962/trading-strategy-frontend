@@ -271,7 +271,7 @@ Version limits (enforced when you create a watch):
 
 **How to**
 1. Open the **Strategy Backtester** and find the case in the saved-cases list (or run and save a new one).
-2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is not DAY / WEEK ("Watches support DAY and WEEK only (this case is HOUR)") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
+2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is not DAY / WEEK ("This case runs on Hour and cannot be watched: watches work on Day and Week.") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
    Alternatively, right after **Save case** a **Watch this setup** button appears next to "Saved as «…»".
 3. The **Watch this case** dialog opens (section 2.2).
 
@@ -559,16 +559,16 @@ The tab has four parts: **Download prices** (the form), **Download job** (progre
 ### 3.1 What data exists
 
 - **Markets**: US and MOEX. MOEX tickers are stored with the suffix **_MOEX**; in the Downloader form you type them without it (for example `SBER`), elsewhere in the app they appear as `SBER_MOEX`.
-- **Timeframes**: **5 Minutes** (MIN5), **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). WEEK and MONTH are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
+- **Timeframes**: **5 Min** (MIN5), **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). WEEK and MONTH are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
 - **Indicators** stored with the prices: SMA, ATR, RSI, HV, Trend. They are recalculated after each download for the affected bars.
 - **Sources** (as named in the **Source** list):
 
 | Source | Market | Timeframes | History limit |
 |---|---|---|---|
-| **Yahoo (yfinance)** | US | 5 Minutes, Hour, Day | 5 Minutes ≈ 60 days back, Hour ≈ 730 days back, Day no known limit |
-| **Twelve Data** | US | 5 Minutes | — |
-| **Alpha Vantage** | US | 5 Minutes | — |
-| **TradingView** | US | 5 Minutes | — |
+| **Yahoo (yfinance)** | US | 5 Min, Hour, Day | 5 Min ≈ 60 days back, Hour ≈ 730 days back, Day no known limit |
+| **Twelve Data** | US | 5 Min | — |
+| **Alpha Vantage** | US | 5 Min | — |
+| **TradingView** | US | 5 Min | — |
 | **MOEX ISS** | MOEX | Hour | — |
 
 A timeframe the chosen source cannot serve is shown as "(not supported)" and cannot be picked.
@@ -593,8 +593,8 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 | **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field, with "unsaved changes" when the list differs from the saved one; a different order counts too |
 | **Source** | Data provider | the portfolio default, marked "(portfolio default)" | Which provider is asked |
 | **Timeframe** | Raw granularity | Day | Higher timeframes are rebuilt from it |
-| **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Minutes: whole months only, so From is effectively rounded down to the 1st of its month |
-| **Specify end date** / **To** | Last day to download | off = "Downloads up to today." | Hidden for 5 Minutes (it always goes to today) |
+| **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Min: whole months only, so From is effectively rounded down to the 1st of its month |
+| **Specify end date** / **To** | Last day to download | off = "Downloads up to today." | Hidden for 5 Min (it always goes to today) |
 | **Indicators** | SMA, ATR, RSI, HV, Trend | all ticked | Which stored indicators are recalculated |
 
 **Behavior**
@@ -810,7 +810,7 @@ The app refuses to add new bars when that would leave a hole between the stored 
 Create a scheduled job (section 3.4): **Scheduled jobs** → tick the portfolios, keep the suggested time, **Create job**. It adds the new bars after each trading day. It does not load old history: download each new ticker's history once with **Download** first, or it shows **SKIPPED**.
 
 **Do I need to download WEEK and MONTH bars?**
-No. Only 5 Minutes, Hour and Day are downloaded; weekly and monthly bars are always built from the daily ones, after every download.
+No. Only 5 Min, Hour and Day are downloaded; weekly and monthly bars are always built from the daily ones, after every download.
 
 **What does "Backfill stopped at <date>" mean?**
 The source had no bars older than that date, so the history starts there even if **From** is earlier. Usually the ticker simply did not trade before (a newer listing), or the source keeps no older data for that timeframe.

@@ -19,8 +19,8 @@ These rules apply to every mode. They explain most "why did it trade there / why
 
 ### 1.2 Bars, time frames, sessions
 
-- **Time Frame** options: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame.
-- **Hour** and **5 Minutes** runs decide only on bars of the market's main session: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar counts: a strategy can enter or exit at its close. On MOEX the last Hour bar with decisions is the one stamped 18:00. Bars outside the session still count in the indicators. Hour and 5-minute results made before this rule can differ from new ones: see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min).
+- **Time Frame** options: **5 Min**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame. When a constructed strategy of the form can't run on a time frame, its option reads "(not for these strategies)". If you choose it, an amber line under **Time Frame** names the strategy, the rule and the condition, and the time frames that fit; the run does not start until you pick another one.
+- **Hour** and **5 Min** runs decide only on bars of the market's main session: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar counts: a strategy can enter or exit at its close. On MOEX the last Hour bar with decisions is the one stamped 18:00. Bars outside the session still count in the indicators. Hour and 5-minute results made before this rule can differ from new ones: see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min).
 - Bar times are in the exchange's own time zone: New York for US tickers, Moscow for tickers ending in `_MOEX`. Dates in the form (start, end, trade start, "today") are calendar days of that exchange.
 
 ### 1.3 Signals and how several strategies are merged
@@ -88,7 +88,7 @@ Consequences a trader should know:
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
 | **Ticker** | Symbol to test. Type it or pick from the suggestion list of tickers with data. MOEX tickers end in `_MOEX`. | SPY | Changing it clears results, the watch run and a loaded stability result. |
-| **Time Frame** | Bar size of the run: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. | Day | All strategies run on it. Changing it clears results. |
+| **Time Frame** | Bar size of the run: **5 Min**, **Hour**, **Day**, **Week**, **Month**. | Day | All strategies run on it. Changing it clears results. |
 | **Long only** | "Ignore short signals; only the long leg is evaluated." | off | See 1.4. |
 | **Optimize for** (Optimize only) | Objective the optimizer maximises. | **Long PnL** | See 3.2. |
 
@@ -298,7 +298,7 @@ A case saved from such a job keeps the snapshot (badge **channels** in Saved cas
 
 | Field | Meaning | Default / range |
 |---|---|---|
-| **Sample plan** | Default plan for the time frame (Day/Week/Month: adaptive 5000 → 10000; Hour: 2000 → 5000; 5 Minutes: fixed 500) or **Fixed sample count**. | default |
+| **Sample plan** | Default plan for the time frame (Day/Week/Month: adaptive 5000 → 10000; Hour: 2000 → 5000; 5 Min: fixed 500) or **Fixed sample count**. | default |
 | **Samples** (fixed) | Number of sampled combinations. | 1000; 20..20000 |
 | **Max samples** (adaptive) | Upper bound of the adaptive plan. | the plan's max; 500..20000 |
 | **Seed** | Random seed; same seed and settings give the same samples. | 42 |
@@ -442,6 +442,7 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 **Trade History** table of closed trades: **#**, **Type** (Long / Short), **Open Date**, **Close Date**, **Open Price**, **Close Price**, **P&L**, **P&L %** (on the trade's own entry price), **Open Reason**, **Close Reason**. Click a column header to sort. Rows are green for P&L ≥ 0, red otherwise.
 
 - Reasons are plain-English explanations of the signal (for constructed strategies: the rule, e.g. "R2 Sell: close is below the entry's stop", and "· also R3 Sell" when several rules fired). Click the ▸ arrow or a reason cell to expand **Opened by** / **Closed by** in full; Esc closes. Hovering a reason also shows the internal code text when it differs.
+- **Open Date** and **Close Date** show the bar of the signal: the date on Day, Week and Month runs, the date and the exchange time on **Hour** and **5 Min** runs ("Dec 21, 2026, 10:30"). The Excel file has the same text.
 - A trade marked **SEEDED (your entry)** is the position you already held (watch run), not a model entry.
 - Footer: **Total P&L** (closed trades only; "(closed)" when a position is open), **Open long position (unrealized):**, **Open short position (unrealized):**, **Win Rate (closed):**.
 - "No trade data available" when there are no closed trades.

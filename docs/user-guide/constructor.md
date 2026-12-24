@@ -85,7 +85,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 **Purpose.** Edit one strategy: its name, rules, axes (optimizable parameters) and constraints, then save a version and preview it.
 
 **Layout, top to bottom**
-1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on DAY or WEEK** — the run timeframes the rules allow, with the reason in grey (for example "(channel conditions run on DAY / WEEK)") and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
+1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on Day and Week.** — the run timeframes the rules allow, the question **Why not 5 Min, Hour, Month?** (press it for the reasons, see [Where a strategy can run](#where-a-strategy-can-run)) and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
 2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
 3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
 4. **Min channel width** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width)).
@@ -245,7 +245,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 <a id="indicators"></a>
 ## Indicators
 
-All indicators are computed per bar from data up to that bar. Kinds that do not run on the timeframe currently chosen in the preview's **Run TF** are disabled in the Source menu with a reason such as "ATR is not supported on MIN5 yet".
+All indicators are computed per bar from data up to that bar. Every kind can be picked whatever the preview's **Run TF** is; if it does not run on that timeframe, the line **Runs on …** and the preview say so.
 
 | Menu label | Code | What it is | Length: default, range | Unit / range | Operand TF | Run TF |
 |---|---|---|---|---|---|---|
@@ -281,15 +281,32 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 <a id="timeframes"></a>
 ## Timeframes of operands
 
-**Run TF** means "whatever timeframe the strategy is run on". **Day** and **Week** are fixed. The header line **Runs on …** tells which run timeframes your current rules allow, and the preview's **Run TF** list marks the others "(not for these conditions)".
+**Run TF** means "whatever timeframe the strategy is run on". **Day** and **Week** are fixed. The header line **Runs on …** tells which run timeframes your current rules allow: see [Where a strategy can run](#where-a-strategy-can-run).
 
 | Run timeframe | Allowed operands |
 |---|---|
 | **DAY** | Run TF, Day, Week. A Week value at Bars back 0 is the **forming week** (built from the days up to this day): provisional, it changes until the week closes. A Week value at −1 is the last complete week. **Month** only inside a value of your open long (X of **Value at entry** / **Highest since entry** / **Lowest since entry**), with **Bars back** −1 or earlier: see [From my open long](#position). |
-| **WEEK** | Run TF and Week. Day values are refused ("the condition reads day values, which are finer than the week bars of this run"). **Month** only inside a value of your open long, with **Bars back** −1 or earlier. |
-| **HOUR, MIN5, MONTH** | Only **Run TF** operands with **Bars back 0**, and numbers. Other timeframes are disabled with "On HOUR only Run TF operands with Bars back 0 are allowed". Channel, Levels, Within / event functions and position operands do not run here at all. On MIN5 only bar fields, SMA and numbers work. |
+| **WEEK** | Run TF and Week. Day values are refused: a strategy can read its own timeframe or a longer one. **Month** only inside a value of your open long, with **Bars back** −1 or earlier. |
+| **Hour, 5 Min, Month** | Only **Run TF** operands with **Bars back 0**, and numbers. With any other value the strategy does not run here. Channel, Levels, Within / event functions and position operands do not run here at all. On 5 Min only bar fields, SMA and numbers work. |
 
-Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(a position operand reads a Week value at Bars back 0: WEEK only)"; "(a position operand reads a Day value: DAY only)"; "(only RUN operands at [0]: any TF)".
+### Where a strategy can run
+
+The line under the strategy's name follows every edit of the rules:
+
+- **Runs on Day.** lists the timeframes on which *all* conditions can be computed. **Runs on any timeframe.** means that no condition sets a limit.
+- **Why not 5 Min, Hour, Week, Month?** opens the list of reasons; press it again to close it. Each reason names the timeframes, the rule and the condition (and the linked filter, if the condition comes from one), what sets the limit, and what to change when a change helps. For example: "Week, Month: R1, condition 2 reads Day. A strategy can read its own timeframe or a longer one."
+- **Runs on no timeframe.** means that two conditions exclude each other. The reasons are then open at once: change one of the conditions they name.
+
+**What to do**
+
+1. Read which condition the reason names.
+2. If it reads a fixed timeframe and the strategy should run on several, set its **Timeframe** to **Run TF**.
+3. If the reason says that the period is still forming, set **Bars back** to −1 or earlier.
+4. If it is a feature that does not run on the timeframe yet, remove the condition or run on a timeframe from the list.
+
+The preview's **Run TF** marks the timeframes your rules can't run on "(not for these conditions)"; the timeframe chosen now can stay chosen, and an amber line under the settings gives the first reason. In the Strategy Backtester the same mark reads "(not for these strategies)": see [backtest.md](backtest.md#2-the-form).
+
+A condition whose stored timeframe is not possible any more keeps it, marked "(not available)", with an amber line under the field. Pick another one to repair the condition.
 
 Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
 
@@ -774,7 +791,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 **Purpose.** Test the draft (saved or not) on one ticker: exactly what a Backtest of this strategy alone would show, plus per-rule statistics. Previews are not counted as attempts.
 
 **How to**
-1. Below the editor set **Ticker** (default SPY), **Run TF** (DAY; timeframes your rules can't run on are marked "(not for these conditions)"), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
+1. Below the editor set **Ticker** (default SPY), **Run TF** (Day; timeframes your rules can't run on are marked "(not for these conditions)", and an amber line says why), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
 2. Press **Preview**. The draft is validated first ("Fix the rules first (see the messages above).").
 
 **Results**
@@ -886,14 +903,14 @@ Read the grey "No trades" box: a strategy without a Buy or Open short rule never
 **Why is "Cover short" greyed out in the signal type menu?**
 The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
 
-**Why can't I pick HOUR (or MONTH) as the Run TF?**
-Your rules contain something that runs only on DAY / WEEK (channel, Channel line, Channel width, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
+**Why does my strategy not run on Hour (or Month)?**
+Press **Why not …?** next to **Runs on …**: every reason names the rule, the condition and what to change. Common reasons: a channel, Levels, Within / event function, a value of your open long or Correlation (Day and Week only), a fixed Day or Week value, or Bars back below 0. On Hour, 5 Min and Month only Run TF values at Bars back 0 and numbers are allowed.
 
-**My new strategy runs on DAY only — why?**
+**My new strategy runs on Day only — why?**
 A new rule's default comparison uses the fixed **Day** timeframe. Switch the operands to **Run TF** to let it run on any timeframe.
 
 **Why is ATR (or RSI, …) disabled in the Source menu?**
-Either it does not run on the timeframe chosen in the preview's **Run TF** (e.g. MIN5), or you are on the right side and its unit differs from the left side's (ATR compares only with ATR or a number). Hover the item to see the reason.
+You are on the right side and its unit differs from the left side's (ATR compares only with ATR or a number). Hover the item to see the reason.
 
 **What is the difference between a threshold and an axis?**
 A threshold is one number in one condition and is its own parameter (`R1.C1.tolerancePct`). An axis (`$Gap`) is one parameter shared by several thresholds (optionally with sign or as a sum), with its own default sweep range. Optimize sweeps axes and unlinked thresholds; structure (rules, operators, timeframes) is never optimized.
