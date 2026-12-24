@@ -15,19 +15,20 @@ import { fmtNum } from '../universeScreener/conditionFormat';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 import { CHANNEL_HELP, firstSentence, RULE_TEXTS } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
+import TimeframeSelect from '../common/TimeframeSelect';
+import { valueTimeframes } from '../../utils/whereCanRun';
 import ChannelDetectorBlock from './ChannelDetectorBlock';
 import { CHANNEL_LEVEL_LABEL, channelMetricOf } from './constructedFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const num = 'p-1 border rounded text-sm w-20';
 const UNIT_TEXT = Object.freeze({ RATIO: '', PERCENT: '%', BARS: 'bars', PRICE_RANGE: 'price', PRICE: 'price' });
-const TF_LABEL = Object.freeze({ RUN: 'Run TF', DAY: 'Day', WEEK: 'Week' });
 
 /**
  * @param {Object} props
  * @param {Object} props.condition editor channel condition {type: 'CHANNEL_METRIC', tf, level, metric, min, max, channel}
  * @param {(c: Object) => void} props.onChange
- * @param {Object} [props.channelMeta] meta.channel (metrics, levels, timeframes, defaults, ranges)
+ * @param {Object} [props.channelMeta] meta.channel (metrics, levels, defaults, ranges)
  * @param {(suffix: 'min'|'max') => JSX.Element|null} [props.renderLink] the LinkPicker of a bound
  * @param {(suffix: 'min'|'max') => number|null} [props.linkedValue] the linked value of a bound, null when not linked
  * @param {string} props.caption the condition's caption with link notes
@@ -84,13 +85,9 @@ export default function ChannelConditionRow({
           Channel
         </span>
       </FieldLabel>
-      <FieldLabel label="Timeframe" tooltip={help.tf} testId="info-channel-tf">
-        <select className={sel} value={condition.tf} disabled={shell.disabled} onChange={(e) => set({ tf: e.target.value })}
-          aria-label="channel timeframe" title={tfHint(condition.tf)} data-testid="channel-tf">
-          {meta.timeframes.map((tf) => <option key={tf} value={tf} title={tfHint(tf)}>{TF_LABEL[tf] || tf}</option>)}
-          {!meta.timeframes.includes(condition.tf) && <option value={condition.tf}>{condition.tf}</option>}
-        </select>
-      </FieldLabel>
+      <TimeframeSelect value={condition.tf} options={valueTimeframes(null)} disabled={shell.disabled} onChange={(tf) => set({ tf })}
+        ariaLabel="channel timeframe" testId="channel-tf" titleOf={tfHint}
+        wrap={(select) => <FieldLabel label="Timeframe" tooltip={help.tf} testId="info-channel-tf">{select}</FieldLabel>} />
       <FieldLabel label="Channel" tooltip={help.level} testId="info-channel-level">
         <select className={sel} value={condition.level} disabled={shell.disabled}
           onChange={(e) => set({ level: parseInt(e.target.value, 10) })} aria-label="channel level" data-testid="channel-level">

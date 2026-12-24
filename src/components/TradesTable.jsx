@@ -1,8 +1,9 @@
 // src/components/TradesTable.jsx
+import { isIntraday } from '../api/timeframes';
 import { Fragment, useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
 import './TradesTable.css';
-import { formatNumber, formatDate, formatSigned, formatSignedPercent } from '../utils/formatters';
+import { formatNumber, formatTradeTime, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { parseExchangeTs, toLocalIsoDate } from '../utils/dates';
 import { reasonOf, splitReason, reasonTitle, toggleExpanded, excelOpenReason } from './tradesReason';
 import { useEscapeLayer } from '../hooks/useEscapeLayer';
@@ -45,6 +46,7 @@ const TradesTable = ({
   // the seeded position is the user's own entry, not a model signal - marked "SEEDED (your entry)".
   seededEntry = null,
 }) => {
+  const intraday = isIntraday(fileContext?.timeFrame);
   const seededMs = seededEntry?.date ? parseExchangeTs(seededEntry.date).getTime() : NaN;
   const isSeededOpen = (signal) => {
     if (Number.isFinite(seededMs) && parseExchangeTs(signal.date).getTime() === seededMs
@@ -189,8 +191,8 @@ const TradesTable = ({
     const rows = sortedTrades.map(trade => ({
       '#':           trade.id,
       'Type':        trade.type,
-      'Open Date':   formatDate(trade.openDate, false),
-      'Close Date':  formatDate(trade.closeDate, false),
+      'Open Date':   formatTradeTime(trade.openDate, intraday),
+      'Close Date':  formatTradeTime(trade.closeDate, intraday),
       'Open Price':  trade.openPrice,
       'Close Price': trade.closePrice,
       'P&L':         parseFloat(trade.pnl.toFixed(2)),
@@ -318,8 +320,8 @@ const TradesTable = ({
                       </span>
                     )}
                   </td>
-                  <td>{formatDate(trade.openDate, false)}</td>
-                  <td>{formatDate(trade.closeDate, false)}</td>
+                  <td>{formatTradeTime(trade.openDate, intraday)}</td>
+                  <td>{formatTradeTime(trade.closeDate, intraday)}</td>
                   <td>{formatNumber(trade.openPrice)}</td>
                   <td>{formatNumber(trade.closePrice)}</td>
                   <td className={`pnl-cell ${trade.pnl >= 0 ? 'positive' : 'negative'}`}>

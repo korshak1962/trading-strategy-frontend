@@ -21,6 +21,8 @@
 // caption `STICKY_SINCE_ENTRY[@Ln]` (the backend's label), a new one takes the strategy's Levels
 // spec, the client checks (no X / lag / output / offset, tf RUN, `levels` in range).
 
+import { timeframeLabel, timeframesText } from '../../api/timeframes';
+import { closedPeriodWidens, runTimeframesOf, valueTimeframeProblem } from '../../utils/whereCanRun';
 import { marginKProblem, marginProblems } from '../../utils/margin';
 import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
@@ -28,14 +30,14 @@ import {
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
 import {
-  SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, CONSTRUCTED_TFS, RUN_TF,
+  SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
   CONSTRAINT_OPS, CONSTRAINT_OP_SYMBOL, MAX_CONSTRAINTS,
-  CHANNEL_TFS, CHANNEL_RUN_TFS, CHANNEL_LEVELS, CHANNEL_METRICS, CHANNEL_DEFAULTS, CHANNEL_RANGES, CHANNEL_KEYS,
+  CHANNEL_LEVELS, CHANNEL_METRICS, CHANNEL_DEFAULTS, CHANNEL_RANGES, CHANNEL_KEYS,
   linkSuffixKind, sideParamOf, getAtPath, updateAtPath, levelsOccurrences, isStagedCondition, isLevelEvent, isWithin, eventNeedsStrength,
-  LEVEL_FIELDS, LEVELS_KEYS, LEVELS_DEFAULTS, LEVELS_PARAMS, LEVELS_RUN_TFS, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
+  LEVEL_FIELDS, LEVELS_KEYS, LEVELS_DEFAULTS, LEVELS_PARAMS, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
   LEVEL_KIND, ANCHORED_KINDS, isStagedOperand, isBrickOperand, rearmOf, LEVELS_REARM_DEFAULT,
-  POSITION_KINDS, POSITION_WINDOW_KINDS, isPositionOperand, isPositionLevelsOperand, DEFAULT_POSITION_META, POSITION_RUN_TFS,
+  POSITION_KINDS, POSITION_WINDOW_KINDS, isPositionOperand, isPositionLevelsOperand, DEFAULT_POSITION_META,
   TRAIL_ATR_KIND, TRAIL_ATR_META, TRAIL_K_PATHS, isTrailAtrOperand,
 } from '../../api/constructedApi';
 import {
@@ -45,11 +47,11 @@ import {
 import { CHANNEL_METRIC_TEXTS } from '../../api/editorTexts';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
-  lengthParamOf, kindName, runsOn, CONST_KIND, operandUnitOf, runTfAdviceOf, numberParamOf, numberParamByName, numberParamProblem,
+  lengthParamOf, kindName, CONST_KIND, operandUnitOf, numberParamOf, numberParamByName, numberParamProblem,
   isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
-import { unitClashText, EDITOR_MODE, conditionText, signalWord } from '../../utils/displayLabels';
+import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
 import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
 
 // ---- request key ----
@@ -530,7 +532,8 @@ const rangeText = (r) => `${r.minExclusive ? '(' : '['}${fmtNum(r.min)}, ${fmtNu
  */
 export const validateChannelCondition = (c, { metrics = CHANNEL_METRICS, ranges = CHANNEL_RANGES, where = '' } = {}) => {
   const errs = [];
-  if (!CHANNEL_TFS.includes(c.tf)) errs.push('Channel TF must be RUN, DAY or WEEK');
+  const tfProblem = valueTimeframeProblem(null, c.tf);
+  if (tfProblem) errs.push(tfProblem);
   if (!CHANNEL_LEVELS.includes(Number(c.level))) errs.push('Level must be 0, 1 or 2');
   if (/^TOUCHES_/.test(c.metric || '')) errs.push(`${where ? `${where}: ` : ''}${c.metric} is not in semantics B yet`);
   else if (!channelMetricOf(c.metric, metrics)) errs.push(`Unknown channel metric ${c.metric || ''}`.trim());
@@ -989,8 +992,6 @@ export const positionRuleWarnings = (rules) => (rules || []).flatMap((r, i) => {
 
 // ---- the trailing ATR stop (Helper access P1 S0, screener architect_assistant_access_p1_v2 §1 A-1 / A-7) ----
 
-const TF_TITLE = Object.freeze({ MIN5: 'Min5', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' });
-const orList = (l) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join(', ')} or ${l[l.length - 1]}`);
 
 /**
  * The field errors of a trailing ATR stop `[{field, text}]` (client copy of the backend's checks): X the close or
@@ -1012,7 +1013,7 @@ export const trailAtrErrors = (o, meta = TRAIL_ATR_META) => {
     errs.push({ field: 'n', text: `the ATR length must be a whole number from ${meta.n.min} to ${meta.n.max}` });
   }
   if (!meta.atrTf.includes(o?.atrTf)) {
-    errs.push({ field: 'atrTf', text: `ATR timeframe: ${TF_TITLE[o?.atrTf] || o?.atrTf || '(none)'} is not available. Pick ${orList(meta.atrTf.map((t) => TF_TITLE[t] || t))}.` });
+    errs.push({ field: 'atrTf', text: `ATR timeframe: ${timeframeLabel(o?.atrTf) || '(none)'} is not available. Pick ${timeframesText(meta.atrTf, 'or')}.` });
   }
   if (finite(o?.lag) && Number(o.lag) !== 0) errs.push({ field: 'lag', text: 'the trailing stop has no lag (its line is set by the previous bar)' });
   return errs;
@@ -1177,132 +1178,23 @@ export const ruleCaption = (rule, evalTf, axes = [], opts = {}) => {
   return `${head}: ${conds.length ? conds.join(' AND ') : '(no conditions)'}`;
 };
 
-/** The operands of a draft's rules (both sides and the margin of every condition, constants left out). */
-const operandsOf = (rules) => (rules || []).flatMap((r) => (r.conditions || [])
-  .flatMap(({ condition: c }) => [c?.left, c?.right, c?.margin?.of]))
-  .filter((o) => o && o.kind && o.kind !== CONST_KIND);
-
-/** The first operand kind of the rules that does not run on `tf` (a stage-3b indicator on MIN5); null when none. */
-export const kindNotRunningOn = (rules, tf) => operandsOf(rules).find((o) => !runsOn(o.kind, tf))?.kind ?? null;
+/** Run TFs of the rules (utils/whereCanRun.js). */
+export const runTfsOf = runTimeframesOf;
+// the Min channel width fields follow the run TFs of the draft (channelMinWidth.js cannot import this module)
+setRunTfsResolver(runTfsOf);
 
 /**
- * Run TFs the strategy's conditions allow by their operand TFs (stage 3a, architect §2.2):
- * - a fixed DAY operand → DAY only;
- * - a fixed WEEK operand (no DAY) → DAY or WEEK;
- * - only RUN operands (and constants): offsets [0] everywhere → every TF; a RUN offset [−k] →
- *   DAY or WEEK (offsets on HOUR / MIN5 / MONTH are not supported yet).
- * - stage 4a: a channel condition → DAY or WEEK (CHANNEL_RUN_TFS); a DAY channel → DAY only.
- */
-const runTfsByOperandsOf = (rules) => {
-  let anyDay = false;
-  let anyWeek = false;
-  let runOffset = false;
-  let staged = false;
-  let posAllowed = null; // run TFs the position operands' X allow (intersection); null = no restriction
-  const walkOp = (o) => {
-    if (!o || o.kind === 'CONST') return;
-    if (isPositionOperand(o)) {
-      staged = true;
-      const allowed = positionXRunTfs(o.x);
-      if (allowed) posAllowed = posAllowed ? posAllowed.filter((tf) => allowed.includes(tf)) : allowed;
-      if (o.x?.tf !== 'MONTH') walkOp(o.x); // a MONTH X only restricts through positionXRunTfs
-      return;
-    }
-    if (isStagedOperand(o)) { // stage 4b: Levels / bricks run on DAY / WEEK; walk X and the anchor
-      staged = true;
-      walkOp(o.x);
-      walkCond(o.a);
-      return;
-    }
-    if (o.tf === RUN_TF) { if ((Number(o.offset) || 0) !== 0) runOffset = true; }
-    else if (o.tf === 'DAY') anyDay = true;
-    else if (o.tf === 'WEEK') anyWeek = true;
-  };
-  const walkCond = (c) => {
-    if (!c) return;
-    if (isChannelCondition(c)) {
-      if (c.tf === 'DAY') anyDay = true;
-      else anyWeek = true; // RUN / WEEK channel: DAY or WEEK runs
-      return;
-    }
-    if (isLevelEvent(c)) { staged = true; return; }
-    if (isWithin(c)) { staged = true; walkCond(c.of); return; }
-    [c.left, c.right, c.margin?.of].forEach(walkOp);
-  };
-  (rules || []).forEach((r) => (r.conditions || []).forEach(({ condition }) => walkCond(condition)));
-  let out;
-  if (anyDay) out = ['DAY'];
-  else if (anyWeek || runOffset || staged) out = [...CHANNEL_RUN_TFS];
-  else out = [...CONSTRUCTED_TFS];
-  return posAllowed ? out.filter((tf) => posAllowed.includes(tf)) : out;
-};
-
-/**
- * Run TFs a position operand's X allows (task at_entry_higher_tf, architect §3): X's TF must be ≥ the run
- * TF, and a longer TF than the run's needs Bars back −1 or earlier (a closed period before the bar's):
- * DAY X → DAY; WEEK at 0 → WEEK (WEEK[0] is the run bar); WEEK ≤ −1 → DAY / WEEK; MONTH ≤ −1 → DAY / WEEK;
- * MONTH at 0 → none (the period is still forming; the save refuses it). RUN / LEVEL / a brick → null (no
- * restriction beyond the position operands' own DAY / WEEK).
- */
-export const positionXRunTfs = (x) => {
-  if (!x || x.tf == null || x.tf === RUN_TF || isStagedOperand(x)) return null;
-  const back = (Number(x.offset) || 0) !== 0;
-  if (x.tf === 'DAY') return ['DAY'];
-  if (x.tf === 'WEEK') return back ? ['DAY', 'WEEK'] : ['WEEK'];
-  if (x.tf === 'MONTH') return back ? ['DAY', 'WEEK'] : [];
-  return null;
-};
-
-/**
- * A position operand's X after an edit (owner Q-A3): switched to Week / Month at Bars back 0 → −1 (the closed
- * period before the bar's). Week 0 stays possible by hand (valid on a WEEK run).
+ * A position operand's X after an edit (owner Q-A3): switched to a longer timeframe (Week, Month) at Bars
+ * back 0 → −1 (the closed period before the bar's), when that lets the strategy run on more timeframes. Week 0 stays possible by hand (valid on a WEEK run).
  */
 export const withClosedPeriod = (prev, next) => {
-  if (!next || next.tf === prev?.tf || !['WEEK', 'MONTH'].includes(next.tf)) return next;
+  if (!next || next.tf === prev?.tf || !closedPeriodWidens(next.tf)) return next;
   return (Number(next.offset) || 0) === 0 ? { ...next, offset: -1 } : next;
 };
-
-/** The position operands' X of a draft's rules (for the hints). */
-const positionXsOf = (rules) => operandsOf(rules).filter((o) => isPositionOperand(o) && o.x).map((o) => o.x);
 
 /** true when a rule of the draft has a channel condition or a value that reads a channel. */
 export const hasChannelCondition = (rules) => (rules || [])
   .some((r) => (r.conditions || []).some(({ condition }) => channelReadsOf(condition).length > 0));
-
-/**
- * Run TFs the strategy can run on: those its operand TFs allow (above), minus the TFs an operand's
- * indicator does not run on (its descriptor's runTimeframes; stage 3b F10: the new indicators are
- * not supported on MIN5 yet).
- */
-export const runTfsOf = (rules) => runTfsByOperandsOf(rules).filter((tf) => kindNotRunningOn(rules, tf) == null);
-// the Min channel width fields follow the run TFs of the draft (channelMinWidth.js cannot import this module)
-setRunTfsResolver(runTfsOf);
-
-/** "(it has DAY conditions)" etc. - why the strategy runs on these TFs. */
-export const runTfsHint = (runTfs, rules = null) => {
-  if (Array.isArray(rules) && rules.length === 0) return '(no rules yet: the rules decide)';
-  // stage 4c-2b: a linked filter's fixed timeframes are the usual cause (designer §5)
-  const linked = Array.isArray(rules) && runTfs.length <= 2
-    ? rules.find((r) => (r.filterLinks || []).length && runTfsOf([{ conditions: (r.conditions || []).filter((c) => c.fromFilter != null) }]).length <= runTfs.length)
-    : null;
-  if (linked) {
-    const l = linked.filterLinks[0];
-    return `(rule ${linked.id != null ? `R${linked.id}` : '(new)'}'s linked filter «${l.name || `#${l.filterId}`}» uses fixed timeframes)`;
-  }
-  if (runTfs.length <= 1 && rules && usesPosition(rules)) {
-    const xs = positionXsOf(rules);
-    if (xs.some((x) => x.tf === 'MONTH' && !(Number(x.offset) || 0))) return '(a position operand reads a Month value at Bars back 0: set −1 or earlier)';
-    if (runTfs[0] === 'WEEK' && xs.some((x) => x.tf === 'WEEK' && !(Number(x.offset) || 0))) return '(a position operand reads a Week value at Bars back 0: WEEK only)';
-    if (runTfs[0] === 'DAY' && xs.some((x) => x.tf === 'DAY')) return '(a position operand reads a Day value: DAY only)';
-  }
-  if (runTfs.length === 1) return '(it has DAY conditions)';
-  if (runTfs.length === 2 && rules && usesPosition(rules)) return '(position operands run on DAY / WEEK)';
-  if (runTfs.length === 2 && rules && hasStagedCondition(rules)) return '(level conditions and sequence bricks run on DAY / WEEK)';
-  if (runTfs.length === 2 && rules && hasChannelCondition(rules)) return '(channel conditions run on DAY / WEEK)';
-  if (runTfs.length === 2) return '(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])';
-  if (!runTfs.includes('MIN5')) return '(only RUN operands at [0]; an indicator of it is not supported on MIN5 yet)';
-  return '(only RUN operands at [0]: any TF)';
-};
 
 // ---- validation (client copy of ConstructedDefinitionValidator) ----
 
@@ -1729,7 +1621,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
     else if (isBrickOperand(x)) checkSide(x, 'left', `${path}.x`, true, false);
     else {
       // at_entry_higher_tf: a bar field / indicator X may read MONTH, a closed month only (POSITION_PERIOD_FORMING)
-      errs.push(...validateOperand(x, 'left', true, ['MONTH']).map((e) => `${at(`${path}.x`)}: ${e}`));
+      errs.push(...validateOperand(x, 'left', true, true).map((e) => `${at(`${path}.x`)}: ${e}`));
       if (x.tf === 'MONTH' && (Number(x.offset) || 0) === 0) {
         errs.push(`${at(`${path}.x.offset`)}: a Month value at Bars back 0 is the month still forming: set Bars back −1 or earlier (the month before)`);
       }
@@ -1891,81 +1783,6 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     rules: ruleErrors,
     ok,
   };
-};
-
-/** Run TF check of a preview / backtest request (stage 3a, architect §2.2; stage 3b F10). */
-const TF_WORD = Object.freeze({ MIN5: 'Min5', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' });
-
-/**
- * Stage 4c-2b (tester F6): the run-TF problem of a linked filter's condition, worded as the backend's
- * run validation (pins/stage4c2/filter_link_validation.txt A22): `Rule R1 (Buy), condition 1 of filter
- * «X» v2: the condition reads day values, which are finer than the week bars of this run. Use week or
- * “Run TF” values. Condition: “…”.` → `{text, ruleIndex, condIndex, reason}` of the first linked
- * condition that cannot run on `tf` by itself, or null.
- */
-export const linkedRunTfProblem = (rules, tf) => {
-  const list = rules || [];
-  for (let ri = 0; ri < list.length; ri += 1) {
-    const r = list[ri];
-    const links = r.filterLinks || [];
-    const conds = r.conditions || [];
-    for (let ci = 0; ci < conds.length; ci += 1) {
-      const c = conds[ci];
-      const link = c.fromFilter != null ? links.find((l) => l.filterId === c.fromFilter) : null;
-      if (!link || runTfsOf([{ conditions: [c] }]).includes(tf)) continue;
-      const k = conds.slice(0, ci + 1).filter((x) => x.fromFilter === c.fromFilter).length;
-      const where = `Rule ${r.id != null ? `R${r.id}` : '(new)'} (${signalWord(r.signalType)}), condition ${k} of filter «${link.name || `#${link.filterId}`}» v${link.version}`;
-      const cond = `Condition: “${conditionText(c.condition, { mode: EDITOR_MODE })}”.`;
-      const condTf = c.condition?.tf || c.condition?.left?.tf || c.condition?.right?.tf;
-      let text;
-      let reason;
-      if (isChannelCondition(c.condition) && !CHANNEL_RUN_TFS.includes(tf)) {
-        reason = 'CHANNEL_RUN_TF';
-        text = `${where}: channel conditions run on Day or Week only, not on ${TF_WORD[tf] || tf}. Run on Day or Week. ${cond}`;
-      } else if (tf === 'WEEK' && (condTf === 'DAY' || c.condition?.margin?.of?.tf === 'DAY')) {
-        reason = 'TF_NOT_ALLOWED';
-        text = `${where}: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values. ${cond}`;
-      } else {
-        reason = 'RUN_TF_FIXED_OFFSET';
-        const ok = runTfsOf([{ conditions: [c] }]).map((t) => TF_WORD[t] || t);
-        text = `${where}: the condition can't run on ${TF_WORD[tf] || tf}${ok.length ? `; run on ${ok.join(' or ')}` : ''}. ${cond}`;
-      }
-      return { text, ruleIndex: ri, condIndex: ci, reason };
-    }
-  }
-  return null;
-};
-
-export const runTfError = (rules, tf) => {
-  if (!CONSTRUCTED_TFS.includes(tf)) return `Unknown run TF ${tf}`;
-  const notRunning = kindNotRunningOn(rules, tf);
-  if (notRunning) return `${kindName(notRunning)} is not supported on ${tf} yet: ${runTfAdviceOf(notRunning)}`;
-  if (runTfsOf(rules).includes(tf)) return null;
-  const linked = linkedRunTfProblem(rules, tf); // stage 4c-2b: name the linked filter's condition
-  if (linked) return linked.text;
-  if (!POSITION_RUN_TFS.includes(tf) && usesPosition(rules)) {
-    return `Position operands (AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY) run on DAY / WEEK in stage 4c: run this strategy on DAY or WEEK, not ${tf}`;
-  }
-  if (usesPosition(rules) && runTfsOf(rules).length <= 1) {
-    const xs = positionXsOf(rules);
-    if (xs.some((x) => x.tf === 'MONTH' && !(Number(x.offset) || 0))) {
-      return 'A position operand reads a Month value at Bars back 0: that month is still forming. Set Bars back −1 or earlier (the month before)';
-    }
-    if (tf === 'DAY' && xs.some((x) => x.tf === 'WEEK' && !(Number(x.offset) || 0))) {
-      return 'A position operand reads a Week value at Bars back 0: on a DAY run that week is still forming. Set Bars back −1 (the week before) or run on WEEK';
-    }
-    if (tf === 'WEEK' && xs.some((x) => x.tf === 'DAY')) {
-      return 'A position operand reads a Day value: X cannot read a shorter timeframe than the run, so run on DAY (or use RUN, Week or Month inside AT_ENTRY / *_SINCE_ENTRY)';
-    }
-  }
-  if (!LEVELS_RUN_TFS.includes(tf) && hasStagedCondition(rules)) {
-    return `Level conditions and sequence bricks run on DAY / WEEK in stage 4: run this strategy on DAY or WEEK, not ${tf}`;
-  }
-  if (!CHANNEL_RUN_TFS.includes(tf) && hasChannelCondition(rules)) {
-    return `Channel conditions run on DAY / WEEK in stage 4: run this strategy on DAY or WEEK, not ${tf}`;
-  }
-  if (tf === 'WEEK') return 'A WEEK run takes WEEK (or RUN) conditions only: this strategy has DAY conditions';
-  return `On ${tf} only RUN operands with offset [0] and constants are allowed: offsets and fixed timeframes on ${tf} are not supported yet`;
 };
 
 // ---- hints under a server error (Stage 3a #49; editor UX Stage B3: by `reason` first) ----

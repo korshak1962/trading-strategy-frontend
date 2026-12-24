@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  AXIS_NAME_RE, isAxisName, constructedErrorHint, REASON_ADVICE, UNPACK_HINTS, validateDraft, newDraft, newRule, runTfsOf, runTfsHint,
+  AXIS_NAME_RE, isAxisName, constructedErrorHint, REASON_ADVICE, UNPACK_HINTS, validateDraft, newDraft, newRule, runTfsOf,
 } from '../../components/strategyConstructor/constructedFormat';
 import { getParamDescription } from '../../utils/paramDescriptions';
 import {
@@ -280,7 +280,7 @@ describe('UnpackDialog pure parts', () => {
   });
 
   it('narrowed TFs', () => {
-    expect(narrowedTfText({ target: ['DAY', 'WEEK', 'HOUR'], result: ['DAY', 'WEEK'] })).toMatch(/runs on DAY \/ WEEK only/);
+    expect(narrowedTfText({ target: ['DAY', 'WEEK', 'HOUR'], result: ['DAY', 'WEEK'] })).toMatch(/runs on Day and Week only/);
     expect(narrowedTfText({ target: ['DAY', 'WEEK'], result: ['WEEK', 'DAY'] })).toBeNull();
   });
 
@@ -449,7 +449,6 @@ describe('UnpackDialog pure parts', () => {
       expect(v.general).toContain('Add at least one rule');
       const tfs = runTfsOf([]);
       expect(tfs.length).toBeGreaterThan(0);
-      expect(runTfsHint(tfs, [])).toBe('(no rules yet: the rules decide)');
     });
   });
 

@@ -20,6 +20,7 @@
 // run's `bar` in every mode: `the bar's close is above the previous week's high`.
 // A kind this version does not know shows its code caption + " (not in this version)", never empty.
 
+import { isLongerTimeframe } from '../api/timeframes';
 import {
   applyLinks, pruneLinks, linkValue, isLevelEvent, isWithin, LEVEL_FIELDS, LEVELS_DEFAULTS, rearmOf,
   ANCHORED_KINDS, POSITION_WINDOW_KINDS, LEVEL_KIND, RUN_TF,
@@ -169,9 +170,6 @@ export const bare = (phrase) => (phrase.startsWith('the ') ? phrase.slice(4) : p
 
 const tfWordOf = (tf) => String(tf).toLowerCase();
 
-/** Timeframe order (the backend TimeFrame enum): `(so far)` when the worded TF is longer than the run's. */
-const TF_ORDER = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
-
 /**
  * The TF an operand is worded with in the mode, null when unworded (RUN: the run's own TF; a fixed
  * TF equal to the run's in run mode).
@@ -258,7 +256,7 @@ const possessive = (phrase, offset, unit, head0, tail0) => {
 const timed = (phrase, offset, tf, mode, runPossessive) => {
   const w = wordedTf(tf, mode);
   if (w != null) {
-    const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf)
+    const soFar = mode?.kind === 'run' && mode.runTf && isLongerTimeframe(w, mode.runTf)
       ? ' (so far)' : '';
     return possessive(phrase, offset, tfWordOf(w), 'the current ', soFar);
   }
@@ -442,7 +440,7 @@ const marginOfText = (o, mode) => {
   if (off === 1) return `${phrase} of the previous ${unit}`;
   if (off > 1) return `${phrase}, ${off} ${unit}s ago`;
   if (w == null) return phrase;
-  const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf) ? ' (so far)' : '';
+  const soFar = mode?.kind === 'run' && mode.runTf && isLongerTimeframe(w, mode.runTf) ? ' (so far)' : '';
   return `${phrase} of the current ${unit}${soFar}`;
 };
 

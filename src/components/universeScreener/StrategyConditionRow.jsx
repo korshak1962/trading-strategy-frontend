@@ -11,12 +11,15 @@
 // Values come from the server (`POST /strategy-condition`, pure): defaults of the version or a case's
 // point; the row never computes them. The version's definition (cached, also for a deleted strategy)
 // gives the facts line and the rule texts when the draft endpoint is not there.
+import TimeframeSelect from '../common/TimeframeSelect';
+import { featureLimit, timeframeCodes, timeframeLabel, timeframesList, timeframesText } from '../../api/timeframes';
+import { firstRunCause, runTimeframesOf, screenerTimeframes } from '../../utils/whereCanRun';
 import { useEffect, useMemo, useState } from 'react';
-import { buildStrategyCondition, parseStrategyKey, strategyKeyOf, STRATEGY_TFS, STRATEGY_STATUS, getStrategyMeta } from '../../api/screenerApi';
+import { buildStrategyCondition, parseStrategyKey, strategyKeyOf, STRATEGY_STATUS, getStrategyMeta } from '../../api/screenerApi';
 import { getConstructedVersionCached } from '../../api/constructedApi';
 import { listCases } from '../../api/strategyApi';
 import { describeApiError } from '../../api/httpClient';
-import { runTfsOf, usesPosition } from '../strategyConstructor/constructedFormat';
+import { usesPosition } from '../strategyConstructor/constructedFormat';
 import { sourceFacts, versionOptions } from '../strategyConstructor/unpackFormat';
 import PositionDependentBadge from '../strategyConstructor/PositionDependentBadge';
 import { displayOpts, ruleBodyText, ruleHead, EDITOR_MODE, screenerConditionText } from '../../utils/displayLabels';
@@ -42,7 +45,7 @@ const TF_REASONS = new Set(['TF_NOT_ALLOWED', 'CHANNEL_RUN_TF', 'LEVELS_RUN_TF',
 /**
  * The draft at `req.tf`. Without a tf the server picks it (B11: the case's TF when the version runs on
  * it, else the version's first run TF) and nothing is retried. With a tf the version can't run on (a
- * WEEK-only version on a DAY row), the 400 is retried once on the other timeframe - a fallback.
+ * WEEK-only version on a DAY row), the 400 is retried on the screener's other timeframes - a fallback.
  * → `{d, tf}`.
  */
 const draftAnyTf = async (req) => {
@@ -55,8 +58,16 @@ const draftAnyTf = async (req) => {
     return { d: await buildStrategyCondition({ ...req, tf }), tf };
   } catch (err) {
     if (err.status !== 400 || !TF_REASONS.has(err.reason)) throw err;
-    const other = tf === 'DAY' ? 'WEEK' : 'DAY';
-    return { d: await buildStrategyCondition({ ...req, tf: other }), tf: other };
+    let last = err;
+    for (const other of screenerTimeframes().filter((t) => t !== tf)) {
+      try {
+        return { d: await buildStrategyCondition({ ...req, tf: other }), tf: other };
+      } catch (e) {
+        if (e.status !== 400 || !TF_REASONS.has(e.reason)) throw e;
+        last = e;
+      }
+    }
+    throw last;
   }
 };
 
@@ -183,7 +194,7 @@ export default function StrategyConditionRow({
       label: r.label, signalType: r.signalType, head: r.displayLabel || ruleHead({ id: r.label.replace(/^R/, ''), signalType: r.signalType }), body: null,
     }));
   }, [info, def]);
-  const runTfs = info?.runTimeFrames?.length ? info.runTimeFrames : (def ? runTfsOf(def.rules) : null);
+  const runTfs = info?.runTimeFrames?.length ? info.runTimeFrames : (def ? runTimeframesOf(def.rules) : null);
   const facts = def ? sourceFacts(def) : null;
   const paramCount = info?.params?.length ?? facts?.axes ?? null;
   const pd = info?.positionDependent || (def ? usesPosition(def.rules) : false);
@@ -296,10 +307,19 @@ export default function StrategyConditionRow({
     if (s.source && key) applyKey(key);
   };
 
+  // the screener's own limits first, then the version's: its first cause, or the server's list of its timeframes
+  const tfOptions = timeframeCodes().map((code) => {
+    const limit = featureLimit('SCREENER', code);
+    if (limit || !runTfs || runTfs.includes(code)) return { code, limit };
+    const cause = def ? firstRunCause(def.rules, code) : null;
+    return { code, limit: { reason: cause ? cause.text : `${nameV} does not run on it`, advice: '' }, always: true };
+  });
+
   // ---- row checks that need the version (the server repeats them) ----
   const versionErrors = [];
   if (key && runTfs && !runTfs.includes(condition.tf)) {
-    versionErrors.push(`${nameV} can't run on ${condition.tf}. Choose ${runTfs.filter((t) => STRATEGY_TFS.includes(t)).join(' or ') || 'another strategy'}.`);
+    const can = runTfs.filter((t) => screenerTimeframes().includes(t));
+    versionErrors.push(`${nameV} does not run on ${timeframeLabel(condition.tf)}. Choose ${timeframesText(can, 'or') || 'another strategy'}.`);
   }
   if (key && s.state === 'RULE' && s.rule && rules.length && !rules.some((r) => r.label === s.rule)) {
     versionErrors.push(`pick a rule of ${nameV}: ${s.rule} is not one of its rules`);
@@ -398,7 +418,7 @@ export default function StrategyConditionRow({
               <>
                 {plural(facts?.rules ?? rules.length, 'rule')}
                 {paramCount != null ? ` · ${plural(paramCount, 'parameter')}` : ''}
-                {runTfs?.length ? ` · runs on ${runTfs.join(' / ')}` : ''}
+                {runTfs?.length ? ` · runs on ${timeframesList(runTfs)}` : ''}
                 {facts?.hasShort ? ' · has short rules' : ''}{facts?.usesLevels ? ' · uses Levels' : ''}{facts?.usesChannel ? ' · uses a channel' : ''}
               </>
             ) : infoError ? <span className="text-amber-800">{infoError.text}</span> : `Loading ${strategyVersionText(key)}…`}
@@ -470,20 +490,9 @@ export default function StrategyConditionRow({
 
       {/* line 3: timeframe, state, run from */}
       <div className="w-full flex flex-wrap items-end gap-x-3 gap-y-2 min-w-0" data-testid="strategy-line-state">
-        <FieldLabel label="Timeframe" tooltip={STRATEGY_TEXTS.tf}>
-          <select className={sel} value={condition.tf} disabled={disabled} onChange={(e) => set({ tf: e.target.value })} aria-label="timeframe"
-            data-testid="strategy-tf">
-            {STRATEGY_TFS.map((tf) => {
-              const off = !!runTfs && !runTfs.includes(tf);
-              return (
-                <option key={tf} value={tf} disabled={off && tf !== condition.tf}
-                  title={off ? `${nameV} reads values it can't have on ${tf}; it can't run on ${tf}.` : undefined}>
-                  {tf}
-                </option>
-              );
-            })}
-          </select>
-        </FieldLabel>
+        <TimeframeSelect value={condition.tf} options={tfOptions} disabled={disabled} onChange={(tf) => set({ tf })}
+          ariaLabel="timeframe" testId="strategy-tf"
+          wrap={(select) => <FieldLabel label="Timeframe" tooltip={STRATEGY_TEXTS.tf}>{select}</FieldLabel>} />
         <FieldLabel label="State on the basis bar" tooltip={STRATEGY_TEXTS.state} className="min-w-0">
           <span className="inline-flex flex-wrap items-center gap-1 min-w-0">
             <select className={`${sel} min-w-0 max-w-full`} value={s.state} disabled={disabled} title={stateOpt?.tooltip}

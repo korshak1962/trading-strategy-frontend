@@ -5,6 +5,7 @@
 // card, comparison, saved cases, draft card, save confirmation, notice, buttons. Unknown types never
 // reach here (helper/agentBlocks.js skips them); a known block the UI cannot read shows the fallback
 // line (§6.4). No block renders a number the model typed: cards render the server's data.
+import { timeframesText } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import HelperMarkdown from './helperMarkdown';
 import HelperRunCard from './HelperRunCard';
@@ -250,7 +251,7 @@ function DraftCard({ data, ctx }) {
         )}
         {(data.longOnly || (Array.isArray(data.runTimeframes) && data.runTimeframes.length > 0)) && (
           <div className="helper-card-sub">
-            {[data.longOnly ? 'Long only' : null, data.runTimeframes?.length ? `Runs on ${data.runTimeframes.join(' or ')}` : null].filter(Boolean).join(' · ')}
+            {[data.longOnly ? 'Long only' : null, data.runTimeframes?.length ? `Runs on ${timeframesText(data.runTimeframes)}` : null].filter(Boolean).join(' · ')}
           </div>
         )}
         {data.expiresAt && <div className="helper-card-sub">Kept with this chat until {dayOf(data.expiresAt)}.</div>}

@@ -168,12 +168,11 @@ describe('constructor source transitions (operandSource)', () => {
   });
 
   it('plainDisabledReason: KAIRI fits a %, ratio or ATR-multiple left side, not a price', () => {
-    expect(plainDisabledReason('KAIRI', 'DAY', 'PERCENT')).toBeNull();
-    expect(plainDisabledReason('KAIRI', 'DAY', 'RATIO')).toBeNull();
-    expect(plainDisabledReason('KAIRI', 'DAY', 'ATR_MULTIPLE')).toBeNull();
-    expect(plainDisabledReason('KAIRI', 'DAY', 'PRICE')).toMatch(/^Kairi is a % value; the left side is a price value/);
-    expect(plainDisabledReason('KAIRI', 'MIN5', null)).toBe('Kairi is not supported on MIN5 yet');
-    expect(plainDisabledReason('SMA', 'DAY', 'PERCENT')).toMatch(/^SMA is a price value/);
+    expect(plainDisabledReason('KAIRI', 'PERCENT')).toBeNull();
+    expect(plainDisabledReason('KAIRI', 'RATIO')).toBeNull();
+    expect(plainDisabledReason('KAIRI', 'ATR_MULTIPLE')).toBeNull();
+    expect(plainDisabledReason('KAIRI', 'PRICE')).toMatch(/^Kairi is a % value; the left side is a price value/);
+    expect(plainDisabledReason('SMA', 'PERCENT')).toMatch(/^SMA is a price value/);
   });
 });
 

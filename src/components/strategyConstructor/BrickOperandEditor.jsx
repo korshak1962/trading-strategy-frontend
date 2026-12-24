@@ -180,14 +180,14 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`brick-x-${pathId(prefix)}`}>
       {isLevel ? (
         <>
-          <SourcePicker value={value} onChange={onChange} side="left" runTf={ctx.evalTf} allowRun sourceCtx={sourceCtx}
+          <SourcePicker value={value} onChange={onChange} side="left" allowRun sourceCtx={sourceCtx}
             disabled={ctx.disabled} testId={`brick-x-${pathId(prefix)}-form`} ariaLabel="brick X form" />
           <RunTfOnly />
           <LevelOperandFields operand={x} onChange={onChange} prefix={prefix} linkable={linkable} ctx={ctx} />
         </>
       ) : (
         <OperandPicker side="left" value={value} onChange={onChange} evalTf={ctx.evalTf} disabled={ctx.disabled}
-          allowRun runTf={ctx.evalTf} linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
+          allowRun linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
           channelCtx={ctx.channelCtxOf ? ctx.channelCtxOf(prefix) : null} testId={`brick-x-${pathId(prefix)}-op`} />
       )}
     </span>
@@ -236,7 +236,7 @@ export default function BrickOperandEditor({
   }
 
   const sourcePicker = (
-    <SourcePicker value={value} onChange={onChange} side={side} runTf={ctx.evalTf} otherUnit={otherUnit} allowRun
+    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={otherUnit} allowRun
       sourceCtx={sourceCtx} disabled={ctx.disabled} testId={`${tid}-form`} ariaLabel={`${side} side form`} />
   );
 

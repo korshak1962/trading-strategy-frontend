@@ -12,8 +12,7 @@ import {
   fromConstructedDTO, toConstructedRequest, toRuleRequest, fromRuleDTO, normalizeFilterLinkStatus,
 } from '../../api/constructedApi';
 import {
-  definitionSignature, validateDraft, constructedErrorHint, REASON_ADVICE, FILTER_LINK_HINTS, runTfsOf, runTfsHint,
-  linkedRunTfProblem, runTfError,
+  definitionSignature, validateDraft, constructedErrorHint, REASON_ADVICE, FILTER_LINK_HINTS, runTfsOf,
 } from '../../components/strategyConstructor/constructedFormat';
 import {
   appendNote, applyFilterImport, applyLinkUpdate, conditionCounterText, convertLinkToCopy, dialogRows, filterLinkErrors,
@@ -25,6 +24,7 @@ import {
   displayOpts, EDITOR_MODE, ruleText, ruleBodyText, ruleConditionText, linkedFilterName, runMode, ruleCommentText,
   linkedPassedText, linkedSuffixText,
 } from '../../utils/displayLabels';
+import { firstRunCause, whereCanRun } from '../../utils/whereCanRun';
 import { locateRuleProblem, effectiveIds } from '../../utils/problemPath';
 
 const fx = (name) => JSON.parse(readFileSync(new URL(`../fixtures/filter_link/${name}`, import.meta.url), 'utf8'));
@@ -219,9 +219,9 @@ describe('import dialog parts', () => {
   });
 
   it('works on / narrowed run TFs', () => {
-    expect(worksOnText(['DAY'])).toBe('DAY only');
-    expect(worksOnText(['DAY', 'WEEK'])).toBe('DAY or WEEK');
-    expect(narrowedRunTfsText(['DAY', 'WEEK'], ['DAY'])).toBe('This strategy runs on DAY or WEEK now; with this filter it will run on DAY only.');
+    expect(worksOnText(['DAY'])).toBe('Day only');
+    expect(worksOnText(['DAY', 'WEEK'])).toBe('Day or Week');
+    expect(narrowedRunTfsText(['DAY', 'WEEK'], ['DAY'])).toBe('This strategy runs on Day or Week now; with this filter it will run on Day only.');
     expect(narrowedRunTfsText(['DAY'], ['DAY', 'WEEK'])).toBeNull();
     expect(narrowedRunTfsText(['HOUR'], ['DAY'])).toMatch(/no timeframe would be left/);
   });
@@ -403,7 +403,7 @@ describe('client validation of links (mirror of architect §1.2)', () => {
     const { draft } = applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongOpen' }, LINK);
     expect(validateDraft(draft, { maxConditions: 10 }).ok).toBe(true);
     expect(runTfsOf(draft.rules)).toEqual(['DAY']);
-    expect(runTfsHint(['DAY'], draft.rules)).toBe('(rule (new)\'s linked filter «Rising channel, lower quarter» uses fixed timeframes)');
+    expect(whereCanRun(draft.rules).causes[0]).toMatchObject({ filterName: 'Rising channel, lower quarter', timeframes: ['MIN5', 'HOUR'] });
   });
 });
 
@@ -535,36 +535,33 @@ describe('F5: backend error paths open the linked group', () => {
 describe('F6: tester findings', () => {
   const linkedDraft = () => applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongOpen' }, LINK).draft;
 
-  it('the WEEK precheck names the linked filter condition as the backend does (pin A22 WEEK)', () => {
+  it('the WEEK precheck names the linked filter condition', () => {
     const d = linkedDraft();
-    const p = linkedRunTfProblem(d.rules, 'WEEK');
-    expect(p).toMatchObject({ ruleIndex: 0, condIndex: 0, reason: 'TF_NOT_ALLOWED' });
-    expect(p.text).toBe('Rule (new) (Buy), condition 1 of filter «Rising channel, lower quarter» v2: the condition reads day values, which are finer than the week bars of this run. Use week or “Run TF” values. Condition: “day current channel: width (% of price) is between 10 and 100”.');
-    expect(runTfError(d.rules, 'WEEK')).toBe(p.text);
-    expect(runTfError(d.rules, 'DAY')).toBeNull();
+    const p = firstRunCause(d.rules, 'WEEK');
+    expect(p).toMatchObject({ ruleIndex: 0, condIndex: 0, reads: 'DAY' });
+    expect(p.text).toBe('new rule 1, condition 1 of filter «Rising channel, lower quarter» reads Day. A strategy can read its own timeframe or a longer one.');
+    expect(firstRunCause(d.rules, 'DAY')).toBeNull();
   });
 
-  it('HOUR / MIN5 / MONTH: the channel run-TF text of the backend (pin A22 HOUR)', () => {
+  it('HOUR / MIN5 / MONTH: the channel limit names the condition of the filter', () => {
     const d = { ...STRATEGY, rules: [STRATEGY.rules[0]] };
-    const p = linkedRunTfProblem(d.rules, 'HOUR');
-    expect(p.reason).toBe('CHANNEL_RUN_TF');
-    expect(p.text).toBe('Rule R1 (Buy), condition 1 of filter «Rising channel, lower quarter» v2: channel conditions run on Day or Week only, not on Hour. Run on Day or Week. Condition: “day current channel: width (% of price) is between 10 and 100”.');
-    expect(linkedRunTfProblem(d.rules, 'MONTH').text).toMatch(/not on Month\./);
+    const p = firstRunCause(d.rules, 'HOUR');
+    expect(p.text).toMatch(/^R1, condition 1 of filter «Rising channel, lower quarter» \(channel\): only Day and Week/);
   });
 
   it('the precheck gives the editor a path into the group (it opens)', () => {
     const d = linkedDraft();
-    const p = linkedRunTfProblem(d.rules, 'WEEK');
+    const p = firstRunCause(d.rules, 'WEEK');
     const ids = effectiveIds(d.rules, null)[p.ruleIndex];
     const at = locateRuleProblem(`R${ids.ruleId}.C${ids.condIds[p.condIndex]}`, d.rules, null);
     expect(at).toMatchObject({ ruleIndex: 0, condIndex: 0 });
     expect(groupErrorOpen(linkGroupsOf(d.rules[0])[0], at)).toBe(true);
   });
 
-  it('own conditions keep the old precheck text', () => {
+  it('own conditions name no filter', () => {
     const own = { id: 1, signalType: 'LongOpen', note: '', conditions: [{ ...LINK.conditions[3], fromFilter: undefined }] };
     delete own.conditions[0].fromFilter;
-    expect(linkedRunTfProblem([own], 'HOUR')).toBeNull();
+    expect(firstRunCause([own], 'HOUR').filterName).toBeNull();
   });
 
   it('Into: no "rule rule"; signal types as the editor labels them', () => {

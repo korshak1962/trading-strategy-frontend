@@ -1,5 +1,6 @@
 // The margin of a comparison (screener architect_channel_line_margin_v1.md §5, §6, §9, §10): the JSON,
 // the prefill, the units, links / axes, the texts, and that no path of the editor loses it.
+import { firstRunCause } from '../../utils/whereCanRun';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,7 +14,7 @@ import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import { MARGIN_HELP, setEditorHelp } from '../../api/editorTexts';
 import {
   axisHintFor, constructedErrorHint, definitionSignature, groupThresholds, parseThresholdName, ruleConditionCaption,
-  runTfError, runTfsOf, validateDraft,
+  runTfsOf, validateDraft,
 } from '../../components/strategyConstructor/constructedFormat';
 import { transition } from '../../components/strategyConstructor/operandSource';
 import { applyFilterImport, applyLinkUpdate, convertLinkToCopy } from '../../components/strategyConstructor/filterLinkFormat';
@@ -98,7 +99,7 @@ describe('which margins, where', () => {
     for (const kind of ['RSI', 'VOLUME', 'IBS', 'ATR_PCT']) {
       expect(marginDisabledReason(cmp({ left: op(kind, { n: 14 }), right: num }), 'DAY')).toBe(MARGIN_UNIT_TEXT);
     }
-    expect(marginDisabledReason(cmp(), 'MIN5')).toMatch(/not supported on MIN5/);
+    expect(marginDisabledReason(cmp())).toBeNull();
   });
 
   it('the client checks: units, k, the indicator', () => {
@@ -126,7 +127,7 @@ describe('which margins, where', () => {
     expect(runTfsOf([rule([rc(cmp({ margin: margin() }))])])).toEqual(['DAY', 'WEEK']);
     expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])])).toEqual(['HOUR', 'DAY', 'WEEK', 'MONTH']);
     expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ tf: 'DAY' }) }) }))])])).toEqual(['DAY']);
-    expect(runTfError([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])], 'MIN5')).toMatch(/ATR is not supported on MIN5/);
+    expect(firstRunCause([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])], 'MIN5').what).toMatch(/ATR/);
     const week = { ...newCompareCondition(), left: op('CLOSE', { tf: 'WEEK' }), right: op('SMA', { n: 50, tf: 'WEEK' }) };
     expect(evalTfOf([week])).toBe('WEEK');
     expect(evalTfOf([{ ...week, margin: margin({ of: atr({ tf: 'DAY' }) }) }])).toBe('DAY');

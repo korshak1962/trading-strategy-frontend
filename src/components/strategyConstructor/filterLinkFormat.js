@@ -12,6 +12,7 @@
 // Every action changes the editor draft only: Save writes the version (owner: Update too, no auto-save).
 //
 // Imports only from the API module (constructedFormat and displayLabels import this one).
+import { timeframeLabel, timeframesText } from '../../api/timeframes';
 import {
   FILTER_MODE, FILTER_LINK_STATUS, LINK_BLOCK_REASONS, MAX_CONDITIONS, isLinkedCondition, isStrategySkip,
 } from '../../api/constructedApi';
@@ -233,16 +234,16 @@ export const roomLine = (rule, needed, { mode = FILTER_MODE.LINK, maxConditions 
   };
 };
 
-/** `DAY only` / `DAY or WEEK` / null (unknown). */
+/** `Day only` / `Day or Week` / null (unknown). */
 export const worksOnText = (tfs) => {
   const list = (tfs || []).filter(Boolean);
   if (!list.length) return null;
-  return list.length === 1 ? `${list[0]} only` : list.join(' or ');
+  return list.length === 1 ? `${timeframeLabel(list[0])} only` : timeframesText(list, 'or');
 };
 
 /**
- * The amber line when the link narrows the strategy's run timeframes: `This strategy runs on DAY or
- * WEEK now; with this filter it will run on DAY only.`; null when nothing narrows. An empty
+ * The amber line when the link narrows the strategy's run timeframes: `This strategy runs on Day or
+ * Week now; with this filter it will run on Day only.`; null when nothing narrows. An empty
  * intersection says no timeframe is left.
  */
 export const narrowedRunTfsText = (currentTfs, filterTfs) => {
@@ -251,8 +252,8 @@ export const narrowedRunTfsText = (currentTfs, filterTfs) => {
   if (!cur.length || !f.length) return null;
   const both = cur.filter((t) => f.includes(t));
   if (both.length === cur.length) return null;
-  if (!both.length) return `This strategy runs on ${cur.join(' or ')} now; the filter's conditions run on ${f.join(' or ')}: no timeframe would be left. Put the filter into another strategy.`;
-  return `This strategy runs on ${cur.join(' or ')} now; with this filter it will run on ${worksOnText(both)}.`;
+  if (!both.length) return `This strategy runs on ${timeframesText(cur, 'or')} now; the filter's conditions run on ${timeframesText(f, 'or')}: no timeframe would be left. Put the filter into another strategy.`;
+  return `This strategy runs on ${timeframesText(cur, 'or')} now; with this filter it will run on ${worksOnText(both)}.`;
 };
 
 /** The dialog's info / amber split of the server warnings (info codes say how, not what is lost). */

@@ -1,4 +1,5 @@
 // src/components/StrategyConfig.jsx
+import { timeframeCodes, timeframeLabel } from '../api/timeframes';
 import { useEffect, useRef, useState } from 'react';
 import './StrategyConfig.css';
 import { getParamDescription, OPTIMIZE_FIELD_DESCRIPTIONS } from '../utils/paramDescriptions';
@@ -531,11 +532,7 @@ const StrategyConfig = ({
                       onChange={(e) => onUpdateParam(strategyName, paramName, 'timeframe', e.target.value)}
                       className="param-timeframe"
                     >
-                      <option value="MIN5">MIN5</option>
-                      <option value="HOUR">HOUR</option>
-                      <option value="DAY">DAY</option>
-                      <option value="WEEK">WEEK</option>
-                      <option value="MONTH">MONTH</option>
+                      {timeframeCodes().map((tf) => <option key={tf} value={tf}>{timeframeLabel(tf)}</option>)}
                     </select>
                     )}
                     {msg.node}

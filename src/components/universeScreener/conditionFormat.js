@@ -4,16 +4,18 @@
 // backend FilterValidator rules (architect.md "Universe screener rev 1" §8.4). The server stays the
 // authority: its 400 message is shown as is.
 
+import { isLongerTimeframe, shortestTimeframe, timeframeLabel } from '../../api/timeframes';
+import { valueTimeframeProblem } from '../../utils/whereCanRun';
 import { isMultiple, marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
 import { channelOperandProblems, readsChannel, sameChannelSpec, channelReadsOf } from '../../utils/channelOperand';
 import { CMW_ATR, CMW_ATR_UNIT, CMW_PCT } from '../strategyConstructor/channelMinWidthUnits';
 import {
-  METRICS, OPERATORS, SCREEN_TFS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
+  METRICS, OPERATORS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
 } from '../../api/screenerApi';
 import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import {
-  getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, operandTfsOf, CONST_KIND,
-  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, runsOn, offersKind, readsChannelKind,
+  getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, CONST_KIND,
+  hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, offersKind, readsChannelKind,
   numberParamProblem, isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
@@ -97,7 +99,7 @@ const operandBody = (o, { filter = false } = {}) => {
 };
 
 /**
- * Evaluation TF of a filter: DAY when anything is on DAY, else WEEK (spec §5.4). Stage 4d (Q-A3): a
+ * Evaluation TF of a filter: the shortest one it reads (spec §5.4), DAY without any. Stage 4d (Q-A3): a
  * strategy condition (DAY or WEEK) makes the filter a DAY filter.
  */
 export const evalTfOf = (conditions) => {
@@ -111,13 +113,12 @@ export const evalTfOf = (conditions) => {
       if (c.margin?.of) tfs.push(c.margin.of.tf);
     }
   });
-  if (tfs.length === 0) return 'DAY';
-  return tfs.includes('DAY') ? 'DAY' : 'WEEK';
+  return shortestTimeframe(tfs) || 'DAY';
 };
 
-/** WEEK[0] operand inside a DAY filter: the forming week, provisional until it closes. */
+/** A value of a longer timeframe at [0] (WEEK[0] in a DAY filter): the forming period, provisional until it closes. */
 export const isProvisionalOperand = (o, evalTf) =>
-  !!o && o.kind !== 'CONST' && o.tf === 'WEEK' && (Number(o.offset) || 0) === 0 && evalTf === 'DAY';
+  !!o && o.kind !== 'CONST' && (Number(o.offset) || 0) === 0 && isLongerTimeframe(o.tf, evalTf);
 
 /** `opts.filter`: a screener filter's operand (its channel's min width is the filter's, not printed). */
 export const operandCaption = (o, evalTf, opts = {}) => {
@@ -162,7 +163,7 @@ export const conditionShort = (c, i, all = null) => {
   if (!c) return `#${i + 1}`;
   if (isStrategyCondition(c)) return strategyShort(c, all ? strategyOrdinal(all, i) : null);
   if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
-  const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {}, { filter: true })}`);
+  const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${isLongerTimeframe(o?.tf, 'DAY') ? `${timeframeLabel(o.tf)[0]} ` : ''}${operandBody(o || {}, { filter: true })}`);
   const margin = c.margin ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${side(c.margin.of)}` : '';
   // "k × indicator" without its zero, as the row shows it
   const right = isMultiple(c) ? margin.replace(/^ \+ /, '') : `${side(c.right)}${margin}`;
@@ -209,10 +210,9 @@ export const RUN_TF = 'RUN';
 
 /**
  * Errors of one plain operand (field / indicator / CONST); also the constructor's brick X (stage 4b).
- * `extraTfs`: TFs accepted beyond RUN / DAY / WEEK for a kind that runs on them (at_entry_higher_tf: MONTH in a
- * position operand's X only).
+ * `inPosition`: the value inside a value of the open long, which has timeframes of its own.
  */
-export const validateOperand = (o, side, allowRun, extraTfs = null) => {
+export const validateOperand = (o, side, allowRun, inPosition = false) => {
   const errs = [];
   const { kinds } = getIndicatorCatalog();
   if (side === 'left' && o?.kind === CONST_KIND) {
@@ -236,10 +236,10 @@ export const validateOperand = (o, side, allowRun, extraTfs = null) => {
     if (e) errs.push(`${kindName(o.kind)}: ${e}`);
   });
   if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
-  else if ((extraTfs || []).includes(o.tf)) {
-    if (!runsOn(o.kind, o.tf)) errs.push(`${kindName(o.kind)} does not take the TF ${o.tf}`);
-  } else if (!SCREEN_TFS.includes(o.tf) && o.tf !== RUN_TF) errs.push(`${side} TF must be ${allowRun ? 'RUN, DAY or WEEK' : 'DAY or WEEK'}`);
-  else if (!operandTfsOf(o.kind, [RUN_TF, ...SCREEN_TFS]).includes(o.tf)) errs.push(`${kindName(o.kind)} does not take the TF ${o.tf}`);
+  else {
+    const tfProblem = valueTimeframeProblem(o.kind, o.tf, { strategy: allowRun, inPosition });
+    if (tfProblem) errs.push(`${kindName(o.kind)}: ${tfProblem}`);
+  }
   const off = Number(o.offset);
   if (!Number.isInteger(off) || off < OFFSET_MIN || off > OFFSET_MAX) {
     errs.push(`${side} offset must be an integer from ${OFFSET_MIN} to ${OFFSET_MAX}`);
@@ -282,7 +282,8 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
     return validateStrategyCondition(c, { today });
   }
   if (c.type === 'CHANNEL_METRIC') {
-    if (!SCREEN_TFS.includes(c.tf)) errs.push('TF must be DAY or WEEK');
+    const tfProblem = valueTimeframeProblem(null, c.tf, { strategy: false });
+    if (tfProblem) errs.push(tfProblem);
     if (!LEVELS.includes(Number(c.level))) errs.push('level must be 0, 1 or 2');
     if (!METRICS.some((m) => m.value === c.metric)) errs.push('unknown metric');
     const hasMin = isFiniteNum(c.min);

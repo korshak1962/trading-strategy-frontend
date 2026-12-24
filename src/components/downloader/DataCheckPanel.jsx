@@ -4,12 +4,12 @@
 // delete one side of a gap (dry run first, then the real delete, then an automatic re-scan).
 // Contract: screener TASK_downloader_gaps.md §2.1 (GET /gaps), §2.2 (POST /delete), §3 (UI).
 // Refill of missing days (probe → apply): architect_refill_gaps.md §7.3, see RefillPanel.jsx.
+import { timeframeCodes } from '../../api/timeframes';
 import { useState, useCallback, Fragment } from 'react';
 import { fetchGaps, deleteRange } from '../../api/downloaderApi';
 import RefillPanel from './RefillPanel';
 import { REFILL_TIMEFRAMES, REFERENCE_TICKERS } from './timeFrames';
 
-const GAP_TIMEFRAMES = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
 const MOEX_SUFFIX = '_MOEX';
 
 const JOB_RUNNING_MESSAGE = 'A download job is running — deleting is disabled until it finishes.';
@@ -82,7 +82,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
     setScanning(true);
     setScanError(null);
     try {
-      const blocks = await fetchGaps(t, GAP_TIMEFRAMES);
+      const blocks = await fetchGaps(t, timeframeCodes());
       setResult({ ticker: t, blocks: Array.isArray(blocks) ? blocks : [] });
     } catch (err) {
       setResult(null);

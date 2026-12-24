@@ -7,6 +7,7 @@
 // change re-asks `POST /unpack` (300 ms debounce on the prefix, an older answer is dropped), and
 // "Unpack" hands the server's merged definition to the editor (`onUnpack`); the editor's Save stores
 // it - a new strategy (Q-U4 default when this one is referenced) or the next version of this one.
+import { timeframesList } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
@@ -370,7 +371,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
         {!isCase && facts && (
           <div className="mt-1 text-xs text-gray-600" data-testid="unpack-source-summary">
             {facts.rules} rule{facts.rules === 1 ? '' : 's'} · {facts.axes} parameter{facts.axes === 1 ? '' : 's'}
-            {facts.fixed ? ` (${facts.fixed} fixed)` : ''}{sourceTfs?.length ? ` · runs on ${sourceTfs.join(' / ')}` : ''}
+            {facts.fixed ? ` (${facts.fixed} fixed)` : ''}{sourceTfs?.length ? ` · runs on ${timeframesList(sourceTfs)}` : ''}
             {facts.hasShort ? ' · has short rules' : ''}{facts.usesLevels ? ' · uses Levels' : ''}{facts.usesChannel ? ' · uses a channel' : ''}
             {usesPosition(sourceDef.rules) && <PositionDependentBadge testId="unpack-source-pd" />}
           </div>

@@ -11,6 +11,7 @@
 // switch) or a custom colour. A descriptor's choice params (CORR's benchmark, KAIRI's form) are a
 // <select> of the choices of the ticker's market (all when no ticker is loaded; a choice without a
 // market - KAIRI's forms - is offered everywhere); their value stays a string.
+import { isLongerTimeframe, timeframeCodes } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RecursiveParamsPanel, { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
 import { CHANNEL_VIEW } from '../../api/channelApi';
@@ -23,7 +24,7 @@ import {
 } from '../../utils/volumeProfile';
 import {
   CHANNELS, LEVELS, VOLUME_PROFILE, DEFAULT_CHANNEL_PARAMS, DEFAULT_LEVEL_PARAMS, DEFAULT_VOLUME_PROFILE_PARAMS,
-  TIMEFRAMES, TF_RANK, defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
+  defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
   sanitizeVolumeProfileParams, volumeProfileParamErrors,
 } from './indicatorSet';
 import { normalizeChoiceParams, benchmarkTickerIssue, marketOfTicker, unitLabel } from '../../api/indicatorCatalog';
@@ -178,7 +179,7 @@ export default function IndicatorParamsDialog({
     onSubmit({ params, color });
   };
 
-  const coarser = TIMEFRAMES.filter(tf => TF_RANK[tf] > TF_RANK[chartTf]);
+  const coarser = timeframeCodes().filter(tf => isLongerTimeframe(tf, chartTf));
 
   return (
     <div className="ic-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}>

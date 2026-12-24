@@ -33,6 +33,9 @@
 // rule shows the filter as one read-only block with its status (the stored version's
 // `filterLinkStatus`). Update, "Turn into editable conditions" and "Remove link" change the draft only;
 // Save writes the next version, as for Import and Unpack.
+import { useTimeframes } from '../../api/timeframes';
+import { firstRunCause, runProblemText } from '../../utils/whereCanRun';
+import RunsOnLine from './RunsOnLine';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem, effectiveIds } from '../../utils/problemPath';
@@ -61,7 +64,7 @@ import {
 import {
   DEFAULT_META, getConstructedMeta, listConstructed, getConstructed, createConstructed, updateConstructed,
   deleteConstructed, previewConstructed, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
-  CONSTRUCTED_TFS, linkValue, setThreshold,
+  linkValue, setThreshold,
 } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
@@ -69,7 +72,7 @@ import AskHelperLink from '../helper/AskHelperLink';
 import { getAgentDraft } from '../../api/agentApi';
 import { helperDraftEditorState, helperDraftStripText, routeOpenStep, takeHelperOpen } from '../../helper/helperDraftEditor';
 import {
-  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
+  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings, syncTrailAxis,
@@ -267,17 +270,23 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       strategyDraft,
     };
   });
+  const timeframes = useTimeframes();
   const validation = useMemo(
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
       levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
       minWidthUnit: meta.channelMinWidth,
     }) : null),
-    [draft, meta],
+    // `timeframes`: the checks read them
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft, meta, timeframes],
   );
-  const runTfs = draft ? runTfsOf(draft.rules) : ['DAY', 'WEEK'];
+  const runTfs = draft ? runTfsOf(draft.rules) : [];
+  const runTfProblem = draft
+    ? runProblemText([{ name: draft.name?.trim() || 'This strategy', rules: draft.rules }], previewForm.timeFrame) : null;
   // ---- Min channel width of the strategy ----
-  const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules, timeframes]);
   const cmwLegacy = isLegacyMinWidth(draft);
   const cmwSetting = draft?.channelMinWidth ?? null;
   // stage 3: a linked number runs at its axis value - the detector blocks and notes read that
@@ -384,7 +393,6 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // a server error that names the setting is shown at its field too (designer §2.6)
   const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
   const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
-  const previewTfs = meta.timeframes.filter((tf) => CONSTRUCTED_TFS.includes(tf));
   const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
   // stage 4c-1: a LongOpen / LongBlock rule reading the trade changes nothing; PD = a rule reads the trade
@@ -839,14 +847,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       minWidthUnit: meta.channelMinWidth,
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
-    const tfErr = runTfError(draft.rules, previewForm.timeFrame);
-    if (tfErr) {
+    if (runTfProblem) {
       // stage 4c-2b (tester F6): a linked filter's condition gets the server's path, so its group opens
-      const linked = linkedRunTfProblem(draft.rules, previewForm.timeFrame);
-      if (linked && linked.text === tfErr) {
-        const ids = effectiveIds(draft.rules, saved)[linked.ruleIndex];
-        setPreviewError(withProblem(tfErr, { path: `R${ids.ruleId}.C${ids.condIds[linked.condIndex]}`, reason: linked.reason }));
-      } else setPreviewError(tfErr);
+      const cause = firstRunCause(draft.rules, previewForm.timeFrame);
+      if (cause?.filterName) {
+        const ids = effectiveIds(draft.rules, saved)[cause.ruleIndex];
+        setPreviewError(withProblem(runTfProblem, { path: `R${ids.ruleId}.C${ids.condIds[cause.condIndex]}`, reason: null }));
+      } else setPreviewError(runTfProblem);
       return;
     }
     const ticker = (previewForm.ticker || '').trim().toUpperCase();
@@ -990,13 +997,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                   <div className="text-sm text-amber-700">Based on v{helperDraft.base.version}; the strategy has v{saved.version} now.</div>
                 )}
               </div>
-              <div className="text-sm text-gray-600" data-testid="constructed-run-tfs">
-                Runs on <b>{runTfs.length ? runTfs.join(' or ') : 'no timeframe'}</b>
+              <RunsOnLine rules={draft.rules} testId="constructed-run-tfs">
                 <span className="ml-1 text-xs text-gray-500">
-                  {runTfsHint(runTfs, draft.rules)} · request key{' '}
-                  <code>{saved?.key || 'assigned on save'}</code>
+                  · request key <code>{saved?.key || 'assigned on save'}</code>
                 </span>
-              </div>
+              </RunsOnLine>
             </div>
             <button type="button" onClick={requestClose} disabled={saving}
               className="ml-auto shrink-0 py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm whitespace-nowrap disabled:text-gray-400"
@@ -1238,8 +1243,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           preview={preview}
           stale={preview ? previewStaleReason({ previewSig, draftSig, ranWith: preview.ranWith, form: previewForm }) : null}
           tickers={tickers}
-          timeframes={previewTfs.length ? previewTfs : [...CONSTRUCTED_TFS]}
           runTfs={runTfs}
+          runTfProblem={runTfProblem}
           errorHint={constructedErrorHint(previewError, previewProblem?.reason)}
           stateRuleFireRate={meta.stateRuleFireRate}
         />

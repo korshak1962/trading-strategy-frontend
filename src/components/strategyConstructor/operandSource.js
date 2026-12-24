@@ -15,11 +15,10 @@
 // Loading an operand only renders sourceOf(); no transition runs, nothing is written.
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
-  operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, getIndicatorCatalog, unitsOfKind, modeForUnit,
-  runsOn, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth,
+  operandUnitOf, unitLabel, kindName, getIndicatorCatalog, unitsOfKind, modeForUnit, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth,
 } from '../../api/indicatorCatalog';
-import { SCREEN_TFS } from '../../api/screenerApi';
-import { unitsClash, RUN_TF } from '../universeScreener/conditionFormat';
+import { valueTimeframeCodes } from '../../utils/whereCanRun';
+import { unitsClash } from '../universeScreener/conditionFormat';
 import { newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand } from './constructedFormat';
 import { eventNeedsStrength, CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import { multipleDisabledReason, multipleRight, MULTIPLE_SOURCE } from '../../utils/margin';
@@ -53,18 +52,6 @@ export const kindFor = (source, field = null) => {
 
 export const isStagedSource = (source) => STAGED_SOURCES.includes(source);
 
-/** The TF codes a plain operand may take (legacy OperandPicker: RUN only with allowRun). */
-export const baseTfsOf = (allowRun) => (allowRun ? [RUN_TF, ...SCREEN_TFS] : [...SCREEN_TFS]);
-
-/**
- * The Timeframe options of OperandPicker: the kind's TFs of baseTfsOf, then `extraTfs` (at_entry_higher_tf: MONTH
- * in a position operand's X only) that the kind runs on (descriptor runTimeframes; bar fields run on every TF).
- */
-export const pickerTfsOf = (kind, allowRun, extraTfs = null) => [
-  ...operandTfsOf(kind, baseTfsOf(allowRun)),
-  ...(extraTfs || []).filter((tf) => runsOn(kind, tf)),
-];
-
 /**
  * Legacy OperandPicker.changeKind: a new kind takes its own default length and an allowed TF; CONST
  * keeps the rest of the operand. CORR: a new kind with a benchmark takes its default benchmark, a
@@ -78,7 +65,7 @@ export const pickerTfsOf = (kind, allowRun, extraTfs = null) => [
 export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channelSpec = null) => {
   const { params: _params, level: _level, channel: _channel, ...plain } = value || {};
   if (kind === CONST_KIND) return { ...plain, kind };
-  const okTfs = operandTfsOf(kind, baseTfsOf(allowRun));
+  const okTfs = valueTimeframeCodes(kind, { strategy: allowRun === true });
   const { benchmark: _dropped, mode: _droppedMode, ...rest } = plain;
   const out = {
     ...rest,
@@ -147,9 +134,7 @@ export const transition = (current, source, field = null, ctx = {}) => {
  * forms (KAIRI) fits when any of its forms has the left side's unit (`unitsOfKind`). `strategy`: a constructed
  * strategy (false = a screener filter, see `offersKind`).
  */
-export const plainDisabledReason = (kind, runTf, otherUnit, strategy = false) => {
-  const notRun = runTfNotSupportedText(kind, runTf);
-  if (notRun) return notRun;
+export const plainDisabledReason = (kind, otherUnit, strategy = false) => {
   const u = operandUnitOf({ kind });
   if (unitsClash(u, otherUnit) && !unitsOfKind(kind).includes(otherUnit)) {
     return `${kindName(kind)} is a ${unitLabel(u)} value; the left side is a ${unitLabel(otherUnit)} value: `
@@ -171,7 +156,6 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * The grouped Source menu.
  * @param {Object} ctx
  * @param {'left'|'right'} ctx.side the right side also offers Number
- * @param {string|null} ctx.runTf the run TF (disables an indicator that does not run there)
  * @param {string|null} ctx.otherUnit the left side's unit (right side): disables kinds of another unit
  * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is offered only when the screener's
  *   metadata lists it
@@ -186,10 +170,10 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  */
 export const sourceGroups = (ctx) => {
   const help = getEditorHelp().operand;
-  const { side, runTf = null, otherUnit = null, current = null } = ctx;
+  const { side, otherUnit = null, current = null } = ctx;
   const g = (name) => ({ name, label: help.groups[name]?.label || name, tooltip: help.groups[name]?.tooltip || '', items: [] });
   const market = g('MARKET');
-  const fieldReasons = FIELD_KINDS.map((k) => plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, !ctx.filter));
+  const fieldReasons = FIELD_KINDS.map((k) => plainDisabledReason(k, side === 'right' ? otherUnit : null, !ctx.filter));
   market.items.push({
     source: PRICE_BAR, label: help.sources.PRICE_BAR?.label || 'Price bar', tooltip: help.sources.PRICE_BAR?.tooltip || '',
     // Price bar is disabled only when every field is
@@ -199,7 +183,7 @@ export const sourceGroups = (ctx) => {
     const d = descriptorOf(k);
     market.items.push({
       source: k, label: d?.menuLabel || d?.displayName || k, tooltip: d?.tooltip || d?.description || '',
-      disabledReason: plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, !ctx.filter),
+      disabledReason: plainDisabledReason(k, side === 'right' ? otherUnit : null, !ctx.filter),
     });
   });
   const groups = [market];
@@ -209,7 +193,7 @@ export const sourceGroups = (ctx) => {
     if (ctx.multiple || current === MULTIPLE_SOURCE) {
       num.items.push({
         source: MULTIPLE_SOURCE, label: help.sources.MULTIPLE?.label || 'k × indicator', tooltip: help.sources.MULTIPLE?.tooltip || '',
-        disabledReason: multipleDisabledReason(otherUnit, runTf, !ctx.filter),
+        disabledReason: multipleDisabledReason(otherUnit),
       });
     }
     groups.push(num);

@@ -15,6 +15,7 @@
 // same without storage); a kind that is no longer in the registry is dropped on restore with a
 // visible notice.
 
+import { isLongerTimeframe, isTimeframe, timeframeCodes } from '../../api/timeframes';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../channelExplorer/format';
@@ -33,8 +34,6 @@ export const BUILT_IN_KINDS = Object.freeze([CHANNELS, LEVELS, VOLUME_PROFILE]);
 /** Above this many visible lines the hover tooltip gets heavy: a warning, not a limit. */
 export const PRACTICAL_LINE_LIMIT = 40;
 
-export const TF_RANK = Object.freeze({ MIN5: 0, HOUR: 1, DAY: 2, WEEK: 3, MONTH: 4 });
-export const TIMEFRAMES = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
 
 export const isBuiltIn = (kind) => BUILT_IN_KINDS.includes(kind);
 
@@ -108,8 +107,8 @@ export const detectorApiParams = (detector) => {
 
 /** The channel timeframes of a channels item on a chart of `chartTf`: the chart's own + coarser picks. */
 export const channelTimeframes = (item, chartTf) => {
-  const extra = (item?.params?.coarserTfs || []).filter((tf) => TF_RANK[tf] > TF_RANK[chartTf]);
-  return [chartTf, ...TIMEFRAMES.filter((tf) => extra.includes(tf))];
+  const extra = (item?.params?.coarserTfs || []).filter((tf) => isLongerTimeframe(tf, chartTf));
+  return [chartTf, ...timeframeCodes().filter((tf) => extra.includes(tf))];
 };
 
 /** The choice param fields a spec can carry (CORR's benchmark, KAIRI's mode), in `ind` order. */
@@ -213,7 +212,7 @@ const sanitizeDetector = (d) => {
 };
 
 export const sanitizeChannelParams = (p) => ({
-  coarserTfs: (Array.isArray(p?.coarserTfs) ? p.coarserTfs : []).filter((tf) => TIMEFRAMES.includes(tf)),
+  coarserTfs: (Array.isArray(p?.coarserTfs) ? p.coarserTfs : []).filter((tf) => isTimeframe(tf)),
   view: p?.view === CHANNEL_VIEW.INCREMENTAL ? CHANNEL_VIEW.INCREMENTAL : CHANNEL_VIEW.FULL,
   lastActualChannelsOnly: p?.lastActualChannelsOnly !== false,
   detector: sanitizeDetector(p?.detector),

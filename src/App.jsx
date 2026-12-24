@@ -1,3 +1,6 @@
+import { startTimeframes, timeframeCodes, timeframeLabel, useTimeframes } from './api/timeframes';
+import { runProblemText, runTimeframesOf } from './utils/whereCanRun';
+import useConstructedVersions from './components/strategyConstructor/useConstructedVersions';
 import { useState, useEffect, useMemo, useRef, useCallback, useReducer } from 'react';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useElementSize } from './hooks/useElementSize';
@@ -222,6 +225,8 @@ const App = () => {
   const [helperBanner, setHelperBanner] = useState(null);
   // The Helper run being re-opened: {runId, createdAt, expected, resolve, started} until its auto-run ends.
   const helperRunPending = useRef(null);
+  useTimeframes(); // names and limits of the timeframes: the whole tree re-renders when the server's answer arrives
+  useEffect(() => startTimeframes(), []);
   const markWatchEdited = () => setWatchContext((c) => (c && !c.edited ? { ...c, edited: true } : c));
 
   // State for available strategies
@@ -745,6 +750,12 @@ const App = () => {
       setError('Ticker is required');
       return;
     }
+    // The same words as under Time Frame, without a request
+    if (runTfProblem) {
+      setResults(null);
+      setError(runTfProblem);
+      return;
+    }
     // Min channel width of a strategy with different widths: a range needs both ends
     if (mode === 'optimize' && hasPartialWidthRange(selectedStrategies)) {
       setResults(null);
@@ -843,6 +854,7 @@ const App = () => {
       fail('Trade start must be inside the date range');
       return;
     }
+    if (runTfProblem) { fail(runTfProblem); return; }
     const stabilityError = stabilityValidationError(stabilitySettings, timeFrame);
     if (hasPartialWidthRange(selectedStrategies)) { fail(`Min channel width: ${PARTIAL_RANGE_TEXT}`); return; }
     if (stabilityError) { fail(stabilityError); return; }
@@ -1388,6 +1400,15 @@ const App = () => {
 
   // ---- Parameter profile of the current key (BA-021 §5.1) ----
   const strategyKey = useMemo(() => profileKey(selectedStrategies), [selectedStrategies]);
+  // Where the constructed strategies of the form can run; a version not loaded (yet) and class strategies set no limit
+  const constructedVersions = useConstructedVersions(Object.keys(selectedStrategies || {}));
+  const limitedStrategies = Object.keys(selectedStrategies || {}).filter((k) => constructedVersions[k]?.rules)
+    .map((k) => ({ name: strategyDisplayName(k, availableStrategies), rules: constructedVersions[k].rules }));
+  const fitTfs = limitedStrategies.reduce((tfs, s) => {
+    const can = runTimeframesOf(s.rules);
+    return tfs.filter((tf) => can.includes(tf));
+  }, timeframeCodes());
+  const runTfProblem = runProblemText(limitedStrategies, timeFrame);
   // Names of the constructed strategies on screen, deleted ones too (labels only, minor #11)
   useConstructedNames([...Object.keys(selectedStrategies || {}), ...(strategyKey ? strategyKey.split('+') : [])],
     availableStrategies);
@@ -1825,13 +1846,14 @@ const App = () => {
                   value={timeFrame}
                   onChange={(e) => handleTimeFrameChange(e.target.value)}
                   className="w-full p-2 border rounded"
+                  aria-describedby={runTfProblem ? 'time-frame-why' : undefined}
+                  data-testid="backtest-tf"
                 >
-                  <option value="MIN5">5 Minutes</option>
-                  <option value="HOUR">Hour</option>
-                  <option value="DAY">Day</option>
-                  <option value="WEEK">Week</option>
-                  <option value="MONTH">Month</option>
+                  {timeframeCodes().map((tf) => (
+                    <option key={tf} value={tf}>{timeframeLabel(tf)}{fitTfs.includes(tf) ? '' : ' (not for these strategies)'}</option>
+                  ))}
                 </select>
+                {runTfProblem && <p id="time-frame-why" className="mt-1 text-xs text-amber-700" data-testid="backtest-tf-why">{runTfProblem}</p>}
               </div>
 
               {/* Saved cases of the form's ticker + time frame (owner 2026-12-10: under Ticker / Time Frame).

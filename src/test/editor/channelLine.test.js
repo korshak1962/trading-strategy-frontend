@@ -1,5 +1,6 @@
 // Channel line (screener architect_channel_line_margin_v1.md §3, §4, §6, §8, §10): an operand that reads a channel.
 // The descriptor is the contract's (§3.2), added to the stored metadata.
+import { firstRunCause } from '../../utils/whereCanRun';
 import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,7 +13,7 @@ import { fromConditionDTO, toConditionDTO } from '../../api/screenerApi';
 import { descriptorOf, getIndicatorCatalog, setIndicatorCatalog } from '../../api/indicatorCatalog';
 import {
   axisHintFor, channelBlockWarnings, constructedErrorHint, definitionSignature, groupThresholds, linkNotes, newChannelCondition,
-  parseThresholdName, ruleConditionCaption, runTfError, runTfsOf, validateDraft,
+  parseThresholdName, ruleConditionCaption, runTfsOf, validateDraft,
 } from '../../components/strategyConstructor/constructedFormat';
 import { sourceGroups, transition } from '../../components/strategyConstructor/operandSource';
 import RuleEditor from '../../components/strategyConstructor/RuleEditor';
@@ -103,9 +104,9 @@ describe('source menu', () => {
     expect(validateCondition(filter).join()).toContain('Channel line is for strategies');
   });
 
-  it.each(['HOUR', 'MIN5', 'MONTH'])('is disabled on %s with the reason', (runTf) => {
-    expect(itemOf({ side: 'right', runTf, levels: true }).disabledReason).toContain('Channel line is not supported on');
-    expect(runTfError([rule([rc(cmp())])], runTf)).toMatch(/Channel line is not supported on/);
+  it.each(['HOUR', 'MIN5', 'MONTH'])('stays selectable with the preview on %s; the strategy does not run there', (runTf) => {
+    expect(itemOf({ side: 'right', runTf, levels: true }).disabledReason).toBeNull();
+    expect(firstRunCause([rule([rc(cmp())])], runTf).text).toMatch(/\(Channel line\): not available on this timeframe yet/);
     expect(runTfsOf([rule([rc(cmp())])])).toEqual(expect.not.arrayContaining([runTf]));
   });
 

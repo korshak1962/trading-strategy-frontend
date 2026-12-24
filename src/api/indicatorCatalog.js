@@ -16,6 +16,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { INDICATOR_TEXTS } from './editorTexts';
+import { timeframeCodes } from './timeframes';
 
 /** Bar-field operand kinds (no parameter; unit PRICE, VOLUME for volume). */
 export const FIELD_KINDS = Object.freeze(['OPEN', 'HIGH', 'LOW', 'CLOSE', 'VOLUME']);
@@ -51,7 +52,6 @@ export const CHANNEL_WIDTH_UNIT_TEXT = 'Compare a channel width in price with AT
   + 'for a threshold in % set “In” to % of price.';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-const ALL_RUN_TFS = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
 
 /**
  * IndicatorDescriptor `choiceParams[{name, description, defaultValue, defaultOmitted?, choices[{value,
@@ -139,7 +139,7 @@ export function normalizeIndicator(d) {
     hi: isNum(d.hi) ? d.hi : null,
     warmup: typeof d.warmup === 'string' ? d.warmup : null,
     timeframes: Array.isArray(d.timeframes) ? d.timeframes : [],
-    runTimeframes: Array.isArray(d.runTimeframes) && d.runTimeframes.length ? d.runTimeframes : [...ALL_RUN_TFS],
+    runTimeframes: Array.isArray(d.runTimeframes) && d.runTimeframes.length ? d.runTimeframes : [...timeframeCodes()],
     linearInNextClose: d.linearInNextClose === true,
     // CORR's benchmark, KAIRI's mode: categorical parameters, never in `params` (params[0] = the length)
     choiceParams: normalizeChoiceParams(d.choiceParams),
@@ -166,8 +166,6 @@ export const DEFAULT_INDICATORS = Object.freeze([normalizeIndicator({
   lo: 0,
   hi: null,
   warmup: 'n - 1 bars of its timeframe',
-  timeframes: ['DAY', 'WEEK', 'RUN'],
-  runTimeframes: ALL_RUN_TFS,
   linearInNextClose: true,
 })]);
 
@@ -533,24 +531,6 @@ export const operandUnitOf = (o) => {
 
 export const unitLabel = (u) => (u ? UNIT_LABEL[u] || String(u).toLowerCase() : '');
 
-/** Can a strategy running on `runTf` read `kind` (fields / CONST / unknown: yes). */
-export const runsOn = (kind, runTf) => {
-  const d = descriptorOf(kind);
-  if (!d || !runTf) return true;
-  return d.runTimeframes.includes(runTf);
-};
-
-/** The run TFs of a kind in words, in TF order: 'DAY or WEEK', 'HOUR, DAY, WEEK or MONTH'. */
-export const runTfsTextOf = (kind) => {
-  const d = descriptorOf(kind);
-  const tfs = ALL_RUN_TFS.filter((tf) => !d || d.runTimeframes.includes(tf));
-  if (tfs.length <= 1) return tfs[0] || '';
-  return `${tfs.slice(0, -1).join(', ')} or ${tfs[tfs.length - 1]}`;
-};
-
-/** The advice of a kind that does not run on a TF: 'run the strategy on DAY or WEEK'. */
-export const runTfAdviceOf = (kind) => `run the strategy on ${runTfsTextOf(kind)}`;
-
 const fmtBound = (v) => String(v).replace('-', '−');
 
 /** The indicator descriptor an operand's value comes from (through a brick / position X), or null. */
@@ -579,16 +559,4 @@ export const unitHintOf = (o) => {
     return 'a distance in price: compared with ATR, another channel width or a number; for a threshold in % set “In” to % of price';
   }
   return UNIT_HINT[unit] || unitLabel(unit);
-};
-
-/** "ATR is not supported on MIN5 yet" (null when it runs there). */
-export const runTfNotSupportedText = (kind, runTf) => (runsOn(kind, runTf)
-  ? null : `${kindName(kind)} is not supported on ${runTf} yet`);
-
-/** Operand TFs a kind accepts (descriptor `timeframes`), filtered from `tfs`; `tfs` when it lists none. */
-export const operandTfsOf = (kind, tfs) => {
-  const allowed = descriptorOf(kind)?.timeframes;
-  if (!allowed || !allowed.length) return tfs;
-  const out = tfs.filter((tf) => allowed.includes(tf));
-  return out.length ? out : tfs;
 };

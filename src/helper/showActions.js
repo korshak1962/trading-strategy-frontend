@@ -7,7 +7,8 @@
 // "Open in Backtest" do something else. An unknown type, or a payload missing a required id, is
 // dropped (not rendered). Nothing happens until the user clicks.
 
-const TFS = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
+import { isTimeframe } from '../api/timeframes';
+
 const RUN_ID_RE = /^AR-\d{8}-\d+$/;
 const TICKER_RE = /^[A-Z0-9.^=_-]{1,20}$/;
 const DAY_RE = /^\d{4}-\d{2}-\d{2}/;
@@ -28,13 +29,13 @@ const PAYLOADS = {
   OPEN_DRAFT: (p) => (posInt(p.draftId) ? { draftId: posInt(p.draftId) } : null),
   SHOW_CHART: (p) => {
     const ticker = String(p.ticker || '').trim().toUpperCase();
-    if (!TICKER_RE.test(ticker) || !TFS.includes(p.timeframe)) return null;
+    if (!TICKER_RE.test(ticker) || !isTimeframe(p.timeframe)) return null;
     return { ticker, timeframe: p.timeframe, from: day(p.from), to: day(p.to) };
   },
   OFFER_DOWNLOAD: (p) => {
     const tickers = (Array.isArray(p.tickers) ? p.tickers : []).map((t) => String(t || '').trim().toUpperCase())
       .filter((t) => TICKER_RE.test(t));
-    if (!tickers.length || !TFS.includes(p.timeFrame) || typeof p.market !== 'string' || !p.market
+    if (!tickers.length || !isTimeframe(p.timeFrame) || typeof p.market !== 'string' || !p.market
       || typeof p.source !== 'string' || !p.source) return null;
     return { market: p.market, source: p.source, tickers, timeFrame: p.timeFrame, from: p.from ?? null, to: null };
   },

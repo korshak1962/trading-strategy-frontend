@@ -52,6 +52,7 @@
 // filter version for both modes (the single converter: touches skipped, yield limit → slope on COPY);
 // the strategy DTO carries the derived `filterLinkStatus[]`, the list summary `filterLinkUpdates`.
 
+import { featureTimeframes } from './timeframes';
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
@@ -86,11 +87,6 @@ const API_BASE_URL = '/api/strategy/constructed';
 
 /** Rule signal types (BA Q4); LongBlock from stage 2. No ShortBlock. */
 export const SIGNAL_TYPES = Object.freeze(['LongOpen', 'LongClose', 'LongBlock', 'ShortOpen', 'ShortClose']);
-/**
- * Run timeframes of a constructed strategy. Stage 3a: every TF; HOUR / MIN5 / MONTH take only RUN
- * operands with offset [0] (E4) - see constructedFormat.runTfsOf.
- */
-export const CONSTRUCTED_TFS = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
 /** The operand TF "the TF the strategy runs on" (stage 3a, E3). Constructed strategies only. */
 export const RUN_TF = 'RUN';
 /** Axis kinds (architect §3.1) and the threshold suffix each kind may be linked to (§3.2). */
@@ -135,10 +131,6 @@ function withTexts(texts, list) {
 
 // ---- channel conditions (stage 4a, architect §1 K1, §2.2, §3.2) ----
 
-/** The channel's TFs in a rule: RUN = the run's TF (DAY / WEEK only), or a fixed DAY / WEEK channel. */
-export const CHANNEL_TFS = Object.freeze(['RUN', 'DAY', 'WEEK']);
-/** Run TFs a strategy with a channel condition can run on (HOUR / MIN5 / MONTH → 400 TIMEFRAME). */
-export const CHANNEL_RUN_TFS = Object.freeze(['DAY', 'WEEK']);
 export const CHANNEL_LEVELS = Object.freeze([0, 1, 2]);
 /** Semantics-B metrics (TOUCHES_* are not in B yet). `unit` = backend ValueUnit. */
 export const CHANNEL_METRICS = Object.freeze(withTexts(CHANNEL_METRIC_TEXTS, [
@@ -163,8 +155,6 @@ export const CHANNEL_KEYS = Object.freeze(['coveragePct', 'minBars', 'minWidthPc
 export const DEFAULT_CHANNEL_META = Object.freeze({
   metrics: CHANNEL_METRICS,
   levels: CHANNEL_LEVELS,
-  timeframes: CHANNEL_TFS,
-  runTimeframes: CHANNEL_RUN_TFS,
   defaults: CHANNEL_DEFAULTS,
   ranges: CHANNEL_RANGES,
   help: helpMap(null, CHANNEL_HELP),
@@ -274,7 +264,6 @@ export const LEVEL_OUTPUTS = Object.freeze(withTexts(LEVEL_OUTPUT_TEXTS, [
   { name: 'OPEN_STOP', unit: 'PRICE' },
   { name: 'OPEN_LINE', unit: 'PRICE' },
 ]));
-export const LEVELS_RUN_TFS = Object.freeze(['DAY', 'WEEK']);
 /** Editor UX Stage A: the fixed fields with their plain-English texts (meta.levels.fixedParams). */
 export const LEVELS_FIXED_PARAMS = Object.freeze(Object.entries(LEVELS_FIXED).map(([name, value]) => ({
   name, value, label: LEVELS_FIXED_TEXTS[name]?.label || name, tooltip: LEVELS_FIXED_TEXTS[name]?.tooltip || '',
@@ -284,7 +273,6 @@ export const DEFAULT_LEVELS_META = Object.freeze({
   outputs: LEVEL_OUTPUTS,
   params: LEVELS_PARAMS,
   fixed: LEVELS_FIXED,
-  runTimeframes: LEVELS_RUN_TFS,
   defaults: LEVELS_DEFAULTS,
   strengthMax: STRENGTH_MAX,
   rearmHint: LEVELS_REARM_HINT,
@@ -314,7 +302,6 @@ export const POSITION_KIND_META = Object.freeze(withTexts(POSITION_TEXTS, [
   // Helper access P1 S0: the trailing ATR stop - X CLOSE / HIGH, k, n, atrTf
   { name: TRAIL_ATR_KIND, form: 'TRAIL_ATR' },
 ]));
-export const POSITION_RUN_TFS = Object.freeze(['DAY', 'WEEK']);
 export const POSITION_REFUSED_IN = Object.freeze(['ShortClose']);
 /**
  * Fallback of meta.position.trailAtr (backend PositionMetaDTO.TrailAtr): X, the multiple k (editor default 2.0),
@@ -325,11 +312,11 @@ export const TRAIL_ATR_META = Object.freeze({
   x: Object.freeze(['CLOSE', 'HIGH']), xDefault: 'CLOSE',
   k: Object.freeze({ min: 0.5, max: 5, step: 0.1, defaultValue: 2 }),
   n: Object.freeze({ min: 2, max: 100, step: 1, defaultValue: 14 }),
-  atrTf: Object.freeze(['DAY', 'WEEK']), atrTfDefault: 'DAY',
+  atrTf: Object.freeze(featureTimeframes('POSITION')), atrTfDefault: 'DAY',
   axis: Object.freeze({ name: '$TrailK', kind: 'CONST', min: 0.5, max: 1.5, step: 0.5, lo: 0.5, hi: 5, note: 'trailing stop multiple' }),
 });
 export const DEFAULT_POSITION_META = Object.freeze({
-  kinds: POSITION_KIND_META, lagMax: LAG_MAX, runTimeframes: POSITION_RUN_TFS, side: 'LONG',
+  kinds: POSITION_KIND_META, lagMax: LAG_MAX, side: 'LONG',
   refusedInRules: POSITION_REFUSED_IN, help: helpMap(null, POSITION_HELP), trailAtr: TRAIL_ATR_META,
 });
 
@@ -370,7 +357,6 @@ export const normalizePositionMeta = (m) => {
   return {
     kinds: kinds.length ? kinds : [...POSITION_KIND_META],
     lagMax: finiteOr(m.lagMax, LAG_MAX),
-    runTimeframes: Array.isArray(m.runTimeframes) && m.runTimeframes.length ? m.runTimeframes : [...POSITION_RUN_TFS],
     side: typeof m.side === 'string' && m.side ? m.side : 'LONG',
     refusedInRules: Array.isArray(m.refusedInRules) ? m.refusedInRules.filter((x) => typeof x === 'string') : [...POSITION_REFUSED_IN],
     help: helpMap(m.help, POSITION_HELP),
@@ -425,7 +411,6 @@ export const normalizeLevelsMeta = (m) => {
     outputs: outputs.length ? outputs : [...LEVEL_OUTPUTS],
     params: params.length ? params : [...LEVELS_PARAMS],
     fixed,
-    runTimeframes: Array.isArray(m.runTimeframes) && m.runTimeframes.length ? m.runTimeframes : [...LEVELS_RUN_TFS],
     defaults,
     strengthMax: finiteOr(m.strengthMax, STRENGTH_MAX),
     rearmHint,
@@ -460,7 +445,6 @@ export const normalizeBricksMeta = (m) => {
 
 export const DEFAULT_META = Object.freeze({
   signalTypes: SIGNAL_TYPES,
-  timeframes: CONSTRUCTED_TFS,
   stateRuleFireRate: STATE_RULE_FIRE_RATE,
   minTradesPerThreshold: MIN_TRADES_PER_THRESHOLD,
   maxRules: MAX_RULES,
@@ -494,7 +478,7 @@ const normalizeRange = (r, fallback) => {
 
 /**
  * `meta.channel` (ConstructedMetaDTO.channel, stage 4a): `{metrics: [{name, unit, label, tooltip}],
- * levels, timeframes, runTimeframes, defaults, ranges}` merged over the static fallbacks. A metric
+ * levels, defaults, ranges}` merged over the static fallbacks. A metric
  * keeps the fallback's label / tooltip when the backend sends none (a `hint` is ignored, Stage B3);
  * TOUCHES_* are never offered (not in B).
  */
@@ -517,8 +501,6 @@ export const normalizeChannelMeta = (m) => {
   return {
     metrics: metrics.length ? metrics : [...CHANNEL_METRICS],
     levels: Array.isArray(m.levels) && m.levels.length ? m.levels.map(Number).filter((l) => Number.isInteger(l)) : [...CHANNEL_LEVELS],
-    timeframes: Array.isArray(m.timeframes) && m.timeframes.length ? m.timeframes : [...CHANNEL_TFS],
-    runTimeframes: Array.isArray(m.runTimeframes) && m.runTimeframes.length ? m.runTimeframes : [...CHANNEL_RUN_TFS],
     defaults,
     ranges,
     help: helpMap(m.help, CHANNEL_HELP),
@@ -557,7 +539,6 @@ export const normalizeChannelMinWidthMeta = (m) => {
 export const normalizeMeta = (m) => ({
   signalTypes: Array.isArray(m?.signalTypes) && m.signalTypes.length
     ? m.signalTypes.filter((t) => SIGNAL_TYPES.includes(t)) : [...SIGNAL_TYPES],
-  timeframes: Array.isArray(m?.timeframes) && m.timeframes.length ? m.timeframes : [...CONSTRUCTED_TFS],
   stateRuleFireRate: isNum(m?.stateRuleFireRate) ? m.stateRuleFireRate : STATE_RULE_FIRE_RATE,
   minTradesPerThreshold: isNum(m?.minTradesPerThreshold) ? m.minTradesPerThreshold : MIN_TRADES_PER_THRESHOLD,
   maxRules: isNum(m?.maxRules) ? m.maxRules : MAX_RULES,

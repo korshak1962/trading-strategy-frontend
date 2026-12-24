@@ -6,8 +6,9 @@
 // limit, the row's run-from / status facts, the result cell, the context columns, the week used, the
 // run notes and the "about N s left" estimate. The server is the authority for every result; nothing
 // here recomputes a strategy.
+import { featureLimit, isTimeframe, limitText, timeframeLabel } from '../../api/timeframes';
 import {
-  STRATEGY_TYPE, STRATEGY_STATE_VALUES, STRATEGY_TFS, STRATEGY_STATUS, getStrategyMeta, parseStrategyKey,
+  STRATEGY_TYPE, STRATEGY_STATE_VALUES, STRATEGY_STATUS, getStrategyMeta, parseStrategyKey,
 } from '../../api/screenerApi';
 import { isMinWidthParam, minWidthParamLabel, MIN_WIDTH_PARAM_TOOLTIP } from '../strategyConstructor/channelMinWidth';
 
@@ -135,7 +136,8 @@ export const validateStrategyCondition = (c, { today = null } = {}) => {
   const limits = getStrategyMeta().limits;
   if (!s.key) errs.push('choose a strategy');
   else if (!parseStrategyKey(s.key)) errs.push(`unknown strategy key ${s.key}`);
-  if (!STRATEGY_TFS.includes(c.tf)) errs.push('strategy conditions run on DAY or WEEK only');
+  const limit = isTimeframe(c.tf) ? featureLimit('SCREENER', c.tf) : null;
+  if (limit || !isTimeframe(c.tf)) errs.push(`${timeframeLabel(c.tf) || 'This timeframe'} is not available here${limit ? `: ${limitText(limit)}` : '.'}`);
   if (!STRATEGY_STATE_VALUES.includes(s.state)) errs.push('choose the state on the basis bar');
   if (s.state === 'ENTRY_WITHIN') {
     const b = Number(s.bars);

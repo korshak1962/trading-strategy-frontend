@@ -183,7 +183,7 @@ describe('validation and the run limit', () => {
     expect(v.conditions[1]).toContain('the number of bars must be a whole number from 1 to 20');
     expect(v.conditions[2][0]).toMatch(/^pick a rule of «Level breakout \(bricks\) · base» v1/);
     expect(v.conditions[3][0]).toMatch(/run-from date/);
-    expect(v.conditions[4]).toContain('strategy conditions run on DAY or WEEK only');
+    expect(v.conditions[4]).toContain('Month is not available here: the screener works on Day and Week.');
     expect(v.ok).toBe(false);
   });
 

@@ -12,19 +12,17 @@
 // Which indicators may be a margin is decided by the descriptor's unit (PRICE_RANGE), never by a
 // name: a new indicator with that unit is offered without a change here.
 import {
-  CONST_KIND, defaultLengthOf, descriptorOf, getIndicatorCatalog, isStagedOperand, operandTfsOf, operandUnitOf,
-  offersKind, readsChannelKind, runTfNotSupportedText, runsOn,
+  CONST_KIND, defaultLengthOf, descriptorOf, getIndicatorCatalog, isStagedOperand, operandUnitOf,
+  offersKind, readsChannelKind,
 } from '../api/indicatorCatalog';
+import { RUN, readsEarlierBars } from '../api/timeframes';
+import { valueTimeframeCodes } from './whereCanRun';
 
 export const MARGIN_UNIT = 'PRICE_RANGE';
 export const MARGIN_SIGNS = Object.freeze(['PLUS', 'MINUS']);
 export const MARGIN_SIGN_SYMBOL = Object.freeze({ PLUS: '+', MINUS: '−' });
 export const MARGIN_K = Object.freeze({ min: 0, max: 50, step: 0.1, defaultValue: 1 });
 export const MARGIN_UNIT_TEXT = 'A margin is a distance in price. It fits a comparison of prices.';
-
-/** Run timeframes where every operand must be Run TF at Bars back 0. */
-const RUN_ONLY_TFS = Object.freeze(['MIN5', 'HOUR', 'MONTH']);
-const RUN = 'RUN';
 
 const numberOf = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
@@ -36,7 +34,7 @@ export const marginKinds = (allowRun = true) => getIndicatorCatalog().kinds
   .filter((kind) => descriptorOf(kind) && operandUnitOf({ kind }) === MARGIN_UNIT && offersKind(kind, allowRun));
 
 /** The Bars back a margin indicator starts at: the bar before, but this bar for a channel (known since the bar before). */
-export const marginOffsetOf = (kind, runTf) => (RUN_ONLY_TFS.includes(runTf) || readsChannelKind(kind) ? 0 : -1);
+export const marginOffsetOf = (kind, runTf) => (!readsEarlierBars(runTf) || readsChannelKind(kind) ? 0 : -1);
 
 const isPriceSide = (o) => !!o && (o.kind === CONST_KIND || ['PRICE', MARGIN_UNIT].includes(operandUnitOf(o)));
 
@@ -44,11 +42,7 @@ const isPriceSide = (o) => !!o && (o.kind === CONST_KIND || ['PRICE', MARGIN_UNI
 export const marginFits = (c) => isPriceSide(c?.left) && isPriceSide(c?.right);
 
 /** Why "+ Margin" is disabled for this comparison, or null. */
-export const marginDisabledReason = (c, runTf = null, allowRun = true) => {
-  if (!marginFits(c)) return MARGIN_UNIT_TEXT;
-  const kinds = marginKinds(allowRun);
-  return kinds.some((k) => runsOn(k, runTf)) ? null : runTfNotSupportedText(kinds[0], runTf);
-};
+export const marginDisabledReason = (c) => (marginFits(c) ? null : MARGIN_UNIT_TEXT);
 
 /**
  * The margin "+ Margin" adds: + for "is above", − for "is below"; k 1; the first margin indicator at its
@@ -56,11 +50,10 @@ export const marginDisabledReason = (c, runTf = null, allowRun = true) => {
  * or 0 on a run timeframe that allows only 0. null when no indicator can be a margin.
  */
 export const newMargin = (c, { allowRun = false, runTf = null } = {}) => {
-  const kinds = marginKinds(allowRun);
-  const kind = kinds.find((k) => runsOn(k, runTf)) ?? kinds[0];
+  const kind = marginKinds(allowRun)[0];
   if (!kind) return null;
   const from = c?.right && c.right.kind !== CONST_KIND ? c.right : c?.left;
-  const tfs = operandTfsOf(kind, allowRun ? [RUN, 'DAY', 'WEEK'] : ['DAY', 'WEEK']);
+  const tfs = valueTimeframeCodes(kind, { strategy: allowRun });
   const tf = isStagedOperand(from) ? RUN : from?.tf;
   return {
     sign: ['LT', 'LTE'].includes(c?.op) ? 'MINUS' : 'PLUS',
@@ -85,11 +78,8 @@ export const isMultiple = (c) => !!c?.margin && c.right?.kind === CONST_KIND && 
 export const multipleRight = (tf = null) => ({ kind: CONST_KIND, value: 0, n: null, tf: tf || RUN, offset: 0, asMultiple: true });
 
 /** Why "k × indicator" cannot be picked for a left value of this unit, or null. */
-export const multipleDisabledReason = (leftUnit, runTf = null, allowRun = true) => {
-  if (leftUnit !== MARGIN_UNIT) return 'k × indicator fits a left value that is a distance in price, such as ATR or Channel width';
-  const kinds = marginKinds(allowRun);
-  return kinds.length === 0 || kinds.some((k) => runsOn(k, runTf)) ? null : runTfNotSupportedText(kinds[0], runTf);
-};
+export const multipleDisabledReason = (leftUnit) => (leftUnit === MARGIN_UNIT
+  ? null : 'k × indicator fits a left value that is a distance in price, such as ATR or Channel width');
 
 /**
  * The comparison after its right side became `right`: picking the form writes 0 + k × ATR of the left value's
