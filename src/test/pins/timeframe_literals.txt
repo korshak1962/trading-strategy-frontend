@@ -1,0 +1,43 @@
+# Timeframe codes allowed in the code of src/ (test/guard/timeframeLiterals.test.js): file | count | reason | until
+# until = the work package that removes it, or "stays"
+api/constructedApi.js | 1 | a starting value, or a default for a value without a timeframe | stays
+api/editorTexts.js | 46 | words of the server's own help texts (fallback) | F4
+api/screenerApi.js | 7 | a starting value, or a default for a value without a timeframe | stays
+api/timeframesFallback.js | 12 | the table for a server without /api/timeframes | B5 is live
+App.jsx | 5 | a starting value, or a default for a value without a timeframe | stays
+components/charts/workspace/layers/channelLayer.js | 5 | line width of a channel by its timeframe | F4
+components/downloader/DataCheckPanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/DownloaderPanel.jsx | 12 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/DownloadJobTable.jsx | 3 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/RefillPanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/SchedulePanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/timeFrames.js | 4 | what a download source delivers, not a limit of a strategy | stays
+components/helper/HelperBlocks.jsx | 1 | advice text of a timeout | A1
+components/helper/HelperRunCard.jsx | 1 | time of the last bar on an hourly run | A1
+components/indicatorsChart/IndicatorsChartTab.jsx | 2 | a starting value, or a default for a value without a timeframe | stays
+components/ReporterStyleChart.jsx | 1 | the note of a week so far | F4
+components/screening/screeningFormat.js | 6 | measured run times and sample sizes | stays
+components/stability/stabilityFormat.js | 1 | a starting value, or a default for a value without a timeframe | stays
+components/strategyConstructor/ChannelConditionRow.jsx | 1 | tooltip: where the history starts | F4
+components/strategyConstructor/ChannelDetectorBlock.jsx | 1 | tooltip: where the history starts | F4
+components/strategyConstructor/channelMinWidth.js | 11 | Min channel width of Day and Week | F2
+components/strategyConstructor/constructedFormat.js | 26 | advice under a refusal of an older server; default of a stored stop | B5 is live
+components/strategyConstructor/ImportFromFilterDialog.jsx | 1 | a starting value, or a default for a value without a timeframe | stays
+components/strategyConstructor/LinkedFilterGroup.jsx | 1 | Min channel width of Day and Week | F2
+components/strategyConstructor/RuleEditor.jsx | 6 | tooltips of the add buttons | F4
+components/strategyConstructor/runMinWidth.js | 1 | Min channel width of Day and Week | F2
+components/strategyConstructor/StrategyConstructorPanel.jsx | 5 | Min channel width of Day and Week; starting value; a tooltip | F2
+components/strategyConstructor/TemplatePickerDialog.jsx | 1 | timeframe the code captions are written for | stays
+components/strategyConstructor/UnpackDialog.jsx | 3 | starting value; a warning text | F4
+components/universeScreener/conditionFormat.js | 8 | starting values; the text of a stored-data status | stays
+components/universeScreener/OperandPicker.jsx | 2 | tooltip of a week so far | F4
+components/universeScreener/RunResults.jsx | 3 | starting value; tooltips of a week so far | F4
+components/universeScreener/ScreenerPanel.jsx | 1 | a starting value, or a default for a value without a timeframe | stays
+components/universeScreener/strategyConditionFormat.js | 8 | starting values; the week a run used | F4
+components/universeScreener/UniversePanel.jsx | 2 | what a download source delivers, not a limit of a strategy | stays
+components/watch/CreateWatchDialog.jsx | 4 | prices for the entry price; the hourly download of watched tickers | stays
+navigation/route.js | 1 | a starting value, or a default for a value without a timeframe | stays
+utils/barChannels.js | 11 | channels of a longer timeframe on the chart | F4
+utils/channelLayer.js | 2 | channels of a longer timeframe on the chart | F4
+utils/ChartDrawingUtils.js | 1 | channels of a longer timeframe on the chart | F4
+utils/displayLabels.js | 5 | Min channel width of Day and Week; default of a stored stop | F2
