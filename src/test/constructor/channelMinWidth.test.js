@@ -251,14 +251,14 @@ describe('linked filters, copy, unpack', () => {
   it('copy from a filter: the note and the setting a strategy without channels takes', () => {
     const empty = newDraft();
     expect(filterCopyWidth(empty, { values: [5], suggested: { unit: 'PCT', value: 5 } }))
-      .toEqual({ note: 'Min channel width of this strategy becomes 5 %, as in the filter.', setting: { unit: 'PCT', value: 5, week: '' } });
+      .toEqual({ note: 'Min channel width of this strategy becomes 5 %, as in the filter.', setting: { unit: 'PCT', value: 5, week: '' }, choose: null });
     expect(filterCopyWidth(empty, { values: [5, 8], suggested: { unit: 'PCT', value: 8 } }).note)
       .toBe('The filter uses 5 % and 8 %. Min channel width becomes 8 %; change it after copying if needed.');
     const mine = { ...newDraft(), channelMinWidth: { unit: 'PCT', value: 10, week: '' }, rules: [rule([row(chCond())])] };
-    expect(filterCopyWidth(mine, { values: [5] })).toEqual({ note: 'The filter uses 5 %, this strategy 10 %. The copied conditions will use 10 %.', setting: null });
+    expect(filterCopyWidth(mine, { values: [5] })).toEqual({ note: 'The filter uses 5 %, this strategy 10 %. The copied conditions will use 10 %.', setting: null, choose: null });
     expect(filterCopyWidth({ ...mine, channelMinWidth: { value: 5 } }, { values: [5] }).note).toBe('');
     expect(filterCopyWidth({ ...mine, channelMinWidth: null }, { values: [5] }).note).toBe('The copied conditions keep Min width 5 %, as in the filter.');
-    expect(filterCopyWidth(mine, null)).toEqual({ note: '', setting: null });
+    expect(filterCopyWidth(mine, null)).toEqual({ note: '', setting: null, choose: null });
   });
 
   it('COPY puts the filter width into a strategy without channels; LINK never changes the setting', () => {

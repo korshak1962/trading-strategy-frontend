@@ -271,7 +271,7 @@ export const splitFilterWarnings = (items) => {
  * placed after the rule's linked groups (before its own conditions).
  * → `{draft, ruleIndex, message, tone: 'ok'|'warn'}`.
  */
-export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongOpen' } = {}, dto) => {
+export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongOpen' } = {}, dto, { minWidth = null } = {}) => {
   const rules = draft?.rules || [];
   const rows = (dto?.conditions || []).map((c) => ({ ...c, id: null }));
   const isLink = dto?.mode === FILTER_MODE.LINK && !!dto.link;
@@ -332,9 +332,11 @@ export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongO
     }
   }
   // COPY: a strategy with no setting and no own channel takes the filter's width (architect_channel_min_width_v1 §4)
+  // stage 4: an × ATR filter copied into an older strategy - the setting the user chose in the dialog (`minWidth`)
   const width = !isLink ? filterCopyWidth(draft, dto?.channelMinWidth) : { setting: null };
   const out = { ...draft, rules: next };
   if (width.setting) out.channelMinWidth = width.setting;
+  else if (!isLink && width.choose && minWidth?.setting) out.channelMinWidth = { ...minWidth.setting };
   return { draft: out, ruleIndex: at, message, tone };
 };
 

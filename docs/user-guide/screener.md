@@ -108,7 +108,7 @@ After a successful save the list shows "Saved "X" (vN)." — or the same with wa
 | **Note** | Your description. | empty | Not used in the calculation. |
 | **Run after downloads** | Download schedules after which the filter runs automatically. A disabled schedule is marked "(disabled)". | none = "manual runs only" | The run starts when the download finishes; tickers whose download failed get **download failed**. |
 | **Active (runs after the assigned downloads)** | Whether scheduled runs happen. | on for a new filter | Off: only **Run now** / **Preview**. |
-| **Detector params** | Settings of the channel detector for this filter's channel conditions (see [Detector params](#detector-params)). | the Indicators Chart defaults | Only channel conditions are affected. Log price is always on. |
+| **Detector params** | Settings of the channel detector for this filter's channel conditions (see [Detector params](#detector-params)). | the Indicators Chart defaults | Only channel conditions are affected; **Min Width** also applies to Channel line and Channel width values. Log price is always on. |
 
 Validation messages appear under the conditions after you press **Save** or **Preview**: "Name is required", "Start date is required", "Start date must not be in the future", "Add at least one condition", and the detector-range messages below. Invalid condition rows get a red frame and their own messages. A row the server rejected is outlined in red, with the server's message shown under the conditions.
 
@@ -120,13 +120,17 @@ These are the same settings as the **Channels** overlay of the Indicators Chart 
 |---|---|---|
 | **Channel Coverage (%)** | Share of bars whose highs / lows the channel must contain; the rest are treated as outliers. Lower = tighter channels, more bars poke outside. The box shows a fraction (0.95 = 95 %). | 0.95; above 0.5 and up to 1 (slider 0.80–0.99) |
 | **Min Bars** | Shortest channel length, in bars. Larger = fewer, longer channels; smaller = more, shorter nested channels. | 5; whole number 2–1000 |
-| **Min Width (%)** | The narrowest channel the picture may contain, in % of price. A narrower channel is not shown and is never "the current channel", so channel conditions never measure it; the parent and grandparent are at least this wide too. A young channel appears once it is at least Min width wide. The very first (widest) channel of the history is always kept. Larger = fewer, wider channels and a calmer current channel; smaller = fine nested channels, and the current channel reacts to every swing. | 5 %; 0 to under 100 % |
+| **Min Width** | The narrowest channel the picture may contain, in **% of price** or **× ATR** (the select next to the number). A narrower channel is not shown and is never "the current channel": the wider channel around it is read instead. The very first (widest) channel of the history is always kept. *% of price or × ATR:* 10 % is a very wide channel for a bond fund and a narrow one for a volatile stock; 7 × ATR adapts to each ticker. A channel is confirmed only when it is at least 5 ATR wide, so 5 × ATR leaves out no confirmed channel. Useful: 6 to 8 on Day, 5 to 6 on Week. *Measured once:* the width is compared with ATR 14 of the channel's timeframe (Day channels: daily ATR, Week channels: weekly ATR) when the channel is confirmed, and again only when it is drawn anew. *One width for the whole filter:* it applies to every channel the filter reads: **+ Channel metric**, **Channel line** and **Channel width**. Changing the unit starts the number at 5 again (a grey note under the field says so). The label reads **Min Width (× ATR)** while the unit is × ATR. | 5 %; 0 to under 100 %, or 5 to 20 × ATR (step 0.5) |
 | **Min Annual Yield (%)** | Hides channels falling faster than this per year. At or below −100 % = no limit. | effectively no limit; min must not exceed max |
 | **Max Annual Yield (%)** | Hides channels rising faster than this per year (e.g. 200 hides channels growing more than 200 %/year). | effectively no limit (the slider is 10–1000 %; touching it sets a real ceiling) |
 
 The yield limits only *hide* channels; they do not change the channel structure. But a hidden channel cannot be the "current" channel, so a filter with a yield limit can report a different current channel, or "no current channel". The block "Confirmation constants (fixed, read-only)" is informational; in the filter editor it shows "Shown after a detection".
 
-Error texts: "Channel coverage must be in (50, 100] %", "Min bars must be an integer 2..1000", "Min width must be in [0, 100) %", "Min annual yield must not exceed max annual yield".
+While the filter reads a channel, the closed **Detector params ▼** shows its width next to the button, for example "min width 7 × ATR"; with an error in the field it shows "min width: invalid" in red.
+
+Error texts: "Channel coverage must be in (50, 100] %", "Min bars must be an integer 2..1000", "Enter Min width.", "Min width must be in [0, 100) %", "Min width must be from 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.", "Min annual yield must not exceed max annual yield". The Min Width error is shown under the field when you leave it or press **Save** / **Preview**; **Detector params** then opens, and the filter is not saved or previewed until it is fixed.
+
+The results header of a run shows **Min width** (for example "7 × ATR") when the run's filter version did not use the default 5 %.
 
 ---
 
@@ -217,10 +221,13 @@ How to keep only wide channels: left value **Channel width**, **In** Price; **Op
 Behavior:
 - **What is read.** The channel as it was known on the bar before the basis bar, with its lines extended to the basis bar. On **Day** that is the day before the basis day; on **Week** the channel after the week before. With **Bars back** −1 everything moves one bar back.
 - **Two readings on one day.** A **+ Channel metric** condition measures the channel including the basis day, Channel line and Channel width the one known the bar before. On a day when the price leaves its channel the two can differ: the metric may already see another channel while the line is still that of the channel just broken. The note under the row reminds you of this.
-- **Own settings.** Each value has its own **Channel detector** block (coverage, min length, min width, min age), which starts with the same defaults as in a strategy. The filter's **Detector params**, its yield limits and its **Channel window start** do not change the value, and the block does not change the **+ Channel metric** conditions.
+- **Settings.** Each value has its own **Channel detector** block for coverage, min length and min age. Its min width is the filter's **Min Width** from **Detector params**, shown in the block ("min width 7 × ATR (filter)"); one filter never reads two widths. **Change** in the block opens **Detector params** at the field. The yield limits and the **Channel window start** do not change the value.
+- **Min Width is not a "no signal" filter.** A narrower recent channel is replaced by the wider one around it. To drop tickers with a narrow channel, add a condition on **Channel width**, for example at least 7 × ATR 14.
+- **In a strategy.** A filter linked into a strategy keeps its own Min Width, also in × ATR; the rule names it when it differs from the strategy's. A copied filter takes the strategy's **Min channel width**; if the strategy reads no channel yet, it takes the filter's.
+- **Older filter versions.** A version saved with its own min width on a value keeps running as it was saved. When you open it, the row says, for example, "⚠ Saved with its own Min width 10 % for this value. It now uses the filter's Min Width (5 %); Save stores that as a new version."
 - **The same answer as a strategy.** The value uses the whole price history of the ticker and only bars that were known at that moment, exactly as a strategy does. So the same comparison with the same settings gives the same answer in a filter and in a strategy on that bar. One exception: a WEEK filter reads closed weeks only. If the basis week of a ticker is still open (for example a Moscow ticker with weekend sessions and a Friday basis day), the condition is "not evaluated" with **data gap**, while a strategy shows a provisional number.
 - **No channel.** Without a channel at the chosen depth the comparison does not pass.
-- **On the chart.** Clicking a ticker opens the Indicators Chart with the filter's **Detector params** and includes the basis day, so the channel drawn there can differ from the one the value was read from.
+- **On the chart.** Clicking a ticker opens the Indicators Chart with the filter's **Detector params** (Min Width with its unit) and includes the basis day, so the channel drawn there can differ from the one the value was read from.
 - **Day** and **Week** only. More about both values: [Channel line](constructor.md#channel-line), [Channel width](constructor.md#channel-width).
 
 **Which bar is read.**
@@ -623,7 +630,7 @@ No. In a comparison any length from 5 to 200 works at once, also in a preview. O
 No. PARTIAL only means some tickers are "not evaluated". The PASS / FAIL rows are valid.
 
 **Why does "no current channel" appear for a ticker that clearly has a channel on the chart?**
-The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits can also hide the channel. For a comparison with a Channel line or Channel width see [Channel line and Channel width](#channel-values): it has its own settings and reads the channel of the bar before.
+The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits can also hide the channel. For a comparison with a Channel line or Channel width see [Channel line and Channel width](#channel-values): it has its own coverage, min length and min age (its min width is the filter's) and reads the channel of the bar before.
 
 **Why is "+ Strategy" disabled?**
 The filter already has 3 strategy runs. Reuse one: a condition with the same strategy, version, values, timeframe and Run from but another state costs nothing.

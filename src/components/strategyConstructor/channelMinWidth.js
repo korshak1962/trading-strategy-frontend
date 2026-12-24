@@ -750,58 +750,173 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs) => {
 
 // ---- linked filters, copy from a filter (designer §6, §7) ----
 
-/** The own detector widths (%) of a linked filter's conditions in a rule. */
-export const linkedFilterWidths = (rule, filterId) => [...new Set((rule?.conditions || [])
-  .filter((rc) => rc.fromFilter === filterId)
-  .flatMap((rc) => channelReadsOf(rc.condition).map((x) => fractionToPct(x.at?.channel?.minWidthPct ?? 0.05))))]
-  .sort((a, b) => a - b);
+/**
+ * The widths of a linked filter's conditions in a rule, in their unit (stage 4): `{unit, values}`. A condition linked
+ * from an × ATR filter carries `channel.minWidthAtr` (its `minWidthPct` is then a placeholder and says nothing).
+ */
+export const linkedFilterWidthsOf = (rule, filterId) => {
+  const reads = (rule?.conditions || []).filter((rc) => rc.fromFilter === filterId).flatMap((rc) => channelReadsOf(rc.condition));
+  const atr = reads.filter((x) => numOf(x.at?.channel?.minWidthAtr) != null);
+  if (atr.length) {
+    return { unit: CMW_ATR, values: [...new Set(atr.map((x) => Number(x.at.channel.minWidthAtr)))].sort((a, b) => a - b) };
+  }
+  return {
+    unit: CMW_PCT,
+    values: [...new Set(reads.map((x) => fractionToPct(x.at?.channel?.minWidthPct ?? 0.05)))].sort((a, b) => a - b),
+  };
+};
+
+/** The own detector widths of a linked filter's conditions in a rule (in the filter's unit, see linkedFilterWidthsOf). */
+export const linkedFilterWidths = (rule, filterId) => linkedFilterWidthsOf(rule, filterId).values;
 
 /**
  * The lines of a linked filter group (designer §6): `{line, header}`; `line` '' when the filter reads no channel,
- * `header` (closed group) only when the numbers differ from the strategy's.
+ * `header` (closed group) only when the numbers differ from the strategy's. `filterUnit` (stage 4): the unit of the
+ * filter's numbers; a different unit always differs.
  */
-export const linkedFilterWidthText = (values, strategyValue, unit = CMW_PCT) => {
+export const linkedFilterWidthText = (values, strategyValue, unit = CMW_PCT, filterUnit = CMW_PCT) => {
   if (!values.length) return { line: '', header: '', differs: false };
-  const from = `Min width ${pctListText(values)}, from the filter.`;
-  // a filter's width is in % of price; a strategy in × ATR always differs
-  const differs = strategyValue != null && (unit === CMW_ATR || values.some((v) => v !== strategyValue));
+  const from = `Min width ${pctListText(values, filterUnit)}, from the filter.`;
+  const differs = strategyValue != null && (unit !== filterUnit || values.some((v) => v !== strategyValue));
   if (!differs) return { line: from, header: '', differs: false };
   const S = valueText(strategyValue, unit);
   return {
     line: `${from} This strategy uses ${S}, so these conditions may read another channel than your own rules. Turn them into editable conditions to use ${S} here too.`,
-    header: `min width ${pctListText(values)}, from the filter`,
+    header: `min width ${pctListText(values, filterUnit)}, from the filter`,
     differs: true,
   };
 };
 
 /**
- * Copy from a filter (architect §4 COPY; designer §7): the note of the dialog and the setting the draft gets.
- * `cmw` = FilterConditionsDTO.channelMinWidth `{values: number[], suggested: {unit, value}}` (null when the filter
- * reads no channel). The setting is applied only when the target has none and reads no own channel.
- * @returns {{note: string, setting: Object|null}} setting = the draft's new setting, null = unchanged
+ * The Link mode note of the dialog (designer_channel_min_width_filters_v1 §6.1), '' when the widths agree.
+ * `cmw` = FilterConditionsDTO.channelMinWidth (normalized), `draft` = {rules, channelMinWidth}.
  */
-export const filterCopyWidth = (draft, cmw) => {
-  const values = (cmw?.values || []).filter((v) => numOf(v) != null).map(Number).sort((a, b) => a - b);
-  if (!values.length) return { note: '', setting: null };
-  const own = ownChannelReads(draft?.rules).length > 0;
+export const filterLinkWidthNote = (draft, cmw) => {
+  const values = (cmw?.values || []).filter((v) => numOf(v) != null).map(Number);
+  if (!values.length) return '';
+  const fu = filterUnitOf(cmw);
+  const F = `Min width ${pctListText([...new Set(values)].sort((a, b) => a - b), fu)}`;
   const s = draft?.channelMinWidth;
-  if (!s && own) return { note: `The copied conditions keep Min width ${pctListText(values)}, as in the filter.`, setting: null };
-  if (!own) {
-    const pick = numOf(cmw?.suggested?.value) ?? values[values.length - 1];
-    const setting = { unit: cmw?.suggested?.unit || CMW_PCT, value: pick, week: '' };
-    if (values.length > 1) {
-      return {
-        note: `The filter uses ${pctListText(values)}. Min channel width becomes ${pctText(pick)}; change it after copying if needed.`,
-        setting,
-      };
-    }
-    return { note: `Min channel width of this strategy becomes ${pctText(pick)}, as in the filter.`, setting };
+  if (!s) {
+    return ownChannelReads(draft?.rules).length > 0
+      ? `The linked conditions keep the filter's ${F}. The strategy's own conditions keep their own Min width.` : '';
   }
   const mine = numOf(s.value);
   const unit = unitOfSetting(s);
-  if (unit === CMW_PCT && values.length === 1 && values[0] === mine) return { note: '', setting: null };
+  if (mine == null || (unit === fu && values.every((v) => v === mine))) return '';
+  return `The linked conditions keep the filter's ${F}. This strategy's own rules read ${valueText(mine, unit)}.`;
+};
+
+/** The unit of FilterConditionsDTO.channelMinWidth (`unit`, else the suggestion's, else %). */
+const filterUnitOf = (cmw) => (cmw?.unit === CMW_ATR || (!cmw?.unit && cmw?.suggested?.unit === CMW_ATR) ? CMW_ATR : CMW_PCT);
+
+/**
+ * Copy from a filter (architect §4 COPY; designer §7; stage 4 §6.2 / §6.3): the note of the dialog, the setting the
+ * draft gets and, for an × ATR filter copied into an older strategy (no setting, own % reads), the choice of one width
+ * for the whole strategy. `cmw` = FilterConditionsDTO.channelMinWidth `{unit, values, suggested: {unit, value}}`
+ * (null when the filter reads no channel). The setting is applied only when the target has none and reads no own channel.
+ * @returns {{note: string, setting: Object|null, choose: Object|null}} choose = `{filter: {unit, value},
+ *   strategy: {unit, value}|null (own values differ → a typed number), ownValues: number[]}`
+ */
+export const filterCopyWidth = (draft, cmw) => {
+  const values = (cmw?.values || []).filter((v) => numOf(v) != null).map(Number).sort((a, b) => a - b);
+  if (!values.length) return { note: '', setting: null, choose: null };
+  const fu = filterUnitOf(cmw);
+  const own = ownChannelReads(draft?.rules).length > 0;
+  const s = draft?.channelMinWidth;
+  if (!s && own) {
+    if (fu === CMW_ATR) {
+      const ownValues = ownMinWidthValues(draft.rules);
+      return {
+        note: '',
+        setting: null,
+        choose: {
+          filter: { unit: CMW_ATR, value: numOf(cmw?.suggested?.value) ?? values[values.length - 1] },
+          strategy: ownValues.length === 1 ? { unit: CMW_PCT, value: ownValues[0] } : null,
+          ownValues,
+        },
+      };
+    }
+    return { note: `The copied conditions keep Min width ${pctListText(values)}, as in the filter.`, setting: null, choose: null };
+  }
+  if (!own) {
+    const pick = numOf(cmw?.suggested?.value) ?? values[values.length - 1];
+    const unit = cmw?.suggested?.unit || fu;
+    const setting = { unit, value: pick, week: '' };
+    if (values.length > 1) {
+      return {
+        note: `The filter uses ${pctListText(values, fu)}. Min channel width becomes ${valueText(pick, unit)}; change it after copying if needed.`,
+        setting,
+        choose: null,
+      };
+    }
+    return { note: `Min channel width of this strategy becomes ${valueText(pick, unit)}, as in the filter.`, setting, choose: null };
+  }
+  const mine = numOf(s.value);
+  const unit = unitOfSetting(s);
+  if (unit === fu && values.length === 1 && values[0] === mine) return { note: '', setting: null, choose: null };
   const M = valueText(mine, unit);
-  return { note: `The filter uses ${pctListText(values)}, this strategy ${M}. The copied conditions will use ${M}.`, setting: null };
+  return { note: `The filter uses ${pctListText(values, fu)}, this strategy ${M}. The copied conditions will use ${M}.`, setting: null, choose: null };
+};
+
+// ---- stage 4: one width for the whole strategy when an × ATR filter's conditions become own conditions ----
+
+/** The radios of the choice (designer §6.3): 'FILTER', 'STRATEGY' (one own value) or 'VALUE' (a typed %). */
+export const FILTER_WIDTH_CHOICES = Object.freeze(['FILTER', 'STRATEGY', 'VALUE']);
+
+/** The setting the user chose, or null while nothing (valid) is chosen. */
+export const filterWidthChoiceSetting = (choose, choice, typed = '') => {
+  if (!choose) return null;
+  if (choice === 'FILTER') return { unit: choose.filter.unit, value: choose.filter.value, week: '' };
+  if (choice === 'STRATEGY' && choose.strategy) return { unit: CMW_PCT, value: choose.strategy.value, week: '' };
+  if (choice === 'VALUE' && !choose.strategy) {
+    const v = numOf(typed);
+    return v == null || unpackValueError(typed, CMW_PCT_UNIT) ? null : { unit: CMW_PCT, value: v, week: '' };
+  }
+  return null;
+};
+
+/**
+ * The green note after the choice (designer §6.3): "Min channel width is now 7 × ATR for the whole strategy (the
+ * conditions used 10 %). Run the Preview again: ...". `saved`: the strategy is stored (Save makes a new version).
+ */
+export const filterWidthChoiceNote = (setting, ownValues, saved) => `Min channel width is now ${valueText(setting.value, setting.unit)} `
+  + `for the whole strategy${ownValues?.length ? ` (the conditions used ${pctListText(ownValues)})` : ''}. `
+  + 'Run the Preview again: the rules may read other channels.'
+  + `${saved ? ' Saving makes this permanent; the earlier version is kept.' : ''}`;
+
+/**
+ * "Turn into editable conditions" of a linked group (stage 4): the conditions become own conditions, which never hold
+ * × ATR, so `channel.minWidthAtr` goes (the % placeholder 0.05 stays; the strategy's setting decides). Pure: a copy.
+ */
+export const stripLinkedMinWidthAtr = (rule, filterId) => ({
+  ...rule,
+  conditions: (rule?.conditions || []).map((rc) => {
+    if (rc.fromFilter !== filterId || !channelReadsOf(rc.condition).some((x) => numOf(x.at?.channel?.minWidthAtr) != null)) return rc;
+    const condition = structuredClone(rc.condition);
+    channelReadsOf(condition).forEach((x) => {
+      if (x.at?.channel && 'minWidthAtr' in x.at.channel) {
+        delete x.at.channel.minWidthAtr;
+        x.at.channel.minWidthPct = 0.05;
+      }
+    });
+    return { ...rc, condition };
+  }),
+});
+
+/**
+ * What "Turn into editable conditions" of the group of `filterId` in rule `ri` does to the Min channel width:
+ * `{kind: 'none'}` (a % group, or the strategy has a setting: it decides), `{kind: 'auto', setting}` (no setting and no
+ * other own channel read: the strategy takes the filter's × ATR) or `{kind: 'choose', choose}` (an older strategy).
+ */
+export const convertWidthPlan = (draft, ri, filterId) => {
+  const rule = draft?.rules?.[ri];
+  const w = linkedFilterWidthsOf(rule, filterId);
+  if (w.unit !== CMW_ATR || !w.values.length || draft?.channelMinWidth) return { kind: 'none' };
+  const ownValues = ownMinWidthValues(draft.rules);
+  const filter = { unit: CMW_ATR, value: w.values[w.values.length - 1] };
+  if (!ownValues.length) return { kind: 'auto', setting: { ...filter, week: '' } };
+  return { kind: 'choose', choose: { filter, strategy: ownValues.length === 1 ? { unit: CMW_PCT, value: ownValues[0] } : null, ownValues } };
 };
 
 // ---- unpack (architect §4.1, designer §7) ----

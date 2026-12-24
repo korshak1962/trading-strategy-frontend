@@ -24,8 +24,9 @@ import {
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
 import {
-  evalTfOf, validateFilter, newMetricCondition, newCompareCondition, unitMismatchHint,
+  evalTfOf, validateFilter, newMetricCondition, newCompareCondition, unitMismatchHint, filterMinWidthOf, filterReadsAnyChannel,
 } from './conditionFormat';
+import { ChannelMinWidthContext } from '../strategyConstructor/ChannelMinWidthContext';
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { listConstructed } from '../../api/constructedApi';
 import { warningEntries } from '../../utils/warningItems';
@@ -53,6 +54,8 @@ const label = 'block text-sm font-medium text-gray-700 mb-1';
  * @param {React.ReactNode} [props.backtestNotice] the Backtest transition's message
  * @param {boolean} [props.visible] the editor is on screen (the tab is open): a preview may run again by itself
  * @param {(dirty: boolean) => void} [props.onDirtyChange] the draft differs from the one opened (Helper screen context)
+ * @param {Object|null} [props.minWidthAtrUnit] the × ATR unit of the filter's Min Width (screener meta `minWidthUnits`,
+ *   stage 4); null = an older backend: % only, no unit select
  */
 /**
  * Stage 4d: each strategy condition carries the filter's strategyStatus entry of its index
@@ -69,7 +72,7 @@ const withPinStatus = (d) => ({
 
 export default function FilterEditor({
   initialDraft, detectorDefaults, schedules, onSaved, onCancel, onOpenTicker, onBacktest = null, busyTicker = null, backtestNotice = null,
-  onDirtyChange = null, visible = true,
+  onDirtyChange = null, visible = true, minWidthAtrUnit = null,
 }) {
   const [draft, setDraft] = useState(() => withPinStatus(initialDraft));
   // Helper access P1: tell the panel whether the draft differs from what was opened (the Helper reads the saved version)
@@ -88,6 +91,26 @@ export default function FilterEditor({
     return () => { alive = false; };
   }, [strategiesTick]);
   const [showParams, setShowParams] = useState(false);
+  // "Change" in a value block / a server error on the Min Width: open, scroll, focus, highlight ~2 s
+  const [widthFocus, setWidthFocus] = useState(0);
+  const [widthFlash, setWidthFlash] = useState(false);
+  const minWidthRef = useRef(null);
+  const widthFocusDone = useRef(0);
+  useEffect(() => {
+    if (!widthFocus || widthFocusDone.current === widthFocus) return;
+    const el = minWidthRef.current;
+    if (!el) return; // the panel renders first; the effect runs again with showParams
+    widthFocusDone.current = widthFocus;
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    el.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    el.focus?.();
+    setWidthFlash(true);
+  }, [widthFocus, showParams]);
+  useEffect(() => {
+    if (!widthFlash) return undefined;
+    const t = setTimeout(() => setWidthFlash(false), 2000);
+    return () => clearTimeout(t);
+  }, [widthFlash]);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
   // Stage B3: the errors keep the backend's `{path, reason}` (the hint keys on `reason`)
@@ -119,7 +142,7 @@ export default function FilterEditor({
   });
   // The catalog (meta.indicators) is a dependency: the kinds / ranges / units it validates against
   const catalog = useIndicatorCatalog();
-  const validation = useMemo(() => validateFilter(draft, today), [draft, today, catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+  const validation = useMemo(() => validateFilter(draft, today, minWidthAtrUnit), [draft, today, catalog, minWidthAtrUnit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const setParam = (key, value) => setDraft((d) => ({ ...d, detectorParams: { ...d.detectorParams, [key]: value } }));
@@ -141,6 +164,7 @@ export default function FilterEditor({
   const handleSave = async () => {
     setShowErrors(true);
     setSaveError(null);
+    if (validation.minWidthError) setShowParams(true);
     if (!validation.ok) return;
     setSaving(true);
     try {
@@ -167,7 +191,8 @@ export default function FilterEditor({
     setShowErrors(true);
     setPreviewError(null);
     // The name is not needed for a preview; everything else is.
-    const v = validateFilter({ ...draft, name: draft.name || 'preview' }, today);
+    const v = validateFilter({ ...draft, name: draft.name || 'preview' }, today, minWidthAtrUnit);
+    if (v.minWidthError) setShowParams(true);
     if (!v.ok) return;
     const seq = ++previewSeq.current;
     setPreviewBusy(true);
@@ -218,7 +243,21 @@ export default function FilterEditor({
 
   const err = (cond) => (showErrors ? cond : []);
   const problemPath = saveProblem?.path || previewProblem?.path || null;
+  // a server 400 naming the Min Width: the panel opens and the field gets focus
+  useEffect(() => {
+    if (/^detectorParams\.minWidth/.test(problemPath || '')) { setShowParams(true); setWidthFocus((n) => n + 1); }
+  }, [problemPath]);
   const problemIndex = filterProblemIndex(problemPath);
+  // ---- the filter's Min Width (stage 4, designer_channel_min_width_filters_v1 §2, §3) ----
+  const minWidthServerText = /^detectorParams\.minWidth/.test(problemPath || '')
+    ? (saveProblem?.path === problemPath ? saveProblem?.text : previewProblem?.text) : null;
+  const minWidthFieldError = minWidthServerText || validation.minWidthError;
+  const filterWidth = useMemo(() => filterMinWidthOf(draft.detectorParams, minWidthAtrUnit), [draft.detectorParams, minWidthAtrUnit]);
+  const readsChannel = filterReadsAnyChannel(draft.conditions);
+  const widthCtx = useMemo(() => ({
+    source: 'filter', decides: true, ...filterWidth, invalid: filterWidth.invalid || !!minWidthServerText,
+    focusSetting: () => { setShowParams(true); setWidthFocus((n) => n + 1); },
+  }), [filterWidth, minWidthServerText]);
   const progress = preview && !RUN_TERMINAL.has(preview.status)
     ? (Number.isFinite(preview.done) && Number.isFinite(preview.total) ? ` ${preview.done}/${preview.total}` : '')
     : '';
@@ -280,6 +319,11 @@ export default function FilterEditor({
                 onClick={() => setShowParams((v) => !v)}>
                 Detector params {showParams ? '▲' : '▼'}
               </button>
+              {readsChannel && (
+                <span className={`ml-2 text-xs ${widthCtx.invalid ? 'text-red-600' : 'text-gray-600'}`} data-testid="filter-min-width-summary">
+                  {widthCtx.invalid ? 'min width: invalid' : `min width ${filterWidth.text}`}
+                </span>
+              )}
               <span className="ml-2 text-xs text-gray-500">Same fields and defaults as the Channels overlay of the Indicators Chart; log price always on.</span>
             </div>
           </div>
@@ -291,10 +335,19 @@ export default function FilterEditor({
               params={draft.detectorParams}
               setParam={setParam}
               onReset={() => set({ detectorParams: { ...detectorDefaults, logPrice: true } })}
+              context="filter"
+              allowAtr={!!minWidthAtrUnit}
+              atrUnit={minWidthAtrUnit}
+              minWidthError={minWidthFieldError}
+              showErrors={showErrors || !!minWidthServerText}
+              minWidthRef={minWidthRef}
+              highlight={widthFlash}
+              disabled={saving}
             />
           </div>
         )}
 
+        <ChannelMinWidthContext.Provider value={widthCtx}>
         <h3 className="text-lg font-semibold mt-6 mb-2">Conditions <span className="text-sm font-normal text-gray-500">(all must hold)</span></h3>
         <div className="flex flex-col gap-2">
           {draft.conditions.map((c, i) => {
@@ -319,6 +372,7 @@ export default function FilterEditor({
           })}
           {draft.conditions.length === 0 && <p className="text-sm text-gray-500">No conditions yet.</p>}
         </div>
+        </ChannelMinWidthContext.Provider>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={() => addCondition(newMetricCondition())}
             className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm" data-testid="add-metric">
@@ -411,6 +465,7 @@ export default function FilterEditor({
               busyTicker={busyTicker}
               strategyStatus={(previewDraft || draft).strategyStatus || []}
               filterStart={(previewDraft || draft).startDate}
+              detectorParams={(previewDraft || draft).detectorParams}
               smaPrep={smaPrep}
               smaPrepFinished={smaPrepFinished}
               renderDataStatus={(members) => (

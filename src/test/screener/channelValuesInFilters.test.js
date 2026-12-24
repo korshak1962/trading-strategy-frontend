@@ -196,7 +196,8 @@ describe('the editor and the results', () => {
     expect(screenerConditionText(a)).toContain('the middle of the parent week channel on the previous week');
     expect(screenerConditionText(b)).toContain('the width of the current day channel');
     expect(screenerConditionText(b)).toContain('7 × ATR 14');
-    expect(conditionShort(b, 0)).toBe('CH_WIDTH(L0)[0] {0.9/8/0.04, age ≥ 3} ≥ 7 × ATR(14)[−1]');
+    // stage 4: a filter's value reads the filter's Min Width, its own number is not printed
+    expect(conditionShort(b, 0)).toBe('CH_WIDTH(L0)[0] {0.9/8, age ≥ 3} ≥ 7 × ATR(14)[−1]');
     expect(conditionShort({ ...b, right: { ...b.right, asMultiple: undefined } }, 0)).toContain('≥ 0 + 7 × ATR');
   });
 

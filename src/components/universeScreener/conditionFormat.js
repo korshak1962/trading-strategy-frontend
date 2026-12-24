@@ -5,7 +5,8 @@
 // authority: its 400 message is shown as is.
 
 import { isMultiple, marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
-import { channelOperandProblems, readsChannel, sameChannelSpec } from '../../utils/channelOperand';
+import { channelOperandProblems, readsChannel, sameChannelSpec, channelReadsOf } from '../../utils/channelOperand';
+import { CMW_ATR, CMW_ATR_UNIT, CMW_PCT } from '../strategyConstructor/channelMinWidthUnits';
 import {
   METRICS, OPERATORS, SCREEN_TFS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
 } from '../../api/screenerApi';
@@ -58,11 +59,17 @@ const modeOfCaption = (o) => {
  * Indicators are written with their kind code, as the backend's Operand.label() writes them (so a
  * caption reads like the server's messages); bar fields in lower case.
  */
-/** The detector settings in a caption: `0.9/10/0.05, age ≥ 30`. */
-export const channelSpecText = (spec, fmt = fmtNum) => `${fmt(spec.coveragePct)}/${fmt(spec.minBars)}/${fmt(spec.minWidthPct)}${
-  Number(spec.minAgeBars) > 0 ? `, age ≥ ${spec.minAgeBars}` : ''}`;
+/**
+ * The detector settings in a caption: `0.9/10/0.05, age ≥ 30`. `withWidth: false` (a screener filter, stage 4: its
+ * min width is the filter's Min Width, so the operand's own number has no effect and is not printed): `0.9/10, age ≥ 30`.
+ */
+export const channelSpecText = (spec, fmt = fmtNum, { withWidth = true } = {}) => `${fmt(spec.coveragePct)}/${fmt(spec.minBars)}${
+  withWidth ? `/${fmt(spec.minWidthPct)}` : ''}${Number(spec.minAgeBars) > 0 ? `, age ≥ ${spec.minAgeBars}` : ''}`;
 
-const operandBody = (o) => {
+/** Same coverage / min bars / min age as the defaults (the min width not counted: a filter's operand). */
+const sameSpecButWidth = (a, b) => ['coveragePct', 'minBars', 'minAgeBars'].every((k) => Number(a?.[k]) === Number(b?.[k]));
+
+const operandBody = (o, { filter = false } = {}) => {
   const off = Number(o.offset) || 0;
   const idx = off === 0 ? '[0]' : `[${MINUS}${Math.abs(off)}]`;
   const kind = String(o.kind || '?');
@@ -74,7 +81,9 @@ const operandBody = (o) => {
     const params = Object.keys(o.params || {}).sort().map((k) => `${k}=${fmtNum(o.params[k])}`);
     const form = modeOfCaption(o); // CH_WIDTH(PCT, L0)[0]
     if (form) params.unshift(form);
-    const spec = sameChannelSpec(o.channel, CHANNEL_DEFAULTS) ? '' : ` {${channelSpecText(o.channel)}}`;
+    const spec = filter
+      ? (sameSpecButWidth(o.channel, CHANNEL_DEFAULTS) ? '' : ` {${channelSpecText(o.channel, fmtNum, { withWidth: false })}}`)
+      : (sameChannelSpec(o.channel, CHANNEL_DEFAULTS) ? '' : ` {${channelSpecText(o.channel)}}`);
     return `${kind}(${[...params, `L${o.level ?? 0}`].join(', ')})${idx}${spec}`;
   }
   const mode = modeOfCaption(o);
@@ -110,18 +119,22 @@ export const evalTfOf = (conditions) => {
 export const isProvisionalOperand = (o, evalTf) =>
   !!o && o.kind !== 'CONST' && o.tf === 'WEEK' && (Number(o.offset) || 0) === 0 && evalTf === 'DAY';
 
-export const operandCaption = (o, evalTf) => {
+/** `opts.filter`: a screener filter's operand (its channel's min width is the filter's, not printed). */
+export const operandCaption = (o, evalTf, opts = {}) => {
   if (!o) return '?';
   if (o.kind === 'CONST') return fmtNum(o.value);
-  return `${o.tf} ${operandBody(o)}${isProvisionalOperand(o, evalTf) ? ' (provisional)' : ''}`;
+  return `${o.tf} ${operandBody(o, opts)}${isProvisionalOperand(o, evalTf) ? ' (provisional)' : ''}`;
 };
 
 /** ` + 2 × DAY ATR(14)[−1]`: the margin after the right side of a caption; '' without one. */
-export const marginCaption = (c, evalTf) => (c?.margin
-  ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${operandCaption(c.margin.of, evalTf)}` : '');
+export const marginCaption = (c, evalTf, opts = {}) => (c?.margin
+  ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${operandCaption(c.margin.of, evalTf, opts)}` : '');
 
-/** One-line caption of a condition, e.g. `DAY close[0] > WEEK close[−1] × 1.005`. */
-export const conditionCaption = (c, evalTf) => {
+/**
+ * One-line caption of a condition, e.g. `DAY close[0] > WEEK close[−1] × 1.005`. `opts.filter` (a screener filter's
+ * row): the channel operands' own min width is left out.
+ */
+export const conditionCaption = (c, evalTf, opts = {}) => {
   if (!c) return '';
   if (isStrategyCondition(c)) return strategyCodeCaption(c);
   if (c.type === 'CHANNEL_METRIC') {
@@ -138,7 +151,7 @@ export const conditionCaption = (c, evalTf) => {
   }
   const tol = Number(c.tolerancePct) || 0;
   const factor = tol === 0 ? '' : ` × ${fmtNum(1 + tol / 100, 6)}`;
-  return `${operandCaption(c.left, evalTf)} ${opSymbol(c.op)} ${operandCaption(c.right, evalTf)}${factor}${marginCaption(c, evalTf)}`;
+  return `${operandCaption(c.left, evalTf, opts)} ${opSymbol(c.op)} ${operandCaption(c.right, evalTf, opts)}${factor}${marginCaption(c, evalTf, opts)}`;
 };
 
 /**
@@ -149,7 +162,7 @@ export const conditionShort = (c, i, all = null) => {
   if (!c) return `#${i + 1}`;
   if (isStrategyCondition(c)) return strategyShort(c, all ? strategyOrdinal(all, i) : null);
   if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
-  const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {})}`);
+  const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${o?.tf === 'WEEK' ? 'W ' : ''}${operandBody(o || {}, { filter: true })}`);
   const margin = c.margin ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${side(c.margin.of)}` : '';
   // "k × indicator" without its zero, as the row shows it
   const right = isMultiple(c) ? margin.replace(/^ \+ /, '') : `${side(c.right)}${margin}`;
@@ -303,11 +316,85 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
   return ['unknown condition type'];
 };
 
+// ---- the filter's Min Width (stage 4, designer_channel_min_width_filters_v1 §2.4) ----
+
+export const FILTER_MIN_WIDTH_ERRORS = Object.freeze({
+  empty: 'Enter Min width.',
+  atrRange: (u = CMW_ATR_UNIT) => `Min width must be from ${u.min} to ${u.max} × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.`,
+  pctRange: 'Min width must be in [0, 100) %',
+});
+
+/** "10 %" / "7 × ATR" (as channelMinWidth.valueText; kept here to add no import cycle). */
+const valueText = (v, unit) => `${String(Number(Number(v).toFixed(6)))}${unit === CMW_ATR ? ' × ATR' : ' %'}`;
+
+const blankText = (v) => v == null || (typeof v === 'string' && v.trim() === '');
+
+/** Is the filter's Min Width in × ATR (the draft key present, also while its text is invalid). */
+export const isAtrFilterWidth = (p) => p?.minWidthAtr != null;
+
 /**
- * Errors of a filter draft: `{general: string[], conditions: string[][]}`; `ok` when both are empty.
- * `today` = the exchange's today (YYYY-MM-DD).
+ * The error of the filter's Min Width, or null. × ATR: `atrUnit` (screener meta) or 5..20; no step check (the server
+ * has none either). %: the fraction in [0, 1).
  */
-export const validateFilter = (draft, today) => {
+export const filterMinWidthError = (p, atrUnit = null) => {
+  if (isAtrFilterWidth(p)) {
+    const u = atrUnit || CMW_ATR_UNIT;
+    if (blankText(p.minWidthAtr)) return FILTER_MIN_WIDTH_ERRORS.empty;
+    const n = Number(p.minWidthAtr);
+    return Number.isFinite(n) && n >= u.min && n <= u.max ? null : FILTER_MIN_WIDTH_ERRORS.atrRange(u);
+  }
+  if (blankText(p?.minWidthPct)) return FILTER_MIN_WIDTH_ERRORS.empty;
+  const n = Number(p.minWidthPct);
+  return Number.isFinite(n) && n >= 0 && n < 1 ? null : FILTER_MIN_WIDTH_ERRORS.pctRange;
+};
+
+/**
+ * The filter's width for the value blocks and texts: `{unit: 'PCT'|'ATR', value (in the unit: 5 = 5 %, 7 = 7 × ATR),
+ * text ("5 %" / "7 × ATR"), invalid}`. `value` null and `invalid` while the field has an error.
+ */
+export const filterMinWidthOf = (p, atrUnit = null) => {
+  const atr = isAtrFilterWidth(p);
+  const unit = atr ? CMW_ATR : CMW_PCT;
+  if (filterMinWidthError(p, atrUnit)) return { unit, value: null, text: '', invalid: true };
+  const value = atr ? Number(p.minWidthAtr) : Number((Number(p.minWidthPct) * 100).toFixed(6));
+  return { unit, value, text: valueText(value, unit), invalid: false };
+};
+
+/** Does the filter read a channel (+ Channel metric, or a Channel line / width operand): its Min Width has effect. */
+export const filterReadsAnyChannel = (conditions) => (conditions || [])
+  .some((c) => !isStrategyCondition(c) && (c.type === 'CHANNEL_METRIC' || channelReadsOf(c).length > 0));
+
+/** A run's width is shown in the results header only when it is not the default 5 % (designer §4). */
+export const runMinWidthText = (p) => {
+  if (!p) return '';
+  if (isAtrFilterWidth(p)) return Number.isFinite(Number(p.minWidthAtr)) ? valueText(Number(p.minWidthAtr), CMW_ATR) : '';
+  const pct = Number(p.minWidthPct);
+  if (!Number.isFinite(pct) || Math.abs(pct - 0.05) < 1e-12) return '';
+  return valueText(Number((pct * 100).toFixed(6)), CMW_PCT);
+};
+
+/**
+ * F5 (BA): an operand of an older filter version saved with its own min width. `savedOwnMinWidthPct` is marked on
+ * the channel by fromFilterDTO (screenerApi) when the stored number differs from the version's % Min Width. The
+ * notice of a condition row, or '' (none, × ATR filter, or equal to the filter's number now).
+ */
+export const ownWidthNotice = (condition, filterWidth) => {
+  if (!filterWidth || filterWidth.invalid || filterWidth.unit !== CMW_PCT || isStrategyCondition(condition)) return '';
+  const reads = channelReadsOf(condition).filter((x) => !x.isCondition && Number.isFinite(Number(x.at?.channel?.savedOwnMinWidthPct)));
+  const own = reads.map((x) => ({ side: x.path.split('.')[0], v: Number((Number(x.at.channel.savedOwnMinWidthPct) * 100).toFixed(6)) }))
+    .filter((x) => x.v !== filterWidth.value);
+  if (!own.length) return '';
+  const SIDE = { left: 'left', right: 'right', margin: 'margin' };
+  const list = own.length === 1 ? valueText(own[0].v, CMW_PCT)
+    : own.map((x, i) => `${i === own.length - 1 ? 'and ' : ''}${valueText(x.v, CMW_PCT)} (${SIDE[x.side] || x.side})`).join(own.length > 2 ? ', ' : ' ');
+  return `Saved with its own Min width ${list} for this value. It now uses the filter's Min Width (${filterWidth.text}); Save stores that as a new version.`;
+};
+
+/**
+ * Errors of a filter draft: `{general: string[], conditions: string[][], minWidthError}`; `ok` when both lists are
+ * empty. `today` = the exchange's today (YYYY-MM-DD); `atrUnit` = the × ATR unit of the screener meta (stage 4).
+ */
+export const validateFilter = (draft, today, atrUnit = null) => {
   const general = [];
   const name = (draft.name || '').trim();
   if (!name) general.push('Name is required');
@@ -318,7 +405,8 @@ export const validateFilter = (draft, today) => {
   // Same bounds as the backend FilterValidator (fractions, as /api/channels/detect).
   if (!(Number(p.coveragePct) > 0.5 && Number(p.coveragePct) <= 1)) general.push('Channel coverage must be in (50, 100] %');
   if (!(Number.isInteger(Number(p.minBars)) && Number(p.minBars) >= 2 && Number(p.minBars) <= 1000)) general.push('Min bars must be an integer 2..1000');
-  if (!(Number(p.minWidthPct) >= 0 && Number(p.minWidthPct) < 1)) general.push('Min width must be in [0, 100) %');
+  const minWidthError = filterMinWidthError(p, atrUnit);
+  if (minWidthError) general.push(minWidthError);
   if (!(Number.isFinite(Number(p.minAnnualYieldPct)) && Number.isFinite(Number(p.maxAnnualYieldPct))
     && Number(p.minAnnualYieldPct) <= Number(p.maxAnnualYieldPct))) general.push('Min annual yield must not exceed max annual yield');
   const conds = draft.conditions || [];
@@ -328,7 +416,7 @@ export const validateFilter = (draft, today) => {
     const errs = validateCondition(c, { today });
     return limitErrs[i] ? [...errs, limitErrs[i]] : errs;
   });
-  return { general, conditions, ok: general.length === 0 && conditions.every((e) => e.length === 0) };
+  return { general, conditions, minWidthError, ok: general.length === 0 && conditions.every((e) => e.length === 0) };
 };
 
 // ---- empty rows ----

@@ -1646,7 +1646,8 @@ const normalizeFilterMinWidth = (m) => {
   if (!values.length) return null;
   const s = m.suggested && typeof m.suggested === 'object' && isNum(m.suggested.value)
     ? { unit: strOr(m.suggested.unit, 'PCT'), value: m.suggested.value } : null;
-  return { values, suggested: s };
+  // stage 4: the unit of the filter's width (`PCT` / `ATR`); absent on an older backend (= %)
+  return { values, suggested: s, ...(typeof m.unit === 'string' && m.unit ? { unit: m.unit } : {}) };
 };
 
 /**
@@ -1696,7 +1697,8 @@ export const normalizeFilterConditions = (d) => {
     })),
     runTimeFrames: tfList(d.runTimeFrames),
     noteSuggestion: strOr(d.noteSuggestion),
-    // COPY of a filter that reads a channel (architect_channel_min_width_v1 §4): {values: [5, 8], suggested: {unit, value}}
+    // COPY of a filter that reads a channel (architect_channel_min_width_v1 §4): {values: [5, 8], suggested: {unit, value},
+    // unit?} - stage 4: `unit` ATR = an × ATR filter (values in × ATR)
     channelMinWidth: normalizeFilterMinWidth(d.channelMinWidth),
     warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
     warningItems: warningEntries(d.warnings, d.warningItems),

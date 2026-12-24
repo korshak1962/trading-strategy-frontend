@@ -15,8 +15,10 @@ import {
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
 import { warningEntries } from '../utils/warningItems';
+import { channelReadsOf } from '../utils/channelOperand'; // read at call time only (a module cycle through constructedApi)
 import { withMultipleForms } from '../utils/margin';
 import { CHANNEL_DEFAULTS } from './constructedApi'; // read at call time only (the two modules import each other)
+import { CMW_ATR, CMW_ATR_UNIT } from '../components/strategyConstructor/channelMinWidthUnits';
 
 const API_BASE_URL = '/api/screener';
 
@@ -61,6 +63,12 @@ export const DEFAULT_START_DATE = '2020-01-01';
 export const RUN_TERMINAL = new Set(['DONE', 'PARTIAL', 'FAILED', 'CANCELLED']);
 
 const DETECTOR_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAnnualYieldPct', 'maxAnnualYieldPct'];
+/**
+ * Min width in × ATR of a filter (stage 4, architect_channel_min_width_filters_v1 §2.1): `detectorParams.minWidthAtr`,
+ * absent = the width is in % (`minWidthPct`). In the editor draft the key is present (a number, or the typed text
+ * while invalid) exactly when the unit is × ATR; null / absent = %.
+ */
+export const MIN_WIDTH_ATR_KEY = 'minWidthAtr';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -126,7 +134,7 @@ const withChannelDefaults = ({ params, level, channel, ...o }) => {
     ...o,
     ...(defaults ? { params: { ...defaults, ...params } } : {}),
     level: level ?? 0,
-    channel: Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, channel?.[k] ?? CHANNEL_DEFAULTS[k]])),
+    channel: fromChannelSpec(channel, (k) => CHANNEL_DEFAULTS[k]),
   };
 };
 
@@ -139,8 +147,22 @@ const toMarginDTO = (m) => ({ sign: m.sign, k: numOrNull(m.k), of: toOperand(m.o
 const fromMarginDTO = (m) => ({ sign: m.sign || 'PLUS', k: m.k ?? '', of: fromOperand(m.of) });
 
 const CHANNEL_SPEC_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAgeBars'];
-/** The detector settings of a channel condition or of an operand that reads a channel, editor → wire. */
-const toChannelSpec = (c) => Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, numOrNull(c[k])]));
+/**
+ * The detector settings of a channel condition or of an operand that reads a channel, editor → wire. `minWidthAtr`
+ * (stage 4: only a condition linked from an × ATR filter carries it) is kept when it is a number and left out
+ * otherwise, so every other spec keeps its JSON; a dropped key would fail the linked snapshot check on Save.
+ */
+const toChannelSpec = (c) => {
+  const out = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, numOrNull(c[k])]));
+  if (isNum(c?.minWidthAtr)) out.minWidthAtr = c.minWidthAtr;
+  return out;
+};
+/** Wire → editor channel spec (missing keys from `fill`), `minWidthAtr` kept when a number. */
+const fromChannelSpec = (c, fill) => {
+  const out = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, c?.[k] ?? fill(k)]));
+  if (isNum(c?.minWidthAtr)) out.minWidthAtr = c.minWidthAtr;
+  return out;
+};
 
 // ---- stage 4d: the STRATEGY condition (screener architect_constructor_stage4d_v2.md §1.1) ----
 
@@ -260,7 +282,7 @@ export const fromConditionDTO = (c) => {
     };
     // stage 4a: the detector params of a constructed strategy's channel condition
     if (c.channel && typeof c.channel === 'object') {
-      out.channel = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, c.channel[k] ?? '']));
+      out.channel = fromChannelSpec(c.channel, () => '');
     }
     return out;
   }
@@ -274,26 +296,55 @@ export const fromConditionDTO = (c) => {
   };
 };
 
+/**
+ * Editor detector params → DetectorParamsDTO, logPrice always true. × ATR (the key present): `minWidthAtr` as a
+ * number (null while the box is empty: the client check blocks Save / Preview first); % (absent / null): no key, so
+ * the JSON of every % filter stays as it was.
+ */
+export const toDetectorParamsDTO = (p) => {
+  const out = { ...Object.fromEntries(DETECTOR_KEYS.map((k) => [k, p?.[k]])), logPrice: true };
+  if (p?.[MIN_WIDTH_ATR_KEY] != null) out[MIN_WIDTH_ATR_KEY] = numOrNull(p[MIN_WIDTH_ATR_KEY]);
+  return out;
+};
+
+/** DetectorParamsDTO (or a run definition's) → editor detector params over `defaults`, logPrice true. */
+export const fromDetectorParamsDTO = (src, defaults) => {
+  const detectorParams = { ...defaults };
+  delete detectorParams[MIN_WIDTH_ATR_KEY];
+  DETECTOR_KEYS.forEach((k) => { if (src?.[k] != null) detectorParams[k] = src[k]; });
+  if (isNum(src?.[MIN_WIDTH_ATR_KEY])) detectorParams[MIN_WIDTH_ATR_KEY] = src[MIN_WIDTH_ATR_KEY];
+  detectorParams.logPrice = true;
+  return detectorParams;
+};
+
 /** Editor draft → FilterRequest. Detector params nested (`detectorParams`), logPrice always true. */
 export const toFilterRequest = (draft) => ({
   name: (draft.name || '').trim(),
   note: draft.note ? draft.note : null,
   startDate: draft.startDate,
-  detectorParams: {
-    ...Object.fromEntries(DETECTOR_KEYS.map((k) => [k, draft.detectorParams?.[k]])),
-    logPrice: true,
-  },
+  detectorParams: toDetectorParamsDTO(draft.detectorParams),
   active: !!draft.active,
   scheduleIds: [...(draft.scheduleIds || [])],
   conditions: (draft.conditions || []).map(toConditionDTO),
 });
 
+/**
+ * BA F5 (stage 4): a version saved with an own min width on a Channel line / width operand that differs from the
+ * filter's % Min Width runs as stored; the editor names the old number until the next save. The stored number is
+ * kept as `channel.savedOwnMinWidthPct` (editor only, never sent: toChannelSpec takes the known keys).
+ */
+const markOwnOperandWidths = (conditions, p) => {
+  if (p?.[MIN_WIDTH_ATR_KEY] != null || !isNum(p?.minWidthPct)) return conditions;
+  conditions.forEach((c) => channelReadsOf(c).forEach((x) => {
+    const own = x.isCondition ? null : x.at?.channel?.minWidthPct;
+    if (isNum(own) && Math.abs(own - p.minWidthPct) > 1e-12) x.at.channel.savedOwnMinWidthPct = own;
+  }));
+  return conditions;
+};
+
 /** FilterDTO / FilterDefinitionDTO → editor draft (detector params nested in `detectorParams`). */
 export const fromFilterDTO = (f, defaults) => {
-  const src = f?.detectorParams || {};
-  const detectorParams = { ...defaults };
-  DETECTOR_KEYS.forEach((k) => { if (src[k] != null) detectorParams[k] = src[k]; });
-  detectorParams.logPrice = true;
+  const detectorParams = fromDetectorParamsDTO(f?.detectorParams || {}, defaults);
   return {
     id: f?.id ?? null,
     name: f?.name || '',
@@ -302,7 +353,8 @@ export const fromFilterDTO = (f, defaults) => {
     detectorParams,
     active: f?.active ?? true,
     scheduleIds: Array.isArray(f?.scheduleIds) ? f.scheduleIds : [],
-    conditions: Array.isArray(f?.conditions) ? f.conditions.map((c) => withMultipleForms(fromConditionDTO(c))) : [],
+    conditions: markOwnOperandWidths(
+      Array.isArray(f?.conditions) ? f.conditions.map((c) => withMultipleForms(fromConditionDTO(c))) : [], detectorParams),
     version: f?.version ?? null,
     // stage 4d: the state of each strategy condition's pinned version (derived at read; [] when absent)
     strategyStatus: normalizeStrategyStatus(f?.strategyStatus),
@@ -511,6 +563,27 @@ export const getScreenerMeta = async () => {
   // stage 4d: the strategy states' texts and the run limits (absent on an older backend → fallbacks)
   setStrategyMeta({ strategyStates: meta?.strategyStates, strategyLimits: meta?.strategyLimits });
   return meta;
+};
+
+/**
+ * The × ATR unit of a filter's Min Width from /meta `minWidthUnits [{unit, label, min, max, maxExclusive, step,
+ * start}]` (stage 4), field by field over the static description; null when the meta does not list it (an older
+ * backend: the filter stays % only and the editor shows no unit select, designer_channel_min_width_filters_v1 §2.5).
+ */
+export const screenerMinWidthAtrUnit = (meta) => {
+  const list = Array.isArray(meta?.minWidthUnits) ? meta.minWidthUnits : null;
+  const u = list?.find((x) => x && x.unit === CMW_ATR);
+  if (!u) return null;
+  const n = (v, d) => (isNum(v) ? v : d);
+  return {
+    unit: CMW_ATR,
+    label: typeof u.label === 'string' && u.label ? u.label : CMW_ATR_UNIT.label,
+    min: n(u.min, CMW_ATR_UNIT.min),
+    max: n(u.max, CMW_ATR_UNIT.max),
+    maxExclusive: typeof u.maxExclusive === 'boolean' ? u.maxExclusive : CMW_ATR_UNIT.maxExclusive,
+    step: n(u.step, CMW_ATR_UNIT.step),
+    start: n(u.start, CMW_ATR_UNIT.start),
+  };
 };
 
 // ---- stage 4d: live strategy meta (meta.strategyStates / strategyLimits over the fallbacks) ----

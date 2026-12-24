@@ -100,7 +100,8 @@ export const readsFromDefinition = (definition, source) => {
     const ch = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0, ...(c.channel || {}) };
     if (readBy && !readBy.includes(`R${rule.id}.C${id}`)) return;
     if (tf !== channelFetchTimeFrame(source) || !sameNumber(ch.coveragePct, s.coveragePct)
-      || !sameNumber(ch.minBars, s.minBars) || (!readBy && !sameNumber(ch.minWidthPct, s.minWidthPct))) return;
+      || !sameNumber(ch.minBars, s.minBars) || (!readBy && (!sameNumber(ch.minWidthPct, s.minWidthPct)
+        || !sameNumber(ch.minWidthAtr ?? null, s.minWidthAtr ?? null)))) return; // stage 4: a linked × ATR read
     const offset = Number(c.offset) || 0;
     reads.push({ level: Number(c.level) || 0, minAge: Number(ch.minAgeBars) || 0, ...(offset ? { offset } : {}) });
   })));

@@ -488,7 +488,11 @@ const detectorText = (s, mode = null) => {
   const differs = (k) => toNum(s[k]) != null && toNum(s[k]) !== d[k];
   if (differs('coveragePct')) parts.push(`coverage ${pct(s.coveragePct)} %`);
   if (differs('minBars')) parts.push(`min length ${toNum(s.minBars)} bars`);
-  if (differs('minWidthPct') && !mode?.minWidthDecides) parts.push(`min width ${pct(s.minWidthPct)} %`);
+  // a screener filter's value reads the filter's Min Width (stage 4): its own number has no effect, not printed;
+  // a condition linked from an × ATR filter carries `minWidthAtr`: "min width 7 × ATR"
+  const ownWidth = !mode?.minWidthDecides && mode?.kind !== 'screener';
+  if (ownWidth && toNum(s.minWidthAtr) != null) parts.push(`min width ${toNum(s.minWidthAtr)} × ATR`);
+  else if (ownWidth && differs('minWidthPct')) parts.push(`min width ${pct(s.minWidthPct)} %`);
   if (differs('minAgeBars')) parts.push(`min age ${toNum(s.minAgeBars)} bars`);
   return parts.length ? ` (${parts.join(', ')})` : '';
 };

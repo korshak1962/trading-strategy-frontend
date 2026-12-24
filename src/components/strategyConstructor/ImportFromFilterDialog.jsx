@@ -25,7 +25,8 @@ import { useEditorHelp } from '../../api/editorTexts';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
-import { filterCopyWidth } from './channelMinWidth';
+import { filterCopyWidth, filterLinkWidthNote, filterWidthChoiceSetting } from './channelMinWidth';
+import FilterWidthChoice from './FilterWidthChoice';
 
 const sel = 'p-2 border rounded text-sm bg-white';
 const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600' : 'bg-white hover:bg-gray-100 text-gray-700'}`;
@@ -59,12 +60,14 @@ const GLYPH = {
  * @param {number} props.maxConditions
  * @param {string[]} [props.currentRunTfs] the TFs the strategy runs on now (the "narrows" line)
  * @param {string} [props.evalTf] the TF the code captions are written for
- * @param {(target: {ruleIndex: number|null, signalType: string}, dto: Object) => void} props.onImport
- *   `dto` = the normalized FilterConditionsDTO of the chosen mode
+ * @param {string} [props.strategyName] the strategy's name (the Min channel width choice)
+ * @param {(target: {ruleIndex: number|null, signalType: string}, dto: Object, opts: {minWidth?: Object}) => void} props.onImport
+ *   `dto` = the normalized FilterConditionsDTO of the chosen mode; `opts.minWidth` = `{setting, ownValues}` when the
+ *   user chose one Min channel width for the whole strategy (Copy of an × ATR filter into an older strategy)
  * @param {() => void} props.onClose
  */
 export default function ImportFromFilterDialog({
-  rules, channelMinWidth = null, signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose,
+  rules, channelMinWidth = null, signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose, strategyName = '',
 }) {
   const [filters, setFilters] = useState(null);
   const [filterId, setFilterId] = useState('');
@@ -76,6 +79,9 @@ export default function ImportFromFilterDialog({
   const [reload, setReload] = useState(0);
   const [target, setTarget] = useState('new');
   const [signalType, setSignalType] = useState(signalTypes[0] || 'LongOpen');
+  // stage 4: one Min channel width for the whole strategy (Copy of an × ATR filter into an older strategy)
+  const [widthChoice, setWidthChoice] = useState(null);
+  const [widthTyped, setWidthTyped] = useState('');
   const selectRef = useRef(null);
   const linkRef = useRef(null);
   const copyRef = useRef(null);
@@ -93,6 +99,8 @@ export default function ImportFromFilterDialog({
   useEffect(() => {
     setDto(null);
     setBlocked(null);
+    setWidthChoice(null);
+    setWidthTyped('');
     if (!filterId) return undefined;
     let alive = true;
     setBusy(true);
@@ -150,11 +158,16 @@ export default function ImportFromFilterDialog({
   // tester F6: a strategy without conditions runs on nothing yet - no "narrows" line
   const hasConditions = (rules || []).some((r) => (r.conditions || []).length > 0);
   const narrowed = dto && hasConditions ? narrowedRunTfsText(currentRunTfs, tfs) : null;
-  const canApply = !!dto && needed > 0 && !room?.over && !targetOpt?.disabled && !busy;
+  const copyWidth = dto && !isLink ? filterCopyWidth({ rules, channelMinWidth }, dto.channelMinWidth) : null;
+  const linkWidthNote = dto && isLink ? filterLinkWidthNote({ rules, channelMinWidth }, dto.channelMinWidth) : '';
+  const chosenWidth = copyWidth?.choose ? filterWidthChoiceSetting(copyWidth.choose, widthChoice, widthTyped) : null;
+  const widthPending = !!copyWidth?.choose && !chosenWidth;
+  const canApply = !!dto && needed > 0 && !room?.over && !targetOpt?.disabled && !busy && !widthPending;
 
   const doImport = () => {
     if (!canApply) return;
-    onImport({ ruleIndex: targetIndex, signalType }, dto);
+    onImport({ ruleIndex: targetIndex, signalType }, dto,
+      chosenWidth ? { minWidth: { setting: chosenWidth, ownValues: copyWidth.choose.ownValues } } : {});
   };
 
   const onSegKey = (e) => {
@@ -297,10 +310,15 @@ export default function ImportFromFilterDialog({
                 The rule&apos;s note gets “{dto.noteSuggestion || `copied from filter «${dto.filter.name}» v${dto.filter.version}`}”.
               </p>
             )}
-            {!isLink && filterCopyWidth({ rules, channelMinWidth }, dto.channelMinWidth).note && (
-              <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-width-note">
-                {filterCopyWidth({ rules, channelMinWidth }, dto.channelMinWidth).note}
-              </p>
+            {copyWidth?.note && (
+              <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-width-note">{copyWidth.note}</p>
+            )}
+            {linkWidthNote && (
+              <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-link-width-note">{linkWidthNote}</p>
+            )}
+            {copyWidth?.choose && (
+              <FilterWidthChoice choose={copyWidth.choose} strategyName={strategyName} choice={widthChoice} typed={widthTyped}
+                onChoice={setWidthChoice} onTyped={setWidthTyped} />
             )}
             {warn.length > 0 && (
               <div className="mt-3 p-3 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="status"
@@ -319,7 +337,7 @@ export default function ImportFromFilterDialog({
 
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="py-2 px-4 border rounded text-gray-700 hover:bg-gray-100">Cancel</button>
-          <button type="button" onClick={doImport} disabled={!canApply}
+          <button type="button" onClick={doImport} disabled={!canApply} title={widthPending ? 'Choose Min channel width first' : undefined}
             className="py-2 px-4 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400" data-testid="import-filter-apply">
             {isLink ? 'Link' : 'Copy'} {needed} condition{needed === 1 ? '' : 's'}
           </button>
