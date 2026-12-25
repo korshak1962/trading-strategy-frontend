@@ -19,7 +19,7 @@ import { fetchPrices } from '../../api/channelApi';
 import { startDownload } from '../../api/downloaderApi';
 import { addDaysIso, daysAgoIso, exchangeToday, exchangeZoneForTicker } from '../../utils/dates';
 import {
-  STATE_LABELS, actionOf, describeCode, describeError, fmtDay, fmtTs, positionText, signalPriceText,
+  STATE_LABELS, actionOf, describeCode, describeError, fmtDay, fmtPrice, fmtTs, positionText, signalPriceText,
   zoneShort, watchPortfolioLabel, watchBlockReason,
 } from './format';
 import { timeframeLabel } from '../../api/timeframes';
@@ -71,9 +71,9 @@ const CreateWatchDialog = ({ caseInfo, onClose, onCreated, onOpenWatchlist }) =>
         if (mySeq !== priceSeq.current) return;
         const bar = Array.isArray(bars) ? bars[0] : null;
         if (bar && Number.isFinite(bar.close)) {
-          setPriceHint(`Close of ${fmtDay(bar.date)}: ${bar.close}`
-            + (Number.isFinite(bar.low) && Number.isFinite(bar.high) ? ` (low ${bar.low}, high ${bar.high})` : ''));
-          if (!priceTouched) setEntryPrice(String(bar.close));
+          setPriceHint(`Close of ${fmtDay(bar.date)}: ${fmtPrice(bar.close)}`
+            + (Number.isFinite(bar.low) && Number.isFinite(bar.high) ? ` (low ${fmtPrice(bar.low)}, high ${fmtPrice(bar.high)})` : ''));
+          if (!priceTouched) setEntryPrice(fmtPrice(bar.close));
         } else {
           setPriceHint(`No Day bar of ${ticker} on or after ${entryDate} in the database`);
         }
@@ -185,7 +185,7 @@ const CreateWatchDialog = ({ caseInfo, onClose, onCreated, onOpenWatchlist }) =>
           <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
             {hint && (
               <div className="p-2 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="status" data-testid="create-watch-hint">
-                {hint}. The backend will most likely refuse it.
+                {hint.replace(/\.?$/, '.')} The backend will most likely refuse it.
               </div>
             )}
 

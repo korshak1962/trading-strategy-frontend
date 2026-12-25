@@ -1108,9 +1108,36 @@ export const findMinMaxPriceRange = (prices) => {
     armedEdgeDash: [6, 4],
   });
 
+  // More bands in view than this per pixel of width: those that fall on the same pixels are drawn as
+  // one. Below it every band is drawn as it is.
+  const DENSE_ZONE_BANDS_PER_PX = 2;
+  const ROW_KEY = 2 ** 24; // two pixel rows in one number
+
+  /**
+   * Bands of one look joined where they fall on the same pixel rows and follow each other within a
+   * pixel. `bands` ascending by x0, extended in place. Bands that overlap by more than a pixel are joined only with
+   * `union` (one path, no stacked alpha); otherwise both stay, so their fills still stack.
+   */
+  const joinZoneBands = (bands, union) => {
+    const open = new Map(); // pixel rows -> the band still being extended
+    const joined = [];
+    bands.forEach((band) => {
+      const key = Math.round(band.y) * ROW_KEY + Math.round(band.y + band.h);
+      const last = open.get(key);
+      if (last && band.x0 <= last.x1 + 1 && (union || band.x0 >= last.x1 - 1)) {
+        last.x1 = Math.max(last.x1, band.x1);
+      } else {
+        joined.push(band);
+        open.set(key, band);
+      }
+    });
+    return joined;
+  };
+
   /**
    * Draws level zone runs as horizontal bands, one fillRect per run (consecutive bars showing the
-   * same zone segment are already merged by buildLevelZoneRuns). Same x/y mapping as
+   * same zone segment are already merged by buildLevelZoneRuns); in a dense view the runs on the
+   * same pixels share one (joinZoneBands). Same x/y mapping as
    * drawPriceOverlays; drawn under the candles so they stay readable.
    *
    * @param {CanvasRenderingContext2D} ctx
@@ -1138,47 +1165,57 @@ export const findMinMaxPriceRange = (prices) => {
     const yOf = (price) => height - ((price - min) / (max - min)) * height;
 
     // Faint context first (one path, one fill: no stacking, no edge), then weak under strong, the
-    // outlined trigger zone on top.
-    const rank = (run) => (run.outlined ? 2 : run.strong ? 1 : 0);
-    const inView = runs
-      .filter(run => run.endMs >= startMs && run.startMs <= endMs && run.high >= min && run.low <= max);
-    const faint = inView.filter(run => run.faint === true);
-    const visible = inView
-      .filter(run => run.faint !== true)
-      .sort((a, b) => rank(a) - rank(b));
+    // outlined trigger zones on top.
+    const faint = [];
+    const weak = [];
+    const strong = [];
+    const outlined = [];
+    let count = 0;
+    runs.forEach((run) => {
+      if (!(run.endMs >= startMs && run.startMs <= endMs && run.high >= min && run.low <= max)) return;
+      const x0 = Math.max(0, xOf(run.startMs));
+      const x1 = Math.min(width, xOf(run.endMs));
+      if (x1 <= x0) return;
+      const y = yOf(run.high);
+      const band = { x0, x1, y, h: Math.max(1, yOf(run.low) - y), strong: run.strong };
+      count += 1;
+      if (run.faint === true) faint.push(band);
+      else if (run.outlined) outlined.push(band);
+      else (run.strong ? strong : weak).push(band);
+    });
+    const dense = count > width * DENSE_ZONE_BANDS_PER_PX;
+    const drawn = (bands, union = false) => (dense ? joinZoneBands(bands, union) : bands);
+    const { strongFill, weakFill } = LEVEL_ZONE_STYLE;
 
     ctx.save();
     if (faint.length > 0) {
       ctx.beginPath();
-      faint.forEach(run => {
-        const x0 = Math.max(0, xOf(run.startMs));
-        const x1 = Math.min(width, xOf(run.endMs));
-        if (x1 <= x0) return;
-        const yTop = yOf(run.high);
-        ctx.rect(x0, yTop, x1 - x0, Math.max(1, yOf(run.low) - yTop));
-      });
+      drawn(faint, true).forEach(({ x0, x1, y, h }) => ctx.rect(x0, y, x1 - x0, h));
       ctx.fillStyle = LEVEL_ZONE_STYLE.faintFill;
       ctx.fill('nonzero');
     }
-    visible.forEach(run => {
-      const x0 = Math.max(0, xOf(run.startMs));
-      const x1 = Math.min(width, xOf(run.endMs));
-      if (x1 <= x0) return;
-      const yTop = yOf(run.high);
-      const yBottom = yOf(run.low);
-      ctx.fillStyle = run.strong ? LEVEL_ZONE_STYLE.strongFill : LEVEL_ZONE_STYLE.weakFill;
-      ctx.fillRect(x0, yTop, x1 - x0, Math.max(1, yBottom - yTop));
-      if (run.outlined) {
-        ctx.strokeStyle = LEVEL_ZONE_STYLE.armedEdge;
-        ctx.lineWidth = LEVEL_ZONE_STYLE.armedEdgeWidth;
-        ctx.setLineDash(LEVEL_ZONE_STYLE.armedEdgeDash);
+    const fillBand = ({ x0, x1, y, h }) => ctx.fillRect(x0, y, x1 - x0, h);
+    ctx.fillStyle = weakFill;
+    drawn(weak).forEach(fillBand);
+    ctx.fillStyle = strongFill;
+    drawn(strong).forEach(fillBand);
+    if (outlined.length > 0) {
+      ctx.strokeStyle = LEVEL_ZONE_STYLE.armedEdge;
+      ctx.lineWidth = LEVEL_ZONE_STYLE.armedEdgeWidth;
+      ctx.setLineDash(LEVEL_ZONE_STYLE.armedEdgeDash);
+      // a zone's strength may change while it is the trigger: joined only within one look
+      const triggers = dense
+        ? [...drawn(outlined.filter((b) => !b.strong)), ...drawn(outlined.filter((b) => b.strong))]
+        : outlined;
+      triggers.forEach((band) => {
+        ctx.fillStyle = band.strong ? strongFill : weakFill;
+        fillBand(band);
         ctx.beginPath();
-        ctx.moveTo(x0, yTop);
-        ctx.lineTo(x1, yTop);
+        ctx.moveTo(band.x0, band.y);
+        ctx.lineTo(band.x1, band.y);
         ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    });
+      });
+    }
     ctx.restore();
   };
 

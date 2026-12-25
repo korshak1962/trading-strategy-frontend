@@ -184,4 +184,43 @@ describe('drawLevelZones: faint runs are one path, one fill', () => {
     expect(names).not.toContain('rect');
     expect(names.filter(n => n === 'fillRect')).toHaveLength(3);
   });
+
+  // 200 px for the month: 2 bands a pixel is the limit of drawing each one
+  const rects = (ctx, name) => ctx.calls.filter((c) => c[0] === name);
+  const from = range[0].getTime();
+  const step = (range[1].getTime() - from) / 1000;
+  const row = (low, high, extra) => Array.from({ length: 1000 }, (_, i) => run(low, high, {
+    startMs: from + i * step, endMs: from + (i + 1) * step, ...extra,
+  }));
+
+  it('dense view: bands on the same pixels are one, other rows and looks stay apart', async () => {
+    const { drawLevelZones } = await import('../../utils/ChartDrawingUtils');
+    const ctx = mockCtx();
+    drawLevelZones(ctx, [...row(100, 102), ...row(104, 105, { strong: false }), ...row(94, 95, { faint: true })],
+      range, { min: 90, max: 110 }, 200, 400);
+    const solid = rects(ctx, 'fillRect');
+    expect(solid).toHaveLength(2);
+    expect(rects(ctx, 'rect')).toHaveLength(1);
+    [...solid, ...rects(ctx, 'rect')].forEach(([, x, , w]) => {
+      expect(x).toBeCloseTo(0);
+      expect(w).toBeCloseTo(200);
+    });
+    expect(solid.map(([, , y, , h]) => [y, h])).toEqual([[100, 20], [160, 40]]); // weak first
+  });
+
+  it('dense view: a gap wider than a pixel stays open, long overlapping bands still stack', async () => {
+    const { drawLevelZones } = await import('../../utils/ChartDrawingUtils');
+    const ctx = mockCtx();
+    const gap = row(100, 102).filter((_, i) => i < 400 || i > 500);
+    const long = { startMs: from, endMs: range[1].getTime() };
+    drawLevelZones(ctx, [run(106, 107, long), run(106, 107, long), ...gap], range, { min: 90, max: 110 }, 200, 400);
+    expect(rects(ctx, 'fillRect')).toHaveLength(4);
+  });
+
+  it('up to two bands a pixel every band is drawn', async () => {
+    const { drawLevelZones } = await import('../../utils/ChartDrawingUtils');
+    const ctx = mockCtx();
+    drawLevelZones(ctx, row(100, 102), range, { min: 90, max: 110 }, 500, 400);
+    expect(rects(ctx, 'fillRect')).toHaveLength(1000);
+  });
 });

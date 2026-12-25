@@ -322,7 +322,7 @@ The preview's **Run TF** marks the timeframes your rules can't run on "(not for 
 
 A condition whose stored timeframe is not possible any more keeps it, marked "(not available)", with an amber line under the field. Pick another one to repair the condition.
 
-Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); Week and Month bars inside an unfinished period are provisional.
+Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); Week and Month bars inside an unfinished period are provisional. For the prices of the run's own bars, **Bars back** counts only these session bars: on a MOEX hourly run **Bars back** −1 at 10:00 is the last bar of the previous main session (18:00), and the morning bars of that day are not among the bars back. Indicators count every bar, also those outside the session.
 
 ---
 
@@ -490,7 +490,7 @@ The **Levels** tracker follows support / resistance zones (price areas where the
 - **Session.** Only bars of the main session make levels and events. On MOEX, morning and evening trades create no level, no breakout and no retest.
 - **Nights and gaps.** Breakouts, breaks and retests are checked on each bar of the run; a breakout is judged at its close. If the price opens far above a level, the breakout is counted at that close, and the purchase can be far above the level.
 - **When a level appears.** A new high or low becomes a level only some bars later, when the market has moved away from it. A strategy never knows it earlier.
-- **Start of the run.** Levels start empty at the first bar of the run, and the first 60 bars make no signals. Levels found later also depend on where the run starts. For stable results start the run earlier (on Hour a year or more): in a Backtest set an earlier **Start Date** and use **Trade start** for the day trading may begin; in the preview set an earlier **From**.
+- **Start of the run.** Levels start empty at the first bar of the run. Levels conditions give no signals on the first 60 bars of the run. Rules without Levels can still signal there. Levels found later also depend on where the run starts. For stable results start the run earlier (on Hour a year or more): in a Backtest set an earlier **Start Date** and use **Trade start** for the day trading may begin; in the preview set an earlier **From**.
 - **Month.** 60 months pass before the first signal, so most tickers give very few.
 
 ### + Level (a Levels event)
@@ -555,7 +555,7 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 | Stop & sticky support · **Support upgrade: min touches** | Touches a zone needs before the sticky support can move up to it. | 2; 1..20 |
 | Re-arm · **Re-arm after stop / support break** | On: the tracker replays its own stand-alone virtual long; after its stop or support-break exit the zone is re-armed, so a new breakout can be bought again. Off: each zone confirms once. The replay ignores your other rules and other strategies. Not an axis. | on |
 | Re-arm · **Take-profit strength** | Re-arm only: the virtual position takes profit at a resistance of this strength (0 = none). | 0; 0..50 |
-| Fixed · **Warm-up bars** | The first 60 bars of the run make no signals. | 60 |
+| Fixed · **Warm-up bars** | Levels conditions give no signals on the first 60 bars of the run. | 60 |
 | Fixed · **ATR length** | ATR period of every "× ATR" setting (Wilder, run TF, as of the previous bar). | 14 |
 
 **Behavior**

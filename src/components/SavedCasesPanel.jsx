@@ -243,7 +243,7 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
                         Delete
                       </button>
                       {(() => {
-                        // Signal watch (v1: DAY / WEEK, long-only). A hint only - the backend decides.
+                        // Signal watch (the server's timeframe rule, long-only). A hint only - the backend decides.
                         const reason = watchBlockReason(c);
                         return (
                           <button

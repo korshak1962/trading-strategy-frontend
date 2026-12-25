@@ -288,7 +288,7 @@
     "fixedParams" : [ {
       "label" : "Warm-up bars",
       "name" : "warmupBars",
-      "tooltip" : "The first 60 bars of the run make no signals. Fixed.",
+      "tooltip" : "Levels conditions give no signals on the first 60 bars of the run.",
       "value" : 60
     }, {
       "label" : "ATR length",

@@ -9,6 +9,7 @@
 import { useState } from 'react';
 import { saveCase, saveCaseFromJob } from '../api/strategyApi';
 import CreateWatchDialog from './watch/CreateWatchDialog';
+import { watchBlockReason } from './watch/format';
 
 const JOB_GONE_MESSAGE = 'This optimization is no longer on the server (the backend restarted or newer '
   + 'optimizations replaced it). Run it again to save it.';
@@ -33,6 +34,7 @@ const SaveCaseControl = ({ mode, jobId, getConfig, onSaved, getCaseMeta, onOpenW
   const [savedAs, setSavedAs] = useState(null);
   const [savedCase, setSavedCase] = useState(null); // {id, name, ticker, timeframe, longOnly, startDate}
   const [watchOpen, setWatchOpen] = useState(false);
+  const watchBlocked = savedCase ? watchBlockReason(savedCase) : null;
 
   // Case metadata for the Create watch dialog: App's getter, else the backtest config of the run.
   const caseMeta = () => {
@@ -104,8 +106,9 @@ const SaveCaseControl = ({ mode, jobId, getConfig, onSaved, getCaseMeta, onOpenW
             <button
               type="button"
               onClick={() => setWatchOpen(true)}
-              className="py-1 px-3 border border-green-600 text-green-700 rounded hover:bg-green-50"
-              title="Get notified about this case's new signals"
+              disabled={!!watchBlocked}
+              className="py-1 px-3 border border-green-600 text-green-700 rounded hover:bg-green-50 disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-white"
+              title={watchBlocked || "Get notified about this case's new signals"}
               data-testid="watch-this-setup"
             >
               Watch this setup

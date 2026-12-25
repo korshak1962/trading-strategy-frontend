@@ -12,7 +12,7 @@ const TOUCHES_OPEN_MAX = 6;
 
 const fmt = (v, digits = 2) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '–' : Number(v).toFixed(digits));
 
-const SOURCE_HINT = 'What the price turned on: a bar of the chart, or a whole week (its high or low; the date is the last bar of that week).';
+const SOURCE_HINT = "The timeframe of the touch: the chart's own or Week. For Week the date is the week's last bar.";
 
 /** The timeframe a touch is shown with: a bar of the chart is never shorter than the chart's own timeframe. */
 const touchTimeframe = (touch, chartTf) => (!touch.sourceTf || isLongerTimeframe(chartTf, touch.sourceTf) ? chartTf : touch.sourceTf);

@@ -171,7 +171,7 @@ export const LEVELS_PARAM_TEXTS = Object.freeze({
 });
 
 export const LEVELS_FIXED_TEXTS = Object.freeze({
-  warmupBars: { label: 'Warm-up bars', tooltip: 'The first 60 bars of the run make no signals. Fixed.' },
+  warmupBars: { label: 'Warm-up bars', tooltip: 'Levels conditions give no signals on the first 60 bars of the run.' },
   atrLength: { label: 'ATR length', tooltip: 'ATR period of every "× ATR" setting (Wilder, run TF, as of the previous bar). Fixed.' },
 });
 
