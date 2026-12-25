@@ -389,8 +389,9 @@ Behavior:
 - The panel says so when there is nothing to draw: "No current channel on this bar", "No parent channel on this bar", or, for a sell by a rule without channel conditions, "exit rule R2 has no channel condition".
 - ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel. CausalChannelBreakoutStrategy reads finished channels, which can end long before the signal: zoom out to see them.
 - The price axis fits the candles, not the channel: a channel line outside the visible prices is cut off. Zoom the price axis out to see it.
-- After a Backtest with channel conditions the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: up to about half a minute on Hour, minutes on 5 Min. The panel shows "loading…" with the time passed. Long ones are found one after another.
+- After a Backtest of a strategy from the Strategy Constructor with channel conditions, the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: up to about half a minute on Hour, minutes on 5 Min. The panel shows "loading…" with the time passed. Long ones are found one after another.
   - **Stop waiting** stops the calculation; a click on another bar does too. For a constructed strategy it stops on the server as well, so it does not hold up the next one.
+  - ChannelQuartileStrategy and CausalChannelBreakoutStrategy do not use the remembered channels: on Hour and 5 Min each new bar you click takes that long, even right after a run, and **Stop waiting** only stops the waiting.
   - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
   - After an error press **Try again**.
 
