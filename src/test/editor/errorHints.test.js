@@ -18,16 +18,12 @@ const OLD_MESSAGES = [
   ['constraint 1 ($A <= $B): unknown axis $B', 'An axis constraint compares two different axes'],
   ['At most 5 axis constraints', 'An axis constraint compares two different axes'],
   ['R2.C1: TOUCHES_UPPER is not in semantics B yet', 'Touch counts'],
-  ['channel conditions run on DAY / WEEK in stage 4', 'channel conditions runs on DAY or WEEK only'],
   ['R1.C2.min = $BuyLow=0.3 > R1.C2.max = $BuyHigh=0.2', 'min is above its max'],
   ['R1.C1.channel.minBars must be in [2, 1000]', 'Channel detector params'],
   ['R3: position operands in a ShortClose rule with them', 'use LongClose'],
-  ['position operands run on DAY / WEEK in stage 4c', 'AT_ENTRY / MAX_SINCE_ENTRY'],
   ['R1.C1.left.a: no position operands inside a brick', 'stands only on a side'],
   ['R1.C1.left: AT_ENTRY reads a market series (a bar field, an indicator, LEVEL or a brick)', 'is a market operand'],
   ['R1.C1.left: position operands have no offset', 'has no offset'],
-  ['level conditions and sequence bricks run on DAY / WEEK in stage 4', 'Levels conditions or sequence bricks runs on DAY or WEEK only'],
-  ['R1.C1.left.x: WEEK operands inside a brick count bars of the run timeframe', 'must read the run timeframe'],
   ['R1.C1.left.a: the anchor event must be one market condition', 'is one market condition'],
   ['R1.C1.left: a brick has no offset - use lag', 'shift their window with lag'],
   ['R2.C1.right.a.levels.maxDwellBars must be in [1, 500]', 'Levels params'],
@@ -36,8 +32,6 @@ const OLD_MESSAGES = [
   ["R1.C1: UNIT_MISMATCH: 'LEVEL(DIST_SUPPORT_ATR)' (ATR_MULTIPLE) vs 'close' (PRICE)", 'distances in ATR'],
   ["conditions[0]: UNIT_MISMATCH: 'DAY ATR(14)[0]' (PRICE_RANGE) vs 'DAY close[0]' (PRICE)", 'ATR is a distance in price'],
   ["conditions[0]: UNIT_MISMATCH: 'DAY RSI(14)[0]' (PERCENT) vs 'DAY close[0]' (PRICE)", 'Both sides of a comparison'],
-  ["R1 LongOpen: offsets and fixed timeframes on HOUR are not supported yet ('…'; use RUN operands at [0])", 'On HOUR / MIN5 / MONTH'],
-  ['R1 LongOpen: ATR(14) on MIN5 is not supported yet', 'do not run on MIN5 yet'],
   ['RUN is for constructed strategies', 'exists only inside constructed strategies'],
   ['R1.C1.n ($MaLength = 205): must be an integer SMA length in [5, 200], got 205', 'A linked threshold is invalid'],
   ['$Gap must be >= 0, got -1', 'An axis value is outside its allowed range'],
@@ -65,7 +59,6 @@ describe('new backend: reason first', () => {
     // a plain message no regex knows
     expect(constructedErrorHint('Rule R3, condition 1: a value from your open long cannot stand in a Cover short rule.',
       'POSITION_SHORT_CLOSE')).toBe(REASON_ADVICE.POSITION_SHORT_CLOSE);
-    expect(constructedErrorHint('Rule R1: needs DAY or WEEK', 'CHANNEL_RUN_TF')).toBe(REASON_ADVICE.CHANNEL_RUN_TF);
   });
 
   it('a violated constraint names the constraint when the message carries it', () => {
@@ -76,7 +69,9 @@ describe('new backend: reason first', () => {
   });
 
   it('a reason whose message says it all gets no extra hint, even when a regex would match', () => {
-    expect(constructedErrorHint('RUN is for constructed strategies', 'TF_NOT_ALLOWED')).toBeNull();
+    ['TF_NOT_ALLOWED', 'INDICATOR_TF', 'LEVELS_RUN_TF', 'BRICK_TF', 'POSITION_RUN_TF', 'POSITION_PERIOD_FORMING', 'CHANNEL_MIN_WIDTH_RANGE',
+      'CHANNEL_MIN_WIDTH_GRID', 'CHANNEL_MIN_WIDTH_TF', 'CHANNEL_MIN_WIDTH_BASE']
+      .forEach((reason) => expect(constructedErrorHint('RUN is for constructed strategies', reason), reason).toBeNull());
     expect(constructedErrorHint('Rule R1, condition 1: tolerance must be in (−50, 50) %', 'TOLERANCE_RANGE')).toBeNull();
   });
 

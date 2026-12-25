@@ -14,7 +14,7 @@
   "bricks" : {
     "help" : {
       "groupLabel" : "From the last event",
-      "group" : "A value remembered since a market event last happened. It follows the event, not your trade. DAY / WEEK only. Levels starts at the run window start, so results depend on the From date.",
+      "group" : "A value remembered since a market event last happened. It follows the event, not your trade. Runs on Day and Week. Levels starts at the run window start, so results depend on the From date.",
       "x" : "Value X: what the function reads (a bar field, an indicator or a Levels line).",
       "a" : "Event: the market event the function counts from.",
       "anchorType" : "The kind of event the function counts from: a Levels event, a comparison or a channel condition (no functions inside).",
@@ -49,10 +49,13 @@
   },
   "channel" : {
     "help" : {
-      "tf" : "Timeframe of the channel. Channels run on DAY / WEEK only.",
-      "tf.RUN" : "The timeframe the strategy runs on (DAY or WEEK).",
-      "tf.DAY" : "A DAY channel: the strategy then runs on DAY only.",
-      "tf.WEEK" : "A WEEK channel (weeks built from DAY bars); on a DAY run the channel as of the previous week.",
+      "tf" : "Timeframe of the channel: 5 Min, Hour, Day, Week or Month, or that of the run.",
+      "tf.RUN" : "The timeframe the strategy runs on.",
+      "tf.MIN5" : "A channel of 5 Min bars. On a shorter run: the channel as of the previous 5 Min bar.",
+      "tf.HOUR" : "A channel of Hour bars. On a shorter run: the channel as of the previous Hour bar.",
+      "tf.DAY" : "A channel of Day bars. On a shorter run: the channel as of the previous Day bar.",
+      "tf.WEEK" : "A channel of Week bars. On a shorter run: the channel as of the previous Week bar.",
+      "tf.MONTH" : "A channel of Month bars. On a shorter run: the channel as of the previous Month bar.",
       "level" : "Channel depth: 0 = the deepest confirmed channel, 1 its parent, 2 its grandparent.",
       "level.0" : "Current (0)",
       "level.1" : "Parent (1)",
@@ -78,7 +81,7 @@
     }, {
       "name" : "SLOPE_PCT_YEAR",
       "label" : "Slope, % per year",
-      "tooltip" : "Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising."
+      "tooltip" : "Slope of the channel in % per year, a year counted in bars of the channel's timeframe. Positive = rising."
     }, {
       "name" : "WIDTH_PCT",
       "label" : "Width, % of price",
@@ -95,6 +98,13 @@
       "name" : "EXISTS",
       "label" : "Channel exists (1 = yes)",
       "tooltip" : "1 when there is a channel at this depth, else 0 (between 0 and 0 = no channel)."
+    } ]
+  },
+  "channelMinWidth" : {
+    "units" : [ {
+      "label" : "% of price"
+    }, {
+      "label" : "× ATR"
     } ]
   },
   "indicators" : [ {
@@ -459,11 +469,11 @@
       "name" : "NUMBER",
       "tooltip" : "A fixed number (right side only)."
     }, {
-      "label" : "Levels (DAY / WEEK)",
+      "label" : "Levels (Day / Week)",
       "name" : "LEVELS",
-      "tooltip" : "Lines and distances from the level tracker (DAY / WEEK runs only)."
+      "tooltip" : "Lines and distances from the level tracker."
     }, {
-      "label" : "From the last event (DAY / WEEK)",
+      "label" : "From the last event (Day / Week)",
       "name" : "EVENT_FUNCTIONS",
       "tooltip" : "A value remembered since a market event last happened. It follows the event, not your trade."
     }, {
@@ -475,7 +485,7 @@
       "leftValue" : "The value tested on each bar.",
       "rightValue" : "The value the left value is compared with.",
       "source" : "Where the value comes from: the price bar, an indicator, a number, the level tracker or a value remembered since an event or since your entry.",
-      "tf" : "Where the value is read. Run TF = the backtest's own timeframe. On HOUR / MIN5 / MONTH only Run TF with Bars back 0. WEEK on a DAY run = the forming week (provisional). Month only inside a value of your open long, Bars back −1 or earlier.",
+      "tf" : "Where the value is read. Run TF = the backtest's own timeframe. A strategy can read its own timeframe or a longer one. A longer one with Bars back 0 = the period so far (provisional).",
       "field" : "Which price of the bar: open, high, low, close or volume.",
       "n" : "Bars the indicator uses. Linkable.",
       "const" : "The number to compare with. Linkable.",
@@ -488,7 +498,7 @@
       "marginSource" : "The indicator the distance is measured in: one whose value is a distance in price.",
       "marginTf" : "The timeframe the margin's indicator is read on. Run TF = the backtest's own timeframe.",
       "marginLength" : "Bars the margin's indicator uses. Linkable.",
-      "marginOffset" : "−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar, the only choice on HOUR and MONTH runs.",
+      "marginOffset" : "−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar.",
       "link" : "Tie this number to an axis; Optimize sweeps axes.",
       "note" : "Your description. Not used in the calculation."
     },
@@ -520,7 +530,7 @@
     }, {
       "label" : "Levels",
       "name" : "LEVEL",
-      "tooltip" : "Lines and distances from the support / resistance level tracker (run TF, DAY / WEEK)."
+      "tooltip" : "Lines and distances from the support / resistance level tracker (Run TF)."
     }, {
       "label" : "k × indicator",
       "name" : "MULTIPLE",
@@ -531,30 +541,38 @@
       "name" : "RUN",
       "tooltip" : "The backtest's own timeframe."
     }, {
+      "label" : "5 Min",
+      "name" : "MIN5",
+      "tooltip" : "The 5 min bar."
+    }, {
+      "label" : "Hour",
+      "name" : "HOUR",
+      "tooltip" : "The hour bar. On a run on a shorter timeframe Bars back 0 is the hour so far (provisional)."
+    }, {
       "label" : "Day",
       "name" : "DAY",
-      "tooltip" : "The DAY bar. On a DAY run the same as Run TF."
+      "tooltip" : "The day bar. On a run on a shorter timeframe Bars back 0 is the day so far (provisional)."
     }, {
       "label" : "Week",
       "name" : "WEEK",
-      "tooltip" : "The WEEK bar. On a DAY run the forming week (provisional)."
+      "tooltip" : "The week bar. On a run on a shorter timeframe Bars back 0 is the week so far (provisional)."
     }, {
       "label" : "Month",
       "name" : "MONTH",
-      "tooltip" : "The MONTH bar. Only inside a value of your open long, with Bars back −1 or earlier (a closed month)."
+      "tooltip" : "The month bar. On a run on a shorter timeframe Bars back 0 is the month so far (provisional)."
     } ]
   },
   "position" : {
     "help" : {
       "groupLabel" : "From my open long",
       "group" : "A value from your open long. Without one the condition is false. Not in \"Cover short\" rules.",
-      "x" : "Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run (Week or Month on a Day run, Month on a Week run) with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.",
+      "x" : "Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.",
       "lag" : "Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.",
       "levels" : "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
       "trailX" : "Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.",
       "trailK" : "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
       "trailN" : "ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.",
-      "trailAtrTf" : "ATR timeframe: Day or Week. The ATR of the last day / week closed by the previous bar's close. On a weekly run the stop is checked at week closes only.",
+      "trailAtrTf" : "ATR timeframe: Day or Week. The ATR of its last bar closed by the previous bar's close. On a weekly run the stop is checked at week closes only.",
       "badge" : "uses my open long",
       "badgeTooltip" : "This rule reads your open long, so the strategy depends on the position.",
       "noLong" : "Without an open long the condition is false.",
@@ -853,7 +871,7 @@
   }, {
     "label" : "Slope, % per year",
     "name" : "SLOPE_PCT_YEAR",
-    "tooltip" : "Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising."
+    "tooltip" : "Slope of the channel in % per year, a year counted in bars of the channel's timeframe. Positive = rising."
   }, {
     "label" : "Position in channel",
     "name" : "POSITION",
@@ -870,6 +888,11 @@
     "label" : "Touches of lower line",
     "name" : "TOUCHES_LOWER",
     "tooltip" : "How many times price touched the channel's lower line."
+  } ],
+  "minWidthUnits" : [ {
+    "label" : "% of price"
+  }, {
+    "label" : "× ATR"
   } ],
   "operandHelp" : {
     "barFields" : [ {
@@ -902,11 +925,11 @@
       "name" : "NUMBER",
       "tooltip" : "A fixed number (right side only)."
     }, {
-      "label" : "Levels (DAY / WEEK)",
+      "label" : "Levels (Day / Week)",
       "name" : "LEVELS",
-      "tooltip" : "Lines and distances from the level tracker (DAY / WEEK runs only)."
+      "tooltip" : "Lines and distances from the level tracker."
     }, {
-      "label" : "From the last event (DAY / WEEK)",
+      "label" : "From the last event (Day / Week)",
       "name" : "EVENT_FUNCTIONS",
       "tooltip" : "A value remembered since a market event last happened. It follows the event, not your trade."
     }, {
@@ -918,7 +941,7 @@
       "leftValue" : "The value tested on each bar.",
       "rightValue" : "The value the left value is compared with.",
       "source" : "Where the value comes from: the price bar, an indicator, a number, the level tracker or a value remembered since an event or since your entry.",
-      "tf" : "Where the value is read. Run TF = the backtest's own timeframe. On HOUR / MIN5 / MONTH only Run TF with Bars back 0. WEEK on a DAY run = the forming week (provisional). Month only inside a value of your open long, Bars back −1 or earlier.",
+      "tf" : "Where the value is read. Run TF = the backtest's own timeframe. A strategy can read its own timeframe or a longer one. A longer one with Bars back 0 = the period so far (provisional).",
       "field" : "Which price of the bar: open, high, low, close or volume.",
       "n" : "Bars the indicator uses. Linkable.",
       "const" : "The number to compare with. Linkable.",
@@ -931,7 +954,7 @@
       "marginSource" : "The indicator the distance is measured in: one whose value is a distance in price.",
       "marginTf" : "The timeframe the margin's indicator is read on. Run TF = the backtest's own timeframe.",
       "marginLength" : "Bars the margin's indicator uses. Linkable.",
-      "marginOffset" : "−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar, the only choice on HOUR and MONTH runs.",
+      "marginOffset" : "−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar.",
       "link" : "Tie this number to an axis; Optimize sweeps axes.",
       "note" : "Your description. Not used in the calculation."
     },
@@ -963,24 +986,32 @@
     }, {
       "label" : "Levels",
       "name" : "LEVEL",
-      "tooltip" : "Lines and distances from the support / resistance level tracker (run TF, DAY / WEEK)."
+      "tooltip" : "Lines and distances from the support / resistance level tracker (Run TF)."
     } ],
     "timeframes" : [ {
       "label" : "Run TF",
       "name" : "RUN",
       "tooltip" : "The backtest's own timeframe."
     }, {
+      "label" : "5 Min",
+      "name" : "MIN5",
+      "tooltip" : "The 5 min bar."
+    }, {
+      "label" : "Hour",
+      "name" : "HOUR",
+      "tooltip" : "The hour bar. On a run on a shorter timeframe Bars back 0 is the hour so far (provisional)."
+    }, {
       "label" : "Day",
       "name" : "DAY",
-      "tooltip" : "The DAY bar. On a DAY run the same as Run TF."
+      "tooltip" : "The day bar. On a run on a shorter timeframe Bars back 0 is the day so far (provisional)."
     }, {
       "label" : "Week",
       "name" : "WEEK",
-      "tooltip" : "The WEEK bar. On a DAY run the forming week (provisional)."
+      "tooltip" : "The week bar. On a run on a shorter timeframe Bars back 0 is the week so far (provisional)."
     }, {
       "label" : "Month",
       "name" : "MONTH",
-      "tooltip" : "The MONTH bar. Only inside a value of your open long, with Bars back −1 or earlier (a closed month)."
+      "tooltip" : "The month bar. On a run on a shorter timeframe Bars back 0 is the month so far (provisional)."
     } ]
   },
   "strategyStates" : [ {

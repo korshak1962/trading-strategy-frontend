@@ -1,3 +1,6 @@
+import { timeframeCodes, timeframeLabel, useTimeframes } from './api/timeframes';
+import { runProblemText, runTimeframesOf } from './utils/whereCanRun';
+import useConstructedVersions from './components/strategyConstructor/useConstructedVersions';
 import { useState, useEffect, useMemo, useRef, useCallback, useReducer } from 'react';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useElementSize } from './hooks/useElementSize';
@@ -10,7 +13,7 @@ import TabPane from './components/TabPane';
 import { channelsRequestFromScreener } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
-import { PARTIAL_RANGE_TEXT, hasPartialWidthRange } from './components/strategyConstructor/runMinWidth';
+import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
 import StrategyResults from './components/StrategyResults';
@@ -28,6 +31,8 @@ import SignalChartsView from './components/signals/SignalChartsView';
 import { adaptSignalCharts } from './components/signals/signalPanes';
 import { adaptNextTriggers, chartTriggers } from './components/nextTriggers/nextTriggersAdapter';
 import OptimizationProgress from './components/OptimizationProgress';
+import ChannelPrepPanel from './components/channelPrep/ChannelPrepPanel';
+import { useChannelPrep, useReturnFocus } from './components/channelPrep/useChannelPrep';
 import SaveCaseControl from './components/SaveCaseControl';
 import SavedCasesPanel from './components/SavedCasesPanel';
 import TickerCombobox from './components/TickerCombobox';
@@ -222,6 +227,7 @@ const App = () => {
   const [helperBanner, setHelperBanner] = useState(null);
   // The Helper run being re-opened: {runId, createdAt, expected, resolve, started} until its auto-run ends.
   const helperRunPending = useRef(null);
+  useTimeframes(); // known before the app opens (TimeframesGate)
   const markWatchEdited = () => setWatchContext((c) => (c && !c.edited ? { ...c, edited: true } : c));
 
   // State for available strategies
@@ -284,6 +290,8 @@ const App = () => {
   const [errorState, setError] = useReducer(problemReducer, null);
   const error = errorState?.text ?? null;
   const errorReason = errorState?.reason ?? null;
+  // The form as it was when the error came: a refused number is marked in its row until the form changes
+  const errorForm = useMemo(() => (errorState ? selectedStrategies : null), [errorState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Signals mode (screener TASK_position_dependable_and_signals_tab.md §2.5) ----
   // Its own result (adaptSignalCharts of POST /signal-charts), never mixed with `results`. Cleared
@@ -297,6 +305,12 @@ const App = () => {
     signalSeq.current += 1;
     setSignalCharts(null);
   };
+
+  // ---- Long channel calculation in front of a run (components/channelPrep) ----
+  const channelPrep = useChannelPrep();
+  const runButtonRef = useRef(null);
+  const returnFocusToRun = useReturnFocus(runButtonRef, loading);
+  const stopFocus = useRef(false); // "Calculate and optimize": the focus goes to Stop of the job
 
   // ---- Async optimization job (Optimize mode only; Backtest stays synchronous) ----
   const [optJobId, setOptJobId] = useState(null);
@@ -701,6 +715,12 @@ const App = () => {
 
   // Optimize mode: start an async job and attach to it (or to the already running one on 409).
   const runOptimization = async (config) => {
+    stopFocus.current = false;
+    // Finding the channels alone may take long: the question first (the job itself finds them)
+    const go = await channelPrep.start({ kind: 'optimize', body: config });
+    if (go === null) return;
+    if (!go) { setLoading(false); return; }
+    channelPrep.finish();
     // A new run clears the previous run's panel, log and result.
     setResults(null);
     setOptJob(null);
@@ -745,6 +765,12 @@ const App = () => {
       setError('Ticker is required');
       return;
     }
+    // The same words as under Time Frame, without a request
+    if (runTfProblem) {
+      setResults(null);
+      setError(runTfProblem);
+      return;
+    }
     // Min channel width of a strategy with different widths: a range needs both ends
     if (mode === 'optimize' && hasPartialWidthRange(selectedStrategies)) {
       setResults(null);
@@ -784,11 +810,23 @@ const App = () => {
     setRunStarts((n) => n + 1);
 
     const config = formatStrategyConfig(
-      ticker, timeFrame, startDate, endDate, selectedStrategies, longOnly, requestTradeStart,
+      ticker, timeFrame, startDate, endDate, runStrategies, longOnly, requestTradeStart,
       requestInitialPosition, mode === 'optimize' ? objective : null,
       mode === 'optimize' ? stabilityRequest(stabilitySettings) : null,
       mode === 'optimize' ? appliedProfileRef : null
     );
+    if (mode === 'optimize') {
+      // Async job: `loading` stays true until the poll loop sees a terminal status.
+      await runOptimization(config);
+      return;
+    }
+
+    // The channels of the run first; until they are ready (or when nothing is run) the previous result stays
+    const go = await channelPrep.start({ kind: mode, body: config, form: formSignature });
+    if (go === null) return; // replaced by a newer run
+    if (!go) { setLoading(false); return; }
+    let ok = false;
+
     if (mode === 'signals') {
       clearSignalCharts();
       const seq = signalSeq.current;
@@ -796,18 +834,15 @@ const App = () => {
         const raw = await fetchSignalCharts(config);
         if (seq !== signalSeq.current) return; // the form changed meanwhile
         setSignalCharts({ seq, charts: adaptSignalCharts(raw, { displayNameOf: (key) => strategyDisplayName(key, availableStrategies) }) });
+        ok = true;
       } catch (err) {
         if (seq !== signalSeq.current) return;
         setSignalCharts(null);
         setError(withProblem('Signals failed: ' + err.message, err));
       } finally {
+        channelPrep.finish(ok);
         setLoading(false);
       }
-      return;
-    }
-    if (mode === 'optimize') {
-      // Async job: `loading` stays true until the poll loop sees a terminal status.
-      await runOptimization(config);
       return;
     }
 
@@ -818,11 +853,13 @@ const App = () => {
       backtestConfigRef.current = config;
       backtestRunSeq.current += 1;
       setResults(result);
+      ok = true;
     } catch (err) {
       backtestConfigRef.current = null;
       setResults(null);
       setError(withProblem('Backtest failed: ' + err.message, err));
     } finally {
+      channelPrep.finish(ok);
       setLoading(false);
     }
   };
@@ -843,6 +880,7 @@ const App = () => {
       fail('Trade start must be inside the date range');
       return;
     }
+    if (runTfProblem) { fail(runTfProblem); return; }
     const stabilityError = stabilityValidationError(stabilitySettings, timeFrame);
     if (hasPartialWidthRange(selectedStrategies)) { fail(`Min channel width: ${PARTIAL_RANGE_TEXT}`); return; }
     if (stabilityError) { fail(stabilityError); return; }
@@ -850,7 +888,7 @@ const App = () => {
     if (settingsError) { fail(settingsError); return; }
 
     const config = formatStrategyConfig(
-      ticker, timeFrame, startDate, endDate, selectedStrategies, longOnly, requestTradeStart
+      ticker, timeFrame, startDate, endDate, runStrategies, longOnly, requestTradeStart
     );
     const req = screeningRequest(config, stabilityRequest(stabilitySettings), screeningSettings);
     setLoading(true);
@@ -1092,6 +1130,15 @@ const App = () => {
       : null);
   };
 
+  const constructedVersions = useConstructedVersions(Object.keys(selectedStrategies || {}));
+  // what a run sends: the form without empty Min channel widths, the ones this run does not use fixed
+  const runStrategies = useMemo(() => paramsToRun(selectedStrategies, constructedVersions, timeFrame, mode),
+    [selectedStrategies, constructedVersions, timeFrame, mode]);
+
+  // The form as the next run would take it: tells whether it was edited while the channels are found
+  const formSignature = JSON.stringify([mode, ticker, timeFrame, calendarDayKey(startDate), calendarDayKey(endDate),
+    tradeStartTouched && tradeStart ? calendarDayKey(tradeStart) : null, longOnly, runStrategies]);
+
   // Request of the result on screen, for the Channels tab: the recorded job request, else (reattach)
   // rebuilt from the snapshot (the job's dates) and the form's strategies.
   const stabilityBaseConfig = (() => {
@@ -1103,7 +1150,7 @@ const App = () => {
       timeFrame: snap.strategyTimeFrame || timeFrame,
       startDate: snap.startDate,
       endDate: snap.endDate,
-      strategyNameToParams: selectedStrategies,
+      strategyNameToParams: runStrategies,
       longOnly: results.longOnly === true,
     };
     if (snap.tradeStart) cfg.tradeStart = snap.tradeStart;
@@ -1388,6 +1435,14 @@ const App = () => {
 
   // ---- Parameter profile of the current key (BA-021 §5.1) ----
   const strategyKey = useMemo(() => profileKey(selectedStrategies), [selectedStrategies]);
+  // Where the constructed strategies of the form can run; a version not loaded (yet) and class strategies set no limit
+  const limitedStrategies = Object.keys(selectedStrategies || {}).filter((k) => constructedVersions[k]?.rules)
+    .map((k) => ({ name: strategyDisplayName(k, availableStrategies), rules: constructedVersions[k].rules }));
+  const fitTfs = limitedStrategies.reduce((tfs, s) => {
+    const can = runTimeframesOf(s.rules);
+    return tfs.filter((tf) => can.includes(tf));
+  }, timeframeCodes());
+  const runTfProblem = runProblemText(limitedStrategies, timeFrame);
   // Names of the constructed strategies on screen, deleted ones too (labels only, minor #11)
   useConstructedNames([...Object.keys(selectedStrategies || {}), ...(strategyKey ? strategyKey.split('+') : [])],
     availableStrategies);
@@ -1514,10 +1569,10 @@ const App = () => {
   const screeningBatch = screeningActive
     ? batchInfo(optJob?.total, effectivePlan(screeningSettings, optJob?.timeFrame || timeFrame))
     : null;
-  const formGrid = useMemo(() => formGridSize(selectedStrategies), [selectedStrategies]);
+  const formGrid = useMemo(() => formGridSize(runStrategies), [runStrategies]);
   // Attempt counters (constructed strategies, Q14) refetch when a run starts / its result arrives.
   const attemptsRefresh = `${runStarts}-${results ? 'r' : ''}-${optJob?.status || ''}`;
-  const formTunable = useMemo(() => tunableCount(selectedStrategies), [selectedStrategies]);
+  const formTunable = useMemo(() => tunableCount(runStrategies), [runStrategies]);
   // A stored-profile view belongs to its key; a live screening result stays until the next run.
   const showScreeningView = mode === 'optimize' && !!screeningView
     && (!screeningView.profile || screeningView.lookupKey === lookupKey);
@@ -1566,6 +1621,15 @@ const App = () => {
   const canSaveCase = mode === 'optimize'
     ? !!optJobId && !!optJob?.hasResult
     : !!backtestConfigRef.current;
+
+  const modeLocked = optActive ? 'An optimization is running — stop it or wait for it to finish'
+    : channelPrep.finding ? 'Channels are being found for a run — cancel it or wait for it to finish' : undefined;
+  const switchMode = (next) => {
+    setMode(next);
+    setResults(null);
+    clearSignalCharts();
+    if (!loading) channelPrep.reset(); // "Cancelled…" belongs to the form it was pressed in
+  };
 
   // Backtest, Channels, Screener and Strategy constructor: kept alive once opened (TabPane). Downloader and Watchlist
   // are cheap and poll on their own, so they mount only while shown (as before).
@@ -1769,9 +1833,9 @@ const App = () => {
                   className={mode === 'backtest'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
                     : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
-                  onClick={() => { setMode('backtest'); setResults(null); clearSignalCharts(); }}
-                  disabled={optActive}
-                  title={optActive ? 'An optimization is running — stop it or wait for it to finish' : undefined}
+                  onClick={() => switchMode('backtest')}
+                  disabled={optActive || channelPrep.finding}
+                  title={modeLocked}
                 >
                   Backtest
                 </button>
@@ -1779,8 +1843,10 @@ const App = () => {
                   type="button"
                   className={mode === 'optimize'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
-                    : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50'}
-                  onClick={() => { setMode('optimize'); setResults(null); clearSignalCharts(); }}
+                    : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
+                  onClick={() => switchMode('optimize')}
+                  disabled={channelPrep.finding}
+                  title={channelPrep.finding ? modeLocked : undefined}
                 >
                   Optimize
                 </button>
@@ -1789,11 +1855,10 @@ const App = () => {
                   className={mode === 'signals'
                     ? 'flex-1 py-2 text-sm font-semibold bg-blue-600 text-white'
                     : 'flex-1 py-2 text-sm font-medium bg-white text-blue-600 hover:bg-blue-50 disabled:text-gray-400 disabled:hover:bg-white'}
-                  onClick={() => { setMode('signals'); setResults(null); clearSignalCharts(); }}
-                  disabled={optActive}
-                  title={optActive
-                    ? 'An optimization is running — stop it or wait for it to finish'
-                    : 'Each strategy\'s own signals on its own chart, and the merged result'}
+                  onClick={() => switchMode('signals')}
+                  disabled={optActive || channelPrep.finding}
+                  title={modeLocked
+                    || 'Each strategy\'s own signals on its own chart, and the merged result'}
                   data-testid="mode-signals"
                 >
                   Signals
@@ -1825,13 +1890,14 @@ const App = () => {
                   value={timeFrame}
                   onChange={(e) => handleTimeFrameChange(e.target.value)}
                   className="w-full p-2 border rounded"
+                  aria-describedby={runTfProblem ? 'time-frame-why' : undefined}
+                  data-testid="backtest-tf"
                 >
-                  <option value="MIN5">5 Minutes</option>
-                  <option value="HOUR">Hour</option>
-                  <option value="DAY">Day</option>
-                  <option value="WEEK">Week</option>
-                  <option value="MONTH">Month</option>
+                  {timeframeCodes().map((tf) => (
+                    <option key={tf} value={tf}>{timeframeLabel(tf)}{fitTfs.includes(tf) ? '' : ' (not for these strategies)'}</option>
+                  ))}
                 </select>
+                {runTfProblem && <p id="time-frame-why" className="mt-1 text-xs text-amber-700" data-testid="backtest-tf-why">{runTfProblem}</p>}
               </div>
 
               {/* Saved cases of the form's ticker + time frame (owner 2026-12-10: under Ticker / Time Frame).
@@ -1960,6 +2026,7 @@ const App = () => {
                     onUpdateVersion={handleUpdateConstructedVersion}
                     ticker={ticker}
                     attemptsRefresh={attemptsRefresh}
+                    refused={errorState && errorForm === selectedStrategies ? refusedParam(errorState, selectedStrategies) : null}
                   />
                 </div>
               )}
@@ -1972,6 +2039,7 @@ const App = () => {
 
               {/* Submit Button */}
               <button
+                ref={runButtonRef}
                 type="submit"
                 disabled={loading || Object.keys(selectedStrategies).length === 0 || !!runBlocked}
                 title={runBlocked || undefined}
@@ -1983,7 +2051,7 @@ const App = () => {
                     ? (jobKind === 'SCREENING'
                       ? (optActive && Number.isFinite(optJob?.percent) ? `Screening… ${Math.floor(optJob.percent)} %` : 'Screening…')
                       : (optActive && Number.isFinite(optJob?.percent) ? `Optimizing… ${Math.floor(optJob.percent)} %` : 'Optimizing…'))
-                    : 'Processing…')
+                    : (channelPrep.buttonText ?? 'Processing…'))
                   : (mode === 'optimize' ? 'Run Optimization' : mode === 'signals' ? 'Show Signals' : 'Run Backtest')}
               </button>
               
@@ -2005,6 +2073,13 @@ const App = () => {
           
           {/* Results Panel */}
           <div className="min-w-0">
+            <ChannelPrepPanel
+              prep={channelPrep}
+              form={formSignature}
+              hasPrevious={mode === 'signals' ? !!signalCharts : !!results}
+              returnFocus={returnFocusToRun}
+              onConfirm={() => { stopFocus.current = mode === 'optimize'; }}
+            />
             {/* Optimize mode: live progress of the async job; after it ends, the collapsed run
                 (final best card + log) stays above the result until the next run. */}
             {showOptPanel && (
@@ -2019,6 +2094,7 @@ const App = () => {
                   notice={optNotice}
                   lost={optLost}
                   batch={screeningBatch}
+                  stopFocus={stopFocus}
                 />
               </div>
             )}
@@ -2028,12 +2104,12 @@ const App = () => {
                   <h2 className="text-xl font-bold mb-4">
                     Signals for {signalCharts.charts.ticker || ticker}
                     {signalCharts.charts.timeFrame && (
-                      <span className="text-base font-normal text-gray-500"> · {signalCharts.charts.timeFrame}</span>
+                      <span className="text-base font-normal text-gray-500"> · {timeframeLabel(signalCharts.charts.timeFrame)}</span>
                     )}
                   </h2>
                   <SignalChartsView key={signalCharts.seq} charts={signalCharts.charts} />
                 </div>
-              ) : (
+              ) : !channelPrep.state.shown && (
                 <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64">
                   <p className="text-gray-500">
                     {loading ? 'Processing your request...' : 'Configure strategies and press Show Signals'}
@@ -2205,7 +2281,7 @@ const App = () => {
                 onRedetect={storedStability.config ? handleRedetect : null}
                 busy={loading || optActive}
               />
-            ) : !showOptPanel && (
+            ) : !showOptPanel && !channelPrep.state.shown && (
               <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64">
                 <p className="text-gray-500">
                   {loading ? 'Processing your request...' : 'Configure and run a strategy to see results'}

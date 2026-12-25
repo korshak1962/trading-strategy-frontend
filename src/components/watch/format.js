@@ -3,6 +3,7 @@
 // Shared formatting for the Watchlist tab, the create dialog and the toasts. Every timestamp the
 // watch API returns is a zone-less exchange-local wall clock (decision 0.18): shown as received,
 // labelled with the watch's exchange zone (`zone` field), never converted.
+import { featureLimit, limitText, timeframeLabel } from '../../api/timeframes';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -118,7 +119,7 @@ export const HEALTH_INFO = {
 export const CODE_TEXT = {
   // create / status errors
   CASE_NOT_FOUND: 'The saved case no longer exists.',
-  TIMEFRAME_NOT_SUPPORTED: 'Watches support only the DAY and WEEK timeframes.',
+  TIMEFRAME_NOT_SUPPORTED: 'The case\'s timeframe cannot be watched.',
   LONG_ONLY_REQUIRED: 'The case is not long-only. Re-save it with "Long only" ticked, then watch it.',
   CASE_NOT_RECONCILABLE: 'A strategy of the case no longer exists — the case cannot be watched.',
   MODE_INVALID: 'Choose a mode.',
@@ -211,15 +212,14 @@ export const watchPortfolioLabel = (name) => {
   return name;
 };
 
-const WATCH_TIMEFRAMES = new Set(['DAY', 'WEEK']);
-
 /**
- * Advisory reason a saved case cannot be watched (null = fine): v1 watches DAY / WEEK long-only
- * cases. Only a hint - the backend's 400 codes decide.
+ * Advisory reason a saved case cannot be watched (null = fine): the timeframe by the WATCH rule,
+ * long-only cases. Only a hint - the backend's 400 codes decide.
  * @param {{timeframe?: string, longOnly?: boolean}} c
  */
 export const watchBlockReason = ({ timeframe, longOnly } = {}) => {
-  if (timeframe && !WATCH_TIMEFRAMES.has(timeframe)) return `Watches support DAY and WEEK only (this case is ${timeframe})`;
+  const limit = timeframe ? featureLimit('WATCH', timeframe) : null;
+  if (limit) return `This case runs on ${timeframeLabel(timeframe)} and cannot be watched: ${limitText(limit)}`;
   if (longOnly === false) return 'The case is not long-only — re-save it with "Long only" ticked to watch it';
   return null;
 };

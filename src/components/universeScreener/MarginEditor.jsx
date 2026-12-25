@@ -9,14 +9,14 @@
 // margin is always shown.
 import { useEffect, useRef } from 'react';
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
-import { hasLength, kindName, lengthParamOf, readsChannelKind, runTfNotSupportedText, useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { hasLength, kindName, lengthParamOf, readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
 import { MARGIN_K, MARGIN_SIGNS, MARGIN_SIGN_SYMBOL, marginDisabledReason, marginKinds, marginOffsetOf, newMargin } from '../../utils/margin';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
-import { fmtNum, isProvisionalOperand } from './conditionFormat';
+import { fmtNum, isProvisionalOperand, provisionalText } from './conditionFormat';
 import { TimeframeField } from './SourcePicker';
-import { legacyChangeKind, pickerTfsOf } from '../strategyConstructor/operandSource';
+import { legacyChangeKind } from '../strategyConstructor/operandSource';
 import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 
@@ -32,7 +32,6 @@ const textBtn = 'py-0.5 px-2 border rounded text-gray-700 hover:bg-gray-100 text
  * @param {(margin: Object) => void} props.onChange
  * @param {string} props.evalTf the filter's evaluation TF (the "provisional" badge)
  * @param {boolean} props.allowRun a constructed strategy: operands may read Run TF
- * @param {string|null} props.runTf the TF the strategy runs on
  * @param {((suffix: string) => JSX.Element)|null} props.renderLink link control of `margin.k` / `margin.n`
  * @param {((suffix: string) => number|null)|null} props.linkedValue the linked value of those
  * @param {{channelSpec: Object, channelCtx: Object}|null} props.marginCtx for an indicator that reads a channel: the
@@ -41,7 +40,7 @@ const textBtn = 'py-0.5 px-2 border rounded text-gray-700 hover:bg-gray-100 text
  * @param {Object} [props.focusRef] ref of the multiple's input
  */
 export function MarginFields({
-  margin, onChange, evalTf, allowRun = false, runTf = null, renderLink = null, linkedValue = null, marginCtx = null, disabled = false,
+  margin, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, marginCtx = null, disabled = false,
   focusRef = null,
 }) {
   useIndicatorCatalog();
@@ -52,13 +51,12 @@ export function MarginFields({
   const channelCtx = marginCtx?.channelCtx || null;
   const channelMeta = channelCtx?.channelMeta || DEFAULT_CHANNEL_META;
   const changeKind = (kind) => set({
-    of: { ...legacyChangeKind(of, kind, allowRun, null, marginCtx?.channelSpec), offset: marginOffsetOf(kind, runTf) },
+    of: { ...legacyChangeKind(of, kind, allowRun, null, marginCtx?.channelSpec), offset: marginOffsetOf(kind) },
   });
   const setOf = (patch) => set({ of: { ...of, ...patch } });
   const kLinked = linkedValue ? linkedValue('margin.k') : null;
   const nLinked = linkedValue ? linkedValue('margin.n') : null;
   const p = lengthParamOf(of.kind);
-  const notRunHere = runTfNotSupportedText(of.kind, runTf);
   const intOf = (v) => (v === '' ? '' : parseInt(v, 10));
 
   return (
@@ -79,14 +77,11 @@ export function MarginFields({
       <FieldLabel label="Indicator" tooltip={texts.marginSource}>
         <select className={sel} value={of.kind || ''} disabled={disabled} aria-label="margin indicator" data-testid="margin-kind"
           onChange={(e) => changeKind(e.target.value)}>
-          {kinds.map((k) => {
-            const why = k === of.kind ? null : runTfNotSupportedText(k, runTf);
-            return <option key={k} value={k} disabled={!!why} title={why || undefined}>{kindName(k)}</option>;
-          })}
+          {kinds.map((k) => <option key={k} value={k}>{kindName(k)}</option>)}
           {!kinds.includes(of.kind) && <option value={of.kind || ''}>{of.kind || '?'} (unknown)</option>}
         </select>
       </FieldLabel>
-      <TimeframeField value={of.tf} tfs={pickerTfsOf(of.kind, allowRun)} onChange={(tf) => setOf({ tf })} runTf={runTf}
+      <TimeframeField value={of.tf} kind={of.kind} onChange={(tf) => setOf({ tf })}
         allowRun={allowRun} disabled={disabled} side="margin" testId="margin-tf" tooltip={texts.marginTf} />
       {hasLength(of.kind, of.n) && (
         <FieldLabel label="Length" tooltip={texts.marginLength}>
@@ -116,9 +111,8 @@ export function MarginFields({
       </FieldLabel>
       {isProvisionalOperand(of, evalTf) && !allowRun && (
         <span className="watch-state-badge watch-state-badge--PROVISIONAL mb-1"
-          title="The current week is not closed yet: its value is provisional">provisional</span>
+          title={provisionalText(of.tf, evalTf)}>provisional</span>
       )}
-      {notRunHere && <span className="text-[11px] text-amber-700 pb-1">{notRunHere}</span>}
       {readsChannelKind(of.kind) && (
         <ChannelDetectorBlock channel={of.channel} onChange={(channel) => setOf({ channel })} channelMeta={channelMeta} side="margin"
           sameAsPrevious={!!channelCtx?.sameAsPrevious} errorOpen={channelCtx?.errorOpen || false}
@@ -132,7 +126,7 @@ export function MarginFields({
  * `condition` = the COMPARE condition, `onChange(null)` removes the margin; the other props as MarginFields.
  */
 export default function MarginEditor({ condition, onChange, ...fieldProps }) {
-  const { allowRun = false, runTf = null, disabled = false } = fieldProps;
+  const { allowRun = false, disabled = false } = fieldProps;
   useIndicatorCatalog();
   const help = useEditorHelp().operand;
   const texts = help.marginHelp;
@@ -149,11 +143,11 @@ export default function MarginEditor({ condition, onChange, ...fieldProps }) {
 
   if (!margin) {
     if (!help.margins || !kinds.length) return null;
-    const reason = marginDisabledReason(condition, runTf, allowRun);
+    const reason = marginDisabledReason(condition);
     return (
       <div className="basis-full flex items-center" data-testid="margin-add-row">
         <button type="button" ref={focusRef} className={textBtn} disabled={disabled || !!reason} title={reason || undefined}
-          onClick={() => { moveFocus.current = true; onChange(newMargin(condition, { allowRun, runTf })); }} data-testid="margin-add">
+          onClick={() => { moveFocus.current = true; onChange(newMargin(condition, { allowRun })); }} data-testid="margin-add">
           + Margin ({kinds.map(kindName).join(' / ')})
         </button>
         <InfoTooltip text={reason || texts.margin} editor align="left" testId="info-margin-add" />

@@ -17,26 +17,18 @@ const PAIRS = [
   ['AXIS_CONSTRAINT', 'Axis constraints: A strategy has at most 5 axis constraints. Remove some.', 'At most 5 axis constraints'],
   ['CHANNEL_METRIC_B', 'Rule R2, condition 1, channel value: “Touches of the upper line” is not available in strategies yet. Use the position, slope, width, age or existence of the channel.',
     'R2.C1: TOUCHES_UPPER is not in semantics B yet'],
-  ['CHANNEL_RUN_TF', '“Channel swing” v1, rule R1 (Buy): channel conditions run on Day or Week only, not on Hour. Run on Day or Week. Condition: “close is in the lower half of the channel”.',
-    'channel conditions run on DAY / WEEK in stage 4'],
   ['BOUNDS_ORDER', 'Rule R1, condition 2, lower bound: On the axes\' grid the lower bound $BuyLow=0.3 is above the upper bound $BuyHigh=0.2. Narrow the axes\' min / max or add an axis constraint.',
     'R1.C2.min = $BuyLow=0.3 > R1.C2.max = $BuyHigh=0.2'],
   ['CHANNEL_DETECTOR_RANGE', 'Rule R1, condition 1, channel settings, min bars: Must be a whole number from 2 to 1000.',
     'R1.C1.channel.minBars must be in [2, 1000]'],
   ['POSITION_SHORT_CLOSE', 'Rule R3: Values of your open long (at entry, since entry) cannot be used in a Cover short rule: such a rule could only cancel this bar\'s long signals. Use a Sell rule to exit the long.',
     'R3: position operands in a ShortClose rule with them'],
-  ['POSITION_RUN_TF', '“Level breakout (bricks)” v1, rule R2 (Sell): values of your open long work only on Day or Week runs, not on Hour. Run on Day or Week. Condition: “close is below the entry\'s stop”.',
-    'position operands run on DAY / WEEK in stage 4c'],
   ['POSITION_PLACEMENT', 'Rule R1, condition 1, left value: Values of your open long (“Value at entry”) exist only in strategy rules. Remove it from the filter.',
     'R1.C1.left: position operands (AT_ENTRY) exist only in constructed strategy rules'],
   ['POSITION_X', 'Rule R1, condition 1, left value, its value: “Value at entry” reads a market value (a bar field, an indicator, a Levels value or a brick), not a number.',
     'R1.C1.left: AT_ENTRY reads a market series (a bar field, an indicator, LEVEL or a brick)'],
   ['POSITION_OFFSET', 'Rule R1, condition 1, left value, offset: Values of your open long have no offset. To look back use the lag of “Highest since entry” / “Lowest since entry”.',
     'R1.C1.left: position operands have no offset'],
-  ['LEVELS_RUN_TF', '“Level breakout (bricks)” v1, rule R1 (Buy): Levels conditions and sequence bricks run on Day or Week only, not on Hour. Run on Day or Week. Condition: “Breakout confirmed”.',
-    'level conditions and sequence bricks run on DAY / WEEK in stage 4'],
-  ['BRICK_TF', 'Rule R1, condition 1, left value, timeframe: Levels conditions and sequence bricks read the strategy\'s own bars: set the timeframe to “Run TF”.',
-    'R1.C1.left.x: WEEK operands inside a brick count bars of the run timeframe'],
   ['BRICK_ANCHOR', 'Rule R1, condition 1, left value, event: The event must be one market condition: a Levels event, a channel condition or a comparison without bricks.',
     'R1.C1.left.a: the anchor event must be one market condition (no bricks inside)'],
   ['BRICK_OFFSET', 'Rule R1, condition 1, left value, offset: A sequence brick has no offset. To look back use the lag of “Highest since event” / “Lowest since event”.',
@@ -53,10 +45,6 @@ const PAIRS = [
     "R1.C1: UNIT_MISMATCH: 'DAY open[-1]' (PRICE) vs 'WEEK ATR(14)[0]' (PRICE_RANGE)"],
   ['UNIT_MISMATCH', 'Rule R1, condition 1: the previous open (day) is a price and the previous volume (week) is a volume, so they cannot be compared. Compare values of one kind (a price with a price, a % with a %), or a value with a number.',
     "R1.C1: UNIT_MISMATCH: 'DAY open[-1]' (PRICE) vs 'WEEK volume[-1]' (VOLUME)"],
-  ['RUN_TF_FIXED_OFFSET', '“SMA cross” v2, rule R1 (Buy): on Hour runs offsets and fixed timeframes are not supported yet: use “Run TF” values of this bar (offset 0) and numbers, or run on Day or Week. Condition: “close is above SMA 50 (day)”.',
-    "R1 LongOpen: offsets and fixed timeframes on HOUR are not supported yet ('…'; use RUN operands at [0])"],
-  ['INDICATOR_TF', '“ATR stop” v1, rule R1 (Buy): ATR 14 does not run on MIN5 yet. Run on a longer timeframe or pick another indicator.',
-    'R1 LongOpen: ATR(14) on MIN5 is not supported yet'],
   ['RUN_TF_SCREENER', 'Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week.',
     'R1.C1.left.tf: RUN is for constructed strategies'],
   ['LENGTH_RANGE', 'Rule R1, condition 1, left value, length: $MaLength=205 is not allowed. The SMA length must be a whole number from 5 to 200.',
@@ -102,13 +90,14 @@ describe('B3 backend: every master regex hint is reachable by reason', () => {
   });
 
   it('every reason the B3 backend sends is mapped (no regex guess on a plain message); OTHER falls back', () => {
-    const backend = ['RUN_TF_SCREENER', 'TF_NOT_ALLOWED', 'RUN_TF_FIXED_OFFSET', 'INDICATOR_TF', 'LENGTH_RANGE', 'OFFSET_RANGE',
+    const backend = ['RUN_TF_SCREENER', 'TF_NOT_ALLOWED', 'INDICATOR_TF', 'LENGTH_RANGE', 'OFFSET_RANGE',
       'TOLERANCE_RANGE', 'CONST_LEFT', 'BRICK_X', 'CONST_NOT_FINITE', 'AXIS_OUT_OF_RANGE', 'AXIS_UNKNOWN', 'AXIS_CONSTRAINT',
-      'BOUNDS_ORDER', 'CHANNEL_RUN_TF', 'CHANNEL_METRIC_B', 'CHANNEL_DETECTOR_RANGE', 'LEVELS_RUN_TF',
+      'BOUNDS_ORDER', 'CHANNEL_METRIC_B', 'CHANNEL_DETECTOR_RANGE', 'LEVELS_RUN_TF',
       'LEVELS_FIELD_RANGE', 'LEVELS_STRENGTH', 'BRICK_TF', 'BRICK_ANCHOR', 'BRICK_OFFSET', 'POSITION_RUN_TF', 'POSITION_SHORT_CLOSE',
       'POSITION_PERIOD_FORMING', 'POSITION_PLACEMENT', 'POSITION_X', 'POSITION_OFFSET', 'SCREENER_STAGE4', 'BENCHMARK_MARKET', 'LIMITS', 'MISSING_FIELD',
       'UNKNOWN_KIND', 'UNKNOWN_VALUE', 'LAG_RANGE', 'CHANNEL_LEVEL', 'CHANNEL_BOUNDS', 'WITHIN_BARS', 'AXIS_INVALID', 'LINK_INVALID',
-      'AXIS_UNUSED', 'RULE_INVALID', 'FILTER_INVALID'];
+      'AXIS_UNUSED', 'RULE_INVALID', 'FILTER_INVALID',
+      'CHANNEL_MIN_WIDTH_RANGE', 'CHANNEL_MIN_WIDTH_GRID', 'CHANNEL_MIN_WIDTH_TF', 'CHANNEL_MIN_WIDTH_BASE'];
     backend.forEach((r) => expect([r, Object.prototype.hasOwnProperty.call(REASON_ADVICE, r)]).toEqual([r, true]));
     // a plain LAG_RANGE message that mentions a lag gets no stray brick-offset hint
     expect(constructedErrorHint('Rule R1, condition 1, left value, lag: Only “Highest since event” and “Lowest since event” have a lag. Set it to 0. Use lag 0.', 'LAG_RANGE')).toBeNull();

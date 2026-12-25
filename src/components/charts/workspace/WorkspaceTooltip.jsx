@@ -1,9 +1,9 @@
 // src/components/charts/workspace/WorkspaceTooltip.jsx
+import { isIntraday } from '../../../api/timeframes';
 import { useLayoutEffect, useRef } from 'react';
 import { fmtExchangeIntl, MOEX_ZONE } from '../../../utils/dates';
 
 const TOOLTIP_OFFSET_PX = 14;
-const INTRADAY_TF = new Set(['MIN5', 'HOUR']);
 const DATE_FORMAT = { year: 'numeric', month: 'short', day: 'numeric', weekday: 'short' };
 const DATE_TIME_FORMAT = { ...DATE_FORMAT, hour: '2-digit', minute: '2-digit', hour12: false };
 
@@ -51,8 +51,8 @@ const WorkspaceTooltip = ({ tip, timeframe, zone }) => {
   return (
     <div ref={ref} className="chart-tooltip ws-tooltip" style={style} data-testid="ws-tooltip">
       <div className="ws-tooltip__date">
-        {fmtExchangeIntl(ms, INTRADAY_TF.has(timeframe) ? DATE_TIME_FORMAT : DATE_FORMAT)}
-        {INTRADAY_TF.has(timeframe) && <span className="chart-tooltip-muted"> {zoneLabel(zone)}</span>}
+        {fmtExchangeIntl(ms, isIntraday(timeframe) ? DATE_TIME_FORMAT : DATE_FORMAT)}
+        {isIntraday(timeframe) && <span className="chart-tooltip-muted"> {zoneLabel(zone)}</span>}
       </div>
       <div className="ws-tooltip__ohlc">
         <span>O <b>{fmtPrice(bar.open)}</b></span>

@@ -123,7 +123,7 @@ Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, �
 
 **How to**
 1. Click **+ Add indicator**. The menu lists every indicator, then a separator and three overlays: **Channels**, **Levels**, **Volume profile**.
-2. Each indicator row shows its unit on the right (price, percent, ratio, price range…). A greyed-out row shows why it cannot be added: "not supported on HOUR yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
+2. Each indicator row shows its unit on the right (price, percent, ratio, price range…). A greyed-out row shows why it cannot be added: "not supported on Hour yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
 3. Pick one. The **Add <name>** dialog opens with the default parameters.
 4. Change the parameters and the **Colour**, click **OK** (or **Cancel** / **Esc** / a click outside the dialog to cancel).
 
@@ -133,7 +133,7 @@ You can add the same indicator several times with different parameters (e.g. SMA
 
 - Each parameter has a label (e.g. **SMA length in bars**), an input and a hint with its range, e.g. "2 – 100, whole number".
 - A wrong value shows an error under the field and disables **OK**: "n is required", "n must be a number", "n must be a whole number", "n must be at least 2", "n must be at most 100".
-- **Stored lengths only** (SMA, SMA tilt): the length is a drop-down of the SMA lengths stored for this ticker and timeframe, e.g. "Stored lengths only: 20, 50, 200". A length that is stored but out of date is marked "(stale: stored to 2026-11-20)". A length that is not stored at all is marked "(not stored)" and gives the error "SMA(30) is not stored for SPY DAY. Stored: …".
+- **Stored lengths only** (SMA, SMA tilt): the length is a drop-down of the SMA lengths stored for this ticker and timeframe, e.g. "Stored lengths only: 20, 50, 200". A length that is stored but out of date is marked "(stale: stored to 2026-11-20)". A length that is not stored at all is marked "(not stored)" and gives the error "SMA(30) is not stored for SPY Day. Stored: …".
 - **Warm-up: …** says how many bars the indicator needs before its first value (section 3.4).
 - **Colour**: eight palette colours (they follow the light / dark theme) or **Custom colour**. A new indicator gets the first palette colour not yet used.
 
@@ -144,19 +144,19 @@ All indicators are computed on the bars of the chart's timeframe, the same way a
 | Menu name | What it shows | Parameter (default, range) | Timeframes | Warm-up |
 |---|---|---|---|---|
 | **SMA** | Simple moving average of the close over n bars: the mean of the last n closes. Drawn on the price pane. Only stored lengths (see [watchlist-and-data.md](watchlist-and-data.md)). | SMA length in bars (50; 5–200, step 5, stored lengths only) | 5 Min, Hour, Day, Week, Month | n − 1 bars |
-| **SMA tilt** | Slope of the SMA over its last 5 values, in % of the SMA per bar: the least-squares slope of the 5 values divided by their average × 100. Positive = SMA rising. | SMA length in bars (20; 5–200, stored lengths only) | Hour, Day, Week, Month | n − 1 + 4 bars |
-| **IBS** | Internal bar strength: (close − low) / (high − low) of the bar. 0 = closed at the low, 1 = at the high. | none | Hour, Day, Week, Month | none |
-| **ATR** | Average true range (Wilder) over n bars, a distance in price. True range = max(high − low, |high − previous close|, |low − previous close|); Wilder smoothing from the first bar of the ticker's history. | ATR length in bars (14; 2–100) | Hour, Day, Week, Month | n − 1 bars from the start of history |
-| **ATR %** | ATR (Wilder, n bars) in percent of the bar's close. | ATR length in bars (14; 2–100) | Hour, Day, Week, Month | n − 1 bars from the start of history |
-| **Efficiency ratio** | Kaufman efficiency ratio of the close over n bars: |close − close n bars ago| divided by the sum of the absolute bar-to-bar close changes. 1 = a straight move, 0 = chop. | ER length in bars (10; 2–200) | Hour, Day, Week, Month | n bars |
-| **RSI** | Relative strength index (Wilder) of the close over n bars, 0–100, smoothed from the first bar of the ticker's history. | RSI length in bars (14; 2–100) | Hour, Day, Week, Month | n bars from the start of history |
-| **Corr** | Pearson correlation of the bar returns (close to close) of the ticker with a benchmark ETF over n common bars (bars where both have data). −1 to 1. | Correlation length in bars (60; 20–250, step 5) and the benchmark: **S&P 500 (SPY)** (default) or **Nasdaq-100 (QQQ)** | Day, Week; US tickers only | n + 1 bars common with the benchmark |
-| **Kairi** | Kairi relative index: the distance of the close from SMA(n) of its timeframe, in one of three forms: **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**; **ATR(14) multiples**: (close − SMA) / ATR(14). | SMA length in bars (20; 5–250, step 5) and the form | Hour, Day, Week, Month | n − 1 bars (ATR form: at least 13) |
-| **Lowest** | The lowest low (or close / high, **Price**) of the last n bars, the window ending at the drawn bar and including it. Drawn on the price pane. With **Highest** it forms the Donchian channel. | Number of bars in the window (10; 1–250) and the price: **Low** (default), **High**, **Close** | Hour, Day, Week, Month | n − 1 bars |
-| **Highest** | The highest high (or close / low) of the last n bars, as **Lowest**. | Number of bars in the window (10; 1–250) and the price: **High** (default), **Low**, **Close** | Hour, Day, Week, Month | n − 1 bars |
+| **SMA tilt** | Slope of the SMA over its last 5 values, in % of the SMA per bar: the least-squares slope of the 5 values divided by their average × 100. Positive = SMA rising. | SMA length in bars (20; 5–200, stored lengths only) | 5 Min, Hour, Day, Week, Month | n − 1 + 4 bars |
+| **IBS** | Internal bar strength: (close − low) / (high − low) of the bar. 0 = closed at the low, 1 = at the high. | none | 5 Min, Hour, Day, Week, Month | none |
+| **ATR** | Average true range (Wilder) over n bars, a distance in price. True range = max(high − low, |high − previous close|, |low − previous close|); Wilder smoothing from the first bar of the ticker's history. | ATR length in bars (14; 2–100) | 5 Min, Hour, Day, Week, Month | n − 1 bars from the start of history |
+| **ATR %** | ATR (Wilder, n bars) in percent of the bar's close. | ATR length in bars (14; 2–100) | 5 Min, Hour, Day, Week, Month | n − 1 bars from the start of history |
+| **Efficiency ratio** | Kaufman efficiency ratio of the close over n bars: |close − close n bars ago| divided by the sum of the absolute bar-to-bar close changes. 1 = a straight move, 0 = chop. | ER length in bars (10; 2–200) | 5 Min, Hour, Day, Week, Month | n bars |
+| **RSI** | Relative strength index (Wilder) of the close over n bars, 0–100, smoothed from the first bar of the ticker's history. | RSI length in bars (14; 2–100) | 5 Min, Hour, Day, Week, Month | n bars from the start of history |
+| **Corr** | Pearson correlation of the bar returns (close to close) of the ticker with a benchmark ETF over n common bars (bars where both have data). −1 to 1. | Correlation length in bars (60; 20–250, step 5) and the benchmark: **S&P 500 (SPY)** (default) or **Nasdaq-100 (QQQ)** | Day, Week, Month; US tickers only | n + 1 bars common with the benchmark |
+| **Kairi** | Kairi relative index: the distance of the close from SMA(n) of its timeframe, in one of three forms: **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**; **ATR(14) multiples**: (close − SMA) / ATR(14). | SMA length in bars (20; 5–250, step 5) and the form | 5 Min, Hour, Day, Week, Month | n − 1 bars (ATR form: at least 13) |
+| **Lowest** | The lowest low (or close / high, **Price**) of the last n bars, the window ending at the drawn bar and including it. Drawn on the price pane. With **Highest** it forms the Donchian channel. | Number of bars in the window (10; 1–250) and the price: **Low** (default), **High**, **Close** | 5 Min, Hour, Day, Week, Month | n − 1 bars |
+| **Highest** | The highest high (or close / low) of the last n bars, as **Lowest**. | Number of bars in the window (10; 1–250) and the price: **High** (default), **Low**, **Close** | 5 Min, Hour, Day, Week, Month | n − 1 bars |
 
 Notes:
-- Only **SMA** runs on **5 Min**; on 5 Min every other indicator is greyed out ("not supported on MIN5 yet"). **Corr** runs on **Day** and **Week** only.
+- **Corr** runs on **Day**, **Week** and **Month** only; on Hour and 5 Min it is greyed out ("not supported on Hour yet"). Every other indicator runs on all timeframes.
 - **Corr** on a MOEX ticker is unavailable: "Corr needs a benchmark of the MOEX market; there is none yet". If you saved a Corr chip and then load a MOEX ticker, the chip shows that reason and draws nothing.
 - **Kairi** does not need a stored SMA (it computes the mean itself); **SMA** and **SMA tilt** do.
 - **Lowest** / **Highest** at a bar include that bar, so the close never breaks the line of its own bar. A breakout (as a strategy with **Bars back** −1 sees it) is a close above the **Highest** line of the *previous* bar.
@@ -181,7 +181,7 @@ Chip states:
 | loading | "loading…" | The values are being fetched. |
 | error | red "✕ <message>" | The values could not be computed, e.g. the SMA length is not stored for this ticker / timeframe, or the backend refused the request. Pick a stored length, or download / calculate the data. Hover for the full text. |
 | stale | "⚠ stale: stored to <date>, prices to <date>" | The stored SMA ends before the prices. The line stops at the last stored value. A **Calculate tail** button may appear on the chip (section 3.7). If the tail cannot be calculated here the reason follows the dash. |
-| inactive | grey message | The indicator does not run on this chart: "not supported on WEEK yet", a benchmark of another market ("QQQ is a US benchmark; SBER_MOEX trades on MOEX"), etc. Change the timeframe or remove it. |
+| inactive | grey message | The indicator does not run on this chart: "not supported on Hour yet", a benchmark of another market ("QQQ is a US benchmark; SBER_MOEX trades on MOEX"), etc. Change the timeframe or remove it. |
 
 ### 3.6 Why a bar has no value (tooltip)
 
@@ -202,7 +202,7 @@ Chip states:
 SMA (and SMA tilt) values are read from the stored SMA data. When the stored SMA of a length ends before the prices (for example new prices were downloaded but the SMA was not recalculated), a panel appears above the chart:
 
 > SMA(50) is stored to 2026-11-20, prices to 2026-12-04 (10 bars missing).
-> Calculate the missing rows for SPY DAY? They are written to the database the same way a download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
+> Calculate the missing rows for SPY Day? They are written to the database the same way a download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
 
 - **Calculate** (**Calculating…** while it runs) writes the missing SMA rows and redraws. All stale lengths of the panel are calculated together; the chip's **Calculate tail** does one length. The result is shown, e.g. "SMA(50): 10 rows written, stored to 2026-12-04", "SMA(50): already up to date", or "SMA(50): written to …; the open bar is not kept" (the still-open bar is not stored). **Close** hides the result.
 - **Not now** hides the panel for this ticker, timeframe and length until you reload the page; the chip keeps its ⚠ warning.
@@ -235,7 +235,7 @@ A channel is a pair of parallel sloped lines (upper and lower boundary) that con
 
 **Two ways of counting depth.** On this chart depth counts from the outside in: **d0** = the outermost channel, d1 a channel inside it. Channel conditions in the Screener and the Constructor count from the inside out: **Current (0)** = the current (deepest confirmed) channel, **Parent (1)** = the channel it sits in, **Grandparent (2)** = the one above that.
 
-Colours: ascending channels are green, descending red, flat ones a neutral colour. Line width shows the channel's timeframe (Day 2 px, Week 3 px, Month 4 px, Hour / 5 Min 1 px), so channels of several timeframes can be told apart.
+Colours: ascending channels are green, descending red, flat ones a neutral colour. Line width shows the channel's timeframe (5 Min and Hour thin, then Day, Week and Month each thicker), so channels of several timeframes can be told apart.
 
 ### 5.2 Adding channels
 
@@ -252,7 +252,7 @@ To change them later: **✎** on the **Channels** chip. The chip also has a quic
 |---|---|---|---|
 | **Channels view** | **A · As seen today** (full-history view) or **B · As the strategy saw them** (strategy view). | A | See 5.4. |
 | **Show only last actual channels** | Keep only the most recent channels. | On | On: only the two most recent innermost channels and the larger channels that contain them are drawn. Off: every channel of the period. |
-| **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: WEEK, MONTH). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
+| **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: Week, Month). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
 | **Channel Coverage (%)** | How much of the bars' highs and lows the channel must contain; the rest may stick out. | 0.95 (0.80–0.99) | Lower = narrower channels with more wicks poking outside; higher = wider channels that contain almost every bar. |
 | **Min Annual Yield (%)** | Hide channels falling faster than this per year (how a year is counted: "Slope per year" in section 5.6). | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
 | **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
@@ -282,9 +282,9 @@ The chip says **full-history view (A)** or **strategy view (B)**.
 
 ### 5.6 Under the chart: timeframe tabs, facts and cards
 
-**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **DAY 7**, **WEEK 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
+**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **Day 7**, **Week 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
 
-**Facts per timeframe** — e.g. "**DAY** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
+**Facts per timeframe** — e.g. "**Day** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
 
 **Channel cards** — one per drawn channel, in this order: the current channel chain first (its draft children, the current channel, then its parents up to the outermost), then the others (finer timeframe first, deeper first, newer first). Each card shows:
 - direction **▲ Ascending** / **▼ Descending** / **→ Flat**, the timeframe, the depth (**d0** = outermost), a status badge **confirmed** or **draft**, and **current** for the channel the price is in now;
@@ -382,8 +382,8 @@ These grey messages are not errors. A red message is a request error (try again)
 **How do I add a 200-day moving average?**
 Load the ticker on **Day**, **+ Add indicator** → **SMA**, choose **200** in **SMA length in bars**, **OK**. Only stored lengths can be chosen; if 200 is not in the list, it is not calculated for this ticker yet (see [watchlist-and-data.md](watchlist-and-data.md)).
 
-**Why is RSI (or ATR, Kairi…) greyed out in the menu?**
-The chart is on **5 Min**, where only SMA is available. **Corr** is greyed on Hour and Month (Day and Week only) and on MOEX tickers ("no benchmark for this market").
+**Why is Corr greyed out in the menu?**
+It needs Day, Week or Month bars: intraday bars of different tickers do not start at the same minute. It is also greyed out on MOEX tickers ("no benchmark for this market").
 
 **Why does my SMA line stop before the last bar?**
 The stored SMA ends before the prices (chip "⚠ stale…"). Click **Calculate** in the panel above the chart or **Calculate tail** on the chip.

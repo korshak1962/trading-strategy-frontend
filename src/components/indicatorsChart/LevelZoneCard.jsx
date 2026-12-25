@@ -5,6 +5,7 @@
 // and its touches, the touch list collapsed when it is long.
 import { formatBarKey } from '../charts/workspace/bars';
 import { levelZoneExtras } from '../../utils/levelZones';
+import { timeframeLabel } from '../../api/timeframes';
 
 /** Above this many touches the list starts collapsed. */
 const TOUCHES_OPEN_MAX = 6;
@@ -58,7 +59,7 @@ export default function LevelZoneCard({ zone, timeframe, asOf = null, onClose })
               {touches.map((t, i) => (
                 <tr key={`${t.touchDate}|${t.sourceTf}|${i}`}>
                   <td>{t.touchDate ? formatBarKey(t.touchDate, t.sourceTf || timeframe) : '–'}</td>
-                  <td>{t.sourceTf || '–'}</td>
+                  <td>{timeframeLabel(t.sourceTf) || '–'}</td>
                   <td>{t.side || '–'}</td>
                   <td>{t.kind || '–'}</td>
                   <td>{fmt(t.price)}</td>

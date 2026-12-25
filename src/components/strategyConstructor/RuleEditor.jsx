@@ -46,6 +46,7 @@ import { blockErrorOf } from '../../utils/problemPath';
 import { useEditorHelp, OPERAND_HELP, POSITION_HELP, RULE_TEXTS, positionRefusedText } from '../../api/editorTexts';
 import { channelSettingsOf, hasChannelOperand, lastChannelSpec } from '../../utils/channelOperand';
 import { linksAfterChange } from '../../utils/margin';
+import { runsOnText } from '../../api/timeframes';
 import { levelsBlockInfo, linkInfoOf } from '../common/paramBlockFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -320,7 +321,7 @@ export default function RuleEditor({
             );
           }
           return (
-            <CompareConditionRow key={key} {...rest} evalTf={evalTf} allowRun runTf={evalTf}
+            <CompareConditionRow key={key} {...rest} evalTf={evalTf} allowRun
               marginCtx={{ channelSpec: ctx.channelSpec, channelCtx: ctx.channelCtxOf('margin.of.') }}
               sourceKinds={[...(bricksMeta?.kinds || []), ...(positionMeta?.kinds || [])]}
               renderOperand={(args) => (
@@ -342,19 +343,19 @@ export default function RuleEditor({
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
           onClick={() => addCondition(newRuleChannelCondition(allRules || [rule], channelMeta?.defaults))}
           className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="rule-add-channel"
-          title="A condition on the recursive channel (position, slope, width, age, exists) as of the previous bar: semantics B, no look-ahead. Runs on DAY / WEEK.">
+          title="A condition on the recursive channel (position, slope, width, age, exists) as of the previous bar: semantics B, no look-ahead.">
           + Channel
         </button>
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
           onClick={() => addCondition(newRuleLevelCondition(levelsTemplate?.spec))}
           className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="rule-add-level"
-          title="A Levels event (breakout, confirmation, failure, support break, resistance reached) of the pivot level-zone tracker on the run TF. Runs on DAY / WEEK.">
+          title={`A Levels event (breakout, confirmation, failure, support break, resistance reached) of the pivot level-zone tracker on Run TF. ${runsOnText('LEVELS')}`}>
           + Level
         </button>
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
           onClick={() => addCondition(newRuleWithinCondition(levelsTemplate?.spec))}
           className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="rule-add-within"
-          title="WITHIN(A, k): the event A passed on one of the last k bars. Runs on DAY / WEEK.">
+          title={`WITHIN(A, k): the event A passed on one of the last k bars. ${runsOnText('EVENTS')}`}>
           + Within
         </button>
         <span className="text-xs text-gray-500">Conditions are AND-ed. For OR add another rule with the same signal type.</span>

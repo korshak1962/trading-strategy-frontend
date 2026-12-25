@@ -12,7 +12,8 @@
 // estimate is replaced by the job's measured ETA.
 
 import { OBJECTIVES } from '../../utils/objectives';
-import { TIME_FRAME_LABELS, fmtDetectorParams } from '../stability/stabilityFormat';
+import { timeframeLabel } from '../../api/timeframes';
+import { fmtDetectorParams } from '../stability/stabilityFormat';
 import {
   LONG_RUN_MS, RECOMMENDED_N, batchInfo, effectivePlan, fmtDuration, fmtDurationRange, fmtGrid, fmtMsPerRun,
   fmtPlan, isUnderSampled, runEstimate, samplePlanFor,
@@ -39,10 +40,10 @@ const ScreeningSettings = ({
   const est = runEstimate(settings, timeFrame, grid);
   const underSampled = isUnderSampled(settings, timeFrame, grid);
   const longRun = est.msHi > LONG_RUN_MS;
-  const tfLabel = TIME_FRAME_LABELS[timeFrame] || timeFrame;
+  const tfLabel = timeframeLabel(timeFrame);
   const channelText = stability?.enabled
-    ? `${stability.channelTimeFrame} channels, ${fmtDetectorParams(stability.params)} (from the stability section)`
-    : `${timeFrame} channels, default detector params`;
+    ? `${timeframeLabel(stability.channelTimeFrame)} channels, ${fmtDetectorParams(stability.params)} (from the stability section)`
+    : `${timeframeLabel(timeFrame)} channels, default detector params`;
 
   const running = !!activeJob;
   const measuredEta = running && Number.isFinite(activeJob.etaMs) && (activeJob.done || 0) > 0 ? activeJob.etaMs : null;

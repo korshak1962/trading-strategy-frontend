@@ -8,14 +8,16 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   conditionShort, conditionCaption, STATUS_CLASS, STATUS_LABEL, reasonText, runMinWidthText,
+  flagTitle,
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
+import { timeframeLabel } from '../../api/timeframes';
 import { movedBy } from '../../utils/ruleChecklist';
 import { isMultiple } from '../../utils/margin';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
-  CONTEXT_COLUMNS, contextGroups, readContextToggle, writeContextToggle, weeksUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
+  CONTEXT_COLUMNS, contextGroups, periodName, readContextToggle, writeContextToggle, periodsUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
   STRATEGY_TEXTS, smaPrepCellText,
 } from './strategyConditionFormat';
 
@@ -45,22 +47,22 @@ const markClass = (s) => (s === 'PASS' ? 'text-green-700' : s === 'FAIL' ? 'text
 /** Sortable value of a condition result: the metric value, else the left operand. */
 const condSortValue = (cr) => (cr ? (isNum(cr.value) ? cr.value : cr.left?.value ?? null) : null);
 
-/** Stage 4d (designer §5.1): mark + the decisive fact, the position after the basis bar on line 2, `ᴾ` for a forming week. */
+/** Stage 4d (designer §5.1): mark + the decisive fact, the position after the basis bar on line 2, `ᴾ` for a forming period. */
 function StrategyCell({ cr, cond, smaPrep = null, smaPrepFinished = false }) {
   const lines = strategyCellLines(cr, cond, reasonText);
   // A1: an SMA_* cell while its SMA is being computed (or computed since this run)
   const prepText = smaPrepCellText(cr, smaPrep, smaPrepFinished);
   const { line1, line2Class } = lines;
   const line2 = prepText ? prepText.line2 : lines.line2;
-  const title = [strategyCellTitle(cr, reasonText), prepText?.detail].filter(Boolean).join('\n');
+  const title = [strategyCellTitle(cr, reasonText, cond.tf), prepText?.detail].filter(Boolean).join('\n');
   return (
     <td className="px-2 py-1 whitespace-nowrap" title={title || undefined} data-testid="strategy-cell">
       <span className={`font-semibold mr-1 ${markClass(cr.status)}`}>{mark(cr.status)}</span>
       <span>{line1}</span>
       {cr.provisional && (
         <span className="ml-1 text-xs text-gray-500" title={cr.strategy?.week?.forming
-          ? 'Provisional: the strategy ran on the forming week up to the basis day'
-          : 'Provisional: a rule read the forming week'}>ᴾ</span>
+          ? `Provisional: the strategy ran on the ${periodName(cond.tf)} so far, up to the basis day`
+          : 'Provisional: a rule read a period that was not over'}>ᴾ</span>
       )}
       {line2 && <div className={`text-[11px] ${line2Class}`}>{line2}</div>}
     </td>
@@ -87,7 +89,7 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
   const isMetric = cond?.type === 'CHANNEL_METRIC';
   const right = rightSide(cr, cond);
   const tip = [
-    reasonText(cr.reason),
+    reasonText(cr.reason, cr.status),
     cr.left ? `left ${fmtVal(cr.left.value)} @ ${fmtDay(cr.left.date)}${cr.left.provisional ? ' (provisional)' : ''}` : null,
     cr.right ? `right ${fmtVal(right.value)}${right.before ? ` ${right.before}` : ''}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
     cr.channel ? `channel ${cr.channel.id ?? ''} from ${fmtDay(cr.channel.startDate)}${cr.channel.level != null ? `, level ${cr.channel.level}` : ''}` : null,
@@ -105,8 +107,8 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
             {right.before && <span className="text-[11px] text-gray-500"> {right.before}</span>}
           </span>
         )}
-      {cr.provisional && <span className="ml-1 text-xs text-gray-500" title="A provisional (forming) WEEK[0] took part">ᴾ</span>}
-      {cr.status !== 'PASS' && cr.reason && cr.reason !== tickerReason && <div className="text-[11px] text-gray-500">{reasonText(cr.reason)}</div>}
+      {cr.provisional && <span className="ml-1 text-xs text-gray-500" title="Provisional: a week or a month so far took part">ᴾ</span>}
+      {cr.status !== 'PASS' && cr.reason && cr.reason !== tickerReason && <div className="text-[11px] text-gray-500">{reasonText(cr.reason, cr.status)}</div>}
     </td>
   );
 }
@@ -307,7 +309,7 @@ export default function RunResults({
   [rows, statusFilter, hideDuplicates, sort, groups, conditions]);
 
   // stage 4d: the week each WEEK strategy condition used, the run notes, the case tickers (in-sample)
-  const weeks = useMemo(() => weeksUsed(conditions, rows), [conditions, rows]);
+  const periods = useMemo(() => periodsUsed(conditions, rows), [conditions, rows]);
   const notes = useMemo(() => strategyRunNotes(conditions, rows, strategyStatus, smaPrep, smaPrepFinished),
     [conditions, rows, strategyStatus, smaPrep, smaPrepFinished]);
   const caseTickers = useMemo(() => new Set(conditions.filter(isStrategyCondition)
@@ -355,7 +357,7 @@ export default function RunResults({
         <td className="px-2 py-1">{r.kind || '—'}</td>
         <td className="px-2 py-1 whitespace-nowrap">
           <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${STATUS_CLASS[r.status] || ''}`}>{STATUS_LABEL[r.status] || r.status}</span>
-          {r.reason && <div className="text-[11px] text-gray-500">{reasonText(r.reason)}</div>}
+          {r.reason && <div className="text-[11px] text-gray-500">{reasonText(r.reason, r.status)}</div>}
         </td>
         <td className="px-2 py-1">{r.provisional ? <span className="watch-state-badge watch-state-badge--PROVISIONAL">prov.</span> : ''}</td>
         <td className="px-2 py-1 font-mono text-right">{fmtVal(r.close)}</td>
@@ -375,7 +377,7 @@ export default function RunResults({
         ))}
         <td className="px-2 py-1">
           <div className="flex flex-wrap gap-1">
-            {r.flags.map((f) => <span key={f} className="watch-flag">{f}</span>)}
+            {r.flags.map((f) => <span key={f} className="watch-flag" title={flagTitle(f) || undefined}>{f}</span>)}
             {caseTickers.has(r.ticker) && <span className="watch-flag" title={STRATEGY_TEXTS.caseTicker} data-testid="case-ticker-flag">case ticker</span>}
             {r.primaryTicker && r.primaryTicker !== r.ticker && <span className="watch-flag" title="Index duplicate">dup of {r.primaryTicker}</span>}
           </div>
@@ -395,15 +397,21 @@ export default function RunResults({
       {/* Basis + counts */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
         <span><span className="text-gray-500">Basis day</span> <b>{fmtDay(run.basisDay)}</b></span>
-        <span><span className="text-gray-500">Basis week</span> <b>{fmtDay(run.basisWeek)}</b></span>
-        <span><span className="text-gray-500">Eval TF</span> <b>{run.evalTf || evalTf}</b></span>
+        {run.basisPeriod
+          ? (
+            <span title={`The last closed ${periodName(run.evalTf)} on the basis day`} data-testid="run-basis-period">
+              <span className="text-gray-500">Basis {periodName(run.evalTf)}</span> <b>{fmtDay(run.basisPeriod)}</b>
+            </span>
+          )
+          : <span><span className="text-gray-500">Basis week</span> <b>{fmtDay(run.basisWeek)}</b></span>}
+        <span><span className="text-gray-500">Eval TF</span> <b>{timeframeLabel(run.evalTf || evalTf)}</b></span>
         {minWidthText && <span data-testid="run-min-width"><span className="text-gray-500">Min width</span> <b>{minWidthText}</b></span>}
         {run.asOf && <span><span className="text-gray-500">As of</span> {fmtTs(run.asOf)} ET</span>}
         {run.filterVersion != null && <span><span className="text-gray-500">Filter</span> v{run.filterVersion}</span>}
         {run.basisUnchanged && <span className="watch-flag" title="Same basis as the previous run of this filter">basis unchanged</span>}
-        {weeks.map((w) => (
-          <span key={w.index} title={STRATEGY_TEXTS.weekTitle} data-testid="strategy-week-used">
-            <span className="text-gray-500">S{w.ordinal} week</span> <b>{w.text}</b>
+        {periods.map((w) => (
+          <span key={w.index} title={w.title} data-testid="strategy-week-used">
+            <span className="text-gray-500">S{w.ordinal} {w.name}</span> <b>{w.text}</b>
             {w.forming && <span className="ml-1 watch-state-badge watch-state-badge--PROVISIONAL">provisional</span>}
           </span>
         ))}
@@ -481,7 +489,7 @@ export default function RunResults({
               {th('name', 'Name')}
               {th('kind', 'Kind')}
               {th('status', 'Status')}
-              {th('provisional', 'Prov.', 'A provisional (forming) week took part in the evaluation: a WEEK[0] value or a strategy run on the forming week')}
+              {th('provisional', 'Prov.', 'A period that was not over took part in the evaluation: the week or month so far in a comparison, or a strategy run on it')}
               {th('close', 'Close')}
               {conditions.map((c, i) => {
                 const title = headerTitle(

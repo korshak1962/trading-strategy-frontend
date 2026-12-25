@@ -1,0 +1,30 @@
+{
+  "timeframes": [
+    {"code": "MIN5", "label": "5 Min", "rank": 0, "intraday": true},
+    {"code": "HOUR", "label": "Hour", "rank": 1, "intraday": true},
+    {"code": "DAY", "label": "Day", "rank": 2, "intraday": false},
+    {"code": "WEEK", "label": "Week", "rank": 3, "intraday": false},
+    {"code": "MONTH", "label": "Month", "rank": 4, "intraday": false}
+  ],
+  "rules": [
+    {"id": "T1", "feature": "CORR", "operandTimeframes": ["DAY", "WEEK", "MONTH"],
+     "reason": "intraday bars of different tickers do not start at the same minute", "advice": "Pick Day, Week or Month."},
+    {"id": "T2", "feature": "CORR", "runTimeframes": ["MIN5", "HOUR"], "operandTimeframes": ["DAY", "WEEK", "MONTH"], "maxBarsBack": -1,
+     "reason": "the benchmark has no bar of the same minute", "advice": "Set Bars back −1 or earlier."},
+    {"id": "T3", "feature": "POSITION_VALUE", "runTimeframes": ["DAY"], "operandTimeframes": ["WEEK", "MONTH"], "maxBarsBack": -1,
+     "reason": "the period is still forming", "advice": "Set Bars back −1 or earlier."},
+    {"id": "T3", "feature": "POSITION_VALUE", "runTimeframes": ["WEEK"], "operandTimeframes": ["MONTH"], "maxBarsBack": -1,
+     "reason": "the period is still forming", "advice": "Set Bars back −1 or earlier."},
+    {"id": "T4", "feature": "POSITION", "runTimeframes": ["DAY", "WEEK"], "reason": "not available yet on this timeframe", "advice": "Run on Day or Week."},
+    {"id": "T5", "feature": "EVENTS", "runTimeframes": ["DAY", "WEEK"], "reason": "not available yet on this timeframe", "advice": "Run on Day or Week."},
+    {"id": "T5_VALUE", "feature": "EVENT_VALUE", "runTimeframes": ["DAY"], "operandTimeframes": ["WEEK", "MONTH"], "maxBarsBack": -101,
+     "reason": "an event is counted in bars of the run, so everything inside it reads the bars of the run", "advice": "Pick Run TF."},
+    {"id": "T5_VALUE", "feature": "EVENT_VALUE", "runTimeframes": ["WEEK"], "operandTimeframes": ["MONTH"], "maxBarsBack": -101,
+     "reason": "an event is counted in bars of the run, so everything inside it reads the bars of the run", "advice": "Pick Run TF."},
+    {"id": "T6", "feature": "LEVELS", "runTimeframes": ["DAY", "WEEK"], "reason": "not available yet on this timeframe", "advice": "Run on Day or Week."},
+    {"id": "T7", "feature": "SCREENER", "runTimeframes": ["DAY", "WEEK", "MONTH"],
+     "reason": "hourly and 5-minute prices exist for only a few tickers of the universe", "advice": "Pick Day, Week or Month."},
+    {"id": "T8", "feature": "WATCH", "runTimeframes": ["DAY", "WEEK", "MONTH"],
+     "reason": "prices arrive once a day after the close, so an intraday signal would come too late", "advice": "Watch a Day, Week or Month case."}
+  ]
+}

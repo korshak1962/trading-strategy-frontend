@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHANNELS, LEVELS, VOLUME_PROFILE } from './indicatorSet';
 import { benchmarkMarketIssue } from '../../api/indicatorCatalog';
+import { timeframeLabel } from '../../api/timeframes';
 
 /**
  * @param {Object} props
@@ -59,7 +60,7 @@ export default function AddIndicatorMenu({
             const marketIssue = supported ? benchmarkMarketIssue(d, ticker) : null;
             const ok = supported && !marketIssue;
             let why = null;
-            if (!supported) why = `not supported on ${timeframe} yet`;
+            if (!supported) why = `not supported on ${timeframeLabel(timeframe)} yet`;
             else if (marketIssue) why = 'no benchmark for this market';
             return (
               <button
@@ -69,7 +70,7 @@ export default function AddIndicatorMenu({
                 className="ic-add__item"
                 disabled={!ok}
                 onClick={() => pick(d.name)}
-                title={ok ? d.description : (marketIssue || `${d.displayName} is not supported on ${timeframe} yet`)}
+                title={ok ? d.description : (marketIssue || `${d.displayName} is not supported on ${timeframeLabel(timeframe)} yet`)}
                 data-testid={`ic-add-${d.name}`}
               >
                 <span>{d.displayName}</span>

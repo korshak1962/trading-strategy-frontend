@@ -13,7 +13,7 @@ import {
 } from '../../components/universeScreener/conditionFormat';
 import {
   newStrategyCondition, strategyRuns, strategyRunKey, runLimitErrors, strategyCellLines, strategyCellTitle,
-  contextCell, weeksUsed, strategyRunNotes, secondsLeft, leftText, zonedMs, strategyTimeHint, pinnedStatusOf,
+  contextCell, periodsUsed, strategyRunNotes, secondsLeft, leftText, zonedMs, strategyTimeHint, pinnedStatusOf,
   smaCoverageText, strategyStateOptions, strategySortValue, backtestBlocked, strategyValuesLine,
 } from '../../components/universeScreener/strategyConditionFormat';
 import { screenerConditionText, strategyConditionText } from '../../utils/displayLabels';
@@ -177,13 +177,15 @@ describe('validation and the run limit', () => {
       strat({ state: 'ENTRY_WITHIN', bars: 21 }),
       strat({ state: 'RULE', rule: null }),
       strat({ anchor: '2027-01-01' }),
+      strat({}, 'HOUR'),
       strat({}, 'MONTH'),
     ]), today);
     expect(v.conditions[0]).toContain('choose a strategy');
     expect(v.conditions[1]).toContain('the number of bars must be a whole number from 1 to 20');
     expect(v.conditions[2][0]).toMatch(/^pick a rule of «Level breakout \(bricks\) · base» v1/);
     expect(v.conditions[3][0]).toMatch(/run-from date/);
-    expect(v.conditions[4]).toContain('strategy conditions run on DAY or WEEK only');
+    expect(v.conditions[4].join()).toContain('Hour is not available here');
+    expect(v.conditions[5].join()).not.toContain('not available here');
     expect(v.ok).toBe(false);
   });
 
@@ -254,7 +256,7 @@ describe('result cells (designer §5.1)', () => {
       'last exit 2026-10-02 at 431.10',
       'run from 2020-01-01 (ticker from 2020-01-02)',
     ]);
-    expect(strategyCellTitle(row('AMGN').conditions[1], reasonText)).toMatch(/week used: forming week of 2026-11-23 \(bars to 2026-11-25\)/);
+    expect(strategyCellTitle(row('AMGN').conditions[1], reasonText, 'WEEK')).toMatch(/week used: forming week of 2026-11-23 \(bars to 2026-11-25\)/);
     expect(strategyCellTitle(row('SPCX').conditions[0], reasonText)).toMatch(/needs 250 bars before it can trade; this ticker has 116/);
     expect(strategyCellTitle(row('VNQ').conditions[0], reasonText)).toMatch(/needs SMA 50, which is not stored/);
   });
@@ -280,8 +282,11 @@ describe('context columns, week used, notes', () => {
     expect(contextCell(run.results[3].conditions[0], 'won').text).toBe('—');
   });
 
-  it('week used per WEEK strategy condition', () => {
-    expect(weeksUsed(cs, run.results)).toEqual([{ index: 1, ordinal: 2, text: 'forming week of 2026-11-23 (bars to 2026-11-25)', forming: true }]);
+  it('the week or month used by a strategy condition longer than a day', () => {
+    expect(periodsUsed(cs, run.results)).toMatchObject([{ index: 1, ordinal: 2, name: 'week', text: 'forming week of 2026-11-23 (bars to 2026-11-25)', forming: true }]);
+    const [month] = periodsUsed([cs[0], { ...cs[1], tf: 'MONTH' }], run.results);
+    expect(month).toMatchObject({ name: 'month', text: 'forming month of 2026-11-23 (bars to 2026-11-25)' });
+    expect(month.title).toContain('can change when the month closes');
   });
 
   it('run notes: SMA not stored, newer version, deleted', () => {
@@ -307,7 +312,7 @@ describe('context columns, week used, notes', () => {
 
   it('SMA coverage text', () => {
     const d = normalizeStrategyDraft(DRAFT);
-    expect(smaCoverageText(d.strategy)).toMatch(/^DAY SMA 50 is stored for 24 of 206 universe members/);
+    expect(smaCoverageText(d.strategy)).toMatch(/^Day SMA 50 is stored for 24 of 206 universe members/);
     expect(smaCoverageText({ smaCoverage: [{ tf: 'DAY', n: 50, stored: 206, total: 206 }] })).toBeNull();
   });
 });
@@ -324,7 +329,7 @@ describe('case options of a strategy (designer §2.3)', () => {
     ];
     const opts = strategyCaseOptions(cases, 54);
     expect(opts.map((o) => o.caseId)).toEqual([321, 400]);
-    expect(opts[0]).toMatchObject({ label: '#321 QQQ DAY 2020-01-01…2026-11-02 · 24 trades · +81.3 % · v1', disabled: false, version: 1, title: 'QQQ levels best' });
+    expect(opts[0]).toMatchObject({ label: '#321 QQQ Day 2020-01-01…2026-11-02 · 24 trades · +81.3 % · v1', disabled: false, version: 1, title: 'QQQ levels best' });
     expect(opts[1].disabled).toBe(true);
     expect(opts[1].label).toMatch(/2 strategies in the case \(not supported\)$/);
   });

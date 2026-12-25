@@ -16,6 +16,7 @@ import { objectiveLabel } from '../utils/objectives';
 import CreateWatchDialog from './watch/CreateWatchDialog';
 import { watchBlockReason } from './watch/format';
 import { casesCountSuffix, listDelayMs, savedCasesFilter } from './savedCasesFilter';
+import { timeframeLabel } from '../api/timeframes';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const fmt2 = (v) => (isNum(v) && Math.abs(v) < 1e12 ? v.toFixed(2) : 'n/a');
@@ -175,7 +176,7 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
               onChange={(e) => setOnlyCurrent(e.target.checked)}
               className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
             />
-            Only {ticker.trim() || 'this ticker'}{timeframe ? ` ${timeframe}` : ''}
+            Only {ticker.trim() || 'this ticker'}{timeframe ? ` ${timeframeLabel(timeframe)}` : ''}
           </label>
 
           {loaded && (
@@ -217,7 +218,7 @@ const SavedCasesPanel = ({ ticker, timeframe, casesVersion, onChanged, onLoad, d
                         )}
                       </div>
                       <div className="text-xs text-gray-500">
-                        {c.ticker} {c.timeframe} · {dayOf(c.startDate)}..{dayOf(c.endDate)}
+                        {c.ticker} {timeframeLabel(c.timeframe)} · {dayOf(c.startDate)}..{dayOf(c.endDate)}
                         {/* null = traded from the start date (older cases, or saved without one) */}
                         {c.tradeStart ? ` · trade from ${dayOf(c.tradeStart)}` : ''}
                         {c.longOnly ? ' · long only' : ''}

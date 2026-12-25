@@ -10,11 +10,12 @@
 // Re-arm round: an option starts at its `defaultValue` (`rearm` on) and every option is sent explicitly.
 // Stage 4c-1: the listed rules are the variant with the options at their defaults (`entryAnchor` on:
 // R2–R4 read the trade's entry); a template whose rules read the trade carries the PD badge.
+import RunsOnLine from './RunsOnLine';
 import { useEffect, useState } from 'react';
 import { listTemplates, createFromTemplate } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
 import {
-  AXIS_KIND_LABEL, constraintText, ruleCaption, runTfsOf, runTfsHint, levelsCaptionOpts, usesPosition,
+  AXIS_KIND_LABEL, constraintText, ruleCaption, levelsCaptionOpts, usesPosition,
 } from './constructedFormat';
 import PositionDependentBadge from './PositionDependentBadge';
 import { displayOpts, EDITOR_MODE, ruleText, levelsLegendText } from '../../utils/displayLabels';
@@ -28,17 +29,6 @@ const sel = 'p-2 border rounded text-sm bg-white';
 const gridText = (a) => (Number(a.max) > Number(a.min)
   ? `${fmtNum(a.min)}..${fmtNum(a.max)} step ${fmtNum(a.step)}`
   : 'fixed');
-
-/**
- * The template's run timeframes, derived from its rules like the editor's "Runs on …" line
- * (runTfsOf / runTfsHint): channel conditions or RUN offsets → DAY / WEEK, a DAY operand → DAY.
- */
-const templateRunTfsText = (rules) => {
-  const tfs = runTfsOf(rules || []);
-  if (!tfs.length) return 'No timeframe can run all of its conditions.';
-  const which = tfs.length === 1 ? `on ${tfs[0]} only` : `on ${tfs.join(' / ')}`;
-  return `Runs ${which} ${runTfsHint(tfs, rules)}.`;
-};
 
 /**
  * @param {Object} props
@@ -167,9 +157,7 @@ export default function TemplatePickerDialog({ onCreated, onClose }) {
                 </ul>
               </>
             )}
-            <p className="mt-2 text-xs text-gray-500" data-testid="template-run-tfs">
-              {templateRunTfsText(template.rules)}
-            </p>
+            <div className="mt-2"><RunsOnLine rules={template.rules} testId="template-run-tfs" /></div>
             {template.options.length > 0 && (
               <fieldset className="mt-3" data-testid="template-options">
                 <legend className="text-sm font-medium text-gray-700 mb-1">

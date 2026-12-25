@@ -3,6 +3,8 @@
 // List filter of the Saved cases panel (owner 2026-12-10): "Only <TICKER> <TF>" lists the cases
 // of the form's ticker and timeframe; unchecked lists all cases. Pure, so it is unit-tested.
 
+import { timeframeLabel } from '../api/timeframes';
+
 export const TICKER_DEBOUNCE_MS = 300;
 
 /**
@@ -11,7 +13,7 @@ export const TICKER_DEBOUNCE_MS = 300;
  * @param {string} timeframe the form's timeframe (DAY, WEEK, ...)
  * @returns {{request: Object|null, ticker: string|null, timeframe: string|null, label: string|null}}
  *   request = listCases() argument, null when nothing is to be listed (filter on, empty ticker);
- *   label = "SPY DAY" for the filter on, null for all cases
+ *   label = "SPY Day" for the filter on, null for all cases
  */
 export const savedCasesFilter = (onlyCurrent, ticker, timeframe) => {
   if (!onlyCurrent) return { request: {}, ticker: null, timeframe: null, label: null };
@@ -19,7 +21,7 @@ export const savedCasesFilter = (onlyCurrent, ticker, timeframe) => {
   const tf = timeframe || null;
   if (!t) return { request: null, ticker: null, timeframe: tf, label: null };
   const request = tf ? { ticker: t, timeframe: tf } : { ticker: t };
-  return { request, ticker: t, timeframe: tf, label: tf ? `${t} ${tf}` : t };
+  return { request, ticker: t, timeframe: tf, label: tf ? `${t} ${timeframeLabel(tf)}` : t };
 };
 
 /**

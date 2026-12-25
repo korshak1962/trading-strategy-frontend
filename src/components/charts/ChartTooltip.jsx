@@ -4,7 +4,9 @@ import { formatDate, formatSigned, formatSignedPercent } from '../../utils/forma
 import { fmtExchangeIntl } from '../../utils/dates';
 import { voteText, VOTE_COLORS, blockedByText } from '../signals/signalPanes';
 import { truncateLabel } from '../../utils/indicatorSeries';
-import { tradeChannelTitle } from '../../utils/channelLayer';
+import { readsPeriodBefore, tradeChannelTitle } from '../../utils/channelLayer';
+import { panelDate } from '../../utils/barChannels';
+import { periodSoFar } from '../../api/timeframes';
 import { conditionLine, ruleHead, ruleSummary } from '../../utils/ruleChecklist';
 import { placeTooltip, TOOLTIP_MARGIN_PX } from '../../utils/tooltipPlacement';
 
@@ -203,13 +205,13 @@ export const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
         )}
         {hasLines && tc.startDate && (
           <div className="chart-tooltip-muted">
-            started {String(tc.startDate).slice(0, 10)}{tc.startedBeforeWindow ? ' (before the window)' : ''}
+            started {panelDate(tc.startDate)}{tc.startedBeforeWindow ? ' (before the window)' : ''}
           </div>
         )}
         {(tc.values || []).map((v, i) => (
           <div key={`v-${i}`}>
             {(tc.rules || []).length > 1 && v.rule ? `${v.rule}: ` : ''}{v.displayText} ✓
-            {v.provisional && <span className="chart-tooltip-muted"> (bar not closed yet)</span>}
+            {v.provisional && <span className="chart-tooltip-muted"> ({readsPeriodBefore(tc) ? periodSoFar(tc.channelTf) : 'bar not closed yet'})</span>}
           </div>
         ))}
         {tc.note?.text && <div className="chart-tooltip-muted">{tc.note.text}</div>}

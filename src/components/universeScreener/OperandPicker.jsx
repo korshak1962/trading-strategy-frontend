@@ -13,8 +13,7 @@
 // Stage 3b (F1): the kinds and their rules come from the backend's indicator descriptors
 // (indicatorCatalog.js, filled from meta): the menu name and tooltip, whether the kind has a length
 // n and its default / range / step, the value unit (shown next to the operand), the operand TFs and
-// the run TFs. `runTf` (constructed strategies: the TF the preview runs on) disables a kind that
-// does not run there (a stage-3b indicator on MIN5). `otherUnit` (the right side: the left
+// the run TFs. `otherUnit` (the right side: the left
 // operand's unit) disables the kinds of another unit, so only comparable values can be picked
 // (PRICE_RANGE = ATR only with ATR or a constant).
 //
@@ -46,18 +45,18 @@
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
-  operandUnitOf, unitLabel, unitHintOf, runTfNotSupportedText, runTfAdviceOf, CONST_KIND,
+  operandUnitOf, unitLabel, unitHintOf, CONST_KIND,
   benchmarkParamOf, modeParamOf, descriptorOf, readsChannelKind,
 } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
-import { isProvisionalOperand, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
+import { isProvisionalOperand, provisionalText, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
 import SourcePicker, { TimeframeField } from './SourcePicker';
 import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 import { MULTIPLE_SOURCE } from '../../utils/margin';
 import { positionWord } from '../../utils/channelOperand';
-import { pickerTfsOf, plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
+import { plainDisabledReason, PRICE_BAR, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const num = 'p-1 border rounded text-sm w-16';
@@ -65,15 +64,13 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 
 export default function OperandPicker({
   value, onChange, side, evalTf, disabled = false, testId,
-  allowRun = false, linkSlot = null, linkedValue = null, runTf = null, otherUnit = null, sourceCtx = null, extraTfs = null,
+  allowRun = false, linkSlot = null, linkedValue = null, otherUnit = null, sourceCtx = null, inPosition = false,
   channelCtx = null, multipleFields = null,
 }) {
   useIndicatorCatalog();
   const help = useEditorHelp().operand;
   const set = (patch) => onChange({ ...value, ...patch });
   const provisional = isProvisionalOperand(value, evalTf);
-  // extraTfs (at_entry_higher_tf: MONTH in a position operand's X only) appended after WEEK, for a kind that runs on it
-  const tfs = pickerTfsOf(value.kind, allowRun, extraTfs);
   const linked = (field) => (linkedValue ? linkedValue(field) : null);
   const constLinked = linked('const');
   const nLinked = linked('n');
@@ -90,7 +87,6 @@ export default function OperandPicker({
   const channel = readsChannelKind(value.kind);
   const channelMeta = channelCtx?.channelMeta || DEFAULT_CHANNEL_META;
   const unit = operandUnitOf(value);
-  const notRunHere = runTfNotSupportedText(value.kind, runTf);
   const { source, field } = sourceOf(value);
   const tid = (s) => (testId ? `${testId}-${s}` : undefined);
 
@@ -99,7 +95,7 @@ export default function OperandPicker({
     : undefined;
 
   const sourcePicker = (
-    <SourcePicker value={value} onChange={onChange} side={side} runTf={runTf} otherUnit={side === 'right' ? otherUnit : null}
+    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={side === 'right' ? otherUnit : null}
       allowRun={allowRun} sourceCtx={sourceCtx} disabled={disabled} testId={tid('kind')} />
   );
 
@@ -143,7 +139,7 @@ export default function OperandPicker({
   return (
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={testId}>
       {sourcePicker}
-      <TimeframeField value={value.tf} tfs={tfs} onChange={(tf) => set({ tf })} runTf={runTf} allowRun={allowRun}
+      <TimeframeField value={value.tf} kind={value.kind} inPosition={inPosition} onChange={(tf) => set({ tf })} allowRun={allowRun}
         disabled={disabled} side={side} testId={tid('source-tf')} />
       {source === PRICE_BAR && (
         <FieldLabel label="Field" tooltip={help.help.field} testId={tid('info-field')}>
@@ -151,7 +147,7 @@ export default function OperandPicker({
             title={help.barFields[field]?.tooltip}
             onChange={(e) => onChange(transition(value, PRICE_BAR, e.target.value, { allowRun }))}>
             {FIELD_KINDS.map((k) => {
-              const why = k === field ? null : plainDisabledReason(k, runTf, side === 'right' ? otherUnit : null, allowRun);
+              const why = k === field ? null : plainDisabledReason(k, side === 'right' ? otherUnit : null, allowRun);
               return (
                 <option key={k} value={k} disabled={!!why} title={why || help.barFields[k]?.tooltip || undefined}>
                   {help.barFields[k]?.label || k}
@@ -264,7 +260,7 @@ export default function OperandPicker({
           aria-label={`${side} offset`}
         />
       </FieldLabel>
-      {(unit || provisional || notRunHere) && (
+      {(unit || provisional) && (
         <span className="inline-flex flex-wrap items-center gap-1 pb-1">
           {unit && (
             <span className="text-[11px] text-gray-500" title={`Unit: ${unitHintOf(value)}`} data-testid={tid('unit')}>
@@ -274,15 +270,9 @@ export default function OperandPicker({
           {provisional && (
             <span
               className="watch-state-badge watch-state-badge--PROVISIONAL"
-              title="WEEK[0] in a DAY filter is the forming week built from the days up to the basis day: provisional until the week closes"
+              title={provisionalText(value.tf, evalTf)}
             >
               provisional
-            </span>
-          )}
-          {notRunHere && (
-            <span className="text-[11px] text-amber-700" data-testid={tid('not-supported')}
-              title={`${runTfAdviceOf(value.kind).replace(/^r/, 'R')}, or pick another operand`}>
-              {notRunHere}
             </span>
           )}
         </span>

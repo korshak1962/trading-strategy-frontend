@@ -13,6 +13,8 @@
 //   2. otherwise the request config of the result (strategyNameToParams values) - an older
 //      backend, or a payload without channelSource.
 
+import { timeframeLabel } from '../api/timeframes';
+
 /** Strategy classes that read channels (ChannelSemanticsSupport.dependsOnChannels on the backend). */
 export const CHANNEL_STRATEGIES = Object.freeze(['ChannelQuartileStrategy', 'CausalChannelBreakoutStrategy']);
 
@@ -135,6 +137,12 @@ const STRATEGY_SHORT = Object.freeze({
   ChannelQuartileStrategy: 'ChannelQuartile', CausalChannelBreakoutStrategy: 'CausalChannelBreakout',
 });
 
+/** "Week channel"; with `before` "Week channel as of the week before" (a channel longer than the run). */
+export const channelTimeframeTitle = (tf, before) => {
+  const label = timeframeLabel(tf);
+  return `${label} channel${before ? ` as of the ${label.toLowerCase()} before` : ''}`;
+};
+
 /** Short display name of a class channel strategy (ChannelQuartile), else the name as is. */
 export const channelStrategyShort = (name) => STRATEGY_SHORT[name] || name || '';
 
@@ -165,14 +173,14 @@ export const resolveChannelSources = (results, config) => {
   return single ? [normalizeSource(single, config)] : [];
 };
 
-/** True for a source read on a constructed strategy's own bars (view B only, Day / Week). */
+/** True for a source read on a constructed strategy's own bars (view B only). */
 export const isConstructedSource = (src) => src?.barSet === BAR_SET.CONSTRUCTED;
 
 /** The view a source opens in: B for a constructed source (owner Q2), A for a class strategy. */
 export const defaultChannelView = (src) => (isConstructedSource(src) ? 'INCREMENTAL' : 'FULL');
 
 /** The time frame the channel tree is detected on: the source's channel TF, else the run TF. */
-export const channelFetchTimeFrame = (src) => src?.channelTimeFrame || src?.timeFrame || 'DAY';
+export const channelFetchTimeFrame = (src) => src?.channelTimeFrame || src?.timeFrame || null;
 
 /** The trade channels of a result ([] when none). */
 export const resultTradeChannels = (results) => {
@@ -233,11 +241,12 @@ export const tradeChannelsAt = (tradeChannels, barMs, parse) =>
 
 const LEVEL_NAME = Object.freeze({ 0: 'current channel', 1: 'parent channel', 2: 'grandparent channel' });
 
+/** True when a trade channel is longer than the run; a result stored earlier names only its week channels. */
+export const readsPeriodBefore = (tc) => Boolean(tc?.asOfPreviousPeriod ?? tc?.weekAsOfPrevious);
+
 /** "Day channel · current channel" / "Week channel as of the week before · parent channel". */
 export const tradeChannelTitle = (tc) => {
-  const tf = tc?.channelTf === 'WEEK'
-    ? (tc.weekAsOfPrevious ? 'Week channel as of the week before' : 'Week channel')
-    : 'Day channel';
+  const channel = channelTimeframeTitle(tc?.channelTf, readsPeriodBefore(tc));
   const level = LEVEL_NAME[tc?.depth];
-  return level ? `${tf} · ${level}` : tf;
+  return level ? `${channel} · ${level}` : channel;
 };

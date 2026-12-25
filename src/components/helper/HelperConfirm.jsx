@@ -14,6 +14,7 @@ import {
 import { signalWord } from '../../helper/cardFormat';
 import { HelperActionRow } from './HelperActions';
 import { wireSettingText } from '../strategyConstructor/channelMinWidth';
+import { timeframeLabel } from '../../api/timeframes';
 
 /**
  * @param {{data: Object, ctx: Object, onData: (dto: Object) => void}} props
@@ -122,7 +123,7 @@ export default function HelperConfirm({ data, ctx, onData }) {
               <div className="helper-confirm-row">
                 <span className="helper-confirm-label">Tries</span>
                 <span>
-                  {tries.map((t) => `${t.previews} draft preview${t.previews === 1 ? '' : 's'} on ${t.ticker} ${t.timeframe}`).join(', ')}
+                  {tries.map((t) => `${t.previews} draft preview${t.previews === 1 ? '' : 's'} on ${t.ticker} ${timeframeLabel(t.timeframe)}`).join(', ')}
                   {' '}become attempts of the saved version (by Helper).
                 </span>
               </div>

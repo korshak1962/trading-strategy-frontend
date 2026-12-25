@@ -11,6 +11,7 @@
 import { CHANNEL_VIEW } from '../../api/channelApi';
 import { CHANNEL_TREE_COLORS, CHANNEL_TREE_DASH } from '../../utils/ChartDrawingUtils';
 import { formatBarDate } from '../channelExplorer/format';
+import WaitingTime from './WaitingTime';
 import { isConstructedSource } from '../../utils/channelLayer';
 
 const VIEWS = [
@@ -47,7 +48,8 @@ const Swatch = ({ dashed = false, thick = false, faint = false }) => (
  * @param {(on: boolean) => void} props.onToggle
  * @param {'FULL'|'INCREMENTAL'} props.view
  * @param {(view: string) => void} props.onViewChange
- * @param {{channels: Array, viewInfo: Object|null, loading: boolean, error: string|null}} props.layer
+ * @param {{channels: Array, viewInfo: Object|null, loading: boolean, error: string|null, stop, retry}} props.layer
+ *   (hooks/useStrategyChannelLayer.js)
  */
 const ChannelLayerControl = ({
   source, enabled, onToggle, view, onViewChange, layer,
@@ -125,9 +127,19 @@ const ChannelLayerControl = ({
         {enabled && (
           <span className="text-gray-500" data-testid="channel-layer-status">
             {layer?.loading
-              ? (view === CHANNEL_VIEW.INCREMENTAL ? 'replaying…' : 'detecting…')
-              : layer?.error
-                ? <span className="text-red-700">{layer.error}</span>
+              ? (
+                <>
+                  {view === CHANNEL_VIEW.INCREMENTAL ? 'replaying…' : 'detecting…'}<WaitingTime since={layer.startedAt} />{' '}
+                  <button type="button" className="underline" onClick={layer.stop}>Stop waiting</button>
+                </>
+              )
+              : layer?.error || layer?.stopped
+                ? (
+                  <>
+                    {layer.error ? <span className="text-red-700">{layer.error}</span> : 'not loaded'}{' '}
+                    <button type="button" className="underline" onClick={layer.retry}>Try again</button>
+                  </>
+                )
                 : `${count} channel${count === 1 ? '' : 's'}${drafts ? `, ${drafts} draft` : ''}`}
           </span>
         )}
@@ -139,7 +151,7 @@ const ChannelLayerControl = ({
           <span><Swatch thick /> current</span>
           {view === CHANNEL_VIEW.FULL && <span className="text-amber-700">A knows the future — the strategy saw B</span>}
           {view === CHANNEL_VIEW.INCREMENTAL && constructed && (
-            <span>from the ticker&apos;s first day of data, as the conditions read it</span>
+            <span>from the ticker&apos;s first bars, as the conditions read it</span>
           )}
           {view === CHANNEL_VIEW.INCREMENTAL && info?.lastProcessedBarDate && (
             <span>after {formatBarDate(info.lastProcessedBarDate)}{info.formingBarDate ? ` · forming bar ${formatBarDate(info.formingBarDate)} not processed` : ''}</span>

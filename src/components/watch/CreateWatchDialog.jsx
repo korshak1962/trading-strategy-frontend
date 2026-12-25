@@ -4,7 +4,7 @@
 // Modes: C (WAIT_ENTRY) - start flat, the model's entry and exit are reported; A (HOLDING) - "I
 // already bought on <date> at <price>": the strategy manages that position and reports the sale.
 // The entry price defaults to the close of the entry day's bar (first trading bar on/after it).
-// Client-side hints (DAY / WEEK only, long-only) are advisory; the backend's 400 codes decide and
+// Client-side hints (timeframe, long-only) are advisory; the backend's 400 codes decide and
 // are shown readably. After creation: the warnings (amber) and the baseline state.
 // Constructor stage 4c-1 (spec v3 §3.4): in mode A, when a constructed strategy of the case reads
 // AT_ENTRY(close) (a percent stop from the entry), a hint says it is measured from the seed bar's
@@ -22,6 +22,7 @@ import {
   STATE_LABELS, actionOf, describeCode, describeError, fmtDay, fmtTs, positionText, signalPriceText,
   zoneShort, watchPortfolioLabel, watchBlockReason,
 } from './format';
+import { timeframeLabel } from '../../api/timeframes';
 
 // Yahoo serves ~730 days of hourly history (DownloaderController sources: historyLimitDays.HOUR).
 const US_HOUR_HISTORY_DAYS = 729;
@@ -74,7 +75,7 @@ const CreateWatchDialog = ({ caseInfo, onClose, onCreated, onOpenWatchlist }) =>
             + (Number.isFinite(bar.low) && Number.isFinite(bar.high) ? ` (low ${bar.low}, high ${bar.high})` : ''));
           if (!priceTouched) setEntryPrice(String(bar.close));
         } else {
-          setPriceHint(`No DAY bar of ${ticker} on or after ${entryDate} in the database`);
+          setPriceHint(`No Day bar of ${ticker} on or after ${entryDate} in the database`);
         }
       } catch {
         if (mySeq === priceSeq.current) setPriceHint(null);
@@ -174,7 +175,7 @@ const CreateWatchDialog = ({ caseInfo, onClose, onCreated, onOpenWatchlist }) =>
           <div>
             <h2 id="create-watch-title" className="text-lg font-bold">Watch this case</h2>
             <p className="text-sm text-gray-600 break-words">
-              {caseInfo.name} · {ticker} {caseInfo.timeframe}
+              {caseInfo.name} · {ticker} {timeframeLabel(caseInfo.timeframe)}
             </p>
           </div>
           <button type="button" onClick={onClose} disabled={submitting} className="text-gray-400 hover:text-gray-700 leading-none" aria-label="Close">✕</button>

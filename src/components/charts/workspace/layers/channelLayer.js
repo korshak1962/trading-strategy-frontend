@@ -15,12 +15,14 @@
 // }
 import { LineSeries, createSeriesMarkers } from 'lightweight-charts';
 import { withAlpha } from '../../../../theme/theme';
+import { timeframeRank, timeframeLabel } from '../../../../api/timeframes';
 import { isProvisional, channelKey } from '../../../channelExplorer/format';
 import { toBarTime, findBarIndex, findBarFloorIndex } from '../bars';
 
 // Line width scales with timeframe coarseness so several timeframes' channels can be told apart
 // on one chart (colour still encodes direction).
-export const TF_LINE_WIDTH = Object.freeze({ MIN5: 1, HOUR: 1, DAY: 2, WEEK: 3, MONTH: 4 });
+const MAX_LINE_WIDTH = 4; // of lightweight-charts
+export const timeframeLineWidth = (tf) => Math.min(MAX_LINE_WIDTH, Math.max(1, timeframeRank(tf) || 0));
 
 // A PROVISIONAL channel (the "pencil sketch") is drawn dashed and faded; the CURRENT channel one
 // step thicker.
@@ -372,7 +374,7 @@ export function createChannelLayer() {
       const spanBars = endIdx - startIdx;
       const provisional = isProvisional(ch);
       const color = baseColor(ch);
-      const tfWidth = TF_LINE_WIDTH[ch.timeframe] ?? 1;
+      const tfWidth = timeframeLineWidth(ch.timeframe);
       const baseWidth = ch.current ? Math.min(tfWidth + 1, 4) : tfWidth;
       const baseLineOpts = {
         color,
@@ -630,7 +632,7 @@ export function createChannelLayer() {
       const extended = barIndex > pick.endIdx ? ' · extended' : '';
       const color = pick.key === selectedKey ? tv().selected : pick.color;
       return [
-        { label: `Channel ${pick.ch.timeframe ?? ''} (${which}${extended})`, color },
+        { label: `Channel ${timeframeLabel(pick.ch.timeframe)} (${which}${extended})`, color },
         { label: 'Upper', value: fmtPrice(upper) },
         { label: 'Lower', value: fmtPrice(lower) },
         { label: 'Position', value: position === null ? '–' : position.toFixed(2) },

@@ -19,8 +19,8 @@ These rules apply to every mode. They explain most "why did it trade there / why
 
 ### 1.2 Bars, time frames, sessions
 
-- **Time Frame** options: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame.
-- **Hour** and **5 Minutes** runs decide only on bars of the market's main session: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar counts: a strategy can enter or exit at its close. On MOEX the last Hour bar with decisions is the one stamped 18:00. Bars outside the session still count in the indicators. Hour and 5-minute results made before this rule can differ from new ones: see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min).
+- **Time Frame** options: **5 Min**, **Hour**, **Day**, **Week**, **Month**. All strategies of a run use the run's time frame. When a constructed strategy of the form can't run on a time frame, its option reads "(not for these strategies)". If you choose it, an amber line under **Time Frame** names the strategy, the rule and the condition, and the time frames that fit; the run does not start until you pick another one.
+- **Hour** and **5 Min** runs decide only on bars of the market's main session: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar counts: a strategy can enter or exit at its close. On MOEX the last Hour bar with decisions is the one stamped 18:00. Bars outside the session still count in the indicators. Hour and 5-minute results made before this rule can differ from new ones: see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min).
 - Bar times are in the exchange's own time zone: New York for US tickers, Moscow for tickers ending in `_MOEX`. Dates in the form (start, end, trade start, "today") are calendar days of that exchange.
 
 ### 1.3 Signals and how several strategies are merged
@@ -88,7 +88,7 @@ Consequences a trader should know:
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
 | **Ticker** | Symbol to test. Type it or pick from the suggestion list of tickers with data. MOEX tickers end in `_MOEX`. | SPY | Changing it clears results, the watch run and a loaded stability result. |
-| **Time Frame** | Bar size of the run: **5 Minutes**, **Hour**, **Day**, **Week**, **Month**. | Day | All strategies run on it. Changing it clears results. |
+| **Time Frame** | Bar size of the run: **5 Min**, **Hour**, **Day**, **Week**, **Month**. | Day | All strategies run on it. Changing it clears results. |
 | **Long only** | "Ignore short signals; only the long leg is evaluated." | off | See 1.4. |
 | **Optimize for** (Optimize only) | Objective the optimizer maximises. | **Long PnL** | See 3.2. |
 
@@ -167,9 +167,14 @@ A strategy built in the Strategy constructor (see [constructor.md](constructor.m
 - **new version vN available — update?**: a newer version exists. Click to replace the pinned version with the current one; its parameters take that version's default values. Never automatic.
 - **deleted**: the strategy was deleted in the constructor ("Not in the list of strategies: deleted in the constructor").
 - an attempts line: "N versions · vX on TICKER TF: B backtests, O optimizations" (how many times this version was run on this ticker and time frame; previews and Signals are not counted). It reminds you how much searching has been done on the same data.
-- **Min channel width:** every constructed strategy whose own rules read a channel has it as a parameter, first in the group **Strategy settings**: "Min channel width, %" (or "Min channel width, × ATR", "Min channel width, Week, %"). The unit is in the label and cannot be changed here. For a strategy saved before the setting existed, the box shows the width its conditions were saved with. Leave it and the result is the same as before. Change it and all rules of this run, entries and exits, read channels from the new width; the saved strategy does not change. If its conditions were saved with different widths, the box is empty and says so, for example "5 % and 10 %, set in each condition. A number here is used for all of them."; clear the box to return to them. In Optimize such an empty field needs both **Min** and **Max**, or neither. It is fixed at the strategy's number; in Optimize it sits in **fixed thresholds (n)**, where you can type a range for one run without a new version. If you linked it to an axis in the Constructor (**$MinChannelWidth**), it is listed under **Axes (linked parameters)** instead, with the axis range. Tooltip: "The narrowest channel the strategy may read, for all its rules. In Optimize every value finds the channels anew, so the run takes longer. Neighbouring values can give very different results: then the best one is not reliable." For a strategy saved before the setting existed, the tooltip starts with one more part, for example: "This strategy was saved with 10 % in the Channel detector of each condition. Change it here to use another width for all its rules in this run; the saved strategy stays as it is." or, with different widths, "The conditions of this strategy were saved with 5 % and 10 %. Type a number to use one width for all its rules in this run; the saved strategy stays as it is." A value or range outside the limits shows a red line at the row before the run: "Min channel width must be 5 to 20 × ATR. …", "Min channel width: Min and Max must be from 0 to below 100 %.", "Min channel width can take at most 40 values in one search. Use a larger step." A case saved before the number became a parameter opens with the strategy's own number as its "Min channel width" parameter, like any other parameter.
+- **Min channel width:** every constructed strategy whose own rules read a channel has it as a parameter, first in the group **Strategy settings**: "Min channel width, %" (or "Min channel width, × ATR"; an own number of a timeframe is "Min channel width, Week, %"). The unit is in the label and cannot be changed here. For a strategy saved before the setting existed, the box shows the width its conditions were saved with. Leave it and the result is the same as before. Change it and all rules of this run, entries and exits, read channels from the new width; the saved strategy does not change. If its conditions were saved with different widths, the box is empty and says so, for example "5 % and 10 %, set in each condition. A number here is used for all of them."; clear the box to return to them. In Optimize such an empty field needs both **Min** and **Max**, or neither. It is fixed at the strategy's number; in Optimize it sits in **fixed thresholds (n)**, where you can type a range for one run without a new version. If you linked it to an axis in the Constructor (**$MinChannelWidth**), it is listed under **Axes (linked parameters)** instead, with the axis range. Tooltip: "The narrowest channel the strategy may read, for all its rules. In Optimize every value finds the channels anew, so the run takes longer. Neighbouring values can give very different results: then the best one is not reliable." For a strategy saved before the setting existed, the tooltip starts with one more part, for example: "This strategy was saved with 10 % in the Channel detector of each condition. Change it here to use another width for all its rules in this run; the saved strategy stays as it is." or, with different widths, "The conditions of this strategy were saved with 5 % and 10 %. Type a number to use one width for all its rules in this run; the saved strategy stays as it is." A value or range outside the limits shows a red line at the row before the run: "Min channel width must be 5 to 20 × ATR. …", "Min channel width: Min and Max must be from 0 to below 100 %.", "Min channel width can take at most 40 values in one search. Use a larger step." A case saved before the number became a parameter opens with the strategy's own number as its "Min channel width" parameter, like any other parameter.
+- *Min channel width of several timeframes.* When a run reads channels of several timeframes, a grey line under the number names those that use it: "For Hour, Day and Week channels.".
+  - **+ Own number** gives one timeframe its own number for this run; the saved strategy does not change. The new box is empty and shows the common number in grey: empty means the common number. **Remove** under it takes it away.
+  - A number stored in the strategy has no **Remove**. Clear its box, and the common number is written there.
+  - Only the numbers this run uses are shown. The others are listed in one line, for example "Not used in this run: Hour 1 %.", and keep their values when you change **Time Frame** and back. In Optimize an unused number is not searched, even if it has a range. For a linked number the axis says "$MinChannelWidthHour is not used in a run on Day: every value gives the same result."
 - *The width condition and Min channel width move together.* Channels narrower than Min channel width are never read, so a condition "width at least 5 %" adds nothing while channels are searched from 10 %. In Backtest and Signals:
   - Set the width condition of a Buy or Sell short rule below Min channel width, and Min channel width goes down to the same number. A green note under the condition says so ("Min channel width is now 5 % too (was 10 %): channels are searched from 5 %. …"); **Undo** takes it back, ✕ only closes the note. Raise the condition again and Min channel width follows, but never above the number it had before.
+  - The number that moves is the one the condition's timeframe uses: its own number, or the common one. When the common number serves several timeframes, the note names them ("… is now 1 % too (was 5 %), for Hour, Day and Week channels: …") and offers **Change only Hour**, with the timeframe of the condition: Hour gets its own number and the other timeframes keep the old one. **Undo** then takes back the whole move.
   - Lower Min channel width below a condition that added nothing, and the condition goes down with it, with a note under Min channel width and **Undo**.
   - A condition *above* Min channel width is a filter of its own and stays: with 5 % and "at least 10 %" the rule gives no signal while the channel is 5 to 10 % wide.
   - Conditions of Sell, Cover short and Block rules, "at most" conditions, linked filter conditions, numbers linked to an axis and conditions in another unit never move.
@@ -178,14 +183,14 @@ A strategy built in the Strategy constructor (see [constructor.md](constructor.m
 
   In Optimize nothing moves by itself. If you search the condition below Min channel width, those values give almost the same result; press **Search Min channel width instead** under the condition to search the width itself: Min channel width takes the range and the condition is fixed at its lowest value. If you search Min channel width below a fixed condition, a line under Min channel width says which rule then gives no signal; press **Use 4 % in R1** there (with your lowest value and your rule), so that the condition does not block signals. **Undo** takes the whole click back.
 - **Axis constraints:** listed under the parameters. If the current values (Backtest) or any grid point (Optimize) breaks one, a red line says so and the server will refuse the run: "The grid has a violating point: … narrow Min / Max so that every pair satisfies it."
-- Parameters grouped by rule (**Rule R1 · Buy**, **Rule R2 · Sell**, …; inside it by condition number, "2 · Width, % of price, min") and **Axes (linked parameters)**. An axis (name starting with `$`) is one parameter shared by several thresholds, swept as one. Thresholds are fixed by default (Min = Max = the rule's value); in Optimize they are collapsed into **fixed thresholds (n)**: "Thresholds that are not axes and have Min = Max: not swept. Open to give one a range."
+- Parameters grouped by rule (**Rule R1 · Buy**, **Rule R2 · Sell**, …; inside it by condition number, "2 · Width, % of price, min") and **Axes (linked parameters)**. An axis (name starting with `$`) is one parameter shared by several thresholds, swept as one. Thresholds are fixed by default (Min = Max = the rule's value); in Optimize they are collapsed into **fixed thresholds (n)**: "Thresholds that are not axes and have Min = Max: not swept. Open to give one a range." (when a run is refused because of a number in this list, the list opens by itself and the message stands under that number)
 - Constructed strategies have no per-parameter time-frame selector: each condition carries its own time frame.
 
 On the result's **Summary** tab a **Constructed strategies** card shows "Thresholds in sweep: K · trades: T · T/K = x". Below 10 trades per swept threshold it warns: "Fewer than 10 trades per threshold in sweep (T trades for K thresholds): the best values are likely fitted to noise. …"
 
 ### 2.6 Run button and form errors
 
-The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Optimizing… N %** or **Screening… N %**.
+The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Finding channels… N %** (see 2.7), **Optimizing… N %** or **Screening… N %**.
 
 The button is disabled when no strategy is selected, while a run is in progress, or when a loaded case cannot run.
 
@@ -201,6 +206,27 @@ Errors shown under the button (and the previous result is cleared):
 | **Failed to load available strategies** | The server did not answer; reload the page later. |
 | A message mentioning **prepare for strategies** | The ticker is a screener-universe ticker that has only the minimal indicator set. A box offers **Prepare for strategies**: it computes the full set (≈ 10–30 s), then run again. |
 | **This case cannot run: …** | A loaded case uses a deleted or removed strategy. Remove that strategy (or load another case) to run. |
+
+### 2.7 When finding the channels takes long
+
+A strategy with channel conditions needs the channel of every bar, over the whole price history. On short timeframes this can take minutes. Backtest, Signals and the constructor's Preview find the channels first and then run.
+
+**Before a calculation of more than a minute the app asks you.** The question "Finding channels will take about 4 min" lists what is missing: ticker, timeframe and number of bars.
+- **Not now** (also Escape, ✕ or a click outside): nothing is run, the form and the previous result stay.
+- **Calculate and run**: the calculation starts, and the run follows by itself.
+
+The channels are then remembered: runs with other entry and exit numbers are fast. Another end date or Min channel width needs a new calculation, and so does a restart of the server. A later start date does not make it shorter: channels always use the whole price history.
+
+**While it works** a card above the previous result shows the timeframe, the bars done, the time passed and about how much is left. A shorter calculation starts without a question; the card appears when it takes more than a second.
+- **Cancel** stops the calculation: "Cancelled. Nothing was run; the previous result is unchanged."
+- The run uses the numbers of the moment you pressed the button. If you edit the form meanwhile, the card says "The form has changed. This run uses the earlier numbers."
+- You can open another tab of the app: the run goes on. In the constructor, closing the strategy you are editing stops the calculation of its **Preview**. If you close or reload the page, the run is lost but the calculation is not: press the button again and it continues from where it is.
+- "Waiting for another calculation to finish…": only one calculation works at a time.
+- "No answer from the server. Trying again…": temporary, nothing to do.
+- "The calculation was lost because the server restarted. Press Run Backtest again.": do what it says.
+- "Channels could not be calculated: …": the text says why; nothing was run.
+
+**In Optimize** the question is the same, with **Calculate and optimize**. The time is for the channels only; testing the combinations takes extra time. If you search Min channel width, the channels are found again for each of its values and are not remembered. There is no second card: see 3.3.
 
 ---
 
@@ -232,7 +258,7 @@ Choosing: Long PnL favours big total profit regardless of risk; Calmar favours p
 ### 3.3 Progress panel, Stop, log
 
 While the job runs, the results column shows:
-- the phase: **Queued…**, **Loading prices and preparing the grid…**, **Testing combinations**, **Building the result for the best combination…**; with ticker · time frame · objective;
+- the phase: **Queued…**, **Loading prices and preparing the grid…**, **Testing combinations**, **Building the result for the best combination…**; while channels are being found, "Finding channels on Hour bars (3 of 10)…" (3 of 10: the third of ten values of Min channel width); with ticker · time frame · objective;
 - a progress bar and "done / total combinations (x %) · Elapsed m:ss · ETA m:ss";
 - **Best so far**: objective value (unless it is Long PnL), **Long PnL** (and %), **Annual yield** (simple, calendar-annualised, long side), **In-market yield**, **Max drawdown**, **Trades**, **Found at** combination #, and the parameter values. "Long side only during the search; short leg and buy-and-hold are added to the final result." Changed values flash;
 - **Log (n lines)**: timestamps are elapsed time since the start; green = new best, amber = warning, red = error. **↓ Jump to latest** returns to the bottom.
@@ -298,7 +324,7 @@ A case saved from such a job keeps the snapshot (badge **channels** in Saved cas
 
 | Field | Meaning | Default / range |
 |---|---|---|
-| **Sample plan** | Default plan for the time frame (Day/Week/Month: adaptive 5000 → 10000; Hour: 2000 → 5000; 5 Minutes: fixed 500) or **Fixed sample count**. | default |
+| **Sample plan** | Default plan for the time frame (Day/Week/Month: adaptive 5000 → 10000; Hour: 2000 → 5000; 5 Min: fixed 500) or **Fixed sample count**. | default |
 | **Samples** (fixed) | Number of sampled combinations. | 1000; 20..20000 |
 | **Max samples** (adaptive) | Upper bound of the adaptive plan. | the plan's max; 500..20000 |
 | **Seed** | Random seed; same seed and settings give the same samples. | 42 |
@@ -341,7 +367,7 @@ The header reads **Results for TICKER** (or **Optimization Results for TICKER**)
 - Zoom (**ⓘ Chart controls** shows this help under the toolbar; click it again to hide it, the choice is remembered): drag horizontally on a chart, mouse wheel, or the slider under the price chart. Price axis: drag the price labels, wheel over them, or Shift/Ctrl + wheel; Shift + drag pans; double-click the labels to auto-fit.
 - **Channels** layer (only when a channel strategy, or a constructed strategy with channel conditions, a Channel line or a Channel width, is in the run): checkbox **Channels** (off by default: a click on a bar shows only the channel of that bar; tick it for the whole picture; followed by the channel picture's name, e.g. **Channels (ChannelQuartile)** or **Channels (ChannelDayBuyWeek · Day · default settings)**) and two views: **A · as seen today** (full detection over the data window; past channels drawn knowing later bars, "A knows the future — the strategy saw B") and **B · as the strategy saw them** (the bar-by-bar view the strategy traded on; judge trades by eye only here). Legend: confirmed, draft (redrawn every bar), current. A channel strategy opens in **A**, a constructed strategy in **B**.
   - When the run has several channel pictures (several channel strategies, or a constructed strategy whose channel conditions use different timeframes or detector settings), a list next to **Channels** picks the one to draw, one entry per picture, named after its strategy (e.g. "ChannelDayBuyWeek · Week · default settings"). One picture is drawn at a time.
-- **Trade channels** checkbox (off by default: a click on a signal shows only its own channels; tick it to see the channels of all trades; only for a constructed strategy with channel conditions, a Channel line or a Channel width): on every bar where a trade opened or closed by a rule with a channel condition, a Channel line or a Channel width, the chart draws the channel that condition read, from the channel's start to the signal bar, ending in a short tick across the channel on that bar. Each trade has its own colour; exit channels are dashed; clicking a signal emphasizes its trade's channels. While it is ticked, hovering a signal bar shows **Trade channel:** in the tooltip (with the checkbox off, click the signal: the same block is in the panel under the chart), with the side and rules (e.g. "Entry · R1"; on a reversal both, e.g. "Exit · R2 / Entry short · R2"), the channel (e.g. "Day channel · current channel", "Week channel as of the week before"), when it started ("started 2021-06-14 (before the window)" when it began before the chart), and every channel value the rule compared with its bound, e.g. "Position in channel 0.18 ≤ 0.25 ✓". At most 60 trade channels are drawn at once: with more in view, the chart asks you to zoom in and draws only the clicked trade's.
+- **Trade channels** checkbox (off by default: a click on a signal shows only its own channels; tick it to see the channels of all trades; only for a constructed strategy with channel conditions, a Channel line or a Channel width): on every bar where a trade opened or closed by a rule with a channel condition, a Channel line or a Channel width, the chart draws the channel that condition read, from the channel's start to the signal bar, ending in a short tick across the channel on that bar. Each trade has its own colour; exit channels are dashed; clicking a signal emphasizes its trade's channels. While it is ticked, hovering a signal bar shows **Trade channel:** in the tooltip (with the checkbox off, click the signal: the same block is in the panel under the chart), with the side and rules (e.g. "Entry · R1"; on a reversal both, e.g. "Exit · R2 / Entry short · R2"), the channel (e.g. "Day channel · current channel", "Week channel as of the week before" on a daily run, "Day channel as of the day before" on an hourly one), when it started ("started 2021-06-14 (before the window)" when it began before the chart), and every channel value the rule compared with its bound, e.g. "Position in channel 0.18 ≤ 0.25 ✓". "(day so far)" or "(week so far)" after a value means that the price in it is of a day or week that was not over yet. The lines of a channel longer than the run are thicker. At most 60 trade channels are drawn at once: with more in view, the chart asks you to zoom in and draws only the clicked trade's.
   - A result shown without trade channels although its strategy has channel conditions (computed before this feature) shows "Re-run to see the channels the trades used".
 
 #### Why did it trade, or not? Click a bar
@@ -359,11 +385,15 @@ How-to:
 
 Behavior:
 - No look-ahead: the channel is the one known at the close of the bar *before* the clicked one, its lines extended to the clicked bar; that is what a constructed strategy and ChannelQuartileStrategy decide on. CausalChannelBreakoutStrategy decides on the channels as they are *after* the clicked bar's own close, so its candles show those. The panel says "as known after the close of …".
-- A Week channel on a daily run is the channel as of the week before.
+- A channel longer than the run is the channel as of the period before: a Week channel on a daily run as of the week before, a Day channel on an hourly run as of the day before ("Day channel as of the day before"). It is drawn thicker.
 - The panel says so when there is nothing to draw: "No current channel on this bar", "No parent channel on this bar", or, for a sell by a rule without channel conditions, "exit rule R2 has no channel condition".
 - ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel. CausalChannelBreakoutStrategy reads finished channels, which can end long before the signal: zoom out to see them.
 - The price axis fits the candles, not the channel: a channel line outside the visible prices is cut off. Zoom the price axis out to see it.
-- On Hour and 5-minute runs with long history finding the channel of a bar can take from about a second to several seconds; the panel shows "loading…" meanwhile.
+- After a Backtest of a strategy from the Strategy Constructor with channel conditions, the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: up to about half a minute on Hour, minutes on 5 Min. The panel shows "loading…" with the time passed. Long ones are found one after another.
+  - **Stop waiting** stops the calculation; a click on another bar does too. For a constructed strategy it stops on the server as well, so it does not hold up the next one.
+  - ChannelQuartileStrategy and CausalChannelBreakoutStrategy do not use the remembered channels: on Hour and 5 Min each new bar you click takes that long, even right after a run, and **Stop waiting** only stops the waiting.
+  - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
+  - After an error press **Try again**.
 
 #### Where the tooltip goes
 
@@ -373,7 +403,7 @@ Over the price chart the tooltip sits in the corner of the chart with the fewest
 
 **Channels of a constructed strategy (behavior).** When a strategy from the Strategy Constructor has channel conditions, the result chart shows the channels its trades used.
 - **Trade channels**: on each buy or sell fired by a rule with a channel condition, a Channel line or a Channel width, the chart draws the channel that condition looked at on that bar — the channel as known at the close of the previous bar, its lines extended to the signal bar — and the panel under the chart (after a click on the signal) shows each channel value with its bound (for example "Position in channel 0.18 ≤ 0.25"; for a Channel width its value, for example "Width 106.93" or "Width 15.83 %"). These are exactly the values the rule used. An exit by a rule without channel conditions shows no channel (the panel says, e.g., "exit rule R2 has no channel condition"); an exit because there was no channel at that depth shows only that text.
-- **Channels** layer: views **A · as seen today** and **B · as the strategy saw them**, as for the channel strategies. For a constructed strategy, view B is the same channel history its conditions read: it starts from the ticker's first day of data, not from your **Start Date**, so a channel can begin before the chart does. A Week channel is built from the daily bars and, on a daily run, is the channel as of the week before.
+- **Channels** layer: views **A · as seen today** and **B · as the strategy saw them**, as for the channel strategies. For a constructed strategy, view B is the same channel history its conditions read: it starts from the ticker's first bars, not from your **Start Date**, so a channel can begin before the chart does. A channel longer than the run is the channel as of the period before. On short timeframes the picture can take minutes: the line shows the time passed, **Stop waiting** gives up (view B of a constructed strategy also stops on the server) and **Try again** starts anew.
 - Different channel settings (timeframe, detector settings) in one strategy are separate channel pictures; pick one in the layer's list. Depth and **Min age** choose which channel of the picture a condition reads, so a trade channel can be a parent channel.
 - Optimize does not change channel settings (they are never swept), so every combination reads the same channels; the chart shows the trades of the best combination.
 - Saved cases keep no chart: run the case to see its channels. The Signals mode has no channel layer.
@@ -442,6 +472,7 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 **Trade History** table of closed trades: **#**, **Type** (Long / Short), **Open Date**, **Close Date**, **Open Price**, **Close Price**, **P&L**, **P&L %** (on the trade's own entry price), **Open Reason**, **Close Reason**. Click a column header to sort. Rows are green for P&L ≥ 0, red otherwise.
 
 - Reasons are plain-English explanations of the signal (for constructed strategies: the rule, e.g. "R2 Sell: close is below the entry's stop", and "· also R3 Sell" when several rules fired). Click the ▸ arrow or a reason cell to expand **Opened by** / **Closed by** in full; Esc closes. Hovering a reason also shows the internal code text when it differs.
+- **Open Date** and **Close Date** show the bar of the signal: the date on Day, Week and Month runs, the date and the exchange time on **Hour** and **5 Min** runs ("Dec 21, 2026, 10:30"). The Excel file has the same text.
 - A trade marked **SEEDED (your entry)** is the position you already held (watch run), not a model entry.
 - Footer: **Total P&L** (closed trades only; "(closed)" when a position is open), **Open long position (unrealized):**, **Open short position (unrealized):**, **Win Rate (closed):**.
 - "No trade data available" when there are no closed trades.
@@ -488,11 +519,11 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 
 Directly under **Ticker** and **Time Frame**: **Saved cases (n)**, collapsed by default (click the header to open it), **↻** refresh. *n* is the number of cases the current filter lists, shown even while the panel is collapsed: **Saved cases (0)** means there are none; no number is shown while the list is loading or when the ticker is empty. Creating a watch stores a frozen copy of the case inside the watch; that copy is not listed here (the case you saved stays in the list).
 
-- **Only TICKER TF** (on by default, e.g. **Only SPY DAY**): lists only cases of the form's ticker *and* time frame; changing either one in the form updates the list. "Enter a ticker to list its saved cases." when the ticker is empty; "No saved cases for SPY DAY." when there are none. Uncheck it to list all cases.
+- **Only TICKER TF** (on by default, e.g. **Only SPY Day**): lists only cases of the form's ticker *and* time frame; changing either one in the form updates the list. "Enter a ticker to list its saved cases." when the ticker is empty; "No saved cases for SPY Day." when there are none. Uncheck it to list all cases.
 - Each row: **#id** and name, badge **cannot run** if it references a strategy that no longer exists; "TICKER TF · start..end · trade from … · long only"; "Saved date time"; the objective value, **Long PnL %**, **Max DD %**, **N trades**; badges **channels** (has a stability snapshot), **stopped early**, **manual** (saved from a Backtest). Hover shows the note.
 - **Load** puts the case into the form (ticker, time frame, dates, trade start, long only, strategies, values and ranges, objective, stability settings). The mode is kept and nothing runs by itself. "Loaded: #id name" marks it.
 - **Delete** asks "Delete case "name"?".
-- **Watch** creates a signal watch (DAY / WEEK, long-only cases only; otherwise the tooltip says why). See [watchlist-and-data.md](watchlist-and-data.md).
+- **Watch** creates a signal watch (Day, Week or Month, long-only cases only; otherwise the tooltip says why). See [watchlist-and-data.md](watchlist-and-data.md).
 - Load and Delete are disabled while a run is in progress. "Load of "name" was ignored because a run started"; "Case "name" no longer exists".
 
 **Warnings after Load** (amber box, dismiss with ✕): "The saved case was adjusted to the current strategies:" followed by lines such as:
@@ -548,6 +579,9 @@ Number of combinations = product over parameters of ((Max − Min) / Step + 1). 
 
 **Which objective should I choose?**
 Long PnL for raw profit, Calmar for profit per drawdown, Sharpe for steady per-trade returns (needs at least 2 trades), Annual return to compare different periods, Complex yield when time out of the market should earn cash interest. All use the long leg only.
+
+**The app asks me about minutes of finding channels. Can I make it shorter?**
+A later start date does not help: channels always use the whole price history. A longer timeframe has fewer bars. Once found, the channels are remembered, so the next runs with other entry and exit numbers are fast (see 2.7).
 
 **I closed the page during an optimization. Is it lost?**
 No. Reopen the Backtest tab: it reattaches to the running job and shows its progress. A server restart does lose it.

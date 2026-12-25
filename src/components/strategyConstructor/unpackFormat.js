@@ -5,6 +5,7 @@
 // the parameters table texts, the counters line, the trades-per-parameter warning (D1) and the
 // hand-over of the unpacked definition to the editor draft (Q-U4, D3). The backend does the merge
 // (pin, fold, rename, limits): nothing here recomputes it, the dialog only shows the server's answer.
+import { timeframesText, timeframeLabel } from '../../api/timeframes';
 import { UNPACK_MODE, UNPACK_PREFIX_RE, referenceCount } from '../../api/constructedApi';
 import { isConstructedKey, parseConstructedKey } from './constructedFormat';
 import { channelReadsOf } from '../../utils/channelOperand';
@@ -78,7 +79,7 @@ export const caseSourceGroups = (cases, strategies = []) => {
     groups.get(label).push(opt);
   };
   (cases || []).filter((c) => c && c.id != null && (c.source == null || c.source === 'OPTIMIZATION')).forEach((c) => {
-    const head = [`#${c.id}`, c.ticker, c.timeframe, `${fmtDay(c.startDate)}…${fmtDay(c.endDate)}`]
+    const head = [`#${c.id}`, c.ticker, timeframeLabel(c.timeframe), `${fmtDay(c.startDate)}…${fmtDay(c.endDate)}`]
       .filter(Boolean).join(' ');
     const stats = [c.trades != null ? plural(c.trades, 'trade') : null, fmtPct(c.longPnlPercent)].filter(Boolean).join(' · ');
     const keys = (Array.isArray(c.strategyKeys) ? c.strategyKeys : []).filter(isConstructedKey);
@@ -328,13 +329,13 @@ export const tradesPerAxisWarning = (counts, { caseSource = false, caseRanges = 
     + 'on the same data is likely to fit noise. Keep the best values unless you will validate on other data.';
 };
 
-/** "Runs on DAY / WEEK → WEEK" when the result runs on fewer TFs than the target, else null. */
+/** "Runs on Day and Week → Week" when the result runs on fewer TFs than the target, else null. */
 export const narrowedTfText = (rtf) => {
   const t = rtf?.target || [];
   const r = rtf?.result || [];
   if (!t.length || !r.length) return null;
   if (t.length === r.length && t.every((x) => r.includes(x))) return null;
-  return `This strategy runs on ${t.join(' / ')}; after unpacking it runs on ${r.join(' / ')} only.`;
+  return `This strategy runs on ${timeframesText(t)}; after unpacking it runs on ${timeframesText(r)} only.`;
 };
 
 /** The source rules the unpack adds, as the merged definition holds them (after the target's). */

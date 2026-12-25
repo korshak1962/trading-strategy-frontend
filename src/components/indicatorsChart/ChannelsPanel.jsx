@@ -5,10 +5,11 @@
 // ChannelExplorer.jsx without a change of behaviour; the selection is shared with the chart.
 import { useEffect, useRef } from 'react';
 import { CHANNEL_VIEW } from '../../api/channelApi';
-import { TF_LINE_WIDTH } from '../charts/workspace/layers/channelLayer';
+import { timeframeLineWidth } from '../charts/workspace/layers/channelLayer';
 import {
   isProvisional, formatStatus, formatAge, formatBarDate, formatExitSide, channelKey, formatPct, formatSlopePctYear,
 } from '../channelExplorer/format';
+import { timeframeLabel } from '../../api/timeframes';
 
 const DIRECTION_LABEL = { 1: '▲ Ascending', '-1': '▼ Descending', 0: '→ Flat' };
 // Theme tokens (src/theme/tokens.css --tv-*), the same hues as the chart's channel lines.
@@ -41,10 +42,10 @@ export default function ChannelsPanel({ overlay, scrollToSelection, onToggleCard
             type="button"
             className={`ta-tab${visibleTfs.has(tf) ? ' ta-tab--active' : ''}`}
             onClick={() => toggleVisibleTf(tf)}
-            title={`Toggle ${tf} channels on the chart`}
+            title={`Toggle ${timeframeLabel(tf)} channels on the chart`}
           >
-            <span className="ta-tab-width-swatch" style={{ height: `${TF_LINE_WIDTH[tf] ?? 1}px` }} />
-            {tf}
+            <span className="ta-tab-width-swatch" style={{ height: `${timeframeLineWidth(tf)}px` }} />
+            {timeframeLabel(tf)}
             <span className="ta-tab-count">{result.channelsByTimeframe?.[tf]?.length ?? 0}</span>
           </button>
         ))}
@@ -80,7 +81,7 @@ export default function ChannelsPanel({ overlay, scrollToSelection, onToggleCard
               >
                 <span className="ta-ch-dir" style={{ color: DIRECTION_COLOR[ch.direction] }}>
                   {DIRECTION_LABEL[ch.direction]}
-                  <span className="ta-ch-tf">{ch.timeframe}</span>
+                  <span className="ta-ch-tf">{timeframeLabel(ch.timeframe)}</span>
                   {typeof ch.depth === 'number' && ch.depth >= 0 && <span className="ta-ch-tf">d{ch.depth}</span>}
                   {formatStatus(ch) && (
                     <span className={`ta-ch-badge${isProvisional(ch) ? ' ta-ch-badge--provisional' : ''}`}>{formatStatus(ch)}</span>
@@ -131,7 +132,7 @@ function ViewInfoBlock({ viewInfos, resultView, result }) {
           || null;
         return (
           <div key={tf} className="ta-view-info-card" data-testid={`ce-view-info-${tf}`}>
-            <span><strong>{tf}</strong> · {VIEW_NAME[info.view || resultView] || info.view || '?'}</span>
+            <span><strong>{timeframeLabel(tf)}</strong> · {VIEW_NAME[info.view || resultView] || info.view || '?'}</span>
             {info.message && <span className="ta-view-info-warn" data-testid="ce-view-message">{info.message}</span>}
             <span>
               Bars {formatBarDate(info.firstBarDate)} → {formatBarDate(info.lastProcessedBarDate)}

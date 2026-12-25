@@ -61,6 +61,16 @@ export const formatNumber = (num, decimalPlaces = 2) => {
   };
   
   /**
+   * The time of a trade: the day, on an intraday timeframe with the bar's time ("Dec 23, 2026, 10:30").
+   * @param {string|Date} dateInput
+   * @param {boolean} intraday
+   */
+  export const formatTradeTime = (dateInput, intraday) => {
+    const day = formatDate(dateInput, false);
+    return intraday && day ? `${day}, ${parseExchangeTs(dateInput).toISOString().slice(11, 16)}` : day;
+  };
+
+  /**
    * Calculate win rate from trade counts
    * @param {number} profitableTrades - Number of profitable trades
    * @param {number} lostTrades - Number of losing trades

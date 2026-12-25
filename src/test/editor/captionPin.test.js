@@ -1,6 +1,7 @@
 // Gate G3 (editor UX Stage A): the editor's code captions stay byte-identical to master.
 import { describe, expect, it } from 'vitest';
-import { fromConstructedDTO, CONSTRUCTED_TFS } from '../../api/constructedApi';
+import { fromConstructedDTO } from '../../api/constructedApi';
+import { isIntraday, timeframeCodes } from '../../api/timeframes';
 import {
   levelsCaptionOpts, levelsLegendLines, levelsSpecLabel, levelsSpecsOf, linkNotes, ruleCaption, ruleConditionCaption,
 } from '../../components/strategyConstructor/constructedFormat';
@@ -16,10 +17,12 @@ const actualCaptions = () => {
     const d = fromConstructedDTO(e.dto);
     const opts = levelsCaptionOpts(d.rules, d.axes);
     const byTf = {};
-    CONSTRUCTED_TFS.forEach((tf) => {
+    timeframeCodes().forEach((tf) => {
+      // new since the pin: a Day / Week value at [0] of an intraday run is the period so far; the rest is byte-identical
+      const pinned = (t) => (isIntraday(tf) ? t.replaceAll(' (provisional)', '') : t);
       byTf[tf] = {
-        rules: d.rules.map((r) => ruleCaption(r, tf, d.axes, opts)),
-        conditions: d.rules.flatMap((r) => r.conditions.map((c) => ruleConditionCaption(c, tf, d.axes, opts))),
+        rules: d.rules.map((r) => pinned(ruleCaption(r, tf, d.axes, opts))),
+        conditions: d.rules.flatMap((r) => r.conditions.map((c) => pinned(ruleConditionCaption(c, tf, d.axes, opts)))),
       };
     });
     constructed[e.id] = {

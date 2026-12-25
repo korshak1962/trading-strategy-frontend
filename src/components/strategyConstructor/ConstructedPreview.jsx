@@ -13,7 +13,8 @@
 // before is drawn. The indicator list above the chart (as the Backtest's) carries the rule values
 // of the strategy (constructed chart layers Part 2: bar indices of PreviewDTO.prices) and the bar
 // tooltip its rule checklist.
-import { useMemo, useState } from 'react';
+import { timeframeCodes, timeframeLabel } from '../../api/timeframes';
+import { useMemo, useRef, useState } from 'react';
 import ReporterStyleChart from '../ReporterStyleChart';
 import IndicatorPicker from '../IndicatorPicker';
 import { useIndicatorSelection } from '../../hooks/useIndicatorSelection';
@@ -32,6 +33,8 @@ import {
 } from './previewFormat';
 import PositionDependentBadge from './PositionDependentBadge';
 import WarningLine from '../common/WarningLine';
+import ChannelPrepPanel from '../channelPrep/ChannelPrepPanel';
+import { useReturnFocus } from '../channelPrep/useChannelPrep';
 import { warningEntries } from '../../utils/warningItems';
 import '../../ChartFullscreen.css';
 
@@ -129,21 +132,26 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  * @param {(patch: Object) => void} props.onFormChange
  * @param {() => void} props.onRun
  * @param {boolean} props.busy
+ * @param {Object} [props.channelPrep] useChannelPrep(): the channel calculation in front of a long preview
+ * @param {string|null} [props.signature] the draft and the settings as the next preview would take them
  * @param {string|null} props.error
  * @param {Object|null} props.preview normalizePreview() result (+ `longOnlyRequested`)
  * @param {'rules'|'settings'|'both'|null} props.stale what changed after this preview (previewStaleReason)
  * @param {string[]} props.tickers
- * @param {string[]} props.timeframes run TFs (meta)
  * @param {number} props.stateRuleFireRate
- * @param {string[]} [props.runTfs] the TFs this strategy can run on (stage 3a: RUN-only → any TF)
+ * @param {string[]} [props.runTfs] the TFs this strategy can run on
+ * @param {string|null} [props.runTfProblem] why it cannot run on the chosen one
  * @param {string|null} [props.errorHint] a plain-language hint under the error (stage-3a 400s)
  * @param {string} [props.strategyName] the name in the Trades export; an unsaved draft's run shows it as
  *   "<name> (unsaved)" in place of the backend's key `Constructed:preview`
  */
 export default function ConstructedPreview({
-  form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, timeframes, stateRuleFireRate, runTfs = null, errorHint = null,
-  strategyName = '',
+  form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, stateRuleFireRate, runTfs = null, runTfProblem = null, errorHint = null,
+  strategyName = '', channelPrep = null, signature = null,
 }) {
+  const runButtonRef = useRef(null);
+  const returnFocus = useReturnFocus(runButtonRef, busy);
+  const finding = !!channelPrep?.state.shown; // its card says what goes on
   const [ruleFilter, setRuleFilter] = useState('all');
   // an unsaved draft runs under the backend key `Constructed:preview`: show the draft's name instead
   const draftLabel = unsavedDraftLabel(strategyName);
@@ -270,13 +278,16 @@ export default function ConstructedPreview({
         </div>
         <div>
           <label className={label} htmlFor="cp-tf">Run TF</label>
-          <select id="cp-tf" className="p-2 border rounded text-sm bg-white" value={form.timeFrame}
+          <select id="cp-tf" className="p-2 border rounded text-sm bg-white" value={form.timeFrame} aria-describedby={runTfProblem ? 'cp-tf-why' : undefined}
             onChange={(e) => onFormChange({ timeFrame: e.target.value })} data-testid="preview-tf">
-            {timeframes.map((tf) => (
-              <option key={tf} value={tf}>{tf}{runTfs && !runTfs.includes(tf) ? ' (not for these conditions)' : ''}</option>
+            {timeframeCodes().map((tf) => (
+              <option key={tf} value={tf}>{timeframeLabel(tf)}{runTfs && !runTfs.includes(tf) ? ' (not for these conditions)' : ''}</option>
             ))}
           </select>
         </div>
+        {runTfProblem && (
+          <p id="cp-tf-why" className="basis-full order-last text-xs text-amber-700" data-testid="preview-tf-why">{runTfProblem}</p>
+        )}
         <div>
           <label className={label} htmlFor="cp-from">From</label>
           <input id="cp-from" type="date" className="p-2 border rounded text-sm" value={form.startDay}
@@ -296,12 +307,16 @@ export default function ConstructedPreview({
           </label>
           <p className="mt-1 text-xs text-gray-500">Ignore short signals; only the long leg is evaluated.</p>
         </div>
-        <button type="button" onClick={onRun} disabled={busy}
+        <button ref={runButtonRef} type="button" onClick={onRun} disabled={busy}
           className="py-2 px-4 border border-blue-600 text-blue-600 rounded hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400"
           data-testid="constructed-preview-run">
-          {busy ? 'Previewing…' : 'Preview'}
+          {busy ? (channelPrep?.buttonText ?? 'Previewing…') : 'Preview'}
         </button>
       </div>
+
+      {channelPrep && (
+        <ChannelPrepPanel prep={channelPrep} form={signature} hasPrevious={!!preview} returnFocus={returnFocus} />
+      )}
 
       {error && (
         <div className="form-error mb-3" role="alert" data-testid="preview-error">
@@ -314,24 +329,24 @@ export default function ConstructedPreview({
           Run a preview to see the strategy&apos;s trades and PnL, as a Backtest of it alone would show them, and the signals of every rule.
         </p>
       )}
-      {!preview && busy && (
+      {!preview && busy && !finding && (
         <div className="bg-white p-6 rounded-lg shadow flex items-center justify-center h-64" data-testid="preview-loading">
           <p className="text-gray-500">Running the preview…</p>
         </div>
       )}
 
       {preview && (
-        <div className={busy ? 'opacity-60' : ''} aria-busy={busy || undefined}>
+        <div className={busy && !finding ? 'opacity-60' : ''} aria-busy={busy || undefined}>
           {stale && (
             <div className="mb-3 p-2 rounded bg-gray-50 border text-sm text-gray-600" role="status" data-testid="preview-stale">
               {previewStaleText(stale)}
             </div>
           )}
-          {busy ? (
+          {busy && !finding ? (
             <p className="text-sm text-gray-700 mb-2" role="status" data-testid="preview-updating">Updating the preview…</p>
           ) : (
             <p className="text-sm text-gray-700 mb-2" data-testid="preview-summary">
-              <b>{preview.ticker}</b> · {preview.timeFrame} · {preview.bars} bars ·{' '}
+              <b>{preview.ticker}</b> · {timeframeLabel(preview.timeFrame)} · {preview.bars} bars ·{' '}
               {preview.signals.length} signal{preview.signals.length === 1 ? '' : 's'}
               {Object.keys(typeCounts).length > 0 && (
                 <> ({Object.entries(typeCounts).map(([t, n]) => `${t} ${n}`).join(', ')})</>

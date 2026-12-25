@@ -93,12 +93,13 @@ This applies to bar times, signal times, "Linked", notification times, download 
 
 **Markets.** Two markets: **US** (NYSE / NASDAQ stocks and ETFs) and **MOEX** (Moscow Exchange).
 
-**Timeframes.** Five bar sizes everywhere in the app: **MIN5** (5 minutes), **HOUR**, **DAY**, **WEEK**, **MONTH**. Only MIN5, HOUR and DAY are downloaded; the larger timeframes are built from the smaller ones (section 3.1).
+**Timeframes.** Five bar sizes everywhere in the app: **5 Min**, **Hour**, **Day**, **Week**, **Month**. Only 5 Min, Hour and Day are downloaded; the larger timeframes are built from the smaller ones (section 3.1).
 
 **Sessions and closed bars.** A signal counts only on a **closed** bar: one whose period is over and whose data has settled.
 - US: the regular session closes at 16:00 ET; a DAY bar counts as closed 30 minutes later (16:30 ET).
 - MOEX: the weekday evening session closes at 23:50 MSK (closed after 00:10, i.e. after midnight); weekend sessions close at 19:00 MSK (closed at 19:20).
 - WEEK bars: a US week closes on its last trading day (usually Friday 16:30 ET; on a holiday-shortened week, the last trading day of that week). A MOEX week closes on Saturday at 19:20 MSK; a Sunday session already belongs to the next week.
+- MONTH bars: a month closes after its last trading day. A watch on Month opens with the month so far; its signals are **provisional** until the month is over, so a confirmed signal comes at most once a month.
 - A bar that is still forming (today's DAY bar during the session, the current week's WEEK bar) is shown and used, but anything that happens on it is **provisional** until it closes.
 - For intraday runs (HOUR / MIN5) strategies decide only on bars of the main session: 09:30–16:00 ET for US, 10:00–18:50 MSK for MOEX, the opening bar included. The MOEX morning and evening bars give no signals. The Indicators Chart shades the bars outside it (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)).
 
@@ -160,7 +161,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 
 **How to**
 1. Ask for a run in plain words, for example "Run Price vs MA on SPY DAY for the last 5 years", "Explain my last backtest" (on the Strategy Backtester, with a result on screen) or "Draft a level breakout strategy for SPY DAY".
-2. While it works, the answer lists its steps, newest at the bottom ("⟳ Running backtest · SPY DAY · …", "✓ Backtest SPY DAY · AR-…"). A run that takes more than a few seconds shows a moving bar, the time so far and "stops at 1:00" (the time limit of one run). **■ Stop** stops the Helper; finished runs keep their cards. When the answer ends, the steps fold into one line such as "▸ 3 steps · 1 run · 6 s"; click it to see them again.
+2. While it works, the answer lists its steps, newest at the bottom ("⟳ Running backtest · SPY Day · …", "✓ Backtest SPY Day · AR-…"). A run that takes more than a few seconds shows a moving bar, the time so far and "stops at 1:00" (the time limit of one run). **■ Stop** stops the Helper; finished runs keep their cards. When the answer ends, the steps fold into one line such as "▸ 3 steps · 1 run · 6 s"; click it to see them again.
 3. Read the card, then the text under it. Click a button on the card to see the run on the real screen.
 
 **The run card**
@@ -263,7 +264,7 @@ The user guide is written in English. The app can show a guide page translated b
 **What a watch is.** A watch is a forward test of a saved case: the ticker, timeframe, strategies and parameters of the case are frozen into the watch, and after every data download the app re-runs that frozen setup on the newest data. When the run produces a new **BUY** or **SELL** on a closed bar, you get a notification. A watch never places orders; it tells you what the backtest model would do so you can act yourself at the next session.
 
 Version limits (enforced when you create a watch):
-- timeframe **DAY** or **WEEK** only;
+- timeframe **Day**, **Week** or **Month**. An hourly or 5-minute case cannot be watched: prices arrive once a day after the close, so an intraday signal would come too late;
 - the case must be **long-only** (saved with **Long only** ticked);
 - every strategy of the case must still exist.
 
@@ -271,7 +272,7 @@ Version limits (enforced when you create a watch):
 
 **How to**
 1. Open the **Strategy Backtester** and find the case in the saved-cases list (or run and save a new one).
-2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is not DAY / WEEK ("Watches support DAY and WEEK only (this case is HOUR)") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
+2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is intraday ("This case runs on Hour and cannot be watched: prices arrive once a day after the close, so an intraday signal would come too late. Watch a Day, Week or Month case.") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
    Alternatively, right after **Save case** a **Watch this setup** button appears next to "Saved as «…»".
 3. The **Watch this case** dialog opens (section 2.2).
 
@@ -348,7 +349,7 @@ Three panels: **Watchlist** (the table of watches), **Notifications** (the inbox
 
 | Column | Meaning |
 |---|---|
-| **TF** | DAY or WEEK |
+| **TF** | Day, Week or Month |
 | **Name** | Watch name; below it "case <name>" (with "(deleted)" if the source case was deleted later; the watch keeps working) and a red "N unread" pill |
 | **Mode** | **C · wait entry** or **A · holding** (with "bought <day> @ <price>") |
 | **Status** | ACTIVE, PAUSED, CLOSED or BROKEN (section 2.5) |
@@ -396,7 +397,7 @@ Health answers: "if the watch is silent, does that really mean no signal?" Hover
 | **⚠ Data not updated** | The reference ticker lacks that session too: the market's download did not run or failed | Check the **WATCH** schedule in the Downloader (enabled? last run status?); **Run now** |
 | **✖ Error** | The last check failed (the message is in the tooltip and under the row) | Read the message; **Check now** after fixing the data |
 
-WEEK watches are judged by the daily bars too (weeks are built from days). A ⚠ or ✖ on any watch puts the **⚠** on the Watchlist tab in the header.
+Week and Month watches are judged by the daily bars too (weeks and months are built from days). A ⚠ or ✖ on any watch puts the **⚠** on the Watchlist tab in the header.
 
 ### 2.7 Opening a watch in Backtest
 
@@ -499,7 +500,7 @@ The same card appears under a Backtest result (see [backtest.md](backtest.md#42-
 | The ticker has no hourly history: the forward-only WATCH download will skip it. Download the history once. | The daily update only adds new bars to existing history | Click **Download <ticker> hourly history** |
 | No bars in the trading window yet — waiting for data. | — | Wait for the next download |
 
-Errors that stop creation: the case no longer exists; timeframe not DAY / WEEK; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
+Errors that stop creation: the case no longer exists; an hourly or 5-minute case; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
 
 ### 2.10 Notifications and toasts
 
@@ -518,7 +519,7 @@ All signals recorded by the watches, newest bar first (up to 200). Filters: **Wa
 
 | Column | Meaning |
 |---|---|
-| **Bar** | Signal bar (day; for WEEK the week's bar) |
+| **Bar** | Signal bar (day; for Week and Month the bar of the week or month) |
 | **Watch** | Ticker, timeframe, watch name |
 | **Signal** | BUY or SELL |
 | **Price** | The backtest fill: the close, or for a stop exit the stop level with "stop level; close …" below |
@@ -559,16 +560,16 @@ The tab has four parts: **Download prices** (the form), **Download job** (progre
 ### 3.1 What data exists
 
 - **Markets**: US and MOEX. MOEX tickers are stored with the suffix **_MOEX**; in the Downloader form you type them without it (for example `SBER`), elsewhere in the app they appear as `SBER_MOEX`.
-- **Timeframes**: **5 Minutes** (MIN5), **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). WEEK and MONTH are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
+- **Timeframes**: **5 Min**, **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). Week and Month are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
 - **Indicators** stored with the prices: SMA, ATR, RSI, HV, Trend. They are recalculated after each download for the affected bars.
 - **Sources** (as named in the **Source** list):
 
 | Source | Market | Timeframes | History limit |
 |---|---|---|---|
-| **Yahoo (yfinance)** | US | 5 Minutes, Hour, Day | 5 Minutes ≈ 60 days back, Hour ≈ 730 days back, Day no known limit |
-| **Twelve Data** | US | 5 Minutes | — |
-| **Alpha Vantage** | US | 5 Minutes | — |
-| **TradingView** | US | 5 Minutes | — |
+| **Yahoo (yfinance)** | US | 5 Min, Hour, Day | 5 Min ≈ 60 days back, Hour ≈ 730 days back, Day no known limit |
+| **Twelve Data** | US | 5 Min | — |
+| **Alpha Vantage** | US | 5 Min | — |
+| **TradingView** | US | 5 Min | — |
 | **MOEX ISS** | MOEX | Hour | — |
 
 A timeframe the chosen source cannot serve is shown as "(not supported)" and cannot be picked.
@@ -593,14 +594,14 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 | **Tickers** | Tickers to download | the portfolio's tickers | "N tickers" below the field, with "unsaved changes" when the list differs from the saved one; a different order counts too |
 | **Source** | Data provider | the portfolio default, marked "(portfolio default)" | Which provider is asked |
 | **Timeframe** | Raw granularity | Day | Higher timeframes are rebuilt from it |
-| **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Minutes: whole months only, so From is effectively rounded down to the 1st of its month |
-| **Specify end date** / **To** | Last day to download | off = "Downloads up to today." | Hidden for 5 Minutes (it always goes to today) |
+| **From** | How far back the history should reach | 1 January of the current year | Older bars are added in front of what is stored ("Historical backfill target: older bars are prepended"). For 5 Min: whole months only, so From is effectively rounded down to the 1st of its month |
+| **Specify end date** / **To** | Last day to download | off = "Downloads up to today." | Hidden for 5 Min (it always goes to today) |
 | **Indicators** | SMA, ATR, RSI, HV, Trend | all ticked | Which stored indicators are recalculated |
 
 **Behavior**
 - For every ticker the app looks at what is already stored and fetches only what is missing: older history back to **From**, and new bars up to today (or **To**). Existing bars may be updated if the source corrected them.
 - Only one download job runs at a time across the app (including scheduled jobs and refills). Starting another shows "A download is already running — showing that job." and attaches to it.
-- History limit warning: if **From** is earlier than the source keeps (for example Hour from Yahoo), an amber box says "<Source> keeps only ~730 days of hourly history; data before <date> will not be requested and the backfill will stop there. Use DAY for older history." with a **Use last N days** button. It also warns that "a forward update of a ticker whose latest Hour bar is older than <date> fails with "would leave a gap — use another source or timeframe"": the app refuses to add new bars when that would leave a hole between the stored history and the new data.
+- History limit warning: if **From** is earlier than the source keeps (for example Hour from Yahoo), an amber box says "<Source> keeps only ~730 days of hourly history; data before <date> will not be requested and the backfill will stop there. Use Day for older history." with a **Use last N days** button. It also warns that "a forward update of a ticker whose latest Hour bar is older than <date> fails with "would leave a gap — use another source or timeframe"": the app refuses to add new bars when that would leave a hole between the stored history and the new data.
 - **Cancel**: "Cancel requested — the stage in progress finishes first, remaining tickers are cancelled." Data already saved is kept.
 
 Form errors: "Add at least one ticker", "Select a source", "<Source> cannot serve <TF>", "From date is required", "From must be on or before To", "From cannot be in the future".
@@ -707,7 +708,7 @@ Schedule statuses (**Last run**):
 **How to find gaps**
 1. **Ticker (as stored)**: type it with the suffix for MOEX (the list offers the tickers of the download form).
 2. Click **Find gaps** (**Scanning…**).
-3. For each timeframe (MIN5, HOUR, DAY, WEEK, MONTH): "<first bar> … <last bar>, N bars" or "no data", and **no gaps** in green, or a gap table.
+3. For each timeframe (5 Min, Hour, Day, Week, Month): "<first bar> … <last bar>, N bars" or "no data", and **no gaps** in green, or a gap table.
 
 A gap is a run of trading days on which the reference ticker has a bar and this ticker does not. Before the reference ticker's own history begins, a Monday–Friday calendar is used and the gap is marked **weekday calendar** (it may be an exchange holiday). SPY and SBER_MOEX are the reference calendars and never show their own gaps ("… is the reference calendar and never shows its own gaps.").
 
@@ -721,7 +722,7 @@ Gap table: **From (last bar before)**, **To (first bar after)**, **Missing tradi
 
 Deleting and refilling are disabled while a download job runs ("A download job is running — deleting is disabled until it finishes. Find gaps still works.").
 
-**Refill missing days** (**Refill…** on a gap, **Refill all gaps of this TF…**, or **Refill days…** for a reference ticker). WEEK / MONTH gaps show "refill via a lower timeframe": they are rebuilt from DAY.
+**Refill missing days** (**Refill…** on a gap, **Refill all gaps of this TF…**, or **Refill days…** for a reference ticker). Week / Month gaps show "refill via a lower timeframe": they are rebuilt from Day.
 
 "Step 1 — **Probe** asks the source for the missing days and writes nothing. Step 2 — **Apply** inserts exactly what the probe showed (existing rows are never overwritten); higher timeframes are aggregated and indicators recalculated. Partial days are only reported, not refilled."
 
@@ -741,10 +742,10 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 ## FAQ
 
 **How do I get notified when my strategy buys or sells?**
-Save the case in the Strategy Backtester (DAY or WEEK, **Long only** ticked), click **Watch** next to it, choose a mode and click **Create watch**. Notifications appear in the Watchlist inbox, as a badge on the Watchlist tab and as toasts.
+Save the case in the Strategy Backtester (Day, Week or Month, **Long only** ticked), click **Watch** next to it, choose a mode and click **Create watch**. Notifications appear in the Watchlist inbox, as a badge on the Watchlist tab and as toasts.
 
 **Why is the Watch button grey?**
-The case is not DAY / WEEK or not long-only; the tooltip says which. Re-run on DAY or WEEK, tick **Long only** and save the case again.
+The case is hourly or 5-minute, or not long-only; the tooltip says which. Re-run on Day, Week or Month, tick **Long only** and save the case again.
 
 **I already own the stock. Which mode?**
 **A · I already hold it**, with the day and price you bought. The watch then tells you when the strategy would sell.
@@ -810,7 +811,7 @@ The app refuses to add new bars when that would leave a hole between the stored 
 Create a scheduled job (section 3.4): **Scheduled jobs** → tick the portfolios, keep the suggested time, **Create job**. It adds the new bars after each trading day. It does not load old history: download each new ticker's history once with **Download** first, or it shows **SKIPPED**.
 
 **Do I need to download WEEK and MONTH bars?**
-No. Only 5 Minutes, Hour and Day are downloaded; weekly and monthly bars are always built from the daily ones, after every download.
+No. Only 5 Min, Hour and Day are downloaded; weekly and monthly bars are always built from the daily ones, after every download.
 
 **What does "Backfill stopped at <date>" mean?**
 The source had no bars older than that date, so the history starts there even if **From** is earlier. Usually the ticker simply did not trade before (a newer listing), or the source keeps no older data for that timeframe.

@@ -24,6 +24,8 @@ import OperandPicker from '../universeScreener/OperandPicker';
 import SourcePicker, { RunTfOnly } from '../universeScreener/SourcePicker';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
+import { ValuePlaceContext } from '../common/ValuePlaceContext';
+import { IN_EVENT } from '../../utils/whereCanRun';
 import {
   DEFAULT_LEVELS_META, DEFAULT_BRICKS_META, DEFAULT_POSITION_META, LEVEL_KIND, ANCHORED_KINDS, isStagedOperand, isBrickOperand,
   isLevelEvent, isPositionOperand,
@@ -138,6 +140,7 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
   const nestedCtx = { ...ctx, renderLink: null, linkedValue: null, linkInfo: null };
   const types = ANCHOR_TYPES.includes(type) ? ANCHOR_TYPES : [...ANCHOR_TYPES, type];
   return (
+    <ValuePlaceContext.Provider value={IN_EVENT}>
     <div className="flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`anchor-${pathId(prefix)}`}>
       <FieldLabel label="Event type" tooltip={bh.anchorType} testId={`info-anchor-${pathId(prefix)}-type`}>
         <select className={sel} value={type} disabled={ctx.disabled} onChange={(e) => changeType(e.target.value)}
@@ -151,7 +154,7 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
           strengthLinkable={strengthLinkable} ctx={ctx} />
       )}
       {condition?.type === 'COMPARE' && (
-        <CompareConditionRow bare condition={condition} onChange={onChange} evalTf={ctx.evalTf} allowRun runTf={ctx.evalTf}
+        <CompareConditionRow bare condition={condition} onChange={onChange} evalTf={ctx.evalTf} allowRun
           marginCtx={{ channelSpec: ctx.channelSpec, channelCtx: ctx.channelCtxOf ? ctx.channelCtxOf(`${prefix}margin.of.`) : null }}
           caption="" disabled={ctx.disabled} sourceKinds={(ctx.bricksMeta || DEFAULT_BRICKS_META).kinds}
           renderOperand={(args) => (
@@ -163,6 +166,7 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
       )}
       {extra}
     </div>
+    </ValuePlaceContext.Provider>
   );
 }
 
@@ -177,20 +181,22 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
   const sourceCtx = { levels: true, levelsSpec: ctx.levelsSpec, channelSpec: ctx.channelSpec };
   const value = x || newPlainOperand();
   return (
+    <ValuePlaceContext.Provider value={IN_EVENT}>
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`brick-x-${pathId(prefix)}`}>
       {isLevel ? (
         <>
-          <SourcePicker value={value} onChange={onChange} side="left" runTf={ctx.evalTf} allowRun sourceCtx={sourceCtx}
+          <SourcePicker value={value} onChange={onChange} side="left" allowRun sourceCtx={sourceCtx}
             disabled={ctx.disabled} testId={`brick-x-${pathId(prefix)}-form`} ariaLabel="brick X form" />
           <RunTfOnly />
           <LevelOperandFields operand={x} onChange={onChange} prefix={prefix} linkable={linkable} ctx={ctx} />
         </>
       ) : (
         <OperandPicker side="left" value={value} onChange={onChange} evalTf={ctx.evalTf} disabled={ctx.disabled}
-          allowRun runTf={ctx.evalTf} linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
+          allowRun linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
           channelCtx={ctx.channelCtxOf ? ctx.channelCtxOf(prefix) : null} testId={`brick-x-${pathId(prefix)}-op`} />
       )}
     </span>
+    </ValuePlaceContext.Provider>
   );
 }
 
@@ -236,7 +242,7 @@ export default function BrickOperandEditor({
   }
 
   const sourcePicker = (
-    <SourcePicker value={value} onChange={onChange} side={side} runTf={ctx.evalTf} otherUnit={otherUnit} allowRun
+    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={otherUnit} allowRun
       sourceCtx={sourceCtx} disabled={ctx.disabled} testId={`${tid}-form`} ariaLabel={`${side} side form`} />
   );
 

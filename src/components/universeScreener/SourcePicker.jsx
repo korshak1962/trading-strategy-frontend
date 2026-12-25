@@ -2,17 +2,20 @@
 //
 // Editor UX Stage A (screener logs/agents/architect.md §3.1, §4): the grouped "Source" menu of an
 // operand (Market data · Number · Levels · From the last event · From my open long) and the
-// operand's Timeframe select (Run TF / Day / Week, or a muted "Run TF" for the run-TF-only sources).
+// operand's Timeframe select (Run TF and the server's timeframes, or a muted "Run TF" for the run-TF-only sources).
 // Used by the screener rows and the constructor. Option values stay codes (PRICE_BAR, SMA, CONST,
-// LEVEL, AT_LAST, …, the TF codes RUN / DAY / WEEK); disabled items carry their reason in `title`.
+// LEVEL, AT_LAST, …, the timeframe codes); disabled items carry their reason in `title`.
+import { useContext } from 'react';
 import FieldLabel from '../common/FieldLabel';
+import TimeframeSelect from '../common/TimeframeSelect';
+import { ValuePlaceContext } from '../common/ValuePlaceContext';
 import { useEditorHelp } from '../../api/editorTexts';
 import { readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { marginKinds } from '../../utils/margin';
+import { IN_POSITION, valueTimeframes } from '../../utils/whereCanRun';
 import { sourceGroups, sourceItemOf, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
-const RUN_ONLY_TFS = Object.freeze(['HOUR', 'MIN5', 'MONTH']);
 
 /** A grouped <select> over `groups` (sourceGroups()). */
 export function SourceSelect({ groups, value, onChange, disabled, ariaLabel, testId, title }) {
@@ -37,14 +40,14 @@ export function SourceSelect({ groups, value, onChange, disabled, ariaLabel, tes
  * A pick goes through operandSource.transition, so the operand written equals master's two-select path.
  */
 export default function SourcePicker({
-  value, onChange, side, runTf = null, otherUnit = null, allowRun = false, sourceCtx = null, disabled = false, testId, ariaLabel,
+  value, onChange, side, otherUnit = null, allowRun = false, sourceCtx = null, disabled = false, testId, ariaLabel,
 }) {
   useIndicatorCatalog(); // re-render when a meta registers indicators
   const help = useEditorHelp().operand;
   const current = sourceOf(value).source;
   const margins = side === 'right' && help.margins ? marginKinds(allowRun) : [];
   const groups = sourceGroups({
-    side, runTf, otherUnit, current, filter: !allowRun,
+    side, otherUnit, current, filter: !allowRun,
     // a filter gets the form together with the channel values; an older backend has neither
     multiple: allowRun ? margins.length > 0 : margins.some(readsChannelKind),
     levels: !!sourceCtx?.levels,
@@ -67,25 +70,18 @@ export default function SourcePicker({
 }
 
 /**
- * The Timeframe of a plain operand: a select over `tfs` (labels Run TF / Day / Week). On a HOUR / MIN5 /
- * MONTH run only Run TF is offered (the others are disabled with the rule as the reason).
+ * The Timeframe of a plain operand: Run TF (a strategy) and every timeframe, with the reason of each one a value of
+ * this `kind` cannot have. The Run TF of the preview disables nothing: the condition decides where the strategy runs.
  */
-export function TimeframeField({ value, tfs, onChange, runTf = null, allowRun = false, disabled, side, testId, tooltip = null }) {
+export function TimeframeField({ value, kind, inPosition = false, onChange, allowRun = false, disabled, side, testId, tooltip = null }) {
   const help = useEditorHelp().operand;
-  const runOnly = allowRun && RUN_ONLY_TFS.includes(runTf);
-  const label = (tf) => help.timeframes[tf]?.label || tf;
-  const why = `On ${runTf} only Run TF operands with Bars back 0 are allowed`;
+  const place = useContext(ValuePlaceContext);
   return (
-    <FieldLabel label="Timeframe" tooltip={tooltip || help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>
-      <select className={sel} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
-        aria-label={`${side} timeframe`} data-testid={testId} title={help.timeframes[value]?.tooltip}>
-        {tfs.map((tf) => {
-          const off = runOnly && tf !== 'RUN' && tf !== value;
-          return <option key={tf} value={tf} disabled={off} title={off ? why : help.timeframes[tf]?.tooltip}>{label(tf)}</option>;
-        })}
-        {!tfs.includes(value) && <option value={value}>{label(value)}</option>}
-      </select>
-    </FieldLabel>
+    <TimeframeSelect value={value} options={valueTimeframes(kind, { strategy: allowRun, inside: inPosition ? IN_POSITION : place })} onChange={onChange}
+      disabled={disabled} ariaLabel={`${side} timeframe`} testId={testId} titleOf={(tf) => help.timeframes[tf]?.tooltip}
+      wrap={(select) => (
+        <FieldLabel label="Timeframe" tooltip={tooltip || help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>{select}</FieldLabel>
+      )} />
   );
 }
 

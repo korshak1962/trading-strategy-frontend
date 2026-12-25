@@ -1,6 +1,7 @@
 // src/utils/ChartDrawingUtils.js
 import { parseExchangeTs } from './dates';
 import { referencePlacement } from './ruleSeries';
+import { readsPeriodBefore } from './channelLayer';
 // Colours come from the theme tokens (src/theme/tokens.css, --chart-*), read at draw time: the
 // panes redraw on a theme switch (useTheme().theme in their effect dependencies).
 import { chartColor, resolveColor, withAlpha } from '../theme/theme';
@@ -980,7 +981,7 @@ export const findMinMaxPriceRange = (prices) => {
   // visibleTradeChannels picks the ones of the visible window, at most 60): on each trade bar the
   // channel its channel condition read - the node as known at the previous bar, lines from the
   // node's start to the signal bar - ending in a tick across the channel on the signal bar. Colour
-  // per trade (as the per-trade channels of CausalChannelBreakout); a Week channel on a daily run
+  // per trade (as the per-trade channels of CausalChannelBreakout); a channel longer than the run
   // is thicker (as "Also detect on" in the Indicators Chart). With a clicked trade, its channels
   // are emphasized and the others dimmed. Lines before the first drawn bar run off the plot's left
   // edge (clipped by the canvas).
@@ -1010,8 +1011,7 @@ export const findMinMaxPriceRange = (prices) => {
       if (!Array.isArray(tc.upper) || tc.upper.length < 2 || !Array.isArray(tc.lower) || tc.lower.length < 2) return;
       const isSelected = selected(tc);
       const dimmed = highlightTradeIndex !== null && !isSelected;
-      const weekOnDay = tc.channelTf === 'WEEK' && tc.weekAsOfPrevious;
-      const base = weekOnDay ? 2.5 : 1.5;
+      const base = readsPeriodBefore(tc) ? 2.5 : 1.5;
       ctx.strokeStyle = colorForTradeIndex(tc.tradeIndex ?? 0, dimmed ? 0.25 : isSelected ? 1 : 0.8);
       ctx.lineWidth = isSelected ? base + 1 : base;
       ctx.setLineDash(tc.side === 'EXIT' ? [5, 3] : []);
@@ -1038,7 +1038,7 @@ export const findMinMaxPriceRange = (prices) => {
 
   // Channels of the selected bar (a clicked candle or signal, utils/barChannels.js): what the strategy
   // read on that bar, lines up to the bar with a tick across the channel there. Coloured by
-  // direction as the channel tree; the parent levels are thinner, a Week channel on a daily run thicker.
+  // direction as the channel tree; the parent levels are thinner, a channel longer than the run thicker.
   export const drawBarChannels = (ctx, barChannels, dateRange, minMax, width, height) => {
     if (!barChannels || barChannels.length === 0) return;
     if (!dateRange || !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) return;
@@ -1051,11 +1051,11 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.save();
     ctx.setLineDash([]);
     // Parents first, the channel itself on top
-    [...barChannels].sort((a, b) => b.level - a.level).forEach(({ upper, lower, direction, level, week }) => {
+    [...barChannels].sort((a, b) => b.level - a.level).forEach(({ upper, lower, direction, level, longer }) => {
       const lines = [upper, lower].filter((points) => Array.isArray(points) && points.length > 1);
       if (lines.length < 2) return;
       ctx.strokeStyle = withAlpha(CHANNEL_TREE_COLORS[direction] ?? CHANNEL_TREE_COLORS[0], level > 0 ? 0.65 : 1);
-      ctx.lineWidth = (level > 0 ? 1.25 : 2.25) + (week ? 1 : 0);
+      ctx.lineWidth = (level > 0 ? 1.25 : 2.25) + (longer ? 1 : 0);
       const ends = lines.map((points) => {
         ctx.beginPath();
         points.forEach((p, i) => {

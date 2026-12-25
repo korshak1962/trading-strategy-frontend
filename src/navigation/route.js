@@ -25,6 +25,7 @@
 // (detector params, lastActualChannelsOnly) travels in history.state.channelsRequest. Without it
 // (a pasted link) the detector defaults apply.
 
+import { isTimeframe } from '../api/timeframes';
 import { RECURSIVE_DEFAULT_PARAMS } from '../components/channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../components/channelExplorer/format';
 
@@ -32,7 +33,6 @@ export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloa
 export const DEFAULT_TAB = 'backtest';
 
 const SCREENER_VIEWS = ['filters', 'results', 'universe'];
-const CHANNEL_TFS = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
 const CHANNEL_VIEWS = ['FULL', 'INCREMENTAL'];
 const DETECTOR_PARAM_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAnnualYieldPct', 'maxAnnualYieldPct'];
 const TICKER_RE = /^[A-Z0-9.^=_-]{1,20}$/;
@@ -57,7 +57,7 @@ export const normalizeChannelsRequest = (req) => {
   const from = validDate(req.from);
   const to = validDate(req.to);
   if (!TICKER_RE.test(ticker) || !from || !to) return null;
-  const tfs = (Array.isArray(req.timeframes) ? req.timeframes : []).filter((tf) => CHANNEL_TFS.includes(tf));
+  const tfs = (Array.isArray(req.timeframes) ? req.timeframes : []).filter(isTimeframe);
   const timeframes = tfs.length ? [...new Set(tfs)] : ['DAY'];
   const params = { ...RECURSIVE_DEFAULT_PARAMS };
   DETECTOR_PARAM_KEYS.forEach((k) => {

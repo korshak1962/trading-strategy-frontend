@@ -6,8 +6,9 @@
 // limit, the row's run-from / status facts, the result cell, the context columns, the week used, the
 // run notes and the "about N s left" estimate. The server is the authority for every result; nothing
 // here recomputes a strategy.
+import { featureLimit, isTimeframe, limitText, timeframeLabel } from '../../api/timeframes';
 import {
-  STRATEGY_TYPE, STRATEGY_STATE_VALUES, STRATEGY_TFS, STRATEGY_STATUS, getStrategyMeta, parseStrategyKey,
+  STRATEGY_TYPE, STRATEGY_STATE_VALUES, STRATEGY_STATUS, getStrategyMeta, parseStrategyKey,
 } from '../../api/screenerApi';
 import { isMinWidthParam, minWidthParamLabel, MIN_WIDTH_PARAM_TOOLTIP } from '../strategyConstructor/channelMinWidth';
 
@@ -43,7 +44,7 @@ export const STRATEGY_TEXTS = Object.freeze({
   strategy: 'One of your constructed strategies (Strategy Constructor). The condition pins the version you pick: later versions do not change it until you switch.',
   version: 'The version the condition runs. A newer version is offered as “Use vN”; the condition never switches by itself.',
   values: "Defaults: the strategy's default value of every parameter. Saved case: the best values an optimization found; the values are copied into the filter, so later changes to the strategy or the case don't change this condition. There is no grid here: the screener doesn't optimize.",
-  tf: 'The bars the strategy runs on. DAY: up to the basis day. WEEK: the week of the basis day while that week is still open (provisional, its bars up to the basis day), else the last closed week. A strategy condition makes the whole filter a DAY filter.',
+  tf: 'The bars the strategy runs on. Day: up to the basis day. A longer timeframe: the period of the basis day (its week, its month) while it is still open (provisional, its bars up to the basis day), else the last closed one. A strategy condition makes the whole filter a Day filter.',
   state: "What the strategy's own run shows on the basis bar. Entry / exit / holding look at the trades it made; 'a rule passes' looks at the rule's conditions only.",
   bars: '1 to 20 bars of the timeframe, the basis bar included.',
   rule: "Checks this rule's conditions on the basis bar with the strategy's own trade (rules that read the open trade see the strategy's position).",
@@ -51,7 +52,6 @@ export const STRATEGY_TEXTS = Object.freeze({
   help: 'Runs the strategy on every ticker from the run-from date to the basis day, long only, and checks its trades on the basis bar. About 40 s for the universe.',
   context: 'From the same run of the strategy on this ticker, from the run-from date to the basis day. For your information only: they are not part of the condition, and picking the best rows by them is a selection bias (many tickers, one strategy).',
   caseTicker: "The case's values were optimized on this ticker; its results here are in-sample.",
-  weekTitle: 'The basis week was still open when the run happened, so the strategy ran on the forming week up to the basis day. Its answer can change when the week closes. When the week is closed, the strategy runs on closed weeks only.',
   backtest: 'Open this ticker in the Strategy Backtester with the strategy, values and dates of the condition (prepares the full indicator set first when the ticker has only the minimal one).',
   backtestDeleted: 'The strategy was deleted in the Constructor: the screener still runs its stored version, but the Backtester cannot open it.',
 });
@@ -135,7 +135,8 @@ export const validateStrategyCondition = (c, { today = null } = {}) => {
   const limits = getStrategyMeta().limits;
   if (!s.key) errs.push('choose a strategy');
   else if (!parseStrategyKey(s.key)) errs.push(`unknown strategy key ${s.key}`);
-  if (!STRATEGY_TFS.includes(c.tf)) errs.push('strategy conditions run on DAY or WEEK only');
+  const limit = isTimeframe(c.tf) ? featureLimit('SCREENER', c.tf) : null;
+  if (limit || !isTimeframe(c.tf)) errs.push(`${timeframeLabel(c.tf) || 'This timeframe'} is not available here${limit ? `: ${limitText(limit)}` : '.'}`);
   if (!STRATEGY_STATE_VALUES.includes(s.state)) errs.push('choose the state on the basis bar');
   if (s.state === 'ENTRY_WITHIN') {
     const b = Number(s.bars);
@@ -217,7 +218,7 @@ export const strategyCaseOptions = (cases, strategyId) => (cases || [])
     const keys = (Array.isArray(c.strategyKeys) ? c.strategyKeys : []).filter((k) => parseStrategyKey(k) != null);
     const own = keys.map(parseStrategyKey).filter((k) => k && k.id === strategyId);
     if (!own.length) return null;
-    const head = [`#${c.id}`, c.ticker, c.timeframe, `${fmtDayOf(c.startDate)}…${fmtDayOf(c.endDate)}`].filter(Boolean).join(' ');
+    const head = [`#${c.id}`, c.ticker, timeframeLabel(c.timeframe), `${fmtDayOf(c.startDate)}…${fmtDayOf(c.endDate)}`].filter(Boolean).join(' ');
     const stats = [c.trades != null ? pluralOf(c.trades, 'trade') : null, signedPct(c.longPnlPercent), `v${own[0].version}`].filter(Boolean).join(' · ');
     const multi = keys.length > 1;
     return {
@@ -257,7 +258,7 @@ export const pinnedStatusOf = (c, index, strategyStatus = [], info = null) => {
 export const smaCoverageText = (info) => {
   const rows = (info?.smaCoverage || []).filter((x) => x.n != null && x.total != null && x.stored != null && x.stored < x.total);
   if (!rows.length) return null;
-  const parts = rows.map((x) => `${x.tf || 'DAY'} SMA ${x.n} is stored for ${x.stored} of ${x.total} universe members`);
+  const parts = rows.map((x) => `${timeframeLabel(x.tf || 'DAY')} SMA ${x.n} is stored for ${x.stored} of ${x.total} universe members`);
   return `${parts.join('; ')}. The others are not evaluated until it is computed: saving the active filter starts that in the background.`;
 };
 
@@ -464,16 +465,28 @@ export const strategyCellLines = (cr, cond, reasonText) => {
   return { line1: since(), line2: null, line2Class: posClass };
 };
 
-/** `forming week of 2026-11-23 (bars to 2026-11-25)` / `closed week of 2026-11-16`. */
-export const weekUsedText = (week) => {
-  if (!week?.key) return null;
-  return week.forming
-    ? `forming week of ${week.key}${week.lastDay ? ` (bars to ${week.lastDay})` : ''}`
-    : `closed week of ${week.key}`;
+/** "week" / "month": the period of a timeframe in a sentence. */
+export const periodName = (tf) => timeframeLabel(tf).toLowerCase();
+
+/**
+ * The period a strategy condition longer than a day used (the cell's `week`, also for a month):
+ * `forming week of 2026-11-23 (bars to 2026-11-25)` / `closed month of 2026-10-01`.
+ */
+export const periodUsedText = (period, tf) => {
+  if (!period?.key) return null;
+  return period.forming
+    ? `forming ${periodName(tf)} of ${period.key}${period.lastDay ? ` (bars to ${period.lastDay})` : ''}`
+    : `closed ${periodName(tf)} of ${period.key}`;
 };
 
+/** The tooltip of that period above the results. */
+export const periodTitle = (tf, forming) => (forming
+  ? `The ${periodName(tf)} of the basis day was still open when the run happened, so the strategy ran on its bars up to the basis day. `
+    + `Its answer can change when the ${periodName(tf)} closes.`
+  : `The ${periodName(tf)} of the basis day was closed: the strategy ran on closed bars only.`);
+
 /** The multi-line tooltip of a strategy cell. */
-export const strategyCellTitle = (cr, reasonText) => {
+export const strategyCellTitle = (cr, reasonText, tf) => {
   const s = cr?.strategy;
   if (!s) return reasonText(cr?.reason) || '';
   const ctx = s.context || {};
@@ -482,7 +495,7 @@ export const strategyCellTitle = (cr, reasonText) => {
     s.lastEntry ? `last entry ${s.lastEntry.date} at ${fmtPrice(s.lastEntry.price)}` : null,
     s.lastExit ? `last exit ${s.lastExit.date} at ${fmtPrice(s.lastExit.price)}` : null,
     ctx.anchor ? `run from ${ctx.anchor}${ctx.runFrom && ctx.runFrom !== ctx.anchor ? ` (ticker from ${ctx.runFrom})` : ''}` : null,
-    s.week ? `week used: ${weekUsedText(s.week)}` : null,
+    s.week ? `${periodName(tf)} used: ${periodUsedText(s.week, tf)}` : null,
     cr.reason && cr.reason !== 'NOT_MET' ? (strategyReasonDetail(cr) || reasonText(cr.reason)) : null,
     s.note,
   ];
@@ -567,14 +580,17 @@ export const writeContextToggle = (on) => {
 // ---- run header and notes (designer §5.3, §5.4) ----
 
 /**
- * The week used per WEEK strategy condition: `[{index, ordinal, text, forming}]` from the first row
- * whose cell carries `week`.
+ * The period used per strategy condition longer than a day: `[{index, ordinal, name, title, text, forming}]` from the
+ * first row whose cell carries it (`week`, also for a month).
  */
-export const weeksUsed = (conditions, rows) => (conditions || []).map((c, i) => {
-  if (!isStrategyCondition(c) || c.tf !== 'WEEK') return null;
+export const periodsUsed = (conditions, rows) => (conditions || []).map((c, i) => {
+  if (!isStrategyCondition(c)) return null;
   const w = (rows || []).map((r) => r.conditions?.[i]?.strategy?.week).find((x) => x?.key);
   if (!w) return null;
-  return { index: i, ordinal: strategyOrdinal(conditions, i), text: weekUsedText(w), forming: w.forming };
+  return {
+    index: i, ordinal: strategyOrdinal(conditions, i), name: periodName(c.tf), title: periodTitle(c.tf, w.forming),
+    text: periodUsedText(w, c.tf), forming: w.forming,
+  };
 }).filter(Boolean);
 
 /** A1: how the missing SMA gets computed, as the run note's second sentence. */

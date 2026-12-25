@@ -4,6 +4,8 @@
 // field) always stays a fraction (0.05 = 5%) - only the UI displays/edits it as a whole
 // percentage (5). Convert here, at the boundary, rather than inline in each component.
 
+import { isTimeframe, timeframeRank } from '../../api/timeframes';
+
 // Fraction (0.05) -> display number (5), for populating an editable input.
 export const fractionToDisplayPct = (fraction) => fraction * 100;
 
@@ -90,13 +92,13 @@ export const formatSlopePctYear = (ch, barsPerYear) => {
 
 // ---- card order: hierarchy, youngest first ----
 
-const TF_ORDER = { MIN5: 0, HOUR: 1, DAY: 2, WEEK: 3, MONTH: 4 };
+const tfOrder = (tf) => (isTimeframe(tf) ? timeframeRank(tf) : Infinity);
 const depthOf = (ch) => (isNum(ch.depth) && ch.depth >= 0 ? ch.depth : -1);
 
 // Finer timeframe first (depth is a per-timeframe recursion depth, not comparable across TFs),
 // then deeper first, then later start first (ISO strings compare chronologically).
 const youngestFirst = (a, b) =>
-  (TF_ORDER[a.timeframe] ?? 9) - (TF_ORDER[b.timeframe] ?? 9)
+  (tfOrder(a.timeframe) === tfOrder(b.timeframe) ? 0 : tfOrder(a.timeframe) - tfOrder(b.timeframe))
   || depthOf(b) - depthOf(a)
   || String(b.startDate ?? '').localeCompare(String(a.startDate ?? ''));
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { fromConstructedDTO } from '../../api/constructedApi';
 import {
   commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem, fieldTooltipPrefix, hasPartialWidthRange, isEmptyField,
-  isWidthConditionParam, isWidthLowerLimit, noteHolds, noteTouchedBy, paramsWithFields, runWidthModel, searchWidthInstead, undo,
+  isWidthConditionParam, isWidthLowerLimit, noteHolds, noteTouchedBy, paramsWithFields, refusedParam, runWidthModel, searchWidthInstead, undo,
   useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthLine, withoutEmptyWidths,
 } from '../../components/strategyConstructor/runMinWidth';
 import { parseThresholdName, thresholdTextsOf } from '../../components/strategyConstructor/constructedFormat';
@@ -344,7 +344,7 @@ describe('older strategies: which fields', () => {
     const { model } = setup(rules, params, { savedMinWidth: saved(10, [10, 15], 15) });
     const week = commitCondition(model, params, X, 12);
     expect(values(week.params, M, W)).toEqual([10, 12]);
-    expect(plain(week.note.text)).toMatch(/^Min channel width, Week is now 12 % too \(was 15 %\)/);
+    expect(plain(week.note.text)).toMatch(/^Min channel width for Week channels is now 12 % too \(was 15 %\)/);
     expect(values(commitCondition(model, params, 'R1.C1.min', 6).params, M, W)).toEqual([6, 15]);
     const s = { channelMinWidth: { unit: 'PCT', value: 10, week: 15 } };
     const run = [rule(1, 'LongOpen', [width(1, 9), metric(2, 'EXISTS', { min: 1 }, { tf: 'WEEK' })])];
@@ -455,5 +455,20 @@ describe('labels, chart', () => {
     const model = buildChecklistModel(chart);
     const ms = [...model.barIndexByMs.keys()][0];
     expect(checklistAt(model, ms).map((s) => s.channelWidthText)).toEqual(['Min channel width 5 %: narrower channels are skipped.', null]);
+  });
+});
+
+describe('a number the server refused', () => {
+  const problem = { path: 'channelMinWidth.hour.pct', text: 'Backtest failed: “A” v1: Hour is not read.', reason: 'CHANNEL_MIN_WIDTH_TF' };
+  const own = { 'channelMinWidth.pct': { value: 5 }, 'channelMinWidth.hour.pct': { value: 1 } };
+
+  it('stands at its row, without the name of the failed action', () => {
+    expect(refusedParam(problem, { A: own, B: {} })).toEqual({ strategyName: 'A', paramName: problem.path, text: '“A” v1: Hour is not read.' });
+  });
+
+  it('marks nothing when it is about something else or when two strategies have the number', () => {
+    expect(refusedParam({ ...problem, path: 'R1.C1.left' }, { A: own })).toBeNull();
+    expect(refusedParam(problem, { A: own, B: own })).toBeNull();
+    expect(refusedParam(null, { A: own })).toBeNull();
   });
 });

@@ -65,9 +65,9 @@ describe('block reducer', () => {
 
   it('step texts are worded by the UI; summary; chat run count', () => {
     expect(stepText({ tool: 'run_backtest', state: 'RUNNING', args: { ticker: 'AAPL', timeframe: 'DAY', from: '2020-01-02', to: '2025-12-31' } }))
-      .toBe('Running backtest · AAPL DAY · 2020-01-02 – 2025-12-31');
+      .toBe('Running backtest · AAPL Day · 2020-01-02 – 2025-12-31');
     expect(stepText({ tool: 'run_backtest', state: 'DONE', args: { ticker: 'AAPL', timeframe: 'DAY' }, runId: 'AR-20261213-0007' }))
-      .toBe('Backtest AAPL DAY · AR-20261213-0007');
+      .toBe('Backtest AAPL Day · AR-20261213-0007');
     expect(stepText({ tool: 'mystery', state: 'DONE', label: 'Did a thing' })).toBe('Did a thing');
     expect(activitySummary([{ tool: 'list_strategies', state: 'DONE', elapsedMs: 300 }, { tool: 'run_backtest', state: 'DONE', elapsedMs: 4200 }]))
       .toBe('2 steps · 1 run · 5 s');
@@ -91,7 +91,7 @@ describe('show whitelist', () => {
     const a = normalizeAction({ type: 'OPEN_RUN', label: 'Delete everything', payload: { runId: 'AR-20261213-0007' } });
     expect(actionView(a).label).toBe('Open in Backtest');
     const d = normalizeAction({ type: 'OFFER_DOWNLOAD', label: 'x', payload: { market: 'US', source: 'yahoo', tickers: ['AAPL'], timeFrame: 'HOUR', from: null } });
-    expect(actionView(d).label).toBe('Download AAPL HOUR');
+    expect(actionView(d).label).toBe('Download AAPL Hour');
     expect(actionView({ type: 'OPEN_CASE', payload: { caseId: 12 } }).label).toBe('Open case #12');
   });
 

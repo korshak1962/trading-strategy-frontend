@@ -6,7 +6,7 @@
 import { sideParamOf } from '../api/constructedApi';
 import { CHANNEL_METRIC_TEXTS } from '../api/editorTexts';
 import { numberParamByName } from '../api/indicatorCatalog';
-import { isMinWidthParam, MIN_WIDTH_PARAM_TOOLTIP } from '../components/strategyConstructor/channelMinWidth';
+import { minWidthParamOf, ownWidthTooltip, MIN_WIDTH_PARAM_TOOLTIP } from '../components/strategyConstructor/channelMinWidth';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
   CausalChannelBreakoutStrategy: {
@@ -109,8 +109,9 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
  */
 export function getParamDescription(strategyName, paramName, note = null, metrics = null) {
   if (note) return note;
-  // the strategy's Min channel width (channelMinWidth.pct / .week.atr …, stage 3 of designer_channel_min_width_v1 §8)
-  if (isMinWidthParam(paramName)) return MIN_WIDTH_PARAM_TOOLTIP;
+  // the strategy's Min channel width (channelMinWidth.pct / .<timeframe>.atr …, stage 3 of designer_channel_min_width_v1 §8)
+  const width = minWidthParamOf(paramName);
+  if (width) return width.tf ? `${ownWidthTooltip(width.tf)} ${MIN_WIDTH_PARAM_TOOLTIP}` : MIN_WIDTH_PARAM_TOOLTIP;
   if (AXIS_RE.test(paramName || '')) return AXIS_DESCRIPTION;
   const threshold = THRESHOLD_NAME_RE.exec(paramName || '');
   if (threshold) {

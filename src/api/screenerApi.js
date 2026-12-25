@@ -49,7 +49,6 @@ export const OPERATORS = Object.freeze([
   { value: 'LT', label: '<' },
   { value: 'LTE', label: '≤' },
 ].map((o) => ({ ...o, menuLabel: OPERATOR_TEXTS[o.value].menuLabel, tooltip: OPERATOR_TEXTS[o.value].tooltip })));
-export const SCREEN_TFS = Object.freeze(['DAY', 'WEEK']);
 export const LEVELS = Object.freeze([0, 1, 2]);
 export const SMA_MIN = 5;
 export const SMA_MAX = 200;
@@ -172,8 +171,6 @@ export const STRATEGY_TYPE = 'STRATEGY';
 export const STRATEGY_STATE_VALUES = Object.freeze(['ENTRY', 'EXIT', 'IN_LONG', 'FLAT', 'ENTRY_WITHIN', 'RULE']);
 /** Fallback of meta.strategyLimits: at most 3 distinct runs per filter, ENTRY_WITHIN 1..20 bars. */
 export const STRATEGY_LIMITS = Object.freeze({ maxRuns: 3, withinBarsMin: 1, withinBarsMax: 20 });
-/** Strategy conditions run on DAY or WEEK only (HOUR / MIN5 / MONTH refused). */
-export const STRATEGY_TFS = Object.freeze(['DAY', 'WEEK']);
 
 const STRATEGY_KEY_RE = /^Constructed:(\d+)@(\d+)$/;
 /** `Constructed:54@1` → `{id: 54, version: 1}`, else null. */

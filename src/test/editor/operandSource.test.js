@@ -1,14 +1,14 @@
 // Gate G4 (editor UX Stage A): the Source ↔ kind mapping is total and invertible, and every Source
 // transition writes the operand master's two-select path writes (all kinds × sides × 5 run TFs).
+import { descriptorOf } from '../../api/indicatorCatalog';
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   setIndicatorCatalog, getIndicatorCatalog, FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS,
-  defaultLengthOf, operandTfsOf, operandUnitOf, unitLabel, kindName, runTfNotSupportedText, isBrickOperand,
+  defaultLengthOf, operandUnitOf, unitLabel, kindName, isBrickOperand,
 } from '../../api/indicatorCatalog';
-import { SCREEN_TFS } from '../../api/screenerApi';
-import { CONSTRUCTED_TFS, LEVELS_DEFAULTS } from '../../api/constructedApi';
+import { LEVELS_DEFAULTS } from '../../api/constructedApi';
 import { unitsClash, RUN_TF } from '../../components/universeScreener/conditionFormat';
 import {
   newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand,
@@ -19,6 +19,14 @@ import {
 import { FIXTURE_DIR } from './baselines';
 
 // ---- verbatim copies of master d63c613 (OperandPicker.changeKind / disabledReason, BrickOperandEditor.changeForm) ----
+
+const SCREEN_TFS = ['DAY', 'WEEK'];
+const operandTfsOf = (kind, tfs) => {
+  const allowed = descriptorOf(kind)?.timeframes;
+  if (!allowed || !allowed.length) return tfs;
+  const out = tfs.filter((tf) => allowed.includes(tf));
+  return out.length ? out : tfs;
+};
 
 const legacyChangeKind = (value, kind, allowRun) => {
   const set = (patch) => ({ ...value, ...patch });
@@ -32,9 +40,7 @@ const legacyChangeKind = (value, kind, allowRun) => {
   });
 };
 
-const legacyDisabledReason = (kind, runTf, otherUnit) => {
-  const notRun = runTfNotSupportedText(kind, runTf);
-  if (notRun) return notRun;
+const legacyDisabledReason = (kind, otherUnit) => {
   const u = operandUnitOf({ kind });
   if (unitsClash(u, otherUnit)) {
     return `${kindName(kind)} is a ${unitLabel(u)} value; the left side is a ${unitLabel(otherUnit)} value: `
@@ -99,25 +105,25 @@ describe('G4 source mapping', () => {
     expect(sourceOf(null).source).toBe('UNKNOWN:');
   });
 
-  it('transition == the legacy two-select path (every from-kind × to-source × side × 5 run TFs × allowRun)', () => {
+  it('transition == the legacy two-select path (every from-kind × to-source × side × allowRun)', () => {
     const targets = [...plainKinds(), ...STAGED_SOURCES];
     let n = 0;
-    CONSTRUCTED_TFS.forEach((runTf) => ['left', 'right'].forEach((side) => [true, false].forEach((allowRun) => {
+    ['left', 'right'].forEach((side) => [true, false].forEach((allowRun) => {
       operandsOf().forEach((o) => {
         targets.forEach((kind) => {
           if (side === 'left' && kind === CONST_KIND) return;
           const otherUnit = side === 'right' ? 'ATR_MULTIPLE' : null;
-          const ctx = { allowRun, levelsSpec: LEVELS_DEFAULTS, otherUnit, runTf };
+          const ctx = { allowRun, levelsSpec: LEVELS_DEFAULTS, otherUnit };
           const s = sourceOf({ kind });
           const actual = FIELD_KINDS.includes(kind)
             ? transition(o, PRICE_BAR, kind, ctx)
             : transition(o, s.source, null, ctx);
-          expect(actual, `${runTf} ${side} ${allowRun} ${o.kind}→${kind}`).toEqual(legacyPath(o, kind, ctx));
+          expect(actual, `${side} ${allowRun} ${o.kind}→${kind}`).toEqual(legacyPath(o, kind, ctx));
           n += 1;
         });
       });
-    })));
-    expect(n).toBeGreaterThan(10000);
+    }));
+    expect(n).toBeGreaterThan(2000);
   });
 
   it('re-picking the current Source / Field is a no-op (same object)', () => {
@@ -133,27 +139,20 @@ describe('G4 source mapping', () => {
   });
 });
 
-describe('G4 menu: disabled reasons are the legacy ones (5 run TFs)', () => {
+describe('G4 menu: disabled reasons are the legacy ones, whatever the preview runs on', () => {
   it('market items and Price bar', () => {
-    CONSTRUCTED_TFS.forEach((runTf) => ['left', 'right'].forEach((side) => [null, 'PRICE', 'PRICE_RANGE', 'PERCENT', 'VOLUME'].forEach((otherUnit) => {
-      const groups = sourceGroups({ side, runTf, otherUnit, current: null });
+    ['left', 'right'].forEach((side) => [null, 'PRICE', 'PRICE_RANGE', 'PERCENT', 'VOLUME'].forEach((otherUnit) => {
+      const groups = sourceGroups({ side, otherUnit, current: null });
       const market = groups.find((g) => g.name === 'MARKET');
       getIndicatorCatalog().indicators.forEach((d) => {
         const it = market.items.find((x) => x.source === d.name);
-        expect(it.disabledReason, `${runTf} ${side} ${otherUnit} ${d.name}`).toBe(legacyDisabledReason(d.name, runTf, side === 'right' ? otherUnit : null));
+        expect(it.disabledReason, `${side} ${otherUnit} ${d.name}`).toBe(legacyDisabledReason(d.name, side === 'right' ? otherUnit : null));
       });
-      const reasons = FIELD_KINDS.map((k) => legacyDisabledReason(k, runTf, side === 'right' ? otherUnit : null));
+      const reasons = FIELD_KINDS.map((k) => legacyDisabledReason(k, side === 'right' ? otherUnit : null));
       const pb = market.items.find((x) => x.source === PRICE_BAR);
       expect(!!pb.disabledReason).toBe(reasons.every(Boolean));
       expect(groups.some((g) => g.name === 'NUMBER')).toBe(side === 'right');
-    })));
-  });
-
-  it('MIN5 disables the indicators that do not run there', () => {
-    const groups = sourceGroups({ side: 'left', runTf: 'MIN5', current: null });
-    const off = groups[0].items.filter((x) => x.disabledReason).map((x) => x.source);
-    const expected = getIndicatorCatalog().indicators.filter((d) => !d.runTimeframes.includes('MIN5')).map((d) => d.name);
-    expect(off.sort()).toEqual(expected.sort());
+    }));
   });
 
   it('screener menu = Market data + Number only; constructor adds Levels / functions / position', () => {

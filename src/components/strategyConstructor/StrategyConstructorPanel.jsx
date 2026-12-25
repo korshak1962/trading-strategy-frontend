@@ -33,6 +33,9 @@
 // rule shows the filter as one read-only block with its status (the stored version's
 // `filterLinkStatus`). Update, "Turn into editable conditions" and "Remove link" change the draft only;
 // Save writes the next version, as for Import and Unpack.
+import { runsOnText, useTimeframes, timeframeLabel } from '../../api/timeframes';
+import { firstRunCause, runProblemText } from '../../utils/whereCanRun';
+import RunsOnLine from './RunsOnLine';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem, effectiveIds } from '../../utils/problemPath';
@@ -40,6 +43,7 @@ import ConstructedStrategyList from './ConstructedStrategyList';
 import RuleEditor from './RuleEditor';
 import ImportFromFilterDialog from './ImportFromFilterDialog';
 import ConstructedPreview from './ConstructedPreview';
+import { useChannelPrep } from '../channelPrep/useChannelPrep';
 import { previewSettingsOf, previewStaleReason } from './previewFormat';
 import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
@@ -60,8 +64,8 @@ import {
 } from './editorLeave';
 import {
   DEFAULT_META, getConstructedMeta, listConstructed, getConstructed, createConstructed, updateConstructed,
-  deleteConstructed, previewConstructed, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
-  CONSTRUCTED_TFS, linkValue, setThreshold,
+  deleteConstructed, previewConstructed, previewRequest, toConstructedRequest, toDefinitionRequest, normalizeMeta, allReferenceCount,
+  linkValue, setThreshold,
 } from '../../api/constructedApi';
 import { describeApiError } from '../../api/httpClient';
 import { exchangeToday, addYearsIso, fmtExchangeIntl } from '../../utils/dates';
@@ -69,20 +73,25 @@ import AskHelperLink from '../helper/AskHelperLink';
 import { getAgentDraft } from '../../api/agentApi';
 import { helperDraftEditorState, helperDraftStripText, routeOpenStep, takeHelperOpen } from '../../helper/helperDraftEditor';
 import {
-  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, runTfsHint, runTfError, linkedRunTfProblem, axisUsage, newAxis,
+  newDraft, newRule, definitionSignature, validateDraft, runTfsOf, axisUsage, newAxis,
   axisHintFor, lastLevelsTemplate, applyLevelsToAll,
   constructedErrorHint, channelBlockWarnings, levelsTakeProfitWarnings, levelsLegendLines,
   usesPosition, positionRuleWarnings, syncTrailAxis,
 } from './constructedFormat';
-import { applyChannelToAll } from '../../utils/channelOperand';
+import { applyChannelToAll, channelReadsOf } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
-  changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldOfPath, minWidthFields, minWidthFor,
+  changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldFor, minWidthFieldOfPath, minWidthFields, minWidthFor,
+  linkedFieldsOf, ownKeyOf, removeOwnMinWidth,
   ownMinWidthValues, takeAsMinWidth, oneWidthForStrategy, unitOfSetting, valueText,
   convertWidthPlan, stripLinkedMinWidthAtr, filterWidthChoiceNote,
 } from './channelMinWidth';
 import { ConvertWidthDialog } from './FilterWidthChoice';
+
+// where the focus returns at Min channel width
+const CMW_ADD = 'cmw-add-own';
+const CMW_UNDO = 'cmw-undo';
 
 const input = 'w-full p-2 border rounded';
 const label = 'block text-sm font-medium text-gray-700 mb-1';
@@ -150,6 +159,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [previewProblem, setPreviewError] = useReducer(problemReducer, null);
   const previewError = previewProblem?.text ?? null;
   const previewSeq = useRef(0);
+  const { reset: resetChannelPrep, ...channelPrep } = useChannelPrep(); // the channels of a long preview first
   const loadSeq = useRef(0);
   const [leaveOpen, setLeaveOpen] = useState(false);       // the "Unsaved changes" dialog
   const [focusTarget, setFocusTarget] = useState(null);    // list row (id) / 'new' to focus after Close
@@ -166,7 +176,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // one Min channel width per strategy (designer_channel_min_width_v1 §2, §3, §5): its inputs, the green note with
   // Undo (shown while the draft is the one the action made), the focus / 2 s outline after "Use as" / "Change"
   const cmwInputRef = useRef(null);
-  const cmwWeekRef = useRef(null);
+  const cmwOwnRefs = useRef({}); // {hour: input}
+  const cmwAddRef = useRef(null);
+  const cmwUndoRef = useRef(null);
   const cmwUseOneRef = useRef(null);
   const [cmwNote, setCmwNote] = useState(null); // {text, kind, field, undo: draft, after: draft, returnId}
   const [cmwFocus, setCmwFocus] = useState(null); // {field, flash} | {returnId} (after Undo)
@@ -209,6 +221,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setHelperDraftError(null);
     setCmwNote(null);
     previewSeq.current += 1;
+    setPreviewBusy(false);
+    resetChannelPrep();
   };
 
   const openStrategy = useCallback(async (id) => {
@@ -244,7 +258,17 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, openStrategy]);
 
+  // The editor is closed (also by Back): the run and the channel calculation of its preview are let go
+  const editorOpen = !!draft;
+  useEffect(() => {
+    if (editorOpen) return;
+    previewSeq.current += 1;
+    setPreviewBusy(false);
+    resetChannelPrep();
+  }, [editorOpen, resetChannelPrep]);
+
   const draftSig = draft ? definitionSignature(draft) : null;
+  const previewSignature = JSON.stringify([draftSig, previewForm]);
   const dirtyRules = !!draft && (!saved || draftSig !== definitionSignature(saved));
   const dirty = !!draft && (dirtyRules || !saved || (draft.name || '') !== (saved.name || '') || (draft.note || '') !== (saved.note || ''));
   // What the Helper is told about this tab: the open strategy and its rule rows as displayed
@@ -267,17 +291,23 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       strategyDraft,
     };
   });
+  const timeframes = useTimeframes();
   const validation = useMemo(
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
       levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
       minWidthUnit: meta.channelMinWidth,
     }) : null),
-    [draft, meta],
+    // `timeframes`: the checks read them
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft, meta, timeframes],
   );
-  const runTfs = draft ? runTfsOf(draft.rules) : ['DAY', 'WEEK'];
+  const runTfs = draft ? runTfsOf(draft.rules) : [];
+  const runTfProblem = draft
+    ? runProblemText([{ name: draft.name?.trim() || 'This strategy', rules: draft.rules }], previewForm.timeFrame) : null;
   // ---- Min channel width of the strategy ----
-  const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules, timeframes]);
   const cmwLegacy = isLegacyMinWidth(draft);
   const cmwSetting = draft?.channelMinWidth ?? null;
   // stage 3: a linked number runs at its axis value - the detector blocks and notes read that
@@ -293,24 +323,25 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     unitMeta: meta.channelMinWidth,
     valueFor: (tf) => minWidthFor(cmwEffective, cmwFields, tf),
     // "Change" in a detector block: to the field of the block's timeframe
-    focusSetting: (tf) => setCmwFocus({ field: tf === 'WEEK' && cmwFields.both ? 'week' : 'value', flash: true }),
+    focusSetting: (tf) => setCmwFocus({ field: minWidthFieldFor(cmwSetting, cmwFields, tf), flash: true }),
     useAs: (ri, ci, returnId) => {
-      const res = takeAsMinWidth(draft, ri, ci);
+      const res = takeAsMinWidth(draft, ri, ci, undefined, meta.channelMinWidth);
       if (!res) return;
       setDraft(res.draft);
-      setCmwNote({ ...res.note, undo: draft, after: res.draft, returnId });
+      setCmwNote({ ...res.note, undo: draft, after: res.draft, returnId, only: res.only });
       setCmwFocus({ field: res.note.field, flash: true });
     },
   } : null), [draft, cmwSetting, cmwEffective, cmwFields, cmwDecides, cmwLegacy, meta.channelMinWidth]);
   useEffect(() => {
     if (!cmwFocus) return;
     if (cmwFocus.returnId) { // after Undo: back to the button that was pressed
-      const el = cmwFocus.returnId === 'cmw-use-one' ? cmwUseOneRef.current : document.getElementById(cmwFocus.returnId);
+      const el = { 'cmw-use-one': cmwUseOneRef, [CMW_ADD]: cmwAddRef, [CMW_UNDO]: cmwUndoRef }[cmwFocus.returnId]?.current
+        ?? document.getElementById(cmwFocus.returnId) ?? cmwInputRef.current;
       el?.focus?.();
       setCmwFocus(null);
       return;
     }
-    const el = (cmwFocus.field === 'week' ? cmwWeekRef.current : null) || cmwInputRef.current;
+    const el = cmwOwnRefs.current[cmwFocus.field] || cmwInputRef.current;
     if (el) {
       const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
       el.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
@@ -330,7 +361,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setCmwNote({ ...res.note, field: 'value', undo: draft, after: res.draft, returnId: 'cmw-use-one' });
     setCmwFocus({ field: 'value', flash: false });
   };
-  // the unit select (designer §2.3): the number starts at the new unit's start value, Week empties; Undo
+  // the unit select (designer §2.3): the number starts at the new unit's start value, the own numbers go; Undo
   // stage 3: a linked number is unlinked (its axis removed when nothing else uses it): one unit per sweep
   const handleCmwUnit = (unit) => {
     const res = changeMinWidthUnitInDraft(draft, unit, meta.channelMinWidth, axisUsage(draft.rules));
@@ -375,6 +406,23 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     }
     return { ...d, channelMinWidth: setMinWidthLink(s, field, [{ sign: 1, axis: want }]) };
   });
+  // own numbers of single timeframes: "+ Own number" opens an empty field, ✕ removes it (with its link)
+  const handleCmwAddOwn = (tf) => {
+    setDraft((d) => ({ ...d, channelMinWidth: { ...d.channelMinWidth, [ownKeyOf(tf)]: '' } }));
+    setCmwFocus({ field: ownKeyOf(tf), flash: false });
+  };
+  const handleCmwRemoveOwn = (key) => {
+    setDraft((d) => removeOwnMinWidth(d, key, axisUsage(d.rules)));
+    setCmwFocus({ returnId: CMW_ADD });
+  };
+  // "Change only Hour" in the note of "Use as": Undo still goes back to before the whole click
+  const handleCmwOnly = () => {
+    const { only, undo, returnId } = cmwNote;
+    setDraft(only.draft);
+    setCmwNote({ ...only.note, undo, after: only.draft, returnId });
+    setCmwFocus({ returnId: CMW_UNDO });
+    setCmwFlash(true);
+  };
   const handleCmwUndo = () => {
     if (!cmwNote) return;
     setDraft(cmwNote.undo);
@@ -384,7 +432,6 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // a server error that names the setting is shown at its field too (designer §2.6)
   const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
   const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
-  const previewTfs = meta.timeframes.filter((tf) => CONSTRUCTED_TFS.includes(tf));
   const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
   // stage 4c-1: a LongOpen / LongBlock rule reading the trade changes nothing; PD = a rule reads the trade
@@ -535,7 +582,6 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   }, { enabled: !!draft && routeId !== undefined, level: ESCAPE_LEVEL.EDITOR });
 
   // A newly opened editor scrolls into view (the list above it is gone)
-  const editorOpen = !!draft;
   useEffect(() => {
     if (editorOpen) editorRef.current?.scrollIntoView?.({ block: 'start' });
   }, [editorOpen, editorSession]);
@@ -585,7 +631,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       right: c.right === old.name ? patch.name : c.right,
     }));
     let cmw = d.channelMinWidth;
-    ['value', 'week'].forEach((f) => {
+    linkedFieldsOf(cmw).forEach((f) => {
       if (minWidthLinkOf(cmw, f)?.[0]?.axis === old.name) cmw = setMinWidthLink(cmw, f, [{ sign: 1, axis: patch.name }]);
     });
     next.channelMinWidth = cmw;
@@ -619,7 +665,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       // the Min channel width linked to it keeps the number it had through the link
       let cmw = d.channelMinWidth;
       const eff = effectiveMinWidth(cmw, d.axes);
-      ['value', 'week'].forEach((f) => {
+      linkedFieldsOf(cmw).forEach((f) => {
         if (minWidthLinkOf(cmw, f)?.[0]?.axis === axis.name) cmw = { ...setMinWidthLink(cmw, f, null), [f]: eff[f] };
       });
       return {
@@ -724,7 +770,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setRule(i, convertLinkToCopy(stripLinkedMinWidthAtr(rule, filterId), filterId));
     // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
     const widths = linkedFilterWidths(rule, filterId);
-    const mine = cmwDecides ? minWidthFor(cmwSetting, cmwFields, 'DAY') : null;
+    const readTf = channelReadsOf(rule.conditions.find((c) => c.fromFilter === filterId && channelReadsOf(c.condition).length)?.condition)[0]?.at?.tf;
+    const mine = cmwDecides ? minWidthFor(cmwEffective, cmwFields, readTf) : null;
     const they = widths.length && mine != null ? ` They now use Min channel width ${valueText(mine, unitOfSetting(cmwSetting))}.` : '';
     linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${they}`);
   };
@@ -839,14 +886,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       minWidthUnit: meta.channelMinWidth,
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
-    const tfErr = runTfError(draft.rules, previewForm.timeFrame);
-    if (tfErr) {
+    if (runTfProblem) {
       // stage 4c-2b (tester F6): a linked filter's condition gets the server's path, so its group opens
-      const linked = linkedRunTfProblem(draft.rules, previewForm.timeFrame);
-      if (linked && linked.text === tfErr) {
-        const ids = effectiveIds(draft.rules, saved)[linked.ruleIndex];
-        setPreviewError(withProblem(tfErr, { path: `R${ids.ruleId}.C${ids.condIds[linked.condIndex]}`, reason: linked.reason }));
-      } else setPreviewError(tfErr);
+      const cause = firstRunCause(draft.rules, previewForm.timeFrame);
+      if (cause?.filterName) {
+        const ids = effectiveIds(draft.rules, saved)[cause.ruleIndex];
+        setPreviewError(withProblem(runTfProblem, { path: `R${ids.ruleId}.C${ids.condIds[cause.condIndex]}`, reason: null }));
+      } else setPreviewError(runTfProblem);
       return;
     }
     const ticker = (previewForm.ticker || '').trim().toUpperCase();
@@ -858,26 +904,36 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const seq = ++previewSeq.current;
     const sig = definitionSignature(draft);
     setPreviewBusy(true);
+    const useKey = !!saved && !dirtyRules && !!saved.key;
+    const body = previewRequest({
+      key: useKey ? saved.key : null,
+      definition: useKey ? null : toDefinitionRequest(draft),
+      ticker,
+      timeFrame: previewForm.timeFrame,
+      startDay: previewForm.startDay,
+      endDay: previewForm.endDay,
+      longOnly: !!previewForm.longOnly,
+    });
+    // The channels first; until they are ready (or when nothing is run) the previous preview stays
+    const go = await channelPrep.start({ kind: 'preview', body, form: previewSignature });
+    if (seq !== previewSeq.current || go === null) return;
+    if (!go) { setPreviewBusy(false); return; }
+    let ok = false;
     try {
-      const useKey = !!saved && !dirtyRules && !!saved.key;
-      const p = await previewConstructed({
-        key: useKey ? saved.key : null,
-        definition: useKey ? null : toDefinitionRequest(draft),
-        ticker,
-        timeFrame: previewForm.timeFrame,
-        startDay: previewForm.startDay,
-        endDay: previewForm.endDay,
-        longOnly: !!previewForm.longOnly,
-      });
+      const p = await previewConstructed(body);
       if (seq !== previewSeq.current) return;
       setPreview({ ...p, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm) });
       setPreviewSig(sig);
+      ok = true;
     } catch (err) {
       if (seq !== previewSeq.current) return;
       setPreview(null);
       setPreviewError(withProblem(`Preview failed: ${describeApiError(err)}`, err));
     } finally {
-      if (seq === previewSeq.current) setPreviewBusy(false);
+      if (seq === previewSeq.current) {
+        channelPrep.finish(ok);
+        setPreviewBusy(false);
+      }
     }
   };
 
@@ -990,13 +1046,11 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                   <div className="text-sm text-amber-700">Based on v{helperDraft.base.version}; the strategy has v{saved.version} now.</div>
                 )}
               </div>
-              <div className="text-sm text-gray-600" data-testid="constructed-run-tfs">
-                Runs on <b>{runTfs.length ? runTfs.join(' or ') : 'no timeframe'}</b>
+              <RunsOnLine rules={draft.rules} testId="constructed-run-tfs">
                 <span className="ml-1 text-xs text-gray-500">
-                  {runTfsHint(runTfs, draft.rules)} · request key{' '}
-                  <code>{saved?.key || 'assigned on save'}</code>
+                  · request key <code>{saved?.key || 'assigned on save'}</code>
                 </span>
-              </div>
+              </RunsOnLine>
             </div>
             <button type="button" onClick={requestClose} disabled={saving}
               className="ml-auto shrink-0 py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm whitespace-nowrap disabled:text-gray-400"
@@ -1044,7 +1098,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                     <tbody>
                       {runs.map((u, i) => (
                         <tr key={i}>
-                          <td className="pr-3">v{u.version}</td><td className="pr-3">{u.ticker}</td><td className="pr-3">{u.timeframe}</td>
+                          <td className="pr-3">v{u.version}</td><td className="pr-3">{u.ticker}</td><td className="pr-3">{timeframeLabel(u.timeframe)}</td>
                           <td className="pr-3 text-right">{u.backtests}</td><td className="pr-3 text-right">{u.optimizations}</td>
                           <td className="pr-3 text-right">{u.combinations.toLocaleString('en-US')}</td><td>{fmtWhen(u.lastRunAt)}</td>
                         </tr>
@@ -1071,7 +1125,13 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             onDismiss={() => setCmwNote(null)}
             highlight={cmwFlash}
             inputRef={cmwInputRef}
-            weekRef={cmwWeekRef}
+            ownRefs={cmwOwnRefs}
+            addRef={cmwAddRef}
+            undoRef={cmwUndoRef}
+            meta={meta.channelMinWidth}
+            onAddOwn={handleCmwAddOwn}
+            onRemoveOwn={handleCmwRemoveOwn}
+            onOnly={handleCmwOnly}
             useOneRef={cmwUseOneRef}
             units={meta.channelMinWidth?.units}
             onUnitChange={handleCmwUnit}
@@ -1142,7 +1202,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             <div className="mt-3 text-xs text-purple-800" data-testid="constructed-position-note">
               Position operands read the trade: LONG only (in FLAT / SHORT their conditions fail, NOT_LONG). A percent stop
               {' '}<code>close &lt; AT_ENTRY(close)</code> with tolerance −5 is measured from the entry bar&apos;s close; on a seeded
-              watch (“I already hold it”) that is the seed bar&apos;s close, not the price you paid. Runs on DAY / WEEK.
+              watch (“I already hold it”) that is the seed bar&apos;s close, not the price you paid. {runsOnText('POSITION')}
             </div>
           )}
           {positionWarnings.length > 0 && (
@@ -1234,12 +1294,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           onFormChange={(patch) => setPreviewForm((f) => ({ ...f, ...patch }))}
           onRun={handlePreview}
           busy={previewBusy}
+          channelPrep={channelPrep}
+          signature={previewSignature}
           error={previewError}
           preview={preview}
           stale={preview ? previewStaleReason({ previewSig, draftSig, ranWith: preview.ranWith, form: previewForm }) : null}
           tickers={tickers}
-          timeframes={previewTfs.length ? previewTfs : [...CONSTRUCTED_TFS]}
           runTfs={runTfs}
+          runTfProblem={runTfProblem}
           errorHint={constructedErrorHint(previewError, previewProblem?.reason)}
           stateRuleFireRate={meta.stateRuleFireRate}
         />

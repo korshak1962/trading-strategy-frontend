@@ -4,7 +4,7 @@
 // (screener TASK_download_schedule.md §5.1).
 
 export const TIMEFRAMES = [
-  { value: 'MIN5', label: '5 Minutes' },
+  { value: 'MIN5', label: '5 Min' },
   { value: 'HOUR', label: 'Hour' },
   { value: 'DAY', label: 'Day' },
 ];

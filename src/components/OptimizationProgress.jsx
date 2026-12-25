@@ -6,9 +6,11 @@
 // Once the job is terminal the whole panel collapses into a <details> (closed when the job has
 // a result, so the result below gets the room; open otherwise, so the log / error is visible).
 
-import { useState, useRef, useLayoutEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import './OptimizationProgress.css';
 import { objectiveLabel } from '../utils/objectives';
+import { optimizeChannelsText } from './channelPrep/channelPrepText';
+import { timeframeLabel } from '../api/timeframes';
 
 const TERMINAL = new Set(['DONE', 'FAILED', 'CANCELLED']);
 
@@ -226,9 +228,10 @@ const LogPanel = ({ lines, truncated }) => {
  * @param {string|null} [props.notice] informational notice (e.g. attached to an already running job)
  * @param {boolean} [props.lost]    the job is gone from the backend (404)
  * @param {{k: number, m: number}|null} [props.batch] screening AUTO plan: "batch k of ≤ m"
+ * @param {{current: boolean}} [props.stopFocus] true: Stop takes the focus once (after "Calculate and optimize")
  */
 const OptimizationProgress = ({
-  job, logLines, logTruncated, onStop, stopping, warning, notice, lost = false, batch = null,
+  job, logLines, logTruncated, onStop, stopping, warning, notice, lost = false, batch = null, stopFocus = null,
 }) => {
   const screening = job?.kind === 'SCREENING';
   const unit = screening ? 'samples' : 'combinations';
@@ -249,7 +252,15 @@ const OptimizationProgress = ({
     ? (screening ? 'Screening job lost' : 'Optimization job lost')
     : terminal
       ? (screening ? SCREENING_STATUS_TEXT : STATUS_TEXT)[status]
-      : ((screening ? SCREENING_PHASE_TEXT : PHASE_TEXT)[phase] || 'Starting…');
+      : (optimizeChannelsText(job?.channels) // the job finds channels: before the search or between two widths
+        || (screening ? SCREENING_PHASE_TEXT : PHASE_TEXT)[phase] || 'Starting…');
+
+  const stopRef = useRef(null);
+  useEffect(() => {
+    if (!stopFocus?.current || !stopRef.current) return;
+    stopFocus.current = false;
+    stopRef.current.focus();
+  });
 
   const body = (
     <>
@@ -266,12 +277,13 @@ const OptimizationProgress = ({
             <h2 className="text-lg font-bold text-gray-900">{headerText}</h2>
             {job?.ticker && (
               <span className="text-sm text-gray-500">
-                {[job.ticker, job.timeFrame, job.objective && objectiveLabel(job.objective)].filter(Boolean).join(' · ')}
+                {[job.ticker, timeframeLabel(job.timeFrame), job.objective && objectiveLabel(job.objective)].filter(Boolean).join(' · ')}
               </span>
             )}
           </div>
           {showStop && (
             <button
+              ref={stopRef}
               type="button"
               onClick={onStop}
               disabled={stopDisabled}

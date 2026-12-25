@@ -24,6 +24,7 @@ import {
   VERDICT_STYLE, fmtDelta, fmtDetectorParams, fmtDirection, fmtFitCheckTrades, fmtParams, fmtPctPlain,
   fmtPctSigned, fmtRatio, fmtSliceTrades, fmtTs, isNum, levelBacktestConfig, missingParams,
 } from './stabilityFormat';
+import { timeframeLabel } from '../../api/timeframes';
 
 const CHART_HEIGHT = 520;
 
@@ -149,7 +150,7 @@ const ChannelStabilityView = ({
         Parameter stability by channel (snapshot {fmtTs(snapshot.detectedAt)})
       </h3>
       <p className="mt-1 text-sm text-gray-600">
-        {snapshot.channelTimeFrame || '?'} channels for a {snapshot.strategyTimeFrame || '?'} strategy
+        {timeframeLabel(snapshot.channelTimeFrame) || '?'} channels for a {timeframeLabel(snapshot.strategyTimeFrame) || '?'} strategy
         {' '}· {fmtTs(snapshot.startDate)} → {fmtTs(snapshot.endDate)}
         {snapshot.tradeStart ? ` · trade start ${fmtTs(snapshot.tradeStart)}` : ''}
         {' '}· detector params: {fmtDetectorParams(snapshot.detectorParams)}
@@ -272,7 +273,7 @@ const ChannelStabilityView = ({
             {fmtTs(node.start)} → {fmtTs(node.end)} · {isNum(node.bars) ? node.bars : '?'} bars · {fmtDirection(node)}
             {' '}· Fit {isNum(node.fitBars) ? node.fitBars : '?'} bars, Check from {fmtTs(node.mid)} ({isNum(node.checkBars) ? node.checkBars : '?'} bars)
             {snapshot.channelTimeFrame && snapshot.channelTimeFrame !== snapshot.strategyTimeFrame && (
-              <> · {snapshot.channelTimeFrame} channel from {fmtTs(node.channelStart)} ({isNum(node.channelBars) ? node.channelBars : '?'} bars)</>
+              <> · {timeframeLabel(snapshot.channelTimeFrame)} channel from {fmtTs(node.channelStart)} ({isNum(node.channelBars) ? node.channelBars : '?'} bars)</>
             )}
             {node.clippedByTradeStart && <span className="text-amber-700"> · clipped by the trade start</span>}
             {node.sameStartAsPrevious && <span className="text-gray-500"> · same start as the previous level</span>}

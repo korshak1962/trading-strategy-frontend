@@ -46,7 +46,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 **How to**
 1. In the list click **Create from template…**.
-2. Pick a **Template**. The dialog shows its description, its **Rules** in plain words (hover a rule for the code text), its **Axes (the parameters Optimize sweeps)** with kind, default and grid, any **Constraints between axes**, and the timeframes it runs on ("Runs on DAY / WEEK …").
+2. Pick a **Template**. The dialog shows its description, its **Rules** in plain words (hover a rule for the code text), its **Axes (the parameters Optimize sweeps)** with kind, default and grid, any **Constraints between axes**, and the timeframes it runs on ("Runs on Day and Week.").
 3. If the template has **Options**, tick or untick them (the rules shown are the variant with the options at their defaults).
 4. Edit **Name of the new strategy** (it must be unique) and press **Create**. The new strategy opens in the editor and a note "Created «…» v1 from the template." appears.
 
@@ -57,9 +57,9 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Price vs MA** | Buy when the price is above the SMA by more than Gap %, sell when it is below the SMA by more than Gap %; nothing inside the band. | `$MaLength` length 100 (10..100 step 10); `$Gap` tolerance % 0 (0..5 step 0.5, never below 0) |
 | **MA crossover** | Buy while the fast SMA is above the slow SMA (slow = fast + spread), sell otherwise. | `$FastLength` 20 (5..50 step 5); `$Spread` 30 (5..50 step 5) |
 | **SMA tilt** | Long when the SMA's slope is above TiltBuy, short / exit when it is below TiltSell (slope = % of the SMA per bar over its last 5 values). Constraint `$TiltSell ≤ $TiltBuy`. | `$Length` 20 (10..100 step 10); `$TiltBuy` 0 (0..0.1 step 0.02); `$TiltSell` 0 (−0.1..0 step 0.02) |
-| **Higher prev high** | Long when the bar's high exceeds the previous high, short / exit when the low falls below the previous low. On an outside bar (both) the short wins. On a DAY run with WEEK operands it becomes a different, in-week rule. | none |
+| **Higher prev high** | Long when the bar's high exceeds the previous high, short / exit when the low falls below the previous low. On an outside bar (both) the short wins. On a Day run with Week values it becomes a different, in-week rule. | none |
 | **Higher prev close** | Long when the close is above the previous close, short / exit when it is below. | none |
-| **Channel + higher high** | Built for WEEK. Buys a higher high while the close sits low in the current channel (position between BuyLow and BuyHigh); shorts / exits on a lower low high in the channel (position ≥ SellLow); exits below the channel (position ≤ StopPos) and when no channel exists. | `$BuyLow`, `$BuyHigh`, `$SellLow`, `$StopPos` (constants of channel position) |
+| **Channel + higher high** | Built for Week. Buys a higher high while the close sits low in the current channel (position between BuyLow and BuyHigh); shorts / exits on a lower low high in the channel (position ≥ SellLow); exits below the channel (position ≤ StopPos) and when no channel exists. | `$BuyLow`, `$BuyHigh`, `$SellLow`, `$StopPos` (constants of channel position) |
 | **Level breakout (bricks)** | Buys a confirmed breakout of a support/resistance zone and exits on the setup stop and a sticky (never-falling) support line; optional take-profit and regime filter. | depends on options; Levels settings linked to axes such as `$MinStrength`, `$TakeProfitStrength`, `$RegimeLength` |
 
 **Options of "Level breakout (bricks)"**
@@ -85,7 +85,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 **Purpose.** Edit one strategy: its name, rules, axes (optimizable parameters) and constraints, then save a version and preview it.
 
 **Layout, top to bottom**
-1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on DAY or WEEK** — the run timeframes the rules allow, with the reason in grey (for example "(channel conditions run on DAY / WEEK)") and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
+1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on Day and Week.** — the run timeframes the rules allow, the question **Why not 5 Min, Hour, Month?** (press it for the reasons, see [Where a strategy can run](#where-a-strategy-can-run)) and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
 2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
 3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
 4. **Min channel width** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width)).
@@ -156,8 +156,8 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
-| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels (DAY / WEEK)**, **From the last event (DAY / WEEK)**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
-| **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on), **Day**, **Week**. | Day for a new rule | See [Timeframes](#timeframes). |
+| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels**, **From the last event**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
+| **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on) or a fixed one: **5 Min**, **Hour**, **Day**, **Week**, **Month**. One that is not possible here is marked "(not available)", with the reason under the field. | Day for a new rule | See [Timeframes](#timeframes). |
 | **Field** (Price bar) | **Open**, **High**, **Low**, **Close**, **Volume**. | Close | All fills use the close. |
 | **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
 | **Benchmark** (Correlation) | SPY or QQQ. Not optimizable. | SPY | — |
@@ -201,7 +201,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Timeframe** | Where the indicator is read. | the left value's timeframe |
 | **Length** (ATR) | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
 | **Channel**, **Channel detector** (Channel width) | Which channel is measured, as in [Channel width](#channel-width). | Current (0), the settings of the strategy's last channel value |
-| **Bars back** | −1 = the bar before, 0 = this bar. | −1 for ATR (0 on HOUR and MONTH runs), 0 for Channel width |
+| **Bars back** | −1 = the bar before, 0 = this bar. | −1 for ATR, 0 for Channel width |
 
 **Behavior**
 - It is the same comparison as the number 0 with a [margin](#margin) "+ k × indicator". A stored comparison of that kind opens as **k × indicator**; saving it unchanged creates no new version. If its 0 or its tolerance is linked to an axis, it is shown as a **Number** with a margin.
@@ -227,7 +227,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Timeframe** | Where the indicator is read. | the right value's timeframe (the left value's when the right one is a number) |
 | **Length** (ATR) | Bars the indicator uses. Linkable to a length axis. Parameter `R1.C1.margin.n`. | 14 |
 | **Channel**, **Channel detector** (Channel width) | Which channel is measured, as in [Channel width](#channel-width). | Current (0), the settings of the strategy's last channel value |
-| **Bars back** | −1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = the ATR including this bar. | −1 for ATR (0 when **Run TF** is HOUR or MONTH, where only 0 is allowed), 0 for Channel width |
+| **Bars back** | −1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = the ATR including this bar. | −1 for ATR, 0 for Channel width |
 
 **Behavior**
 - The right value is first multiplied by the tolerance, then moved by the margin: right × (1 + t / 100) ± k × indicator. Both may be used together.
@@ -245,28 +245,28 @@ While the editor is open the list is hidden; closing the editor brings it back w
 <a id="indicators"></a>
 ## Indicators
 
-All indicators are computed per bar from data up to that bar. Kinds that do not run on the timeframe currently chosen in the preview's **Run TF** are disabled in the Source menu with a reason such as "ATR is not supported on MIN5 yet".
+All indicators are computed per bar from data up to that bar. Every kind can be picked whatever the preview's **Run TF** is; if it does not run on that timeframe, the line **Runs on …** and the preview say so.
 
-| Menu label | Code | What it is | Length: default, range | Unit / range | Operand TF | Run TF |
+| Menu label | Code | What it is | Length: default, range | Unit / range | **Timeframe** of the value | Runs on |
 |---|---|---|---|---|---|---|
-| **Moving average (SMA)** | SMA | Simple moving average of the close over Length bars of its timeframe. Uses the stored SMA rows: only stored lengths work. | 50; 5..200 (step 5) | price | Run TF, Day, Week | all, incl. MIN5 |
-| **SMA slope** | SMA_TILT | Slope of the SMA over its last 5 values, in % of the SMA per bar. Positive = rising. Warm-up: Length − 1 + 4 bars. | 20; 5..200 | % | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Relative strength index (RSI)** | RSI | Wilder RSI of the close over Length bars, 0 to 100, computed from the first bar of the ticker's history. | 14; 2..100 | % (0..100) | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Average true range (ATR)** | ATR | Average bar range (Wilder) over Length bars, in price: volatility. From the first bar of the ticker's history. | 14; 2..100 | price range | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **ATR as % of price** | ATR_PCT | ATR / close × 100: volatility comparable across tickers. | 14; 2..100 | % | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Efficiency ratio** | ER | Kaufman efficiency ratio: \|close − close n bars ago\| / sum of \|bar-to-bar changes\|. 1 = a straight move, 0 = chop. | 10; 2..200 | ratio 0..1 | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Close position in bar (IBS)** | IBS | (close − low) / (high − low): 0 = closed at the low, 1 = at the high. No length. | — | ratio 0..1 | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Correlation with a benchmark** | CORR | Pearson correlation of bar returns (close to close) of the ticker and the benchmark (SPY or QQQ) over Length return pairs. 1 = moves with the market, 0 = its own way, below 0 = against it. | 60; 20..250 (step 5) | ratio −1..1 | Run TF, Day, Week | DAY, WEEK only |
-| **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | Run TF, Day, Week | HOUR, DAY, WEEK, MONTH |
-| **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. See [Channel line](#channel-line). | no length; **Position** 1 | price | Run TF, Day, Week | DAY, WEEK only |
-| **Channel width** | CH_WIDTH | The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar. See [Channel width](#channel-width). | no length; **In** Price | price range (Price) or % (% of price) | Run TF, Day, Week | DAY, WEEK only |
+| **Moving average (SMA)** | SMA | Simple moving average of the close over Length bars of its timeframe. Uses the stored SMA rows: only stored lengths work. | 50; 5..200 (step 5) | price | any | any |
+| **SMA slope** | SMA_TILT | Slope of the SMA over its last 5 values, in % of the SMA per bar. Positive = rising. Warm-up: Length − 1 + 4 bars. | 20; 5..200 | % | any | any |
+| **Relative strength index (RSI)** | RSI | Wilder RSI of the close over Length bars, 0 to 100, computed from the first bar of the ticker's history. | 14; 2..100 | % (0..100) | any | any |
+| **Average true range (ATR)** | ATR | Average bar range (Wilder) over Length bars, in price: volatility. From the first bar of the ticker's history. | 14; 2..100 | price range | any | any |
+| **ATR as % of price** | ATR_PCT | ATR / close × 100: volatility comparable across tickers. | 14; 2..100 | % | any | any |
+| **Efficiency ratio** | ER | Kaufman efficiency ratio: \|close − close n bars ago\| / sum of \|bar-to-bar changes\|. 1 = a straight move, 0 = chop. | 10; 2..200 | ratio 0..1 | any | any |
+| **Close position in bar (IBS)** | IBS | (close − low) / (high − low): 0 = closed at the low, 1 = at the high. No length. | — | ratio 0..1 | any | any |
+| **Correlation with a benchmark** | CORR | Pearson correlation of bar returns (close to close) of the ticker and the benchmark (SPY or QQQ) over Length return pairs. 1 = moves with the market, 0 = its own way, below 0 = against it. | 60; 20..250 (step 5) | ratio −1..1 | Run TF, Day, Week, Month; a longer timeframe on an Hour or 5 Min run with **Bars back** −1 or earlier | Day, Week, Month; on Hour and 5 Min only read on a longer timeframe |
+| **Kairi — distance from MA** | KAIRI | Distance of the close from its SMA of Length bars. **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**: ratio, 1 = on the average; **ATR(14) multiples**: (close − SMA) / ATR(14). | 20; 5..250 (step 5) | % / ratio / ATR multiples | any | any |
+| **Lowest of N bars** | LOWEST | The lowest value of a price — low (default), high or close (**Price**) — over the last Length bars of its timeframe. **Bars back 0**: the window ends at the current bar and *includes* it; **Bars back −1**: the Length bars *before* the current one. Together with Highest it forms the Donchian channel. | 10; 1..250 | price | any | any |
+| **Highest of N bars** | HIGHEST | The highest value of a price — high (default), low or close (**Price**) — over the last Length bars of its timeframe; the window as for Lowest. | 10; 1..250 | price | any | any |
+| **Channel line** | CH_LINE | The price of a line of the channel as known on the previous bar, extended to this bar. See [Channel line](#channel-line). | no length; **Position** 1 | price | any | any |
+| **Channel width** | CH_WIDTH | The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar. See [Channel width](#channel-width). | no length; **In** Price | price range (Price) or % (% of price) | any | any |
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
 - **Kairi works without stored SMA.** It uses the stored SMA where it exists and otherwise averages the closes itself, so it works on any ticker. `Kairi (% form) > k` is the same as `close > SMA × (1 + k / 100)`.
-- **Lowest / Highest of N bars.** On a **Day** strategy you can read days or weeks: "Highest of N bars (high, **Week**, Length 20, **Bars back** −1)" is the highest weekly high of the 20 finished weeks before this week. With **Bars back** 0 on a week, the current week counts *so far*.
+- **Lowest / Highest of N bars.** On a **Day** strategy you can also read weeks or months: "Highest of N bars (high, **Week**, Length 20, **Bars back** −1)" is the highest weekly high of the 20 finished weeks before this week. With **Bars back** 0 on a week, the current week counts *so far*.
   - *Breakout:* close **is above** Highest of N bars (high, Length 20, **Bars back** −1) — the classic Donchian breakout. With Bars back 0 it can never happen (today's high is never below today's close); the Preview warns you (see [Errors and warnings](#errors)).
   - *Breakdown / stop:* close **is below** Lowest of N bars (low, Length 10, **Bars back** −1).
   - Bars are the stock's own trading bars: a short holiday week is one week; days without trading are not counted. The rule stays silent until the stock has Length bars of history (**not enough history**).
@@ -281,17 +281,47 @@ All indicators are computed per bar from data up to that bar. Kinds that do not 
 <a id="timeframes"></a>
 ## Timeframes of operands
 
-**Run TF** means "whatever timeframe the strategy is run on". **Day** and **Week** are fixed. The header line **Runs on …** tells which run timeframes your current rules allow, and the preview's **Run TF** list marks the others "(not for these conditions)".
+**Run TF** means "whatever timeframe the strategy is run on". **5 Min**, **Hour**, **Day**, **Week** and **Month** are fixed. The header line **Runs on …** tells which run timeframes your current rules allow: see [Where a strategy can run](#where-a-strategy-can-run).
 
-| Run timeframe | Allowed operands |
+A strategy can read its own timeframe or a longer one: for example the daily channel or the weekly high in an hourly strategy. A shorter one than the run is not available, because one bar would hold several of its values.
+
+| **Timeframe** and **Bars back** | What the rule reads |
 |---|---|
-| **DAY** | Run TF, Day, Week. A Week value at Bars back 0 is the **forming week** (built from the days up to this day): provisional, it changes until the week closes. A Week value at −1 is the last complete week. **Month** only inside a value of your open long (X of **Value at entry** / **Highest since entry** / **Lowest since entry**), with **Bars back** −1 or earlier: see [From my open long](#position). |
-| **WEEK** | Run TF and Week. Day values are refused ("the condition reads day values, which are finer than the week bars of this run"). **Month** only inside a value of your open long, with **Bars back** −1 or earlier. |
-| **HOUR, MIN5, MONTH** | Only **Run TF** operands with **Bars back 0**, and numbers. Other timeframes are disabled with "On HOUR only Run TF operands with Bars back 0 are allowed". Channel, Levels, Within / event functions and position operands do not run here at all. On MIN5 only bar fields, SMA and numbers work. |
+| **Run TF** or the timeframe of the run, 0 | The bar the rule decides on. −1 = the bar before. |
+| A longer timeframe, 0 | The period *so far*: on an hourly bar at noon the day's high is the highest price up to that hour. It changes until the period ends (*provisional*). |
+| A longer timeframe, −1 | The last finished period: on any hour of today, yesterday's bar. −2 = the one before it. |
 
-Typical "Runs on" reasons: "(it has DAY conditions)" → DAY only; "(WEEK conditions or RUN offsets: HOUR / MIN5 / MONTH take only RUN operands at [0])" → DAY / WEEK; "(channel conditions run on DAY / WEEK)"; "(level conditions and sequence bricks run on DAY / WEEK)"; "(position operands run on DAY / WEEK)"; "(a position operand reads a Week value at Bars back 0: WEEK only)"; "(a position operand reads a Day value: DAY only)"; "(only RUN operands at [0]: any TF)".
+A strategy never sees the final values of a day, week or month that is still running.
 
-Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); MONTH and WEEK bars inside an unfinished period are provisional.
+**Limits**
+
+- Values of your open long, everything of **Levels**, **+ Within** and the values of **From the last event** run on Day and Week only for now.
+- *Inside a value of your open long* a timeframe longer than the run needs **Bars back** −1 or earlier: see [From my open long](#position).
+- *Inside + Within and "From the last event"* everything reads the bars of the run: pick **Run TF**.
+- **Correlation with a benchmark** reads Day, Week and Month bars; on an Hour or 5 Min run with **Bars back** −1 or earlier.
+
+**Hours and nights.** Hourly strategies decide only on bars of the main session. A position is held through the night, and a stop is checked at the close of a session bar. After a bad opening the exit can be far below the stop.
+
+### Where a strategy can run
+
+The line under the strategy's name follows every edit of the rules:
+
+- **Runs on Day.** lists the timeframes on which *all* conditions can be computed. **Runs on any timeframe.** means that no condition sets a limit.
+- **Why not 5 Min, Hour, Week, Month?** opens the list of reasons; press it again to close it. Each reason names the timeframes, the rule and the condition (and the linked filter, if the condition comes from one), what sets the limit, and what to change when a change helps. For example: "Week, Month: R1, condition 2 reads Day. A strategy can read its own timeframe or a longer one."
+- **Runs on no timeframe.** means that two conditions exclude each other. The reasons are then open at once: change one of the conditions they name.
+
+**What to do**
+
+1. Read which condition the reason names.
+2. If it reads a fixed timeframe and the strategy should run on several, set its **Timeframe** to **Run TF**.
+3. If the reason says that the period is still forming, set **Bars back** to −1 or earlier.
+4. If it is a feature that does not run on the timeframe yet, remove the condition or run on a timeframe from the list.
+
+The preview's **Run TF** marks the timeframes your rules can't run on "(not for these conditions)"; the timeframe chosen now can stay chosen, and an amber line under the settings gives the first reason. In the Strategy Backtester the same mark reads "(not for these strategies)": see [backtest.md](backtest.md#2-the-form).
+
+A condition whose stored timeframe is not possible any more keeps it, marked "(not available)", with an amber line under the field. Pick another one to repair the condition.
+
+Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); Week and Month bars inside an unfinished period are provisional.
 
 ---
 
@@ -304,21 +334,23 @@ Hourly and 5-minute runs decide only on bars of the main session of the ticker's
 
 | Label | Meaning | Values / default |
 |---|---|---|
-| **Min channel width** | The narrowest channel the strategy may read, the same for entries and exits. The select next to the number picks the unit: **% of price** or **× ATR** (a multiple of ATR 14 of the channel's own timeframe). The grey line under it: "Channels narrower than this are skipped; the rules read the wider channel around them." | % of price: 0 to below 100; × ATR: 5 to 20. A new strategy starts at 5 % of price |
-| **Week channels** | Shown when the strategy can read weekly channels as well as daily ones (Day and Week conditions, or **Run TF** in a strategy that runs on DAY or WEEK). The number for channels built from weekly bars, in the same unit as **Min channel width**. Empty ("same as Day") = the Day number. With **Run TF** the grey line adds "Run TF uses the number of the timeframe you run on." | empty |
+| **Min channel width** | The narrowest channel the strategy may read, the same for entries and exits. The select next to the number picks the unit: **% of price** or **× ATR** (a multiple of ATR 14 of the channel's own timeframe). The grey line under it says which timeframes use it: "Used for Hour, Day and Week channels. Narrower channels are skipped; the rules read the wider channel around them." | % of price: 0 to below 100; × ATR: 5 to 20. A new strategy starts at 5 % of price |
+| **+ Own number** | Shown when the strategy can read channels of several timeframes (conditions on different timeframes, or **Run TF** in a strategy that can run on several). Pick a timeframe in the menu to give it its own number; the others keep the common one. With one timeframe left the button names it: **+ Own number for Week** | — |
+| **Hour channels** (**Day channels**, **Week channels**, …) | The own number of that timeframe, in the same unit as **Min channel width**. Empty = the common number, shown in grey. ✕ removes the field. With **Run TF** the grey line adds "Run TF uses the number of the timeframe you run on." | empty |
 
-When the strategy reads only weekly channels there is one field, **Min channel width, Week channels**.
+When the strategy reads channels of one timeframe there is one field and no **+ Own number**. When every timeframe has its own number, the grey line starts with "Not used now: every timeframe has its own number."
 
-Next to each number is **link** ("Give this number a search range for Optimize."). **Week channels** shows it only when the box holds a number: an empty box follows Day, also during a search.
+Next to each number is **link** ("Give this number a search range for Optimize."). An own number shows it only when its box holds a number: an empty box follows the common number, also during a search.
 
 **How to**
-- Type the number. An error appears when you leave the field or press **Save** / **Preview**: "Enter Min channel width.", "Min channel width must be from 0 to below 100 %." or, in × ATR, "Min channel width must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing." ("Week channels must be …" for the Week box). The strategy is not saved and not previewed until it is fixed.
-- Pick the unit in the select. The number starts at 5 in the new unit and **Week channels** becomes empty; a green note says "Unit changed to × ATR: the number starts at 5 again." with **Undo** (until your next edit) and ✕. Day and Week always use one unit.
+- Type the number. An error appears when you leave the field or press **Save** / **Preview**: "Enter Min channel width.", "Min channel width must be from 0 to below 100 %." or, in × ATR, "Min channel width must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing." ("Hour channels must be …" for the own number of Hour). The strategy is not saved and not previewed until it is fixed.
+- *Give a timeframe its own number.* Press **+ Own number**, pick the timeframe and type the number. In the menu the arrow keys move, Enter picks and Escape closes it.
+- Pick the unit in the select. The number starts at 5 in the new unit and the own numbers are removed; a green note says "Unit changed to × ATR: the number starts at 5 again. The own number for Week channels was removed: it was in % of price." with **Undo** (until your next edit) and ✕. All timeframes always use one unit.
 - **Channel detector** blocks of the conditions no longer have their own **Min width**: the block reads "Channel detector: default settings · min width 10 % (strategy)" (or "min width 7 × ATR (strategy)"; a linked number names its axis: "min width $MinChannelWidth = 10 % (strategy)"), and when open, "Min width 10 % set for the whole strategy" with **Change**, which takes you to the setting. **Apply to all channel conditions in this strategy** then copies coverage, min length and min age.
-- A field that disappears (you removed the last channel condition, or Week is no longer read) keeps its number in the editor and comes back with it; a hidden number is not saved.
-- *Search the number.* Press **link**. A new axis **$MinChannelWidth** (for Week: **$MinChannelWidthWeek**) appears in the [Axes](#axes) table, of kind constant, fixed at the current number (Value = Min = Max), with step 1 (% of price) or 0.5 (× ATR), bounds 0 and 99.9 (or 5 and 20) and the description "Min channel width, % of price". A green note says "$MinChannelWidth added to the axes below, fixed at 10. Set its Min and Max there to search a range in Optimize." with **Undo** and ✕. **link** always creates a new axis; it never takes an existing one. The number becomes an indigo box with the chip "= $MinChannelWidth"; click the chip to pick another constant axis, **unlink** (the number keeps its value, the axis stays in the table) or **done** (Escape closes it too). There is no sign and no **+ axis** here: a width is one positive number.
-- *Changing the unit of a linked number* removes the link (Day and Week) and the axis, if nothing else uses it: a range in % means nothing in × ATR. The note says "Unit changed to × ATR: the number starts at 5 again. The link to $MinChannelWidth was removed, because its range was in % of price." with **Undo**. So one search always uses one unit.
-- *Removing the last channel condition* (or the last Week one) hides the field, so its link and the axis, if nothing else uses it, are removed as well. A note above the editor says so, for example "Min channel width is no longer used, so its link to $MinChannelWidth was removed, and $MinChannelWidth with it." Add the condition back and click **link** again to search the number.
+- A field that disappears (you removed the last channel condition, or its timeframe is no longer read) keeps its number in the editor and comes back with it; a hidden number is not saved.
+- *Search the number.* Press **link**. A new axis **$MinChannelWidth** (for an own number with the timeframe in the name: **$MinChannelWidthHour**) appears in the [Axes](#axes) table, of kind constant, fixed at the current number (Value = Min = Max), with step 1 (% of price) or 0.5 (× ATR), bounds 0 and 99.9 (or 5 and 20) and the description "Min channel width, % of price". A green note says "$MinChannelWidth added to the axes below, fixed at 10. Set its Min and Max there to search a range in Optimize." with **Undo** and ✕. **link** always creates a new axis; it never takes an existing one. The number becomes an indigo box with the chip "= $MinChannelWidth"; click the chip to pick another constant axis, **unlink** (the number keeps its value, the axis stays in the table) or **done** (Escape closes it too). There is no sign and no **+ axis** here: a width is one positive number.
+- *Changing the unit of a linked number* removes the links and the axis, if nothing else uses it: a range in % means nothing in × ATR. The note says "Unit changed to × ATR: the number starts at 5 again. The link to $MinChannelWidth was removed, because its range was in % of price." with **Undo**. So one search always uses one unit.
+- *Removing the last channel condition* (or the last one of a timeframe with an own number) hides the field, so its link and the axis, if nothing else uses it, are removed as well. A note above the editor says so, for example "Min channel width is no longer used, so its link to $MinChannelWidth was removed, and $MinChannelWidth with it." Add the condition back and click **link** again to search the number.
 - The axis is checked like any other, plus the limits of the unit: "$MinChannelWidth: Min and Max must be 5 to 20 × ATR." (or "… from 0 to below 100 %."), and "Min channel width can take at most 40 values in one search. Use a larger step." (5 to 20 × ATR by 0.5 is 31 values).
 - At the axis limit, **link** shows "At most N axes per strategy: remove an axis, or link this threshold to an existing one."
 
@@ -328,7 +360,7 @@ Next to each number is **link** ("Give this number a search range for Optimize."
 - *To get no signal instead*, add a condition on the width with a higher number than **Min channel width**. Example: Min channel width 5 %, condition "width at least 10 %": while the channel is 5 to 10 % wide, the rule is silent. With Min channel width 10 % and no condition, the rule reads the wider channel. These are two different strategies.
 - *% of price or × ATR.* 10 % is a very wide channel for a bond fund and a narrow one for a volatile stock; 7 × ATR adapts to both. A channel is confirmed only when it is at least 5 ATR wide, so 5 × ATR leaves out no confirmed channel.
 - *When the width is measured.* The width is compared with ATR 14 of the channel's last bar. The newest channel is measured again on every new bar until it is confirmed; after that, a later ATR does not change whether it is in the picture. A finished nested part of a channel is measured at its own last bar. A condition on **Channel width** compares on every bar with that bar's ATR, so its answer can differ.
-- *Day and Week.* If the strategy can read weekly channels, a second field **Week channels** appears. Empty means the same as Day. In ATR, 6 to 8 is useful on Day and 5 to 6 on Week. **Run TF** uses the number of the timeframe you run on.
+- *Several timeframes.* One number serves all of them until you give a timeframe its own with **+ Own number**. Short timeframes have narrower channels, so a % that suits Day can leave out most channels on Hour: give Hour a lower number. In × ATR, 6 to 8 is useful on Day and 5 to 6 on Week. **Run TF** uses the number of the timeframe you run on.
 - *Linked filters* keep the width of the filter. The rule shows it when it differs from yours. Turn the conditions into editable ones to use your number.
 - *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save. In Backtest you can try another width for all rules without saving, see [backtest.md](backtest.md).
 - *Searching the number.* Press **link** at **Min channel width** and set **Min** and **Max** in the axes, or give it a range in Optimize. One search uses one unit. If neighbouring values give very different results, do not trust the best one. Every value finds the channels anew, so a search over the width takes longer than one over a rule threshold.
@@ -348,7 +380,7 @@ Next to each number is **link** ("Give this number a search range for Optimize."
 
 In a Sell rule the line says "does not sell", in a Cover short rule "does not cover", in a Block long entry rule "does not block". Parent and grandparent channels get no line, and none while the condition has an error.
 
-**Use as Min channel width** moves the number and its unit to the setting (a Week condition: to **Week channels** when both fields are shown; a number in the other unit replaces the unit, Day and Week then use it and **Week channels** becomes empty) and removes the lower limit; a condition with a Max keeps only the Max, otherwise it disappears. The page goes to the setting and a green note says what changed, for example "Min channel width is now 10 % for the whole strategy (was 8 %). The width condition in R1 was removed. Run the Preview again: the rules may read other channels.", with **Undo** (until your next edit) and ✕. Nothing is saved until you press **Save**.
+**Use as Min channel width** moves the number and its unit to the setting (to the own number of the condition's timeframe when it has one, otherwise to the common number; a number in the other unit replaces the unit, all timeframes then use it and the own numbers are removed) and removes the lower limit; a condition with a Max keeps only the Max, otherwise it disappears. The page goes to the setting and a green note says what changed, for example "Min channel width is now 10 % for the whole strategy (was 8 %). The width condition in R1 was removed. Run the Preview again: the rules may read other channels.", with **Undo** (until your next edit) and ✕. When the common number serves several timeframes, the note names them ("… is now 8 % for Hour, Day and Week channels (was 5 %)") and offers **Change only Hour** (the timeframe of the condition): Hour gets its own number and the others keep the old one. Nothing is saved until you press **Save**.
 
 **Older strategies.** A strategy saved before the setting existed shows "set in each condition (10 % of price)" (or "5 % and 10 %") and **Use one for the whole strategy**: every condition uses the Min width of its own **Channel detector**, and those detector blocks work as before. The button gives the strategy one number: when all conditions used the same width it is filled in ("All conditions already used 10 %, so the results stay the same."), otherwise the box is empty and you type one ("The rules will read other channels, so the trades change."). **Undo** takes it back. Saving makes it permanent; the earlier version is kept. Under an "at least" width condition an older strategy shows "Channels are searched from 5 % here. To search from 10 % in the whole strategy, use 10 % as Min channel width."
 
@@ -357,21 +389,24 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 <a id="channel"></a>
 ## Channel conditions
 
-**Purpose.** **+ Channel** adds a condition on the price channel (the same nested channels the Indicators Chart draws): where the close sits in the channel, its slope, width, age, or whether a channel exists. Runs on DAY / WEEK only.
+**Purpose.** **+ Channel** adds a condition on the price channel (the same nested channels the Indicators Chart draws): where the close sits in the channel, its slope, width, age, or whether a channel exists. Runs on any timeframe (inside **+ Within** and events on Day and Week only).
 
 **Fields**
 
 | Label | Meaning | Values / default |
 |---|---|---|
 | **Source** | "Channel" (fixed). | — |
-| **Timeframe** | **Run TF** (the run's DAY or WEEK), **Day** (the strategy then runs on DAY only), **Week** (weeks built from DAY bars; on a DAY run the channel as of the previous week). | Run TF / Day / Week |
+| **Timeframe** | **Run TF** = channels on the bars of the run. A fixed timeframe = channels on its bars; the strategy then runs on that timeframe and on shorter ones, and a run on a shorter one reads the channel as of the previous day, week or month. | Run TF |
 | **Channel** | Depth: **Current (0)** = the deepest confirmed channel, **Parent (1)**, **Grandparent (2)**. | Current (0) |
-| **Metric** | **Position in channel** (0 = on the lower line, 1 = on the upper line; below 0 / above 1 = outside), **Slope, % per year** (252 DAY / 52 WEEK bars; positive = rising), **Width, % of price**, **Width, price** (upper − lower line), **Age, bars** (bars since the channel started), **Channel exists (1 = yes)** (1 = there is a channel at this depth, else 0). | — |
+| **Metric** | **Position in channel** (0 = on the lower line, 1 = on the upper line; below 0 / above 1 = outside), **Slope, % per year** (a year is 252 Day, 52 Week or 12 Month bars; on Hour and 5 Min 252 days of session bars; positive = rising), **Width, % of price**, **Width, price** (upper − lower line), **Age, bars** (bars since the channel started), **Channel exists (1 = yes)** (1 = there is a channel at this depth, else 0). | — |
 | **Min** / **Max** | Bounds of the metric; empty = no bound. At least one is required. Each is linkable to a constant axis and becomes a parameter `R1.C1.min` / `R1.C1.max`. | — |
 | **Channel detector** (collapsed block) | **Coverage, % of bars inside** (share of bars that must lie inside the channel), **Min channel length, bars**, **Min width, % of price** (only in an older strategy, see [Min channel width](#min-channel-width); otherwise the block shows the strategy's number read-only: the narrowest channel in the picture: a narrower channel is not shown and no condition reads it; a young channel appears once it is at least this wide; the very first, widest channel is always kept; larger = fewer, wider channels), **Min age, bars** (depth 0 = the deepest confirmed channel at least this many bars old, else its parent; it climbs only through channels that are in the picture, so the parent is never narrower than Min width). In older strategies and linked filters, conditions with different Min width values read different channel pictures. The summary reads "Channel detector: default settings", or lists changed fields, or "same as above" when equal to the previous channel condition. Each changed field shows "(default x) ↺" to reset; a field you are editing stays in **Changed from defaults** until you leave the field, even when it is empty or equal to the default. A field you leave empty gets its default value back; text that is not a number stays, with an error, and the strategy is not saved until you correct it. | Coverage 95 %, Min length 5, Min width 5 %, Min age 0. Ranges: coverage above 50 % up to 100 %, length 2..1000, width 0 to below 100 %, age 0..500 |
 
 **Behavior**
-- **No look-ahead.** On bar t the condition sees the nested channels as known up to bar t−1, with its lines extended to bar t, and today's close. The channels are replayed from the ticker's first stored DAY bar, so it does not depend on your run's From date — but it can differ from what the Indicators Chart or the screener show for "today" (they look at the channel as of the last bar).
+- **No look-ahead.** On bar t the condition sees the nested channels as known up to bar t−1, with its lines extended to bar t, and today's close. The channels are followed from the ticker's first bars, so it does not depend on your run's From date — but it can differ from what the Indicators Chart or the screener show for "today" (they look at the channel as of the last bar).
+- **A channel longer than the run.** An hourly channel in an hourly strategy is the channel as known on the previous hourly bar. A daily or weekly channel there is the one known after the last finished day or week: the channel stays the same until that day or week ends, only the price's place in it moves.
+- **Example: buy in the lower half of a rising parent.** Add three channel conditions on **Run TF**: **Current (0)**, slope above 0; **Parent (1)**, slope above 0; **Parent (1)**, position between 0 and 0.5. This is a state that can last for many bars. Add a trigger if you want fewer entries.
+- **Time.** On short timeframes finding the channels takes a while the first time: about half a minute for a long Hour history, minutes on 5 Min. Before a calculation of more than a minute the app asks you: see [backtest.md](backtest.md#27-when-finding-the-channels-takes-long).
 - **No channel → fails.** If there is no channel at the chosen depth, the condition fails ("no current (confirmed, visible) channel"). Except **Channel exists**, which is never "not evaluated": it is 0.
 - **Blocking with channels.** A **Block long entry** rule with a channel condition blocks only while a channel exists; with no channel, entries are allowed. To also block when there is no channel, add a one-condition rule "Channel exists between 0 and 0 → Block long entry" with the same timeframe, depth and detector settings. The editor warns: "R3 blocks only while a channel exists: with no channel entries are allowed. Add a one-condition rule … EXISTS in [0, 0] → LongBlock (same channel params)."
 - Detector settings are not thresholds: they are fixed per condition and never swept by Optimize. Different settings mean a separate channel calculation.
@@ -382,11 +417,11 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 <a id="channel-line"></a>
 ### Channel line: a channel's line as a price
 
-**Purpose.** **Channel line** is a **Source** of a comparison: the price of a line of the channel. It lets a rule compare any price with the channel's edge: "close is above the upper line", "low is below the lower line". It can stand on either side of a comparison, inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day and Week and without axes: see [screener.md](screener.md#channel-values).
+**Purpose.** **Channel line** is a **Source** of a comparison: the price of a line of the channel. It lets a rule compare any price with the channel's edge: "close is above the upper line", "low is below the lower line". It can stand on either side of a comparison, inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day, Week and Month and without axes: see [screener.md](screener.md#channel-values).
 
 | Label | Meaning | Values / default |
 |---|---|---|
-| **Timeframe** | Timeframe of the channel: **Run TF**, **Day** or **Week**. | Run TF / Day / Week |
+| **Timeframe** | Timeframe of the channel: **Run TF** or a fixed one, not shorter than the run. | Run TF |
 | **Channel** | Depth, as in a channel condition: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
 | **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis. Parameter `R1.C1.left.position` or `R1.C1.right.position`. | 1; −10..10 (step 0.1) |
 | **Bars back** | 0 = the line on the current bar. −1 = the line as it was one bar ago, with the channel known then. | 0 |
@@ -405,19 +440,19 @@ For a sell on an exit down use "is below", **Position** 0 and a margin with −.
 - **No channel, no signal.** Without a channel at the chosen depth the comparison is not met and the rule stays silent; this also happens in some sharp falls. To leave the market then, add a Sell rule "Channel exists between 0 and 0". A **Block long entry** rule does not block while there is no channel (the editor warns, as for a channel condition).
 - **Only the first bar of a break.** Add a second comparison: the close at **Bars back** −1 is at or below the Channel line at **Bars back** −1.
 - **Wicks.** "Low is below the lower line" and "close is above the lower line" together are a test of the line that held.
-- **Weekly channel in a daily strategy.** The line is that of the channel after the last finished week and stays the same during the week; the close is today's.
+- **A channel longer than the run** (a weekly one in a daily strategy, a daily one in an hourly strategy). The line is that of the channel after the last finished week or day and stays the same until the next one ends; the close is that of the current bar.
 - **On the chart** the line can jump from one bar to the next: that is where another channel became the current one. **Trade channels** and a click on a candle show the channel the line belongs to; with **Bars back** −1 it is the channel of the bar before.
 - **Next bar.** At **Bars back** 0 the line of the next bar is not estimated yet; at −1 it is known.
-- Runs on DAY and WEEK only.
+- Runs on any timeframe; as a value of your open long or inside an event, on Day and Week only.
 
 <a id="channel-width"></a>
 ### Channel width: how wide the channel is
 
-**Purpose.** **Channel width** is a **Source** of a comparison: the distance between the channel's upper and lower line. Use it to trade only in channels that are wide enough for the stock's present volatility, or to compare a daily channel with the weekly one. It can stand on either side of a comparison, as the indicator of a [margin](#margin) or of [k × indicator](#k-indicator), inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day and Week and without axes: see [screener.md](screener.md#channel-values).
+**Purpose.** **Channel width** is a **Source** of a comparison: the distance between the channel's upper and lower line. Use it to trade only in channels that are wide enough for the stock's present volatility, or to compare a daily channel with the weekly one. It can stand on either side of a comparison, as the indicator of a [margin](#margin) or of [k × indicator](#k-indicator), inside **+ Within**, in the functions "From the last event" and "From my open long". Screener filters offer it too, on Day, Week and Month and without axes: see [screener.md](screener.md#channel-values).
 
 | Label | Meaning | Values / default |
 |---|---|---|
-| **Timeframe** | Timeframe of the channel: **Run TF**, **Day** or **Week**. | Run TF / Day / Week |
+| **Timeframe** | Timeframe of the channel: **Run TF** or a fixed one, not shorter than the run. | Run TF |
 | **In** | **Price** = the upper line minus the lower line, in price. **% of price** = the same figure as the metric **Width, % of price** of a channel condition. Not optimizable. As the indicator of a margin or of **k × indicator** the width is always in price, so the field is not shown there. | Price |
 | **Channel** | Depth: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
 | **Bars back** | 0 = the width on the current bar. −1 = the width as it was one bar ago, with the channel known then. | 0 |
@@ -441,14 +476,14 @@ For a sell on an exit down use "is below", **Position** 0 and a margin with −.
 - **The Indicators Chart can show a slightly different figure in ATR**: it measures the channel including the last bar, against the ATR of that bar, on the logarithmic scale.
 - This is not **Min width, % of price** of the **Channel detector**, which decides which channels exist at all.
 - **Next bar.** At **Bars back** 0 (the default) the width of the next bar is not estimated yet, so a rule with it has no trigger price; at −1 on the strategy's own timeframe it is known.
-- Runs on DAY and WEEK only.
+- Runs on any timeframe; as a value of your open long or inside an event, on Day and Week only.
 
 ---
 
 <a id="levels"></a>
 ## Level events and Levels values
 
-The **Levels** tracker follows support / resistance zones (price areas where the market has repeatedly reacted) and reports events on each zone: breakout, confirmation (by retest, runaway or base), failure, support break, resistance reached. Everything Levels runs on the run timeframe, DAY or WEEK only.
+The **Levels** tracker follows support / resistance zones (price areas where the market has repeatedly reacted) and reports events on each zone: breakout, confirmation (by retest, runaway or base), failure, support break, resistance reached. Everything Levels reads the bars of the run and runs on Day and Week only.
 
 ### + Level (a Levels event)
 
@@ -529,7 +564,7 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 <a id="bricks"></a>
 ## Within and "From the last event"
 
-These functions remember a **market event** (not your trade). DAY / WEEK only. Inside them, operands must read the run timeframe.
+These functions remember a **market event** (not your trade). They run on Day and Week only. Everything inside them reads the bars of the run: pick **Run TF**, because an event is counted in bars of the run.
 
 **Event** (the anchor): **Event type** = **Levels event**, **Comparison** (without functions inside) or **Channel**, then the event itself.
 
@@ -602,7 +637,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - **Not in "Cover short" rules**: "Not in "Cover short" rules: a value from your open long has no meaning while covering a short." The **Cover short** option is disabled for such a rule.
 - A **Buy** or **Block long entry** rule that reads the trade changes nothing (in a long an open is ignored): the editor warns "R2 LongOpen reads the trade (LONG only): in a long an open is ignored, so the rule changes nothing."
 - The rule gets the purple badge **uses my open long**; the strategy becomes **position-dependent** (PD badge): its rules are evaluated against the actual combined position, so in a Backtest with other strategies it reacts to trades opened by them too. The preview runs it alone (solo) and says so.
-- Runs on DAY / WEEK only (values of your open long work on **Day** and **Week** runs only; the **Run TF** list marks the timeframes your conditions do not support).
+- Runs on Day and Week only; the **Run TF** list marks the timeframes your conditions do not support.
 - **Which timeframe X reads.** X reads the run timeframe or a *longer* one: on a **Day** run a **Week** or a **Month**, on a **Week** run a **Month**. A longer timeframe must be a *closed* period: set **Bars back** to −1 or earlier (picking **Week** or **Month** for X sets −1 for you; on a Week run you can set a **Week** value back to 0 by hand, it is then the run's own bar). A shorter timeframe (a day value on a Week run) is not allowed. Levels values and values from the last event inside read the run timeframe. **Month** is offered for bar fields and for indicators that run on monthly bars.
 - "Value at entry(low, Week, −1)" is the low of the calendar week *before* the week you bought in — on a Monday, a Wednesday or a Friday buy alike (a Friday buy does not count its own week). "Value at entry(low, Month, −1)" is the low of the calendar month *before* the month you bought in — on the first, a middle or the last trading day of the month alike. On a Week run the month of a week is the month of its last trading day (a week from April 29 to May 3 belongs to May); for the current, unfinished week of a watch it is the month of its last day so far. The value is known when you buy and stays fixed for the whole trade, so the next-bar estimate gives the exact trigger price.
 - The week or month you bought in (**Bars back** 0) is still forming and cannot be used here: "A month value of your open long must be a closed month: set Bars back to −1 or earlier." (the same for a week on a Day run).
@@ -697,7 +732,7 @@ Every number inside a condition — **Tolerance %**, a margin's **Multiple k** a
 | Filter deleted | The rule keeps running on its copy | No effect |
 
 **Conversion rules (both modes)**
-- Comparisons keep their fixed Day / Week timeframes and offsets. A Channel line or Channel width also keeps its own detector settings and gives the same answer as in the filter. So a filter with Day values makes the strategy run on DAY only; the dialog shows **Works on** "DAY only" and, if your strategy would lose timeframes, "This strategy runs on DAY or WEEK now; with this filter it will run on DAY."
+- Comparisons keep their fixed Day / Week / Month timeframes and offsets. A Channel line or Channel width also keeps its own detector settings and gives the same answer as in the filter. So a filter with Day values makes the strategy run on Day and shorter timeframes; the dialog shows them after **Works on** and, if your strategy would lose timeframes, "This strategy runs on Hour, Day or Week now; with this filter it will run on Hour and Day only."
 - Channel conditions become strategy channel conditions with the filter's detector settings (coverage, min length, min width) and min age 0.
 - **Min width.** A linked filter keeps its own min width, in % of price or in × ATR, as set in the filter; the open block says "Min width 7 × ATR, from the filter." and, when your strategy uses another number or unit, "This strategy uses 10 %, so these conditions may read another channel than your own rules. Turn them into editable conditions to use 10 % here too." (the closed block then shows "min width 7 × ATR, from the filter"). In Link mode the dialog says so before you link: "The linked conditions keep the filter's Min width 7 × ATR. This strategy's own rules read 10 %." Copied conditions use the strategy's **Min channel width**: the Copy dialog says "The filter uses 7 × ATR, this strategy 10 %. The copied conditions will use 10 %."; a strategy that reads no channel yet takes the filter's number and unit ("Min channel width of this strategy becomes 7 × ATR, as in the filter."; with several numbers in the filter, the largest); an older strategy keeps the filter's number in the copied conditions when the filter is in % of price. *An × ATR filter copied into an older strategy:* a condition cannot hold × ATR, so the dialog shows "Min channel width: one for the whole strategy" with two choices, the filter's number ("your existing rules will read other channels") or the strategy's ("the copied conditions will read other channels"; when its conditions use several numbers you type one, in %); **Copy** stays disabled ("Choose Min channel width first") until you choose. After **Copy** the strategy's **Min channel width** shows the chosen value, with a green note ("Min channel width is now 7 × ATR for the whole strategy (the conditions used 10 %). Run the Preview again: the rules may read other channels.") and **Undo**. **Turn into editable conditions** of a linked × ATR filter asks the same in a small dialog; in a strategy that reads no other channel it takes the filter's number at once. Nothing is saved until **Save**. In a strategy they are worked out from past bars only (the channel as of the previous bar); the screener shows today's channel, so "the filter passed the ticker today" and "the rule passed today" can differ. The filter's start date, universe and schedule are ignored.
 - **Touch counts** of channel lines: Link is refused; Copy skips them ("touch condition skipped").
@@ -741,9 +776,9 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 
 **Warnings in the dialog**
 - Fewer than 10 trades per optimized parameter on a grid of 100+ points (case ranges on): "Re-optimizing what the case already found on the same data is likely to fit noise. Keep the best values unless you will validate on other data."
-- "This strategy runs on DAY / WEEK; after unpacking it runs on WEEK only."
+- "This strategy runs on Day and Week; after unpacking it runs on Week only."
 - "The source has short rules (Sell short / Cover). They run only when the backtest is not long-only."
-- "An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only, DAY / WEEK)."
+- "An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only). Runs on Day and Week."
 - "Several Levels settings now: L1 … and L2 (unpacked). The chart shows the zones of L1 only."
 - The case's values were adjusted to the current parameter grid, or a threshold stays fixed — shown as plain warnings.
 
@@ -774,8 +809,9 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 **Purpose.** Test the draft (saved or not) on one ticker: exactly what a Backtest of this strategy alone would show, plus per-rule statistics. Previews are not counted as attempts.
 
 **How to**
-1. Below the editor set **Ticker** (default SPY), **Run TF** (DAY; timeframes your rules can't run on are marked "(not for these conditions)"), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
+1. Below the editor set **Ticker** (default SPY), **Run TF** (Day; timeframes your rules can't run on are marked "(not for these conditions)", and an amber line says why), **From** / **To** (default: the last 5 years), **Long only** (off: "Ignore short signals; only the long leg is evaluated").
 2. Press **Preview**. The draft is validated first ("Fix the rules first (see the messages above).").
+3. If the channels it needs take more than a minute to find, the app asks first (**Not now** / **Calculate and run**), then shows the progress with **Cancel** under the form; the preview follows by itself. See [When finding the channels takes long](backtest.md#27-when-finding-the-channels-takes-long). Closing the editor drops the preview.
 
 **Results**
 - Summary line: ticker · TF · bars · signals (per type) · trades · "thresholds in sweep: n" · "long only" · the **position-dependent** badge.
@@ -830,7 +866,7 @@ Otherwise the rule is **not estimated**, with the reason prefixed by the rule, f
 - the channel line of the next bar is not estimated yet (a Channel line at **Bars back** 0)
 - the channel width of the next bar is not estimated yet (a Channel width at **Bars back** 0, also in a margin or **k × indicator**)
 - "Kairi 20 does not move in a straight line with the next close" (every rule with Kairi; also RSI, ATR, etc. at Bars back 0)
-- "… does not depend on the next close (another timeframe)" (a fixed Week value on a DAY run)
+- "… does not depend on the next close (another timeframe)" (a fixed Week value on a Day run)
 - "it fires only inside a band of the next close (between two prices), which is not estimated yet"
 - "the last bar is cut at the end date" (the run ends inside a week / month)
 
@@ -847,7 +883,6 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 - unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; a Channel width in price compares with ATR, another Channel width or a number, and for a % threshold set **In** to % of price; Levels distances compare only with distances or numbers;
 - axis constraint violated → "These axis values break the constraint $A ≤ $B …: narrow their Min / Max";
 - channel min above max on a grid point → narrow the axes or add a constraint ($BuyLow < $BuyHigh);
-- run timeframe → channel / Levels / position operands run on DAY or WEEK; HOUR / MIN5 / MONTH take only Run TF at 0;
 - SMA not stored → narrow the length axis to stored lengths or calculate that SMA first;
 - a linked threshold invalid on a grid point → narrow the axis range or change the link.
 
@@ -886,14 +921,14 @@ Read the grey "No trades" box: a strategy without a Buy or Open short rule never
 **Why is "Cover short" greyed out in the signal type menu?**
 The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
 
-**Why can't I pick HOUR (or MONTH) as the Run TF?**
-Your rules contain something that runs only on DAY / WEEK (channel, Channel line, Channel width, Levels, Within / event functions, position operands, Correlation) or uses fixed Day / Week values or Bars back below 0. The header "Runs on …" shows the reason. On HOUR / MIN5 / MONTH only Run TF values at Bars back 0 and numbers are allowed.
+**Why does my strategy not run on Hour (or Month)?**
+Press **Why not …?** next to **Runs on …**: every reason names the rule, the condition and what to change. Common reasons: Levels, a Within / event function or a value of your open long (Day and Week only for now), Correlation on **Run TF** (Day, Week and Month), or a value of a fixed timeframe shorter than the run.
 
-**My new strategy runs on DAY only — why?**
-A new rule's default comparison uses the fixed **Day** timeframe. Switch the operands to **Run TF** to let it run on any timeframe.
+**My new strategy does not run on Week or Month — why?**
+A new rule's default comparison uses the fixed **Day** timeframe, and a strategy cannot read a shorter timeframe than its own. Switch the operands to **Run TF** to let it run on any timeframe.
 
 **Why is ATR (or RSI, …) disabled in the Source menu?**
-Either it does not run on the timeframe chosen in the preview's **Run TF** (e.g. MIN5), or you are on the right side and its unit differs from the left side's (ATR compares only with ATR or a number). Hover the item to see the reason.
+You are on the right side and its unit differs from the left side's (ATR compares only with ATR or a number). Hover the item to see the reason.
 
 **What is the difference between a threshold and an axis?**
 A threshold is one number in one condition and is its own parameter (`R1.C1.tolerancePct`). An axis (`$Gap`) is one parameter shared by several thresholds (optionally with sign or as a sum), with its own default sweep range. Optimize sweeps axes and unlinked thresholds; structure (rules, operators, timeframes) is never optimized.
@@ -913,8 +948,8 @@ You changed only the name or description; versions change only when the rules, a
 **What does "state rule" mean in the preview?**
 The rule is true on more than 20 % of the bars (a state, not an event). With other strategies a state Buy re-enters right after their exits. For an entry on a cross add a condition on the previous bar (Bars back −1); to forbid entries use **Block long entry**.
 
-**Why does a Week value show "provisional"?**
-On a DAY run, a Week value at Bars back 0 is the week still forming, built from the days up to the current day. It changes until the week closes. Use Bars back −1 for the last complete week.
+**Why is a Week value "provisional"?**
+On a run shorter than a week, a Week value at Bars back 0 is the week so far, built from the bars up to the current one. It changes until the week ends. Use Bars back −1 for the last complete week. The same holds for an Hour, Day or Month value on a shorter run.
 
 **Why does my Block long entry rule with a channel condition still allow entries?**
 When there is no channel, the channel condition fails, so the block does not fire. Add a rule "Channel exists between 0 and 0 → Block long entry" with the same channel settings.

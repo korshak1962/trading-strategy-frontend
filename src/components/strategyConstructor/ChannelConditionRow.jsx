@@ -1,33 +1,36 @@
 // src/components/strategyConstructor/ChannelConditionRow.jsx
 //
 // A channel condition of a constructed strategy's rule (stage 4a, screener architect.md "этап 4a"
-// §6, K1): channel TF (RUN = the run's TF / DAY / WEEK), level (0 current / 1 parent /
+// §6, K1): channel TF (RUN = the run's TF, or a fixed one), level (0 current / 1 parent /
 // 2 grandparent), a semantics-B metric (meta.channel.metrics: Position, Slope %/year, Width %,
 // Width, Age, Exists), min / max - each linkable to a CONST axis (`R<r>.C<c>.min` / `.max`) - and
 // the folded "Channel detector" block (coverage, min bars, min width, min age). Semantics B: on bar
-// t the channel tree after bar t−1, replayed from the ticker's first stored DAY bar - no look-ahead.
+// t the channel tree after bar t−1, replayed from the ticker's first bars - no look-ahead.
 // Frame and style: the screener's RowShell (ConditionRows.jsx).
 // Editor UX Stage A (architect §3.2, §5.5; designer §4.6): headings Source "Channel" · Timeframe ·
 // Channel (Current (0) / Parent (1) / Grandparent (2)) · Metric · Min · Max with ⓘ; the detector is a
 // collapsed ChannelDetectorBlock ("Channel detector: default settings" / "Min age 30 bars"), not linkable.
+import { useContext } from 'react';
 import { RowShell } from '../universeScreener/ConditionRows';
 import { fmtNum } from '../universeScreener/conditionFormat';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 import { CHANNEL_HELP, firstSentence, RULE_TEXTS } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
+import TimeframeSelect from '../common/TimeframeSelect';
+import { ValuePlaceContext } from '../common/ValuePlaceContext';
+import { valueTimeframes } from '../../utils/whereCanRun';
 import ChannelDetectorBlock from './ChannelDetectorBlock';
 import { CHANNEL_LEVEL_LABEL, channelMetricOf } from './constructedFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const num = 'p-1 border rounded text-sm w-20';
 const UNIT_TEXT = Object.freeze({ RATIO: '', PERCENT: '%', BARS: 'bars', PRICE_RANGE: 'price', PRICE: 'price' });
-const TF_LABEL = Object.freeze({ RUN: 'Run TF', DAY: 'Day', WEEK: 'Week' });
 
 /**
  * @param {Object} props
  * @param {Object} props.condition editor channel condition {type: 'CHANNEL_METRIC', tf, level, metric, min, max, channel}
  * @param {(c: Object) => void} props.onChange
- * @param {Object} [props.channelMeta] meta.channel (metrics, levels, timeframes, defaults, ranges)
+ * @param {Object} [props.channelMeta] meta.channel (metrics, levels, defaults, ranges)
  * @param {(suffix: 'min'|'max') => JSX.Element|null} [props.renderLink] the LinkPicker of a bound
  * @param {(suffix: 'min'|'max') => number|null} [props.linkedValue] the linked value of a bound, null when not linked
  * @param {string} props.caption the condition's caption with link notes
@@ -45,6 +48,7 @@ export default function ChannelConditionRow({
   condition, onChange, channelMeta = DEFAULT_CHANNEL_META, renderLink = null, linkedValue = null, caption,
   sameAsPrevious = false, errorOpen = false, onApplyToAll = null, ...shell
 }) {
+  const place = useContext(ValuePlaceContext);
   const meta = channelMeta || DEFAULT_CHANNEL_META;
   const help = meta.help || CHANNEL_HELP;
   const tfHint = (tf) => help[`tf.${tf}`] || undefined;
@@ -80,17 +84,13 @@ export default function ChannelConditionRow({
       help={firstSentence(metric?.tooltip)}>
       <FieldLabel label="Source" tooltip={help.source}>
         <span className="px-1 py-1 text-sm text-gray-500"
-          title="Semantics B: on bar t the channel tree after bar t−1 (no look-ahead), replayed from the ticker's first stored DAY bar">
+          title="Semantics B: on bar t the channel tree after bar t−1 (no look-ahead), replayed from the ticker's first bars">
           Channel
         </span>
       </FieldLabel>
-      <FieldLabel label="Timeframe" tooltip={help.tf} testId="info-channel-tf">
-        <select className={sel} value={condition.tf} disabled={shell.disabled} onChange={(e) => set({ tf: e.target.value })}
-          aria-label="channel timeframe" title={tfHint(condition.tf)} data-testid="channel-tf">
-          {meta.timeframes.map((tf) => <option key={tf} value={tf} title={tfHint(tf)}>{TF_LABEL[tf] || tf}</option>)}
-          {!meta.timeframes.includes(condition.tf) && <option value={condition.tf}>{condition.tf}</option>}
-        </select>
-      </FieldLabel>
+      <TimeframeSelect value={condition.tf} options={valueTimeframes(null, { inside: place })} disabled={shell.disabled} onChange={(tf) => set({ tf })}
+        ariaLabel="channel timeframe" testId="channel-tf" titleOf={tfHint}
+        wrap={(select) => <FieldLabel label="Timeframe" tooltip={help.tf} testId="info-channel-tf">{select}</FieldLabel>} />
       <FieldLabel label="Channel" tooltip={help.level} testId="info-channel-level">
         <select className={sel} value={condition.level} disabled={shell.disabled}
           onChange={(e) => set({ level: parseInt(e.target.value, 10) })} aria-label="channel level" data-testid="channel-level">

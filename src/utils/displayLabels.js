@@ -20,6 +20,8 @@
 // run's `bar` in every mode: `the bar's close is above the previous week's high`.
 // A kind this version does not know shows its code caption + " (not in this version)", never empty.
 
+import { isLongerTimeframe, timeframeLabel } from '../api/timeframes';
+import { ownKeyOf } from '../components/strategyConstructor/channelMinWidth';
 import {
   applyLinks, pruneLinks, linkValue, isLevelEvent, isWithin, LEVEL_FIELDS, LEVELS_DEFAULTS, rearmOf,
   ANCHORED_KINDS, POSITION_WINDOW_KINDS, LEVEL_KIND, RUN_TF,
@@ -167,10 +169,7 @@ export const bare = (phrase) => (phrase.startsWith('the ') ? phrase.slice(4) : p
 
 // ---- options: mode + Levels set tags ----
 
-const tfWordOf = (tf) => String(tf).toLowerCase();
-
-/** Timeframe order (the backend TimeFrame enum): `(so far)` when the worded TF is longer than the run's. */
-const TF_ORDER = Object.freeze(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
+const tfWordOf = (tf) => timeframeLabel(tf).toLowerCase();
 
 /**
  * The TF an operand is worded with in the mode, null when unworded (RUN: the run's own TF; a fixed
@@ -186,31 +185,32 @@ const specKey = (spec) => JSON.stringify(levelsSpecOf(spec, LEVELS_DEFAULTS));
 
 /**
  * The Min channel width the texts of a run do not repeat (architect_channel_width_backtest_v1 §4), as a function of a
- * channel's timeframe: the strategy's setting, else the one width of its own conditions (one, or one for Day and one for
- * Week), as `{pct}` / `{atr}`; own conditions with different widths → null = every channel names its own; no own channel
+ * channel's timeframe: the strategy's setting, else the one width of its own conditions (one, or one for each timeframe), as `{pct}` / `{atr}`; own conditions with different widths → null = every channel names its own; no own channel
  * read → the default (a linked filter names another width).
  */
 const runWidthOf = (rules, runTf, setting) => {
   const num2 = (v) => (v == null ? null : Number(v.toFixed(6)));
   if (setting) {
     const key = setting.unit === 'ATR' ? 'atr' : 'pct';
-    return (tf) => ({ [key]: num2(((tf === RUN_TF ? runTf : tf) === 'WEEK' ? toNum(setting.week) : null) ?? toNum(setting.value)) });
+    return (tf) => ({ [key]: num2(toNum(setting[ownKeyOf(tf === RUN_TF ? runTf : tf)]) ?? toNum(setting.value)) });
   }
   const own = (rules || []).flatMap((r) => (r.conditions || []).flatMap((rc) => (rc.fromFilter != null ? [] : channelReadsOf(rc.condition))))
     .map(({ at }) => ({ tf: at.tf || RUN_TF, pct: num2((toNum(at.channel?.minWidthPct) ?? CHANNEL_SPEC_DEFAULT.minWidthPct) * 100) }));
   if (own.length === 0) return () => ({ pct: CHANNEL_SPEC_DEFAULT.minWidthPct * 100 });
   const widths = (list) => [...new Set(list.map((x) => x.pct))];
   if (widths(own).length === 1) return () => ({ pct: own[0].pct });
-  const week = widths(own.filter((x) => x.tf === 'WEEK'));
-  const day = widths(own.filter((x) => x.tf !== 'WEEK'));
-  if (own.some((x) => x.tf === RUN_TF) || week.length !== 1 || day.length !== 1) return () => null;
-  return (tf) => ({ pct: (tf === RUN_TF ? runTf : tf) === 'WEEK' ? week[0] : day[0] });
+  if (own.some((x) => x.tf === RUN_TF) || own.some((x) => own.some((y) => y.tf === x.tf && y.pct !== x.pct))) return () => null;
+  const byTf = Object.fromEntries(own.map((x) => [x.tf, x.pct]));
+  return (tf) => {
+    const pct = byTf[tf === RUN_TF ? runTf : tf];
+    return pct == null ? null : { pct };
+  };
 };
 
 /**
  * The display options of a strategy's texts: `{mode, tagOf}`, `tagOf(spec)` = ` [Levels set n]`
  * when the rules have 2+ distinct Levels specs (links applied at the axes' values), else ''. `setting`: the strategy's
- * Min channel width `{unit, value, week}`, for the texts of a run.
+ * Min channel width `{unit, value, <own key>?}`, for the texts of a run.
  */
 export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false, setting = null } = {}) => {
   // one Min channel width per strategy (architect_channel_min_width_v1 §3 "Condition texts"): when the strategy
@@ -258,7 +258,7 @@ const possessive = (phrase, offset, unit, head0, tail0) => {
 const timed = (phrase, offset, tf, mode, runPossessive) => {
   const w = wordedTf(tf, mode);
   if (w != null) {
-    const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf)
+    const soFar = mode?.kind === 'run' && mode.runTf && isLongerTimeframe(w, mode.runTf)
       ? ' (so far)' : '';
     return possessive(phrase, offset, tfWordOf(w), 'the current ', soFar);
   }
@@ -418,9 +418,9 @@ export const operandText = (o, opts, runPossessive = false) => {
   if (k === 'STICKY_SINCE_ENTRY') return `the entry's sticky support${tagOf(o.levels)}`;
   // P1 S0 (backend DisplayLabels): "the trailing stop 1.2 × ATR(14, day) below the highest close since entry"
   if (k === 'TRAIL_ATR_SINCE_ENTRY') {
-    const atrTf = String(o.atrTf || 'DAY').toLowerCase();
+    const atrWord = tfWordOf(o.atrTf || 'DAY');
     const x = String(o.x?.kind || 'CLOSE').toLowerCase();
-    return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
+    return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrWord}) below the highest ${x} since entry`;
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
   if (readsChannel(o)) return channelValueText(o, mode);
@@ -442,7 +442,7 @@ const marginOfText = (o, mode) => {
   if (off === 1) return `${phrase} of the previous ${unit}`;
   if (off > 1) return `${phrase}, ${off} ${unit}s ago`;
   if (w == null) return phrase;
-  const soFar = mode?.kind === 'run' && mode.runTf && TF_ORDER.indexOf(w) > TF_ORDER.indexOf(mode.runTf) ? ' (so far)' : '';
+  const soFar = mode?.kind === 'run' && mode.runTf && isLongerTimeframe(w, mode.runTf) ? ' (so far)' : '';
   return `${phrase} of the current ${unit}${soFar}`;
 };
 

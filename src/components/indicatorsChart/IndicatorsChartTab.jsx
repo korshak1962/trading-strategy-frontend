@@ -7,6 +7,7 @@
 // open bar and provisional values are drawn hollow / dashed (Q8), a stale SMA tail is offered for
 // calculation in an inline panel (Q3). The route key stays `channels` (D7): the Screener's deep
 // links and old URLs keep working, and a deep link adds the channels overlay by itself.
+import { shortestTimeframe, timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchPrices } from '../../api/channelApi';
 import { getAvailableTickers } from '../../api/strategyApi';
@@ -36,7 +37,7 @@ import LevelZoneCard from './LevelZoneCard';
 import { useIndicatorSet } from './useIndicatorSet';
 import { useChannelsOverlay } from './useChannelsOverlay';
 import {
-  CHANNELS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, TF_RANK, TIMEFRAMES, channelTimeframes, detectorApiParams,
+  CHANNELS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, detectorApiParams,
   effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
 import '../channelExplorer/ChannelExplorer.css';
@@ -44,7 +45,6 @@ import './IndicatorsChartTab.css';
 import AskHelperLink from '../helper/AskHelperLink';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
-const TF_LABEL = { MIN5: '5 Min', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' };
 const SMA_KINDS = new Set(['SMA', 'SMA_TILT']);
 const BASE_HEIGHT = 440;
 const PANE_HEIGHT = 150;
@@ -54,7 +54,7 @@ const PANE_HEIGHT = 150;
 const defaultTo = () => exchangeToday(exchangeZoneForTicker('SPY'));
 const defaultFrom = () => addYearsIso(defaultTo(), -2);
 
-const finestTf = (tfs) => (!tfs || !tfs.length) ? 'DAY' : tfs.reduce((a, b) => (TF_RANK[b] < TF_RANK[a] ? b : a));
+const finestTf = (tfs) => shortestTimeframe(tfs) || 'DAY';
 
 const activeKeyOf = (a) => (a ? `${a.ticker}|${a.tf}|${a.from}|${a.to}` : null);
 
@@ -464,7 +464,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         message = `${item.kind} is not in the indicator registry`;
       } else if (activeTf && !runnable(item)) {
         state = 'inactive';
-        message = marketIssueOf(item) || `not supported on ${activeTf} yet`;
+        message = marketIssueOf(item) || `not supported on ${timeframeLabel(activeTf)} yet`;
       } else if (active && st.key === activeKey) {
         if (st.errors.has(k)) { state = 'error'; message = st.errors.get(k); }
         else if (st.bySpec.has(k)) {
@@ -765,7 +765,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         <div className="form-group ta-tf-group">
           <label>Timeframe</label>
           <div className="ta-tf-toggles" role="radiogroup" aria-label="Timeframe">
-            {TIMEFRAMES.map(v => (
+            {timeframeCodes().map(v => (
               <button
                 key={v}
                 type="button"
@@ -775,7 +775,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
                 onClick={() => setTf(v)}
                 data-testid={`ic-tf-${v}`}
               >
-                {TF_LABEL[v]}
+                {timeframeLabel(v)}
               </button>
             ))}
           </div>
@@ -837,7 +837,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
 
       {loaded && (
         <div className="ic-summary" data-testid="ic-summary">
-          <strong>{active.ticker}</strong> · {TF_LABEL[active.tf]} · {prices.length} bars
+          <strong>{active.ticker}</strong> · {timeframeLabel(active.tf)} · {prices.length} bars
           {lastPrice && <> · {formatBarKey(prices[0].date, active.tf)} → <span data-testid="ic-last-bar">last bar {formatBarKey(lastPrice, active.tf)}</span></>}
           {meta?.lastBar && lastPrice && meta.lastBar.substring(0, 16) !== lastPrice.substring(0, 16)
             && <> · last stored bar {formatBarKey(meta.lastBar, active.tf)}</>}

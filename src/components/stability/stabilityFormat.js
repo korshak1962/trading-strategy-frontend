@@ -6,26 +6,12 @@
 // the request block, the per-level Backtest config, and the "n/a"-aware formatting.
 // Terms: the fit half / check half of a chain node; UI labels "Fit" / "Check".
 
+import { isLongerTimeframe } from '../../api/timeframes';
 import { fmtBarTimestamp } from '../../utils/dates';
 import { strategyLabel } from '../strategyConstructor/constructedFormat';
 
-// MIN5 < HOUR < DAY < WEEK < MONTH. The channel timeframe must not be coarser than the strategy's.
-export const TIME_FRAME_ORDER = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
-
-export const TIME_FRAME_LABELS = {
-  MIN5: '5 Minutes',
-  HOUR: 'Hour',
-  DAY: 'Day',
-  WEEK: 'Week',
-  MONTH: 'Month',
-};
-
-/** true when channel timeframe `channelTf` is coarser than strategy timeframe `strategyTf`. */
-export const isCoarserTimeFrame = (channelTf, strategyTf) => {
-  const c = TIME_FRAME_ORDER.indexOf(channelTf);
-  const s = TIME_FRAME_ORDER.indexOf(strategyTf);
-  return c !== -1 && s !== -1 && c > s;
-};
+/** true when channel timeframe `channelTf` is longer than strategy timeframe `strategyTf` (it must not be). */
+export const isCoarserTimeFrame = isLongerTimeframe;
 
 // RecursiveChannelParams.defaults() of the backend: coverage 0.95, minBars 5, minWidthPct 0.05,
 // yield gates off (-2.0 = no floor, 100.0 = no ceiling sentinel), logPrice true. Unlike the Channel

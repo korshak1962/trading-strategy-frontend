@@ -31,8 +31,16 @@ export const fmtDt = (val, endOfDay = false) => {
 //                 on, ending on the last CLOSED bar <= endDate (a forming bar is drawn, not processed).
 export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMENTAL' });
 
+let requests = 0;
+const newRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${requests += 1}`;
+const stopDetection = (requestId) => {
+  fetch(`${API_BASE_URL}/detect/${requestId}/cancel`, { method: 'POST' }).catch(() => {});
+};
+
 /**
  * POST /api/channels/detect.
+ * `signal` abandons the answer. With `barSet` (a whole history, up to minutes) the server is told to stop too:
+ * POST /api/channels/detect/{requestId}/cancel; an older backend knows neither and calculates on.
  * `view` is sent only for B: an A request stays byte-for-byte the pre-feature one (the backend
  * treats a missing view as FULL). The response carries, per timeframe, `viewInfo[tf]`
  * ({view, semantics, firstBarDate, lastProcessedBarDate, barCount, formingBarDate,
@@ -42,17 +50,29 @@ export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMEN
  */
 export const detectChannels = async (
   ticker, startDate, endDate, timeframes, params = null, lastActualChannelsOnly = false,
-  view = CHANNEL_VIEW.FULL, { barSet = null } = {}
+  view = CHANNEL_VIEW.FULL, { barSet = null, runTimeFrame = null, signal = null } = {}
 ) => {
   const body = { ticker, startDate: fmtDt(startDate), endDate: fmtDt(endDate, true), timeframes, params, lastActualChannelsOnly };
   if (view === CHANNEL_VIEW.INCREMENTAL) body.view = CHANNEL_VIEW.INCREMENTAL;
-  // A constructed strategy's own bars (view B, Day / Week only): absent = the strategies' bars
+  // A constructed strategy's own bars (view B only): absent = the strategies' bars
   if (barSet) body.barSet = barSet;
-  const res = await fetch(`${API_BASE_URL}/detect`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  // The channels a run on this timeframe saw on its bar `endDate`
+  if (runTimeFrame) body.runTimeFrame = runTimeFrame;
+  const requestId = barSet && signal ? newRequestId() : null;
+  if (requestId) body.requestId = requestId;
+  const onAbort = () => stopDetection(requestId);
+  if (requestId) signal.addEventListener('abort', onAbort, { once: true });
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}/detect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+  } finally {
+    if (requestId) signal.removeEventListener('abort', onAbort); // answered: nothing to stop
+  }
   if (!res.ok) {
     let detail = '';
     try { const j = await res.json(); detail = j?.message || j?.error || ''; } catch { /* not JSON */ }
@@ -99,14 +119,14 @@ export const normalizeViewInfo = (result, tf) => {
  * older backend: callers treat a non-numeric volume as "no volume". HOUR / MIN5 bars also carry
  * `inRunSession` (does a strategy decide on the bar); other timeframes and an older backend do not.
  */
-export const fetchPrices = async (ticker, timeframe, startDate, endDate) => {
+export const fetchPrices = async (ticker, timeframe, startDate, endDate, { signal = null } = {}) => {
   const params = new URLSearchParams({
     ticker,
     timeframe,
     start: fmtDt(startDate),
     end: fmtDt(endDate, true),
   });
-  const res = await fetch(`${API_BASE_URL}/prices?${params}`);
+  const res = await fetch(`${API_BASE_URL}/prices?${params}`, signal ? { signal } : undefined);
   if (!res.ok) {
     recordProblem({ source: 'Price fetch', status: res.status, message: `Price fetch failed: ${res.status} ${res.statusText}` });
     throw new Error(`Price fetch failed: ${res.status} ${res.statusText}`);

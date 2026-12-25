@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { objectiveLabel } from '../../utils/objectives';
 import { isNum, shortStrategy } from '../stability/stabilityFormat';
 import { addedParams, fmtGrid, profileProvenance } from './screeningFormat';
+import { timeframeLabel } from '../../api/timeframes';
 
 const day = (v) => (v ? String(v).substring(0, 10) : '?');
 
@@ -63,7 +64,7 @@ const ProfileBanner = ({
     const screened = screenedKeys.find((k) => k.startsWith(`${part}@`));
     return shortStrategy(screened || part);
   };
-  const keyText = `${ticker} · ${String(strategyKey).split('+').map(partLabel).join(' + ')} · ${timeFrame}`;
+  const keyText = `${ticker} · ${String(strategyKey).split('+').map(partLabel).join(' + ')} · ${timeframeLabel(timeFrame)}`;
 
   const facts = [
     `screened ${day(profile?.screenedAt)}`,

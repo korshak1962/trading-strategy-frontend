@@ -5,10 +5,11 @@
 // options are disabled; the backend also answers 400) and the channel-detector params (the Channel
 // Explorer's RecursiveParamsPanel). Sent with Optimize requests only, and only when enabled.
 
+import { timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useState } from 'react';
 import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
 import {
-  STABILITY_DEFAULT_PARAMS, TIME_FRAME_LABELS, TIME_FRAME_ORDER, fmtDetectorParams, isCoarserTimeFrame,
+  STABILITY_DEFAULT_PARAMS, fmtDetectorParams, isCoarserTimeFrame,
 } from './stabilityFormat';
 
 /**
@@ -56,11 +57,11 @@ const StabilitySettings = ({ settings, onChange, strategyTimeFrame, disabled = f
             onChange={(e) => set({ channelTimeFrame: e.target.value })}
             className="w-full p-2 border rounded"
           >
-            {TIME_FRAME_ORDER.map((tf) => {
+            {timeframeCodes().map((tf) => {
               const tooCoarse = isCoarserTimeFrame(tf, strategyTimeFrame);
               return (
                 <option key={tf} value={tf} disabled={tooCoarse}>
-                  {TIME_FRAME_LABELS[tf]}{tooCoarse ? ' (coarser than the strategy)' : ''}
+                  {timeframeLabel(tf)}{tooCoarse ? ' (coarser than the strategy)' : ''}
                 </option>
               );
             })}
@@ -71,7 +72,7 @@ const StabilitySettings = ({ settings, onChange, strategyTimeFrame, disabled = f
             </p>
           ) : (
             <p className="mt-1 text-xs text-gray-500">
-              Same or finer than the strategy timeframe ({TIME_FRAME_LABELS[strategyTimeFrame] || strategyTimeFrame}).
+              Same or finer than the strategy timeframe ({timeframeLabel(strategyTimeFrame)}).
             </p>
           )}
 

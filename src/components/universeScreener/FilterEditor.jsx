@@ -6,6 +6,7 @@
 // the AND-ed condition rows with live captions. Client validation mirrors the server's
 // FilterValidator; the server's 400 text is shown as is. "Preview" evaluates the unsaved filter
 // (optionally as of a past New York date-time) without storing a run.
+import { timeframeLabel } from '../../api/timeframes';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { filterProblemIndex, filterProblemRest } from '../../utils/problemPath';
@@ -270,8 +271,8 @@ export default function FilterEditor({
             {draft.id != null ? `Edit filter${draft.version != null ? ` (v${draft.version})` : ''}` : 'New filter'}
           </h2>
           <div className="text-sm text-gray-600">
-            Evaluated on <b>{evalTf}</b> closes
-            <span className="ml-1 text-xs text-gray-500">(DAY when any condition, operand or strategy runs on DAY; a strategy condition always makes it DAY)</span>
+            Evaluated on <b>{timeframeLabel(evalTf)}</b> closes
+            <span className="ml-1 text-xs text-gray-500">(the shortest timeframe of the conditions; a strategy condition always makes it Day)</span>
           </div>
         </div>
 

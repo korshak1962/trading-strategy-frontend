@@ -6,8 +6,10 @@
 
 import { forwardRef } from 'react';
 import { ChecklistSections, TradeChannelSections } from './ChartTooltip';
-import { isConstructedSource } from '../../utils/channelLayer';
-import { channelTfName, levelName, lineEnd, panelDate, readsAfterBar } from '../../utils/barChannels';
+import WaitingTime from './WaitingTime';
+import { timeframeLabel } from '../../api/timeframes';
+import { channelFetchTimeFrame, isConstructedSource } from '../../utils/channelLayer';
+import { channelTfName, isLongerChannel, levelName, lineEnd, panelDate, readsAfterBar } from '../../utils/barChannels';
 
 const px = (v) => (v === null ? '–' : v.toFixed(2));
 
@@ -20,15 +22,37 @@ const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note }
   </div>
 );
 
-/** One channel source of the selected bar: loading, error, or what was read. */
-const SourceLines = ({ result, runTimeFrame, named }) => {
-  const { source, loading, error, entries, asOf } = result;
+/** One channel source of the selected bar: waiting for a click, loading, error, or what was read. */
+const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
+  const { source, key, loading, startedAt, idle, error, entries, asOf } = result;
   const title = channelTfName(source, runTimeFrame);
   return (
     <div data-testid="bar-channel-source">
       {named && <div className="chart-tooltip-muted">{source.label}</div>}
-      {loading && <div className="chart-tooltip-muted">{title}: loading…</div>}
-      {error && <div className="text-red-700">{title}: {error}</div>}
+      {loading && (
+        <div className="chart-tooltip-muted" data-testid="bar-channel-loading">
+          {title}: loading…<WaitingTime since={startedAt} />{' '}
+          <button type="button" className="zoom-reset-btn" onClick={() => onCancel(key)}>Stop waiting</button>
+        </div>
+      )}
+      {idle && (
+        <div data-testid="bar-channel-idle">
+          {title}:{' '}
+          <button
+            type="button"
+            className="zoom-reset-btn"
+            title="This channel takes a while to calculate, so it is not loaded for every bar you click"
+            onClick={() => onAsk(key)}
+          >
+            Show the channel of this bar
+          </button>
+        </div>
+      )}
+      {error && (
+        <div className="text-red-700">
+          {title}: {error} <button type="button" className="zoom-reset-btn" onClick={() => onAsk(key)}>Try again</button>
+        </div>
+      )}
       {(entries || []).map((e, i) => (e.channel ? (
         <ChannelLine
           key={i}
@@ -42,7 +66,7 @@ const SourceLines = ({ result, runTimeFrame, named }) => {
       ) : <div key={i}>{title}: {e.missing}{e.readDate ? ` (read on ${panelDate(e.readDate)})` : ''}</div>))}
       {asOf && (
         <div className="chart-tooltip-muted">
-          as known after the close of {panelDate(asOf)}
+          as known after the close of {isLongerChannel(source) ? `the ${timeframeLabel(channelFetchTimeFrame(source)).toLowerCase()} of ` : ''}{panelDate(asOf)}
           {readsAfterBar(source) && !isConstructedSource(source) ? ' (this strategy reads the channels after the bar itself)' : ''}
         </div>
       )}
@@ -57,12 +81,14 @@ const SourceLines = ({ result, runTimeFrame, named }) => {
  * @param {Array} props.tradeChannels the trade channels its rules read (notes without lines included)
  * @param {Array<{title, upper, lower, startDate, endDate}>} props.recorded channels a class strategy recorded
  * @param {Array} props.sources useBarChannels results
+ * @param {(key) => void} props.onAskChannel loads a source that waits for a click
+ * @param {(key) => void} props.onCancelChannel stops waiting for a source
  * @param {Array} props.checklist checklistAt(...) of the bar
  * @param {string|null} props.runTimeFrame
  * @param {() => void} props.onClear
  */
 const BarDecisionPanel = forwardRef(function BarDecisionPanel({
-  title, reasons, tradeChannels, recorded, sources, checklist, runTimeFrame, onClear,
+  title, reasons, tradeChannels, recorded, sources, checklist, runTimeFrame, onClear, onAskChannel, onCancelChannel,
 }, ref) {
   const hasChannels = tradeChannels.length > 0 || recorded.length > 0 || sources.length > 0;
   return (
@@ -92,7 +118,14 @@ const BarDecisionPanel = forwardRef(function BarDecisionPanel({
               : <strong>{reasons.length > 0 && recorded.length > 0 ? 'Channel the signal read:' : 'Channel on this bar:'}</strong>}
             {recorded.map((r, i) => <ChannelLine key={i} {...r} />)}
             {sources.map((r, i) => (
-              <SourceLines key={i} result={r} runTimeFrame={runTimeFrame} named={sources.length > 1} />
+              <SourceLines
+                key={i}
+                result={r}
+                runTimeFrame={runTimeFrame}
+                named={sources.length > 1}
+                onAsk={onAskChannel}
+                onCancel={onCancelChannel}
+              />
             ))}
           </div>
         )}

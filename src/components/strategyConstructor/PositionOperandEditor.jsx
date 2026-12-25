@@ -19,6 +19,8 @@
 import OperandPicker from '../universeScreener/OperandPicker';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
+import TimeframeSelect from '../common/TimeframeSelect';
+import { featureLimit, timeframeCodes } from '../../api/timeframes';
 import {
   DEFAULT_LEVELS_META, DEFAULT_POSITION_META, POSITION_WINDOW_KINDS, isPositionLevelsOperand, TRAIL_ATR_META,
   isTrailAtrOperand,
@@ -33,9 +35,7 @@ const pathId = (p) => p.replace(/\.$/, '').replace(/\./g, '-');
 const sel = 'p-1 border rounded text-sm bg-white';
 const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono';
 const X_LABEL = Object.freeze({ CLOSE: 'Highest close', HIGH: 'Highest high' });
-const TF_LABEL = Object.freeze({ HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month', MIN5: 'Min5' });
 const numOrBlank = (v) => (v === '' ? '' : Number(v));
-const X_EXTRA_TFS = Object.freeze(['MONTH']);
 
 /**
  * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1 A-1 / A-7): the trailing ATR stop's fields -
@@ -49,7 +49,9 @@ function TrailAtrFields({ value, onChange, prefix, linkable, ctx, help, meta, ti
   const canLink = linkable && ctx.renderLink && (ctx.trailOnlyExit || kLinked != null);
   const xKind = value.x?.kind || meta.xDefault;
   const xs = meta.x.includes(xKind) ? meta.x : [...meta.x, xKind];
-  const tfs = meta.atrTf.includes(value.atrTf) ? meta.atrTf : [...meta.atrTf, value.atrTf];
+  const atrTfs = timeframeCodes().map((code) => ({
+    code, limit: meta.atrTf.includes(code) ? null : featureLimit('POSITION', code) || { reason: '', advice: '' },
+  }));
   return (
     <div className="flex flex-col gap-0.5" data-testid={`position-trail-${pathId(prefix)}`}>
       <span className="text-xs font-semibold text-gray-600 border-b border-gray-200">
@@ -82,16 +84,11 @@ function TrailAtrFields({ value, onChange, prefix, linkable, ctx, help, meta, ti
             value={value.n ?? ''} disabled={ctx.disabled} aria-label="trailing stop ATR length" data-testid={`${tid}-trail-n`}
             onChange={(e) => set({ n: e.target.value === '' ? '' : parseInt(e.target.value, 10) })} />
         </FieldLabel>
-        <FieldLabel label="ATR timeframe" tooltip={help.trailAtrTf || POSITION_HELP.trailAtrTf} testId={`info-${tid}-trail-tf`}>
-          <select className={sel} value={value.atrTf || meta.atrTfDefault} disabled={ctx.disabled} aria-label="trailing stop ATR timeframe"
-            data-testid={`${tid}-trail-tf`} onChange={(e) => set({ atrTf: e.target.value })}>
-            {tfs.map((t) => (
-              <option key={t} value={t} disabled={!meta.atrTf.includes(t)}>
-                {TF_LABEL[t] || t}{meta.atrTf.includes(t) ? '' : ' (not available)'}
-              </option>
-            ))}
-          </select>
-        </FieldLabel>
+        <TimeframeSelect value={value.atrTf || meta.atrTfDefault} options={atrTfs} disabled={ctx.disabled}
+          ariaLabel="trailing stop ATR timeframe" testId={`${tid}-trail-tf`} onChange={(atrTf) => set({ atrTf })}
+          wrap={(select) => (
+            <FieldLabel label="ATR timeframe" tooltip={help.trailAtrTf || POSITION_HELP.trailAtrTf} testId={`info-${tid}-trail-tf`}>{select}</FieldLabel>
+          )} />
       </div>
       {!ctx.trailOnlyExit && kLinked == null && (
         <span className="text-[11px] text-gray-500" data-testid={`${tid}-trail-k-fixed`}>
@@ -127,7 +124,7 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
   // X's plain form: the screener's operand picker (no constant), its length linkable as `P.x.n`
   const xPicker = (
     <OperandPicker side="left" value={x} onChange={setX} evalTf={ctx.evalTf}
-      disabled={ctx.disabled} allowRun runTf={ctx.evalTf} extraTfs={X_EXTRA_TFS}
+      disabled={ctx.disabled} allowRun inPosition
       linkSlot={linkable && ctx.renderLink ? (field) => ctx.renderLink(`${xPrefix}${field}`) : null}
       linkedValue={linkable && ctx.linkedValue ? (field) => ctx.linkedValue(`${xPrefix}${field}`) : null}
       testId={`position-x-${pathId(prefix)}-op`} />

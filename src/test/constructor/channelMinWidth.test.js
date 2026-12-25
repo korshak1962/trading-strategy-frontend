@@ -38,9 +38,9 @@ describe('wire: definition field', () => {
     expect(fromConstructedDTO({ id: 1, rules, channelMinWidth: { unit: 'PCT', value: 10, week: 15 } }).channelMinWidth)
       .toEqual({ unit: 'PCT', value: 10, week: 15 });
     expect(fromConstructedDTO({ id: 1, rules }).channelMinWidth).toBeNull();
-    expect(fromConstructedDTO({ id: 1, rules: [] }).channelMinWidth).toEqual({ unit: 'PCT', value: 5, week: '' });
-    expect(channelMinWidthOnLoad(null, [])).toEqual({ unit: 'PCT', value: 5, week: '' });
-    expect(newDraft().channelMinWidth).toEqual({ unit: 'PCT', value: 5, week: '' });
+    expect(fromConstructedDTO({ id: 1, rules: [] }).channelMinWidth).toEqual({ unit: 'PCT', value: 5 });
+    expect(channelMinWidthOnLoad(null, [])).toEqual({ unit: 'PCT', value: 5 });
+    expect(newDraft().channelMinWidth).toEqual({ unit: 'PCT', value: 5 });
   });
 
   it('sends {unit, value} only while own rules read a channel; week only when both fields show; never for an older one', () => {
@@ -48,7 +48,7 @@ describe('wire: definition field', () => {
     expect(toConstructedRequest(day).channelMinWidth).toEqual({ unit: 'PCT', value: 10 }); // DAY only: Week hidden
     const both = { ...day, rules: [rule([row(chCond()), row(chCond({ tf: 'WEEK' }))])] };
     expect(toConstructedRequest(both).channelMinWidth).toEqual({ unit: 'PCT', value: 10, week: 15 });
-    expect(toConstructedRequest({ ...both, channelMinWidth: { unit: 'PCT', value: 10, week: '' } }).channelMinWidth)
+    expect(toConstructedRequest({ ...both, channelMinWidth: { unit: 'PCT', value: 10 } }).channelMinWidth)
       .toEqual({ unit: 'PCT', value: 10 });
     expect(toConstructedRequest({ ...day, channelMinWidth: null })).not.toHaveProperty('channelMinWidth');
     const noChannel = { ...day, rules: [rule([row({ type: 'COMPARE', left: konst(1), op: 'GT', right: konst(0) })])] };
@@ -67,17 +67,17 @@ describe('wire: definition field', () => {
 });
 
 describe('fields, validation, signature', () => {
-  it('Day / Week / Run TF visibility', () => {
-    expect(minWidthFields([rule([row(chCond())])])).toMatchObject({ any: true, day: true, week: false, both: false });
-    expect(minWidthFields([rule([row(chCond({ tf: 'WEEK' }))])])).toMatchObject({ day: false, week: true, weekOnly: true });
-    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])])).toMatchObject({ both: true, run: true });
-    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])], ['DAY'])).toMatchObject({ both: false, day: true, run: true });
+  it('the readable timeframes: fixed ones, and every run timeframe of a Run TF read', () => {
+    expect(minWidthFields([rule([row(chCond())])])).toEqual({ any: true, tfs: ['DAY'], several: false, run: false });
+    expect(minWidthFields([rule([row(chCond({ tf: 'WEEK' }))])])).toMatchObject({ tfs: ['WEEK'], several: false });
+    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])])).toMatchObject({ tfs: ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'], several: true, run: true });
+    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])], ['DAY'])).toMatchObject({ tfs: ['DAY'], several: false, run: true });
     expect(minWidthFields([])).toMatchObject({ any: false });
   });
 
-  it('the strategy number per TF (Week empty = Day)', () => {
-    const f = { any: true, day: true, week: true, both: true };
-    expect(minWidthFor({ value: 10, week: '' }, f, 'WEEK')).toBe(10);
+  it('the strategy number per TF (an empty own number = the common one)', () => {
+    const f = { any: true, tfs: ['DAY', 'WEEK'], several: true };
+    expect(minWidthFor({ value: 10 }, f, 'WEEK')).toBe(10);
     expect(minWidthFor({ value: 10, week: 15 }, f, 'WEEK')).toBe(15);
     expect(minWidthFor({ value: 10, week: 15 }, f, 'RUN')).toBe(10);
   });
@@ -85,13 +85,13 @@ describe('fields, validation, signature', () => {
   it('errors: empty, out of range, Week; nothing for an older or a hidden setting', () => {
     const base = { ...newDraft(), name: 'x', rules: [rule([row(chCond()), row(chCond({ tf: 'WEEK' }))])] };
     const v = (s) => validateDraft({ ...base, channelMinWidth: s });
-    expect(v({ unit: 'PCT', value: '', week: '' }).channelMinWidth.value).toEqual(['Enter Min channel width.']);
-    expect(v({ unit: 'PCT', value: 100, week: '' }).channelMinWidth.value).toEqual(['Min channel width must be from 0 to below 100 %.']);
+    expect(v({ unit: 'PCT', value: '' }).channelMinWidth.value).toEqual(['Enter Min channel width.']);
+    expect(v({ unit: 'PCT', value: 100 }).channelMinWidth.value).toEqual(['Min channel width must be from 0 to below 100 %.']);
     expect(v({ unit: 'PCT', value: 10, week: -1 }).channelMinWidth.week).toEqual(['Week channels must be from 0 to below 100 %.']);
     expect(v({ unit: 'PCT', value: 10, week: -1 }).ok).toBe(false);
     expect(v({ unit: 'PCT', value: 10, week: -1 }).general).toContain('Week channels must be from 0 to below 100 %.');
-    expect(v({ unit: 'PCT', value: 0, week: '' }).ok).toBe(true);
-    expect(v(null).channelMinWidth).toEqual({ value: [], week: [] });
+    expect(v({ unit: 'PCT', value: 0 }).ok).toBe(true);
+    expect(v(null).channelMinWidth).toEqual({ value: [] });
     expect(validateDraft({ ...newDraft(), name: 'x', rules: [rule([row({ type: 'COMPARE', left: konst(1), op: 'GT', right: konst(0) })])], channelMinWidth: { value: '' } }).channelMinWidth.value).toEqual([]);
   });
 
@@ -103,12 +103,12 @@ describe('fields, validation, signature', () => {
 
   it('signature: a visible change is a change; a hidden one is not', () => {
     const d = { ...newDraft(), rules: [rule([row(chCond())])] };
-    expect(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 10, week: '' } }))
-      .not.toBe(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 12, week: '' } }));
-    expect(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 10, week: '' } }))
+    expect(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 10 } }))
+      .not.toBe(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 12 } }));
+    expect(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: 10 } }))
       .toBe(definitionSignature({ ...d, channelMinWidth: { unit: 'PCT', value: '10', week: 15 } })); // Week hidden
     const empty = { ...newDraft() };
-    expect(definitionSignature({ ...empty, channelMinWidth: { unit: 'PCT', value: 7, week: '' } })).toBe(definitionSignature(newDraft()));
+    expect(definitionSignature({ ...empty, channelMinWidth: { unit: 'PCT', value: 7 } })).toBe(definitionSignature(newDraft()));
   });
 
   it('texts of the setting', () => {
@@ -121,8 +121,8 @@ describe('fields, validation, signature', () => {
 
 describe('the grey line at a width condition (designer §5)', () => {
   const fields = minWidthFields([rule([row(chCond())])]);
-  const S8 = { unit: 'PCT', value: 8, week: '' };
-  const S10 = { unit: 'PCT', value: 10, week: '' };
+  const S8 = { unit: 'PCT', value: 8 };
+  const S10 = { unit: 'PCT', value: 10 };
   const width = (min, max = '', over = {}) => row(chCond({ metric: 'WIDTH_PCT', min, max, ...over }));
 
   it('at least X > M in an entry rule: the button', () => {
@@ -200,7 +200,7 @@ describe('the grey line at a width condition (designer §5)', () => {
 describe('"Use as Min channel width" and "Use one for the whole strategy"', () => {
   it('moves the number, removes the condition, says what changed', () => {
     const d = {
-      ...newDraft(), id: 3, channelMinWidth: { unit: 'PCT', value: 8, week: '' },
+      ...newDraft(), id: 3, channelMinWidth: { unit: 'PCT', value: 8 },
       rules: [rule([row(chCond(), 11), row(chCond({ metric: 'WIDTH_PCT', min: 10, max: '' }), 12)])],
     };
     const res = takeAsMinWidth(d, 0, 1);
@@ -227,7 +227,7 @@ describe('"Use as Min channel width" and "Use one for the whole strategy"', () =
     const same = { ...newDraft(), id: 4, channelMinWidth: null, rules: [rule([row(chCond({ channel: SPEC(0.1) })), row(chCond({ tf: 'WEEK', channel: SPEC(0.1) }))])] };
     expect(ownMinWidthValues(same.rules)).toEqual([10]);
     const a = oneWidthForStrategy(same);
-    expect(a.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 10, week: '' });
+    expect(a.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 10 });
     expect(a.note.text).toBe('Min channel width is now 10 % for the whole strategy. All conditions already used 10 %, so the results stay the same. '
       + 'Saving makes this permanent; the earlier version is kept.');
     const diff = { ...same, id: null, rules: [rule([row(chCond()), row(chCond({ channel: SPEC(0.1) }))])] };
@@ -251,10 +251,10 @@ describe('linked filters, copy, unpack', () => {
   it('copy from a filter: the note and the setting a strategy without channels takes', () => {
     const empty = newDraft();
     expect(filterCopyWidth(empty, { values: [5], suggested: { unit: 'PCT', value: 5 } }))
-      .toEqual({ note: 'Min channel width of this strategy becomes 5 %, as in the filter.', setting: { unit: 'PCT', value: 5, week: '' }, choose: null });
+      .toEqual({ note: 'Min channel width of this strategy becomes 5 %, as in the filter.', setting: { unit: 'PCT', value: 5 }, choose: null });
     expect(filterCopyWidth(empty, { values: [5, 8], suggested: { unit: 'PCT', value: 8 } }).note)
       .toBe('The filter uses 5 % and 8 %. Min channel width becomes 8 %; change it after copying if needed.');
-    const mine = { ...newDraft(), channelMinWidth: { unit: 'PCT', value: 10, week: '' }, rules: [rule([row(chCond())])] };
+    const mine = { ...newDraft(), channelMinWidth: { unit: 'PCT', value: 10 }, rules: [rule([row(chCond())])] };
     expect(filterCopyWidth(mine, { values: [5] })).toEqual({ note: 'The filter uses 5 %, this strategy 10 %. The copied conditions will use 10 %.', setting: null, choose: null });
     expect(filterCopyWidth({ ...mine, channelMinWidth: { value: 5 } }, { values: [5] }).note).toBe('');
     expect(filterCopyWidth({ ...mine, channelMinWidth: null }, { values: [5] }).note).toBe('The copied conditions keep Min width 5 %, as in the filter.');
@@ -269,8 +269,8 @@ describe('linked filters, copy, unpack', () => {
     });
     expect(dto.channelMinWidth).toEqual({ values: [8], suggested: { unit: 'PCT', value: 8 } });
     const out = applyFilterImport(newDraft(), { signalType: 'LongOpen' }, dto);
-    expect(out.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 8, week: '' });
-    const mine = { ...newDraft(), channelMinWidth: { unit: 'PCT', value: 10, week: '' }, rules: [rule([row(chCond())])] };
+    expect(out.draft.channelMinWidth).toEqual({ unit: 'PCT', value: 8 });
+    const mine = { ...newDraft(), channelMinWidth: { unit: 'PCT', value: 10 }, rules: [rule([row(chCond())])] };
     expect(applyFilterImport(mine, { signalType: 'LongOpen' }, dto).draft.channelMinWidth.value).toBe(10);
   });
 
@@ -292,7 +292,7 @@ describe('linked filters, copy, unpack', () => {
     const req = unpackRequestOf({ draft: newDraft(), source: { key: 'Constructed:9@1' }, channelMinWidth: { choice: 'SOURCE' } });
     expect(req.channelMinWidth).toEqual({ choice: 'SOURCE' });
     expect(unpackRequestOf({ draft: newDraft(), source: { key: 'Constructed:9@1' } })).not.toHaveProperty('channelMinWidth');
-    expect(dto.definition.channelMinWidth).toEqual({ unit: 'PCT', value: 5, week: '' });
+    expect(dto.definition.channelMinWidth).toEqual({ unit: 'PCT', value: 5 });
     expect(applyUnpack({ draft: newDraft(), saved: null, dto, mode: 'NEW_STRATEGY' }).draft.channelMinWidth.value).toBe(5);
     expect(normalizeUnpack({ definition: {}, source: {} }).channelMinWidth).toBeNull();
   });
@@ -311,17 +311,20 @@ describe('texts and charts', () => {
     expect(readsFromDefinition(def, source)).toEqual([{ level: 1, minAge: 0 }]);
   });
 
-  it('the setting renders: one field for Day, two with Week, the older strategy sentence', () => {
+  it('the setting renders: the common field with its timeframes, an own field only when added, the older strategy sentence', () => {
     const day = minWidthFields([rule([row(chCond())])]);
-    const html = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10, week: '' }, fields: day, onChange: () => {} }));
+    const html = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10 }, fields: day, onChange: () => {} }));
     expect(html).toContain('Min channel width');
     expect(html).toContain('% of price');
     expect(html).not.toContain('Week channels');
     const both = minWidthFields([rule([row(chCond({ tf: 'RUN' }))])]);
-    const html2 = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10, week: '' }, fields: both, onChange: () => {} }));
-    expect(html2).toContain('Week channels');
-    expect(html2).toContain('placeholder="same as Day"');
-    expect(html2).toContain('Run TF uses the number of the timeframe you run on.');
+    const html2 = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10 }, fields: both, onChange: () => {} }));
+    expect(html2).toContain('Used for 5 Min, Hour, Day, Week and Month channels. Narrower channels are skipped;');
+    expect(html2).not.toContain('Run TF uses the number');
+    const own = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10, week: 15 }, fields: both, onChange: () => {} }));
+    expect(own).toContain('Week channels');
+    expect(own).toContain('Used for 5 Min, Hour, Day and Month channels.');
+    expect(own).toContain('Run TF uses the number of the timeframe you run on.');
     const legacy = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: null, fields: day, ownValues: [5, 10], onChange: () => {} }));
     expect(legacy).toContain('set in each condition (5 % and 10 % of price)');
     expect(legacy).toContain('Use one for the whole strategy');

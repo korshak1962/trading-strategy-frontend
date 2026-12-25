@@ -1,14 +1,13 @@
 // at_entry_higher_tf (screener logs/agents/architect_at_entry_higher_tf_v1.md §3 + owner decisions): a position
 // operand's X (bar field / indicator) may read a longer TF than the run with Bars back −1 or earlier -
-// the run-TF rule, the X picker's MONTH (kinds that run on MONTH only), the auto −1, client validation, hints.
+// the run-TF rule, the X picker's MONTH (from the server's rules), the auto −1, client validation, hints.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import {
-  runTfsOf, runTfsHint, runTfError, positionXRunTfs, withClosedPeriod, validateStagedCondition, REASON_ADVICE,
-  constructedErrorHint,
+  runTfsOf, withClosedPeriod, validateStagedCondition,
 } from '../../components/strategyConstructor/constructedFormat';
 import { validateOperand } from '../../components/universeScreener/conditionFormat';
-import { pickerTfsOf } from '../../components/strategyConstructor/operandSource';
+import { IN_POSITION, runProblemText, valueTimeframeCodes, whereCanRun } from '../../utils/whereCanRun';
 
 const SMA = { name: 'SMA', displayName: 'SMA', params: [{ name: 'n', min: 5, max: 200, defaultValue: 50, step: 5 }], unit: 'PRICE',
   lo: 0, hi: null, timeframes: ['DAY', 'WEEK', 'RUN'], runTimeframes: ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'] };
@@ -25,13 +24,6 @@ const rules = (...xs) => [{ id: 1, signalType: 'LongClose', conditions: xs.map((
 
 describe('run TFs of a position operand X (architect §3)', () => {
   it('per X: DAY → DAY; WEEK 0 → WEEK; WEEK −1 / MONTH −1 → DAY / WEEK; MONTH 0 → none; RUN → DAY / WEEK', () => {
-    expect(positionXRunTfs(x('DAY'))).toEqual(['DAY']);
-    expect(positionXRunTfs(x('WEEK', 0))).toEqual(['WEEK']);
-    expect(positionXRunTfs(x('WEEK', -1))).toEqual(['DAY', 'WEEK']);
-    expect(positionXRunTfs(x('MONTH', -2))).toEqual(['DAY', 'WEEK']);
-    expect(positionXRunTfs(x('MONTH', 0))).toEqual([]);
-    expect(positionXRunTfs(x('RUN'))).toBeNull();
-    expect(positionXRunTfs({ kind: 'LEVEL', output: 'OPEN_STOP' })).toBeNull();
     expect(runTfsOf(rules(x('DAY')))).toEqual(['DAY']);
     expect(runTfsOf(rules(x('WEEK', 0)))).toEqual(['WEEK']);
     expect(runTfsOf(rules(x('WEEK', -1)))).toEqual(['DAY', 'WEEK']);
@@ -44,23 +36,23 @@ describe('run TFs of a position operand X (architect §3)', () => {
   });
 
   it('hints and run-TF errors name the cause', () => {
-    expect(runTfsHint(['WEEK'], rules(x('WEEK', 0)))).toBe('(a position operand reads a Week value at Bars back 0: WEEK only)');
-    expect(runTfsHint(['DAY'], rules(x('DAY')))).toBe('(a position operand reads a Day value: DAY only)');
-    expect(runTfsHint([], rules(x('MONTH', 0)))).toMatch(/Month value at Bars back 0/);
-    expect(runTfsHint(['DAY', 'WEEK'], rules(x('MONTH', -1)))).toBe('(position operands run on DAY / WEEK)');
-    expect(runTfError(rules(x('WEEK', 0)), 'DAY')).toMatch(/Week value at Bars back 0.*Set Bars back −1/);
-    expect(runTfError(rules(x('DAY')), 'WEEK')).toMatch(/cannot read a shorter timeframe/);
-    expect(runTfError(rules(x('MONTH', -1)), 'WEEK')).toBeNull();
-    expect(runTfError(rules(x('WEEK', -1)), 'DAY')).toBeNull();
+    const text = (xo, tf) => runProblemText([{ name: 'S', rules: rules(xo) }], tf);
+    expect(whereCanRun(rules(x('MONTH', 0))).causes.some((c) => /still forming/.test(c.reason || ''))).toBe(true);
+    expect(text(x('WEEK', 0), 'DAY')).toBe('S does not run on Day: R1, condition 1 (low): the period is still forming. '
+      + 'Set Bars back −1 or earlier. It runs on Week.');
+    expect(text(x('DAY'), 'WEEK')).toBe('S does not run on Week: R1, condition 1 reads Day. '
+      + 'A strategy can read its own timeframe or a longer one. It runs on Day.');
+    expect(text(x('MONTH', -1), 'WEEK')).toBeNull();
+    expect(text(x('WEEK', -1), 'DAY')).toBeNull();
   });
 });
 
 describe('X picker and validation', () => {
-  it('Month is offered only with extraTfs and only for kinds that run on MONTH', () => {
-    expect(pickerTfsOf('LOW', true, ['MONTH'])).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
-    expect(pickerTfsOf('SMA', true, ['MONTH'])).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
-    expect(pickerTfsOf('CORR', true, ['MONTH'])).toEqual(['RUN', 'DAY', 'WEEK']);
-    expect(pickerTfsOf('LOW', true)).toEqual(['RUN', 'DAY', 'WEEK']);
+  it('a value of the open long offers only what a Day or Week run can read; a plain value every timeframe', () => {
+    expect(valueTimeframeCodes('LOW', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('SMA', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('CORR', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('LOW')).toEqual(['RUN', 'MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
   });
 
   it('switching X to Week or Month at Bars back 0 sets −1 (owner Q-A3); other edits keep the offset', () => {
@@ -71,17 +63,11 @@ describe('X picker and validation', () => {
     expect(withClosedPeriod(x('WEEK', -1), x('DAY', -1)).offset).toBe(-1);
   });
 
-  it('MONTH is accepted only in a position X, at Bars back −1 or earlier, for a kind that runs on MONTH', () => {
+  it('MONTH is accepted in a position X at Bars back −1 or earlier only', () => {
     expect(validateStagedCondition(cond(x('MONTH', -1)))).toEqual([]);
     expect(validateStagedCondition(cond(x('WEEK', 0)))).toEqual([]); // valid on a WEEK run; the run TF decides
     expect(validateStagedCondition(cond(x('MONTH', 0))).join(' | ')).toMatch(/x\.offset.*month still forming/);
-    expect(validateStagedCondition(cond({ ...x('MONTH', -1, 'CORR'), n: 60 })).join(' | ')).toMatch(/does not take the TF MONTH/);
-    expect(validateOperand(x('MONTH', -1), 'left', true).join(' | ')).toMatch(/TF must be RUN, DAY or WEEK/);
-  });
-
-  it('POSITION_PERIOD_FORMING has its advice', () => {
-    expect(REASON_ADVICE.POSITION_PERIOD_FORMING).toMatch(/Bars back −1 or earlier/);
-    expect(constructedErrorHint('Rule R1, condition 1: a week value of your open long must be a closed week: set Bars back to −1 or earlier.',
-      'POSITION_PERIOD_FORMING')).toMatch(/closed week \/ month/);
+    expect(validateStagedCondition(cond(x('HOUR', -1))).join(' | ')).toMatch(/Hour is not available here/);
+    expect(validateOperand(x('MONTH', 0), 'left', true)).toEqual([]); // outside the open long: the month so far
   });
 });

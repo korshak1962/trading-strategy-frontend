@@ -10,13 +10,15 @@
 // Right value · Tolerance %" (controls aligned at the bottom, the right group wraps as a whole), and a
 // help line. Stage B (B2): a row given `codeCaption` shows `caption` as a plain-English sentence with
 // the code caption in its ⓘ; without it the caption is shown as before (mono).
-import { METRICS, OPERATORS, SCREEN_TFS, LEVELS } from '../../api/screenerApi';
+import { METRICS, OPERATORS, LEVELS } from '../../api/screenerApi';
 import { useEditorHelp, firstSentence, CHANNEL_HELP, FILTER_CHANNEL_TEXTS, RULE_TEXTS } from '../../api/editorTexts';
 import { sourceTooltipOf, compareHelpLine } from '../strategyConstructor/operandSource';
 import InfoTooltip from '../common/InfoTooltip';
 import DisplayCaption from '../common/DisplayCaption';
 import FieldLabel from '../common/FieldLabel';
 import OperandPicker from './OperandPicker';
+import TimeframeSelect from '../common/TimeframeSelect';
+import { valueTimeframes } from '../../utils/whereCanRun';
 import MarginEditor, { MarginFields } from './MarginEditor';
 import { isMultiple, withRight } from '../../utils/margin';
 import { conditionCaption, fmtNum, operandUnit, ownWidthNotice } from './conditionFormat';
@@ -94,16 +96,13 @@ export function MetricConditionRow({ condition, onChange, evalTf, ...shell }) {
   const set = (patch) => onChange({ ...condition, ...patch });
   const metric = METRICS.find((m) => m.value === condition.metric);
   const mh = (m) => editorHelp.metrics[m.value] || {};
-  const tfHelp = editorHelp.operand.timeframes;
   return (
     <RowShell {...shell} caption={screenerConditionText(condition)} codeCaption={conditionCaption(condition, evalTf, { filter: true })} testId="metric-condition"
       heading={{ text: 'Channel', tooltip: CHANNEL_HELP.source, className: 'text-indigo-700' }}
       help={firstSentence(mh(metric || {}).tooltip || metric?.tooltip)}>
-      <FieldLabel label="Timeframe" tooltip={CHANNEL_HELP.tf}>
-        <select className={sel} value={condition.tf} disabled={shell.disabled} onChange={(e) => set({ tf: e.target.value })} aria-label="timeframe">
-          {SCREEN_TFS.map((tf) => <option key={tf} value={tf}>{tfHelp[tf]?.label || tf}</option>)}
-        </select>
-      </FieldLabel>
+      <TimeframeSelect value={condition.tf} options={valueTimeframes(null, { strategy: false })} disabled={shell.disabled}
+        onChange={(tf) => set({ tf })} ariaLabel="timeframe" testId="metric-tf"
+        wrap={(select) => <FieldLabel label="Timeframe" tooltip={CHANNEL_HELP.tf}>{select}</FieldLabel>} />
       <FieldLabel label="Channel" tooltip={CHANNEL_HELP.level}>
         <select className={sel} value={condition.level} disabled={shell.disabled}
           onChange={(e) => set({ level: parseInt(e.target.value, 10) })} aria-label="level">
@@ -150,7 +149,6 @@ function ValueGroup({ title, tooltip, children, testId }) {
  *   linkedValue(suffix) - the linked value of that threshold (a number) or null: the input is then
  *                         replaced by the value
  *   caption             - overrides the live caption (e.g. with "($Gap = 2)")
- *   runTf               - the TF the strategy runs on: a kind that does not run there is disabled
  *   renderOperand({side, value, onChange, picker, otherUnit}) - stage 4b: renders a side itself
  *                         (a Levels value or a sequence brick); `picker` is the default OperandPicker
  *   marginCtx           - `{channelSpec, channelCtx}` of the margin's indicator when it reads a channel
@@ -165,14 +163,13 @@ function ValueGroup({ title, tooltip, children, testId }) {
  */
 export function CompareConditionRow({
   condition, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, caption = null,
-  runTf = null, renderOperand = null, help = null, sourceKinds = null, marginCtx = null, problemRest = '', ...shell
+  renderOperand = null, help = null, sourceKinds = null, marginCtx = null, problemRest = '', ...shell
 }) {
   const editorHelp = useEditorHelp();
   const oh = editorHelp.operand;
   const set = (patch) => onChange({ ...condition, ...patch });
   const sideProps = (side) => ({
     allowRun,
-    runTf,
     otherUnit: side === 'right' ? operandUnit(condition.left) : null,
     linkSlot: renderLink ? (field) => renderLink(`${side}.${field}`) : null,
     linkedValue: linkedValue ? (field) => linkedValue(`${side}.${field}`) : null,
@@ -186,9 +183,9 @@ export function CompareConditionRow({
   // BA F5 (stage 4): an older version's own min width on a value of this row, until the next save
   const widthCtx = useChannelMinWidth();
   const ownNotice = filterReadsChannel && widthCtx?.source === 'filter' ? ownWidthNotice(condition, widthCtx) : '';
-  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf, allowRun })) : set({ [side]: v }));
+  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { allowRun })) : set({ [side]: v }));
   const marginProps = {
-    evalTf, allowRun, runTf, renderLink, linkedValue, disabled: shell.disabled,
+    evalTf, allowRun, renderLink, linkedValue, disabled: shell.disabled,
     marginCtx: marginCtx || { channelCtx: filterChannelCtx('margin.of.') },
   };
   const sideEditor = (side) => {
