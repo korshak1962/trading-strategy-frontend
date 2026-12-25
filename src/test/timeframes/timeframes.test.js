@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../fixtures/timeframes/timeframes.json';
 import {
-  featureLimit, isIntraday, isLongerTimeframe, isTimeframe, runsOnText, setTimeframes, shortestTimeframe, startTimeframes,
+  featureLimit, isIntraday, isLongerTimeframe, isTimeframe, setTimeframes, shortestTimeframe, startTimeframes,
   timeframeCodes, timeframeLabel, timeframesKnown, timeframesText,
 } from '../../api/timeframes';
 import {
@@ -22,6 +22,7 @@ const op = (kind, tf = 'RUN', offset = 0, more = {}) => ({ kind, tf, offset, n: 
 const num = { kind: 'CONST', value: 1 };
 const cmp = (left, right = num, more = {}) => ({ type: 'COMPARE', left, op: 'GT', right, ...more });
 const channel = (tf) => ({ type: 'CHANNEL_METRIC', tf, level: 0, metric: 'POSITION' });
+const correlation = cmp(op('CORR'));
 const event = { type: 'LEVEL_EVENT', event: 'BREAKOUT_UP' };
 const rule = (...conditions) => [{ id: 1, signalType: 'LongOpen', conditions: conditions.map((condition) => ({ condition })) }];
 const runs = (...conditions) => runTimeframesOf(rule(...conditions));
@@ -75,19 +76,20 @@ describe('where a strategy can run (rules of the server)', () => {
     expect(valueTimeframeCodes('CORR')).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
   });
 
-  it('T3, T3_EVENT, T6: position and events everywhere, a remembered longer period only when it is finished, Levels', () => {
+  it('T3, T3_EVENT: position and events everywhere, a remembered longer period only when it is finished, Levels everywhere', () => {
     const atEntry = (x) => op('AT_ENTRY', 'RUN', 0, { x });
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'WEEK', 0))))).toEqual(['WEEK']);
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'MONTH', -1))))).toEqual(ALL);
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW'))))).toEqual(ALL);
     expect(runs(cmp(op('CLOSE'), op('TRAIL_ATR_SINCE_ENTRY', 'RUN', 0, { x: op('CLOSE'), k: 2, n: 14, atrTf: 'DAY' })))).toEqual(ALL);
-    expect(runs(event)).toEqual(DAY_WEEK);
-    expect([runsOnText('LEVELS'), runsOnText('CHANNEL')]).toEqual(['Runs on Day and Week.', '']);
+    expect(runs(event)).toEqual(ALL);
+    expect(runs(cmp(op('CLOSE'), op('LEVEL', 'RUN', -1)))).toEqual(ALL);
+    expect(runs(event, channel('WEEK'))).toEqual(ALL.slice(0, 4)); // an hourly event with a longer channel
     // the event is an ordinary condition: it reads the run's timeframe or a longer one, also the period so far
     const within = (of) => runs({ type: 'WITHIN', bars: 3, of });
     expect([within(cmp(op('CLOSE'))), within(cmp(op('CLOSE', 'WEEK'))), within(cmp(op('CLOSE', 'WEEK', -1)))]).toEqual([ALL, ALL.slice(0, 4), ALL.slice(0, 4)]);
     expect(within(channel('WEEK'))).toEqual(ALL.slice(0, 4));
-    expect(within(event)).toEqual(DAY_WEEK);
+    expect(within(event)).toEqual(ALL);
     expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH'), a: channel('DAY') })))).toEqual(['MIN5', 'HOUR', 'DAY']);
     // the remembered value: a longer period only when it is finished
     expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK'), a: cmp(op('CLOSE')) })))).toEqual(['WEEK']);
@@ -100,21 +102,21 @@ describe('where a strategy can run (rules of the server)', () => {
       expect(valueTimeframeCodes('HIGH', { inside })).toEqual(['RUN', ...ALL]);
     });
     // sticky support is a Levels value
-    expect(runs(cmp(op('CLOSE'), op('STICKY_SINCE_ENTRY')))).toEqual(DAY_WEEK);
+    expect(runs(cmp(op('CLOSE'), op('STICKY_SINCE_ENTRY')))).toEqual(ALL);
   });
 
   it('names every cause of every excluded timeframe', () => {
     const rules = [
       { id: 1, conditions: [{ condition: channel('RUN') }, { condition: cmp(op('CLOSE', 'DAY')) }] },
       { id: null, filterLinks: [{ filterId: 7, name: 'Dips' }], conditions: [{ condition: channel('RUN') }, { fromFilter: 7, condition: cmp(op('CLOSE', 'WEEK')) }] },
-      { id: 5, conditions: [{ id: 9, condition: cmp(op('CLOSE'), op('STICKY_SINCE_ENTRY')) }] },
+      { id: 5, conditions: [{ id: 9, condition: correlation }] },
     ];
     const { allowed, causes } = whereCanRun(rules);
     expect(allowed).toEqual(['DAY']);
     expect(causes.map((c) => [c.timeframes, c.text])).toEqual([
       [['WEEK', 'MONTH'], 'R1, condition 2 reads Day. A strategy can read its own timeframe or a longer one.'],
       [['MONTH'], 'new rule 2, condition 1 of filter «Dips» reads Week. A strategy can read its own timeframe or a longer one.'],
-      [['MIN5', 'HOUR', 'MONTH'], 'R5, condition 1 (Sticky support since entry): not available yet on this timeframe.'],
+      [['MIN5', 'HOUR'], 'R5, condition 1 (Correlation with a benchmark): intraday bars of different tickers do not start at the same minute. Pick Day, Week or Month.'],
     ]);
     expect(causes[2]).toMatchObject({ ruleId: 5, conditionId: 9, filterName: null });
     const html = renderToStaticMarkup(createElement(RunsOnLine, { rules, testId: 'r' }));
@@ -124,7 +126,7 @@ describe('where a strategy can run (rules of the server)', () => {
   });
 
   it('no timeframe left: the causes are open; no limit: no question', () => {
-    const none = renderToStaticMarkup(createElement(RunsOnLine, { rules: rule(event, cmp(op('CLOSE', 'HOUR'))), testId: 'r' }));
+    const none = renderToStaticMarkup(createElement(RunsOnLine, { rules: rule(correlation, cmp(op('CLOSE', 'HOUR'))), testId: 'r' }));
     expect(none).toContain('Runs on no timeframe.');
     expect(none).toContain('r-causes');
     const any = renderToStaticMarkup(createElement(RunsOnLine, { rules: rule(channel('RUN')), testId: 'r' }));
@@ -134,9 +136,9 @@ describe('where a strategy can run (rules of the server)', () => {
 
   it('the line under Time Frame', () => {
     const a = { name: 'A', rules: rule(cmp(op('CLOSE', 'DAY'))) };
-    const b = { name: 'B', rules: rule(event) };
+    const b = { name: 'B', rules: rule(correlation) };
     const c = { name: 'C', rules: rule(cmp(op('CLOSE', 'HOUR'))) };
-    expect(runProblemText([b], 'HOUR')).toBe('B does not run on Hour: R1, condition 1 (Levels): not available yet on this timeframe. It runs on Day and Week.');
+    expect(runProblemText([b], 'HOUR')).toBe('B does not run on Hour: R1, condition 1 (Correlation with a benchmark): intraday bars of different tickers do not start at the same minute. Pick Day, Week or Month. It runs on Day, Week and Month.');
     expect(runProblemText([a, b], 'HOUR')).toMatch(/^B does not run on Hour: .* All of them run on Day\.$/);
     expect(runProblemText([c, b], 'DAY')).toMatch(/ No timeframe fits all of them\.$/);
     expect(runProblemText([a, b], 'DAY')).toBeNull();

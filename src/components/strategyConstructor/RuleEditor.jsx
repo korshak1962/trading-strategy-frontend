@@ -46,7 +46,6 @@ import { blockErrorOf } from '../../utils/problemPath';
 import { useEditorHelp, OPERAND_HELP, POSITION_HELP, RULE_TEXTS, positionRefusedText } from '../../api/editorTexts';
 import { channelSettingsOf, hasChannelOperand, lastChannelSpec } from '../../utils/channelOperand';
 import { linksAfterChange } from '../../utils/margin';
-import { runsOnText } from '../../api/timeframes';
 import { levelsBlockInfo, linkInfoOf } from '../common/paramBlockFormat';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -349,7 +348,7 @@ export default function RuleEditor({
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
           onClick={() => addCondition(newRuleLevelCondition(levelsTemplate?.spec))}
           className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="rule-add-level"
-          title={`A Levels event (breakout, confirmation, failure, support break, resistance reached) of the pivot level-zone tracker on Run TF. ${runsOnText('LEVELS')}`}>
+          title="A Levels event (breakout, confirmation, failure, support break, resistance reached) on the levels of the run's own bars.">
           + Level
         </button>
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}

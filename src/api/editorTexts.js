@@ -20,7 +20,7 @@ import { useSyncExternalStore } from 'react';
 export const SOURCE_GROUPS = Object.freeze([
   { name: 'MARKET', label: 'Market data', tooltip: 'A price-bar field or an indicator.' },
   { name: 'NUMBER', label: 'Number', tooltip: 'A fixed number (right side only).' },
-  { name: 'LEVELS', label: 'Levels', tooltip: 'Lines and distances from the level tracker.' },
+  { name: 'LEVELS', label: 'Levels', tooltip: 'Lines and distances from the levels of the run\'s own bars.' },
   { name: 'EVENT_FUNCTIONS', label: 'From the last event',
     tooltip: 'A value remembered since a market event last happened. It follows the event, not your trade.' },
   { name: 'POSITION_FUNCTIONS', label: 'From my open long (LONG only)',
@@ -32,7 +32,7 @@ export const SOURCE_TEXTS = Object.freeze({
   PRICE_BAR: { label: 'Price bar',
     tooltip: 'The bar (candle) itself: open, high, low, close or volume. "Price broke the previous high" = Price bar Close, bars back 0, is above Price bar High, bars back −1.' },
   CONST: { label: 'Number', tooltip: 'A fixed number. Fits any unit. Linkable.' },
-  LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the support / resistance level tracker (Run TF).' },
+  LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the levels of the run\'s own bars.' },
   // an editor choice, never an operand kind: the number 0 with a margin
   MULTIPLE: { label: 'k × indicator', tooltip: 'A multiple of an indicator that is a distance in price: 7 × ATR 14.' },
 });
@@ -171,7 +171,7 @@ export const LEVELS_PARAM_TEXTS = Object.freeze({
 });
 
 export const LEVELS_FIXED_TEXTS = Object.freeze({
-  warmupBars: { label: 'Warm-up bars', tooltip: 'Bars read before the run window so that zones exist on the first bar. Fixed.' },
+  warmupBars: { label: 'Warm-up bars', tooltip: 'The first 60 bars of the run make no signals. Fixed.' },
   atrLength: { label: 'ATR length', tooltip: 'ATR period of every "× ATR" setting (Wilder, run TF, as of the previous bar). Fixed.' },
 });
 

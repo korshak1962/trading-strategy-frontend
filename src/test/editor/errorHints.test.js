@@ -69,7 +69,7 @@ describe('new backend: reason first', () => {
   });
 
   it('a reason whose message says it all gets no extra hint, even when a regex would match', () => {
-    ['TF_NOT_ALLOWED', 'INDICATOR_TF', 'LEVELS_RUN_TF', 'BRICK_TF', 'POSITION_RUN_TF', 'POSITION_PERIOD_FORMING', 'CHANNEL_MIN_WIDTH_RANGE',
+    ['TF_NOT_ALLOWED', 'INDICATOR_TF', 'BRICK_TF', 'POSITION_RUN_TF', 'POSITION_PERIOD_FORMING', 'CHANNEL_MIN_WIDTH_RANGE',
       'CHANNEL_MIN_WIDTH_GRID', 'CHANNEL_MIN_WIDTH_TF', 'CHANNEL_MIN_WIDTH_BASE']
       .forEach((reason) => expect(constructedErrorHint('RUN is for constructed strategies', reason), reason).toBeNull());
     expect(constructedErrorHint('Rule R1, condition 1: tolerance must be in (−50, 50) %', 'TOLERANCE_RANGE')).toBeNull();

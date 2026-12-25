@@ -295,7 +295,7 @@ A strategy never sees the final values of a day, week or month that is still run
 
 **Limits**
 
-- Everything of **Levels** runs on Day and Week only for now, also inside **+ Within**, **From the last event** and **From my open long** (**Sticky support since entry** is a Levels value).
+- **Levels** (events, values and **Sticky support since entry**) run on any timeframe and always read the bars of the run: they have no timeframe of their own to choose. For the longer picture, add a condition on a **Day** or **Week** channel or average to the rule. See [Level events and Levels values](#levels).
 - *A value that is remembered* (a value of your open long, or **Value X** of **From the last event**) needs **Bars back** −1 or earlier when its timeframe is longer than the run. A period that is still forming has no final value: "the low of the week at entry" would depend on the weekday you bought. When you pick a longer timeframe there, the editor sets **Bars back** −1 for you. See [From my open long](#position) and [From the last event](#bricks).
 - **Correlation with a benchmark** reads Day, Week and Month bars; on an Hour or 5 Min run with **Bars back** −1 or earlier.
 
@@ -484,7 +484,14 @@ For a sell on an exit down use "is below", **Position** 0 and a margin with −.
 <a id="levels"></a>
 ## Level events and Levels values
 
-The **Levels** tracker follows support / resistance zones (price areas where the market has repeatedly reacted) and reports events on each zone: breakout, confirmation (by retest, runaway or base), failure, support break, resistance reached. Everything Levels reads the bars of the run and runs on Day and Week only.
+The **Levels** tracker follows support / resistance zones (price areas where the market has repeatedly reacted) and reports events on each zone: breakout, confirmation (by retest, runaway or base), failure, support break, resistance reached. It runs on any timeframe.
+
+- **Levels on any timeframe.** Levels always come from the bars of the run: an hourly strategy trades hourly levels, a daily one daily levels. All "bars" in the settings are bars of the run: "wait 15 bars" is about two sessions on Hour and three weeks on Day. The shorter the timeframe, the younger the levels: on 5 Min they live for some weeks, on Hour for some months, on Day for years.
+- **Session.** Only bars of the main session make levels and events. On MOEX, morning and evening trades create no level, no breakout and no retest.
+- **Nights and gaps.** Breakouts, breaks and retests are checked on each bar of the run; a breakout is judged at its close. If the price opens far above a level, the breakout is counted at that close, and the purchase can be far above the level.
+- **When a level appears.** A new high or low becomes a level only some bars later, when the market has moved away from it. A strategy never knows it earlier.
+- **Start of the run.** Levels start empty at the first bar of the run, and the first 60 bars make no signals. Levels found later also depend on where the run starts. For stable results start the run earlier (on Hour a year or more): in a Backtest set an earlier **Start Date** and use **Trade start** for the day trading may begin; in the preview set an earlier **From**.
+- **Month.** 60 months pass before the first signal, so most tickers give very few.
 
 ### + Level (a Levels event)
 
@@ -548,12 +555,12 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 | Stop & sticky support · **Support upgrade: min touches** | Touches a zone needs before the sticky support can move up to it. | 2; 1..20 |
 | Re-arm · **Re-arm after stop / support break** | On: the tracker replays its own stand-alone virtual long; after its stop or support-break exit the zone is re-armed, so a new breakout can be bought again. Off: each zone confirms once. The replay ignores your other rules and other strategies. Not an axis. | on |
 | Re-arm · **Take-profit strength** | Re-arm only: the virtual position takes profit at a resistance of this strength (0 = none). | 0; 0..50 |
-| Fixed · **Warm-up bars** | Bars read before the run window so that zones exist on the first bar. | 60 |
+| Fixed · **Warm-up bars** | The first 60 bars of the run make no signals. | 60 |
 | Fixed · **ATR length** | ATR period of every "× ATR" setting (Wilder, run TF, as of the previous bar). | 14 |
 
 **Behavior**
 - Settings are not optimized unless linked to an axis (constant axes). Identical settings in several conditions share one Levels calculation; a different setting makes a separate one ("Levels set 2").
-- Levels starts at the run window (plus 60 warm-up bars), so results depend on the From date. Without 60 bars of history before the window, the first bars are not evaluated (**Levels warm-up**).
+- On the first 60 bars of the run Levels conditions are not evaluated (**Levels warm-up**), also when the ticker has older history: see *Start of the run* above.
 - Decisions on bar t use the zone map after bar t−1 and the ATR of bar t−1, with today's close.
 - **Take-profit consistency** warning: if the re-arm virtual position takes profit at strength X but no Sell rule has "Resistance reached (X)", or vice versa, the editor warns ("Levels re-arm replays a class with take-profit 4 … but no LongClose rule has LEVEL RESISTANCE_REACHED(4) …"). Link both strengths to one axis (for example `$TakeProfitStrength`) or set Take-profit strength to 0.
 - The **Levels legend** under the rules lists the settings in use ("Levels: default settings · re-arm · take-profit 4", "Levels axes: BaseMinBars = 5 …").
@@ -565,7 +572,7 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 <a id="bricks"></a>
 ## Within and "From the last event"
 
-These functions remember a **market event** (not your trade). They run on any timeframe (with a Levels event or value on Day and Week only), and they count in bars of the run: "within the last 5 bars" is 5 hours of the main session on an hourly run and 5 days on a daily one, also when the event itself reads a week.
+These functions remember a **market event** (not your trade). They run on any timeframe, also with a Levels event or value, and they count in bars of the run: "within the last 5 bars" is 5 hours of the main session on an hourly run and 5 days on a daily one, also when the event itself reads a week.
 
 **Event** (the anchor): **Event type** = **Levels event**, **Comparison** (without functions inside) or **Channel**, then the event itself.
 
@@ -644,7 +651,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - **Not in "Cover short" rules**: "Not in "Cover short" rules: a value from your open long has no meaning while covering a short." The **Cover short** option is disabled for such a rule.
 - A **Buy** or **Block long entry** rule that reads the trade changes nothing (in a long an open is ignored): the editor warns "R2 LongOpen reads the trade (LONG only): in a long an open is ignored, so the rule changes nothing."
 - The rule gets the purple badge **uses my open long**; the strategy becomes **position-dependent** (PD badge): its rules are evaluated against the actual combined position, so in a Backtest with other strategies it reacts to trades opened by them too. The preview runs it alone (solo) and says so.
-- Runs on any timeframe. Levels values and **Sticky support since entry** run on Day and Week only; the **Run TF** list marks the timeframes your conditions do not support. Bars since the entry are bars of the run.
+- Runs on any timeframe, Levels values and **Sticky support since entry** included; the **Run TF** list marks the timeframes your conditions do not support. Bars since the entry are bars of the run.
 - **Which timeframe X reads.** X reads the run timeframe or a *longer* one: on an **Hour** run a **Day**, **Week** or **Month**, on a **Day** run a **Week** or **Month**, on a **Week** run a **Month**. A longer timeframe must be a *closed* period: set **Bars back** to −1 or earlier (picking a longer timeframe than **5 Min** for X sets −1 for you; you can set 0 back by hand, the strategy then runs only on that timeframe, where the value is the run's own bar; **Run TF** gives the same on every timeframe). A shorter timeframe (a day value on a Week run) is not allowed. Levels values inside read the run timeframe.
 - "Value at entry(low, Week, −1)" is the low of the calendar week *before* the week you bought in — on a Monday, a Wednesday or a Friday buy alike (a Friday buy does not count its own week). "Value at entry(low, Month, −1)" is the low of the calendar month *before* the month you bought in — on the first, a middle or the last trading day of the month alike. On a Week run the month of a week is the month of its last trading day (a week from April 29 to May 3 belongs to May); for the current, unfinished week of a watch it is the month of its last day so far. The value is known when you buy and stays fixed for the whole trade, so the next-bar estimate gives the exact trigger price.
 - The day, week or month you bought in (**Bars back** 0) is still forming on a shorter run and cannot be used there: **Why not …?** says "the period is still forming. Set Bars back −1 or earlier." On an hourly run "Value at entry(low, Day, −1)" is the low of the day before you bought.
@@ -783,7 +790,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 
 **Warnings in the dialog**
 - Fewer than 10 trades per optimized parameter on a grid of 100+ points (case ranges on): "Re-optimizing what the case already found on the same data is likely to fit noise. Keep the best values unless you will validate on other data."
-- "This strategy runs on Hour, Day and Week; after unpacking it runs on Day and Week only."
+- "This strategy runs on 5 Min, Hour and Day; after unpacking it runs on Day only."
 - "The source has short rules (Sell short / Cover). They run only when the backtest is not long-only."
 - "An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only)."
 - "Several Levels settings now: L1 … and L2 (unpacked). The chart shows the zones of L1 only."
@@ -852,7 +859,7 @@ A condition is **not evaluated** on a bar when its value cannot be computed; the
 | stored WEEK differs from the DAY aggregate | The stored week bar does not match the days. | Data issue; refill. |
 | zero range | The formula divides by 0 (high = low, flat closes, flat returns, SMA or ATR = 0). | — |
 | benchmark bar missing | Correlation: the benchmark has no bar on that date. | Update the benchmark's data. |
-| Levels warm-up | Fewer than 60 bars before the run window. | Start later or check history. |
+| Levels warm-up | One of the first 60 bars of the run. | Start the run earlier (**Start Date**, in the preview **From**). |
 | no level zone of that strength | No zone qualifies for a Levels value. | Lower the strength. |
 | not a confirmation bar (no setup line) | Setup stop / zone line exist only on confirmation bars. | Read them with Value at last event / Value at entry. |
 | empty window since the anchor event / the entry | Highest / Lowest since has no bars yet. | Normal right after the event / entry. |
@@ -929,7 +936,7 @@ Read the grey "No trades" box: a strategy without a Buy or Open short rule never
 The rule reads your open long ("From my open long"). Such values have no meaning while covering a short. Use **Sell (close long)** for an exit from the long.
 
 **Why does my strategy not run on Hour (or Month)?**
-Press **Why not …?** next to **Runs on …**: every reason names the rule, the condition and what to change. Common reasons: Levels (Day and Week only for now), a longer period inside a value of your open long or since an event that is still forming (set **Bars back** −1), Correlation on **Run TF** (Day, Week and Month), or a value of a fixed timeframe shorter than the run.
+Press **Why not …?** next to **Runs on …**: every reason names the rule, the condition and what to change. Common reasons: a longer period inside a value of your open long or since an event that is still forming (set **Bars back** −1), Correlation on **Run TF** (Day, Week and Month), or a value of a fixed timeframe shorter than the run.
 
 **My new strategy does not run on Week or Month — why?**
 A new rule's default comparison uses the fixed **Day** timeframe, and a strategy cannot read a shorter timeframe than its own. Switch the operands to **Run TF** to let it run on any timeframe.

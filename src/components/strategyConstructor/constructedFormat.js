@@ -1866,7 +1866,6 @@ export const REASON_ADVICE = Object.freeze({
   BOUNDS_ORDER: HINT.boundsOrder,
   CHANNEL_METRIC_B: HINT.channelMetricB,
   CHANNEL_DETECTOR_RANGE: HINT.channelDetector,
-  LEVELS_RUN_TF: null,
   LEVELS_FIELD_RANGE: HINT.levelsField,
   LEVELS_STRENGTH: HINT.levelsStrength,
   BRICK_TF: null,

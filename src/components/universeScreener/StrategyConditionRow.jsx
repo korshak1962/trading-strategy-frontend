@@ -40,7 +40,7 @@ const segBtn = (active) => `py-1 px-3 text-sm border ${active ? 'bg-blue-600 hov
 // ---- per-page caches (immutable answers: a version's info; the cases list is reloaded on demand) ----
 
 /** 400 reasons of a draft whose timeframe the version cannot run on (the other TF may work). */
-const TF_REASONS = new Set(['TF_NOT_ALLOWED', 'CHANNEL_RUN_TF', 'LEVELS_RUN_TF', 'POSITION_RUN_TF', 'RUN_TF_SCREENER']);
+const TF_REASONS = new Set(['TF_NOT_ALLOWED', 'CHANNEL_RUN_TF', 'POSITION_RUN_TF', 'RUN_TF_SCREENER']);
 
 /**
  * The draft at `req.tf`. Without a tf the server picks it (B11: the case's TF when the version runs on

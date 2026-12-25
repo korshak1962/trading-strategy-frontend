@@ -104,14 +104,14 @@ const zoneTrackerText = (armed) => {
 };
 
 /**
- * '250d as of 2023-11-02: up 2 / down 1 / failed 0, last 2023-10-05' - the zone's breakout history
+ * '250 bars to 2023-11-02: up 2 / down 1 / failed 0, last 2023-10-05' - the zone's breakout history
  * over the 250 bars up to the segment's `from` (level range zones stage 2; absent when the
  * strategy keeps none, and then not shown).
  */
 const zoneBreakoutsText = (zone) => {
   const b = zone.breakouts;
   const last = Number.isFinite(b.lastMs) ? `, last ${fmtBarDate(b.lastMs)}` : '';
-  return `250d as of ${fmtBarDate(zone.fromMs)}: up ${b.up} / down ${b.down} / failed ${b.failed}${last}`;
+  return `250 bars to ${fmtBarDate(zone.fromMs)}: up ${b.up} / down ${b.down} / failed ${b.failed}${last}`;
 };
 
 /** One hovered level zone: every characteristic the backend sends plus the derived values. */

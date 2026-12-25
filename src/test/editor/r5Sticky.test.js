@@ -62,7 +62,7 @@ describe('R5 S17: STICKY_SINCE_ENTRY in the editor', () => {
     });
   });
 
-  it('the operand reads as {kind, levels}: no X, no lag; unit PRICE; Source STICKY_SINCE_ENTRY; DAY / WEEK', () => {
+  it('the operand reads as {kind, levels}: no X, no lag; unit PRICE; Source STICKY_SINCE_ENTRY; every timeframe', () => {
     const draft = fromConstructedDTO(E2[0].def);
     const op = stickyRcOf(draft.rules).condition.right;
     expect(isPositionOperand(op)).toBe(true);
@@ -72,7 +72,7 @@ describe('R5 S17: STICKY_SINCE_ENTRY in the editor', () => {
     expect(operandUnitOf(op)).toBe('PRICE');
     expect(sourceOf(op)).toEqual({ source: STICKY });
     expect(usesPosition(draft.rules)).toBe(true);
-    expect(runTfsOf(draft.rules)).toEqual(['DAY', 'WEEK']);
+    expect(runTfsOf(draft.rules)).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
   });
 
   it('links: right.levels.<field> (a Levels occurrence at `right.`), never right.x.*', () => {

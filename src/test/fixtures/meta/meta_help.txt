@@ -288,7 +288,7 @@
     "fixedParams" : [ {
       "label" : "Warm-up bars",
       "name" : "warmupBars",
-      "tooltip" : "Bars read before the run window so that zones exist on the first bar. Fixed.",
+      "tooltip" : "The first 60 bars of the run make no signals. Fixed.",
       "value" : 60
     }, {
       "label" : "ATR length",
@@ -469,9 +469,9 @@
       "name" : "NUMBER",
       "tooltip" : "A fixed number (right side only)."
     }, {
-      "label" : "Levels (Day / Week)",
+      "label" : "Levels",
       "name" : "LEVELS",
-      "tooltip" : "Lines and distances from the level tracker."
+      "tooltip" : "Lines and distances from the levels of the run's own bars."
     }, {
       "label" : "From the last event",
       "name" : "EVENT_FUNCTIONS",
@@ -530,7 +530,7 @@
     }, {
       "label" : "Levels",
       "name" : "LEVEL",
-      "tooltip" : "Lines and distances from the support / resistance level tracker (Run TF)."
+      "tooltip" : "Lines and distances from the levels of the run's own bars."
     }, {
       "label" : "k × indicator",
       "name" : "MULTIPLE",
@@ -925,9 +925,9 @@
       "name" : "NUMBER",
       "tooltip" : "A fixed number (right side only)."
     }, {
-      "label" : "Levels (Day / Week)",
+      "label" : "Levels",
       "name" : "LEVELS",
-      "tooltip" : "Lines and distances from the level tracker."
+      "tooltip" : "Lines and distances from the levels of the run's own bars."
     }, {
       "label" : "From the last event",
       "name" : "EVENT_FUNCTIONS",
@@ -986,7 +986,7 @@
     }, {
       "label" : "Levels",
       "name" : "LEVEL",
-      "tooltip" : "Lines and distances from the support / resistance level tracker (Run TF)."
+      "tooltip" : "Lines and distances from the levels of the run's own bars."
     } ],
     "timeframes" : [ {
       "label" : "Run TF",

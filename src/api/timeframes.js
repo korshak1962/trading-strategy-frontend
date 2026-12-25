@@ -151,10 +151,5 @@ export const limitsOf = (read, run) => {
 
 /** The first limit of a feature on a run timeframe (a screener filter, a watch), or null. */
 export const featureLimit = (feature, tf) => limitsOf({ features: [feature], tf }, tf).rules[0] || null;
-/** "Runs on Day and Week." for a feature with limits, '' for one that works on every timeframe. */
-export const runsOnText = (feature) => {
-  const tfs = featureTimeframes(feature);
-  return tfs.length === timeframeCodes().length ? '' : `Runs on ${timeframesText(tfs)}.`;
-};
 /** The timeframes a feature works on. */
 export const featureTimeframes = (feature) => timeframeCodes().filter((tf) => !featureLimit(feature, tf));
