@@ -1,9 +1,20 @@
 // Selecting a bar of the strategy chart and the place of its tooltip.
 import { describe, expect, it } from 'vitest';
-import { isClick, keyIsForeign, signalHitRadius, stepBar, toggleBar, viewWithBar } from '../../utils/barSelection';
+import { clickHelpText, isClick, keyIsForeign, signalHitRadius, stepBar, toggleBar, viewWithBar } from '../../utils/barSelection';
 import { placeTooltip } from '../../utils/tooltipPlacement';
 
 describe('bar selection', () => {
+  it('the chart help promises the channel of a candle only where the chart draws it', () => {
+    const backtest = clickHelpText({ barsSelectable: true, channelOnBar: true, signalChannels: true });
+    expect(backtest).toContain('the channel on that bar and why nothing fired');
+    const preview = clickHelpText({ barsSelectable: true, channelOnBar: false, signalChannels: true });
+    expect(preview).toContain('Click a signal to see the channels its rule read');
+    expect(preview).toContain('any other candle to see why nothing fired on that bar;');
+    expect(preview).not.toContain('the channel on that bar');
+    expect(clickHelpText({ barsSelectable: true, channelOnBar: false, signalChannels: false })).not.toContain('channel');
+    expect(clickHelpText({ barsSelectable: false })).not.toContain('any other candle');
+  });
+
   it('a drag is not a click', () => {
     expect(isClick(2, 3)).toBe(true);
     expect(isClick(6, 0)).toBe(false);

@@ -3,13 +3,11 @@
 api/constructedApi.js | 1 | a starting value, or a default for a value without a timeframe | stays
 api/screenerApi.js | 7 | a starting value, or a default for a value without a timeframe | stays
 App.jsx | 5 | a starting value, or a default for a value without a timeframe | stays
-components/downloader/DataCheckPanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
-components/downloader/DownloaderPanel.jsx | 12 | what a download source delivers, not a limit of a strategy | stays
-components/downloader/DownloadJobTable.jsx | 3 | what a download source delivers, not a limit of a strategy | stays
-components/downloader/RefillPanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/DataCheckPanel.jsx | 1 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/DownloaderPanel.jsx | 8 | what a download source delivers, not a limit of a strategy | stays
+components/downloader/RefillPanel.jsx | 2 | what a download source delivers, not a limit of a strategy | stays
 components/downloader/SchedulePanel.jsx | 4 | what a download source delivers, not a limit of a strategy | stays
 components/downloader/timeFrames.js | 4 | what a download source delivers, not a limit of a strategy | stays
-components/helper/HelperBlocks.jsx | 1 | advice text of a timeout | A1
 components/helper/HelperRunCard.jsx | 1 | time of the last bar on an hourly run | A1
 components/indicatorsChart/IndicatorsChartTab.jsx | 2 | a starting value, or a default for a value without a timeframe | stays
 components/screening/screeningFormat.js | 6 | measured run times and sample sizes | stays
@@ -23,7 +21,6 @@ components/universeScreener/conditionFormat.js | 8 | starting values; the text o
 components/universeScreener/RunResults.jsx | 1 | a starting value, or a default for a value without a timeframe | stays
 components/universeScreener/ScreenerPanel.jsx | 1 | a starting value, or a default for a value without a timeframe | stays
 components/universeScreener/strategyConditionFormat.js | 4 | a starting value, or a default for a value without a timeframe | stays
-components/universeScreener/UniversePanel.jsx | 2 | what a download source delivers, not a limit of a strategy | stays
-components/watch/CreateWatchDialog.jsx | 4 | prices for the entry price; the hourly download of watched tickers | stays
+components/watch/CreateWatchDialog.jsx | 3 | prices for the entry price; the hourly download of watched tickers | stays
 navigation/route.js | 1 | a starting value, or a default for a value without a timeframe | stays
 utils/displayLabels.js | 1 | a starting value, or a default for a value without a timeframe | stays

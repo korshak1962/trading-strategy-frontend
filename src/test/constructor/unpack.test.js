@@ -219,7 +219,7 @@ describe('UnpackDialog pure parts', () => {
     ], [{ id: 54, name: 'Lbb base' }]);
     const opts = g.flatMap((x) => x.options);
     expect(opts.map((o) => o.caseId).sort()).toEqual([200, 203, 321]);
-    expect(opts.find((o) => o.caseId === 321).label).toBe('#321 QQQ DAY 2020-01-01…2026-11-02 · 24 trades · +191.2 % · Lbb base v1');
+    expect(opts.find((o) => o.caseId === 321).label).toBe('#321 QQQ Day 2020-01-01…2026-11-02 · 24 trades · +191.2 % · Lbb base v1');
     expect(opts.find((o) => o.caseId === 200).disabled).toBe(true);
     expect(opts.find((o) => o.caseId === 203).label).toMatch(/strategy deleted/);
     expect(g[g.length - 1].label).toMatch(/^Class/);

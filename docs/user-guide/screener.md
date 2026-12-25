@@ -169,7 +169,7 @@ At least one of Min / Max is required ("set min, max or both"); "min must be ≤
 | **Touches of upper line** | How many times price touched the upper line. | count |
 | **Touches of lower line** | How many times price touched the lower line. | count |
 
-Examples: "near the lower line of a rising channel" = DAY · Current · Slope ≥ 10 and DAY · Current · Position ≤ 0.25.
+Examples: "near the lower line of a rising channel" = Day · Current · Slope ≥ 10 and Day · Current · Position ≤ 0.25.
 
 **Outcomes.** FAIL with "no current (confirmed, visible) channel", "no visible parent (level 1)", "no visible grandparent (level 2)", or "not enough history" (fewer bars than **Min Bars** in the window).
 
@@ -302,7 +302,7 @@ A strategy condition always makes the filter a Day filter, also when the strateg
 | ⚠ "SMA N is stored for X of Y universe members …" | The strategy needs an SMA length most universe tickers do not have yet; those tickers will be "not evaluated". Saving the active filter computes it in the background. |
 | ⟳ "SMA N (day) is being computed for X of Y members… a / b" | The background computation is running (progress). "will be computed when the current download finishes" = waiting for a download. |
 | ⚠ "… is not stored … (the last computation failed: …)" | The background computation failed. Use **Recalc indicators** in the Universe sub-tab, or save the filter again to retry. |
-| "Fitted on QQQ (DAY, 2021-01-04…2025-12-31, 42 trades)." | Facts of the chosen saved case. "Case #N was deleted; the values stored in the filter are used." if it is gone. |
+| "Fitted on QQQ (Day, 2021-01-04…2025-12-31, 42 trades)." | Facts of the chosen saved case. "Case #N was deleted; the values stored in the filter are used." if it is gone. |
 | "Version set to vN: the case was optimized on vN." / "Run from set to …, the case's start." | Picking a case also takes its version and start date. |
 | "vN can't run on Day: the timeframe is set to Week." | The picked version cannot run on the row's timeframe; it was switched. |
 
@@ -461,7 +461,7 @@ Click a ticker chip to open it in the Indicators Chart.
 | **Status** | PASS / FAIL / not evaluated, with the reason under it. |
 | **Prov.** | **prov.** when a week or month that was not over took part: a Week or Month value with Bars back 0, or a strategy run on it. |
 | **Close** | Close on the basis bar. |
-| one column per condition | ✓ pass, ✗ fail, — not evaluated, plus the value (see below). The header is the short form (`DAY L0 Slope %/year`, `W high[0] > W high[−1]`, `S1 bought today`); hover it for the full plain-English text. |
+| one column per condition | ✓ pass, ✗ fail, — not evaluated, plus the value (see below). The header is the short form (`Day L0 Slope %/year`, `W high[0] > W high[−1]`, `S1 bought today`); hover it for the full plain-English text. |
 | **Last entry**, **Trades**, **Won**, **Open P&L** | Strategy context (per strategy run). |
 | **Flags** | Data and member flags, "case ticker", "dup of X". |
 | **Backtest** (button under the row's last cell, no column header) | Opens the ticker in the Strategy Backtester (see below). |
@@ -585,7 +585,7 @@ Filters: **Active (n)** (default), **Inactive**, **Excluded**, **All**; **Stocks
 | **Status** | **ACTIVE** (downloaded and evaluated), **INACTIVE** (dropped out or removed; history kept, not downloaded), **EXCLUDED** (excluded by you; the automatic refresh does not bring it back). |
 | **Rank**, **Size** | Rank and market cap / net assets at the rank date. |
 | **Flags** | LEVERAGED, INVERSE, ULTRASHORT, NON_US; **LOW_LIQUIDITY** (median daily dollar volume below $5 million, or 5 % or more days with zero volume); **STALE** / "stale Nd" (no fresh bar for 5 or more days); "dup of X" (manual / automatic). |
-| **Data** | First … last DAY bar; "history pending"; "no DAY data". |
+| **Data** | First … last daily bar; "history pending"; "no Day data". |
 | **Indicators** | MINIMAL or FULL. |
 
 Row actions: **Exclude** / **Include**; **Remove** (manual active members only: it becomes INACTIVE, history stays; an automatic member must be excluded instead); **Duplicate…** (enter the primary ticker; empty = "not a duplicate", "auto" = back to the automatic rule); **Load history**; **Prepare for strategies** (computes the full indicator set so strategies can run).

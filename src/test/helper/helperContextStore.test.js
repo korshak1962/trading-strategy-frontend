@@ -97,7 +97,7 @@ describe('describe / summarize', () => {
     expect(lines).toContainEqual({ label: 'Long only', value: 'on' });
     expect(lines.find((l) => l.label === 'Trade start')).toBeUndefined();
     expect(lines).toContainEqual({ label: 'Last error code', value: 'NO_DATA' });
-    expect(summarizeHelperContext(ctx)).toBe('Strategy Backtester · backtest · XYZ · DAY · last error: "No price data for XYZ DAY"');
+    expect(summarizeHelperContext(ctx)).toBe('Strategy Backtester · backtest · XYZ · Day · last error: "No price data for XYZ DAY"');
     expect(summarizeHelperContext(null)).toBe('not shared');
   });
 });

@@ -18,6 +18,7 @@ import { fmtDetectorParams, fmtParams, fmtTs, isNum } from '../stability/stabili
 import {
   fmtDuration, fmtGrid, fmtMsPerRun, fmtPlan, indexSearchSpace, levelCount, paramRowKey, paramStrategyLabel,
 } from './screeningFormat';
+import { timeframeLabel } from '../../api/timeframes';
 
 // Initial edit state of a row: the recommendation (live result) or the stored search space (profile).
 const initialEdit = (p, stored) => {
@@ -169,7 +170,7 @@ const SensitivityView = ({
     <div className="bg-white p-6 rounded-lg shadow" data-testid="sensitivity-view">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-xl font-bold">
-          Parameter sensitivity for {result?.ticker} · {result?.timeFrame} · {strategies}
+          Parameter sensitivity for {result?.ticker} · {timeframeLabel(result?.timeFrame)} · {strategies}
           {stored && <span className="text-base font-normal text-gray-500"> · profile v{profile.version}</span>}
         </h2>
         {stored && onClose && (
@@ -195,7 +196,7 @@ const SensitivityView = ({
         Fit half {fmtTs(period.fitStart)} … {fmtTs(period.fitEnd)}
         {isNum(period.fitBars) ? ` (${period.fitBars} bars${isNum(period.rootBars) ? ` of ${period.rootBars}` : ''})` : ''}
         {period.rootMid ? ` · check halves start ${fmtTs(period.rootMid)}` : ''}
-        {' '}· {period.channelTimeFrame || '?'} channels, {fmtDetectorParams(period.detectorParams)}
+        {' '}· {timeframeLabel(period.channelTimeFrame) || '?'} channels, {fmtDetectorParams(period.detectorParams)}
         {period.detectedAt ? ` · detected ${fmtTs(period.detectedAt)}` : ''}
         {period.dataEnd ? ` · data to ${fmtTs(period.dataEnd)}` : ''}
         {stored && profile.screenedAt ? ` · screened ${fmtTs(profile.screenedAt)}` : ''}

@@ -168,7 +168,7 @@ export const conditionCaption = (c, evalTf, opts = {}) => {
 export const conditionShort = (c, i, all = null) => {
   if (!c) return `#${i + 1}`;
   if (isStrategyCondition(c)) return strategyShort(c, all ? strategyOrdinal(all, i) : null);
-  if (c.type === 'CHANNEL_METRIC') return `${c.tf} L${c.level} ${metricLabel(c.metric)}`;
+  if (c.type === 'CHANNEL_METRIC') return `${timeframeLabel(c.tf)} L${c.level} ${metricLabel(c.metric)}`;
   const side = (o) => (o?.kind === 'CONST' ? fmtNum(o.value) : `${isLongerTimeframe(o?.tf, 'DAY') ? `${timeframeLabel(o.tf)[0]} ` : ''}${operandBody(o || {}, { filter: true })}`);
   const margin = c.margin ? ` ${MARGIN_SIGN_SYMBOL[c.margin.sign] || '?'} ${fmtNum(c.margin.k)} × ${side(c.margin.of)}` : '';
   // "k × indicator" without its zero, as the row shows it

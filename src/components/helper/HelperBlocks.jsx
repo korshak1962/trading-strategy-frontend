@@ -5,7 +5,7 @@
 // card, comparison, saved cases, draft card, save confirmation, notice, buttons. Unknown types never
 // reach here (helper/agentBlocks.js skips them); a known block the UI cannot read shows the fallback
 // line (§6.4). No block renders a number the model typed: cards render the server's data.
-import { timeframesText } from '../../api/timeframes';
+import { timeframesText, timeframeLabel } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import HelperMarkdown from './helperMarkdown';
 import HelperRunCard from './HelperRunCard';
@@ -57,7 +57,7 @@ function StepLine({ step, now, seenAt }) {
         </div>
       )}
       {state === 'FAILED' && step.message && <div className="helper-step-msg">{step.message}</div>}
-      {state === 'TIMEOUT' && <div className="helper-step-msg">The run took too long — try a shorter period or DAY.</div>}
+      {state === 'TIMEOUT' && <div className="helper-step-msg">The run took too long — try a shorter period or Day.</div>}
       {state === 'STOPPED' && <div className="helper-step-msg helper-muted">Stopped by you</div>}
       {state === 'INTERRUPTED' && <div className="helper-step-msg helper-muted">Interrupted (page reloaded)</div>}
     </li>
@@ -103,7 +103,7 @@ function CompareCard({ data }) {
   return (
     <div className="helper-card" data-testid="helper-compare-card">
       <div className="helper-card-strip">
-        <span>COMPARISON{d.ticker ? ` · ${d.ticker} ${d.timeframe || ''}` : ''}{d.start ? ` · ${d.start} → ${d.end || 'now'}` : ''}</span>
+        <span>COMPARISON{d.ticker ? ` · ${d.ticker} ${timeframeLabel(d.timeframe)}` : ''}{d.start ? ` · ${d.start} → ${d.end || 'now'}` : ''}</span>
       </div>
       <div className="helper-card-body">
         <div className="helper-card-sub">
@@ -158,7 +158,7 @@ function CaseList({ data, ctx }) {
   const more = data.rows.length - rows.length;
   return (
     <div className="helper-card" data-testid="helper-case-list">
-      <div className="helper-card-strip"><span>SAVED CASES{data.ticker ? ` · ${data.ticker}` : ''}{data.timeframe ? ` ${data.timeframe}` : ''}</span></div>
+      <div className="helper-card-strip"><span>SAVED CASES{data.ticker ? ` · ${data.ticker}` : ''}{data.timeframe ? ` ${timeframeLabel(data.timeframe)}` : ''}</span></div>
       <div className="helper-card-body">
         <div className="helper-card-sub">Stored summaries, as saved (not re-run){data.orderedBy ? ` · ordered by ${data.orderedBy}, as saved` : ''}</div>
         <div className="helper-md-table-wrap">
@@ -167,7 +167,7 @@ function CaseList({ data, ctx }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.caseId}>
-                  <td>#{r.caseId} {r.name || r.strategyName} {r.timeframe}</td>
+                  <td>#{r.caseId} {r.name || r.strategyName} {timeframeLabel(r.timeframe)}</td>
                   <td className={toneOf(r.longPnlPct)}>{fmtSignedPct(r.longPnlPct)}</td>
                   <td>{fmtSignedPct(r.maxDdPct)}</td>
                   <td>{dayOf(r.savedAt) || '—'}</td>

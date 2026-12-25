@@ -407,6 +407,28 @@ const StrategyConfig = ({
       + (isWidthLowerLimit(model, selectedStrategies[strategyName], paramName) ? ` ${WIDTH_LIMIT_TOOLTIP}` : '');
   };
 
+  /** Optimize: the parameters that stand in the closed "fixed thresholds" row of a strategy (#37). */
+  const fixedNamesOf = (model, seen, shown) => Object.entries(shown)
+    .filter(([n, p]) => isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n)).map(([n]) => n);
+
+  // A refused number is marked in its row, so the row must be visible: a new refusal opens the strategy and, when the
+  // number is a fixed threshold, that list. It stays open while the number is corrected; the user can close both.
+  const refusal = refused ? [refused.strategyName, refused.paramName, refused.text, mode].join('|') : null;
+  const [shownRefusal, setShownRefusal] = useState(null);
+  if (refusal !== shownRefusal) {
+    setShownRefusal(refusal);
+    const name = refused?.strategyName;
+    const params = selectedStrategies[name];
+    if (params) {
+      if (!isExpanded(name)) setCollapsedStrategies((prev) => ({ ...prev, [name]: false }));
+      if (mode === 'optimize' && !openFixed[name]) {
+        const model = modelOf(name, params);
+        const fixed = fixedNamesOf(model, params, paramsWithFields(model, params, runMode, params));
+        if (fixed.includes(refused.paramName)) setOpenFixed((prev) => ({ ...prev, [name]: fixed }));
+      }
+    }
+  }
+
   // Toggle expansion state for a strategy
   const toggleExpand = (strategyName) => {
     setCollapsedStrategies(prev => ({
@@ -593,7 +615,7 @@ const StrategyConfig = ({
                 const frozen = openFixed[strategyName];
                 const fixedSet = new Set(frozen
                   ? frozen.filter((n) => n in shownParams)
-                  : Object.entries(shownParams).filter(([n, p]) => isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n)).map(([n]) => n));
+                  : fixedNamesOf(model, seen, shownParams));
                 lastWidthRow = widthRows.filter((n) => !fixedSet.has(n)).pop() ?? lastWidthRow;
                 const swept = groups
                   .map((g) => ({ ...g, entries: g.entries.filter(([n]) => !fixedSet.has(n)) }))

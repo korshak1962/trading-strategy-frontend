@@ -25,6 +25,7 @@ import UnsavedChangesDialog from '../strategyConstructor/UnsavedChangesDialog';
 import { LEAVE_CHOICE } from '../strategyConstructor/editorLeave';
 import AskHelperLink from '../helper/AskHelperLink';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
+import { timeframeLabel } from '../../api/timeframes';
 
 const MARKETS = ['US', 'MOEX'];
 
@@ -45,7 +46,7 @@ const JOB_LOST_MESSAGE =
   'The job was lost — the backend restarted. Data saved before the restart is kept; run the download again to finish.';
 
 const MIN5_TOOLTIP =
-  'MIN5 backfill is month-granular: it covers whole months, so From is effectively rounded down to the 1st of its month.';
+  '5 Min backfill is month-granular: it covers whole months, so From is effectively rounded down to the 1st of its month.';
 
 // N1: the portfolio's default source (`defaultSource` from /portfolios) when the market's
 // source list offers it, else null.
@@ -54,7 +55,7 @@ const portfolioDefaultSource = (p, sList) =>
 
 // Wording for the F.4 history-limit warning (decision 0.17).
 const TF_HISTORY_NOUN = { MIN5: '5-minute', HOUR: 'hourly', DAY: 'daily' };
-const TF_COARSER_HINT = { MIN5: 'Use HOUR or DAY for older history.', HOUR: 'Use DAY for older history.' };
+const TF_COARSER_HINT = { MIN5: 'Use Hour or Day for older history.', HOUR: 'Use Day for older history.' };
 
 // Decision 0.17: the source's history limit (days) for a timeframe. `historyLimitDays` is a
 // map {MIN5: 60, HOUR: 730}; an absent TF means no known limit. Older backends only send
@@ -283,7 +284,7 @@ export default function DownloaderPanel() {
     if (chips.length === 0) { setFormError('Add at least one ticker'); return; }
     if (!selectedSource) { setFormError('Select a source'); return; }
     if (!(selectedSource.supportedTimeFrames || []).includes(timeFrame)) {
-      setFormError(`${selectedSource.label} cannot serve ${timeFrame}`);
+      setFormError(`${selectedSource.label} cannot serve ${timeframeLabel(timeFrame)}`);
       return;
     }
     if (!from) { setFormError('From date is required'); return; }
@@ -509,7 +510,7 @@ export default function DownloaderPanel() {
               {showIntradayWarning && (
                 <div className="mb-4 p-3 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="note">
                   <p>
-                    {shortLabel(selectedSource)} keeps only ~{maxDays} days of {TF_HISTORY_NOUN[timeFrame] || timeFrame}{' '}
+                    {shortLabel(selectedSource)} keeps only ~{maxDays} days of {TF_HISTORY_NOUN[timeFrame] || timeframeLabel(timeFrame)}{' '}
                     history; data before {retentionCutoff} will not be requested and the backfill will stop there.
                     {TF_COARSER_HINT[timeFrame] ? ` ${TF_COARSER_HINT[timeFrame]}` : ''}
                   </p>
@@ -521,7 +522,7 @@ export default function DownloaderPanel() {
                     Use last {safeDays} days
                   </button>
                   <p className="mt-2 text-xs">
-                    Note: a forward update of a ticker whose latest {timeFrame} bar is older than {retentionCutoff}{' '}
+                    Note: a forward update of a ticker whose latest {timeframeLabel(timeFrame)} bar is older than {retentionCutoff}{' '}
                     fails with &ldquo;would leave a gap — use another source or timeframe&rdquo;.
                   </p>
                 </div>
@@ -626,7 +627,7 @@ export default function DownloaderPanel() {
               </div>
               {(job.market || job.source || job.timeFrame) && (
                 <p className="mb-3 text-sm text-gray-600">
-                  {[job.market, job.source, job.timeFrame].filter(Boolean).join(' · ')}
+                  {[job.market, job.source, timeframeLabel(job.timeFrame)].filter(Boolean).join(' · ')}
                   {job.from && <> · {job.from} → {job.to || 'today'}</>}
                 </p>
               )}

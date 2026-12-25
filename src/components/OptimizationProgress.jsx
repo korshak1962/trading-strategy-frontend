@@ -10,6 +10,7 @@ import { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import './OptimizationProgress.css';
 import { objectiveLabel } from '../utils/objectives';
 import { optimizeChannelsText } from './channelPrep/channelPrepText';
+import { timeframeLabel } from '../api/timeframes';
 
 const TERMINAL = new Set(['DONE', 'FAILED', 'CANCELLED']);
 
@@ -276,7 +277,7 @@ const OptimizationProgress = ({
             <h2 className="text-lg font-bold text-gray-900">{headerText}</h2>
             {job?.ticker && (
               <span className="text-sm text-gray-500">
-                {[job.ticker, job.timeFrame, job.objective && objectiveLabel(job.objective)].filter(Boolean).join(' · ')}
+                {[job.ticker, timeframeLabel(job.timeFrame), job.objective && objectiveLabel(job.objective)].filter(Boolean).join(' · ')}
               </span>
             )}
           </div>

@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { getConstructedShared, UNREADABLE_CODE } from '../../api/constructedApi';
 import { parseConstructedKey } from './constructedFormat';
+import { timeframeLabel } from '../../api/timeframes';
 
 /**
  * @param {Object} props
@@ -61,8 +62,8 @@ export default function ConstructedAttempts({ strategyKey, ticker, timeFrame, re
   const extra = `${helper > 0 ? ` (${helper} by Helper)` : ''}${previews > 0 ? `, ${previews} Helper draft preview${previews === 1 ? '' : 's'}` : ''}`;
   const versions = dto.version ?? parsed.version;
   const text = compact
-    ? `${versions} version${versions === 1 ? '' : 's'} · v${parsed.version} on ${t} ${timeFrame}: ${backtests} backtest${backtests === 1 ? '' : 's'}${extra}, ${optimizations} optimization${optimizations === 1 ? '' : 's'}`
-    : `Attempts: ${versions} version${versions === 1 ? '' : 's'} of «${dto.name}»; v${parsed.version} on ${t} ${timeFrame}: `
+    ? `${versions} version${versions === 1 ? '' : 's'} · v${parsed.version} on ${t} ${timeframeLabel(timeFrame)}: ${backtests} backtest${backtests === 1 ? '' : 's'}${extra}, ${optimizations} optimization${optimizations === 1 ? '' : 's'}`
+    : `Attempts: ${versions} version${versions === 1 ? '' : 's'} of «${dto.name}»; v${parsed.version} on ${t} ${timeframeLabel(timeFrame)}: `
       + `${backtests} backtest${backtests === 1 ? '' : 's'}${extra}, ${optimizations} optimization / screening job${optimizations === 1 ? '' : 's'}`
       + `${row?.combinations ? ` (${row.combinations.toLocaleString('en-US')} combinations)` : ''}.`;
   return (

@@ -10,6 +10,8 @@
 // Unknown block types are skipped (as unknown SSE events always were). A known type whose body the
 // UI cannot read renders the fallback line (designer §6.4): see blockIsReadable.
 
+import { timeframeLabel } from '../api/timeframes';
+
 export const BLOCK_TYPES = Object.freeze([
   'activity', 'runCard', 'compareCard', 'caseList', 'draftCard', 'confirm', 'notice', 'actions',
 ]);
@@ -101,7 +103,7 @@ export const stopRunningSteps = (blocks, state = 'STOPPED') => {
 
 // ---- activity steps (designer §1.2: the UI words the step, never the model) ----
 
-const tfWord = (a) => [a?.ticker, a?.timeframe].filter(Boolean).join(' ');
+const tfWord = (a) => [a?.ticker, timeframeLabel(a?.timeframe)].filter(Boolean).join(' ');
 const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : v || null);
 const period = (a) => {
   const f = day(a?.from);

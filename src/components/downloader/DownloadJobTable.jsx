@@ -1,6 +1,7 @@
 // src/components/downloader/DownloadJobTable.jsx
 import { useState } from 'react';
 import { jobElapsedMs } from '../../utils/dates';
+import { timeframeLabel } from '../../api/timeframes';
 
 // Item statuses: QUEUED | DOWNLOADING | CALCULATING | DONE | FAILED | CANCELLED | SKIPPED
 // Job statuses:  QUEUED | RUNNING | DONE | FAILED | CANCELLED (+ LOST in the UI: job gone after a restart)
@@ -137,7 +138,7 @@ const affectedLabel = (o) => {
   if (typeof o !== 'object') return String(o);
   const name = firstStr(o, ['name', 'label', 'strategyKey', 'title']);
   const id = o.id ?? o.profileId ?? o.caseId;
-  const extra = [o.timeFrame, o.status].filter(Boolean).join(' ');
+  const extra = [timeframeLabel(o.timeFrame), o.status].filter(Boolean).join(' ');
   return [name || (id != null ? `#${id}` : '?'), extra && `(${extra})`].filter(Boolean).join(' ');
 };
 
@@ -176,7 +177,7 @@ export const RefillReport = ({ report }) => {
         <p className="mb-2 text-gray-700">Days written: {written.map((d) => fmtTs(d)).join(', ')}</p>
       )}
       {report.dayOnlyFallback && (
-        <p className="mb-2 text-amber-800">Filled at DAY only: the gap stays in MIN5 / HOUR and Find gaps keeps showing it there.</p>
+        <p className="mb-2 text-amber-800">Filled at Day only: the gap stays in 5 Min / Hour and Find gaps keeps showing it there.</p>
       )}
       {warnings.map((w) => (
         <p key={w} className="mb-2 p-2 rounded bg-amber-50 border border-amber-300 text-amber-800" role="note">{w}</p>
@@ -188,7 +189,7 @@ export const RefillReport = ({ report }) => {
             <ul className="space-y-0.5">
               {rows.map((r) => (
                 <li key={`${r.name}|${r.action || ''}|${r.timeFrame || ''}`}>
-                  <span className="font-mono text-xs">{r.name}</span>{r.timeFrame ? ` ${r.timeFrame}` : ''}
+                  <span className="font-mono text-xs">{r.name}</span>{r.timeFrame ? ` ${timeframeLabel(r.timeFrame)}` : ''}
                   {r.action ? ` ${r.action.toLowerCase()}` : ''}: <span className="font-semibold tabular-nums">{countText(r)}</span>
                 </li>
               ))}
@@ -201,7 +202,7 @@ export const RefillReport = ({ report }) => {
             <ul className="space-y-0.5">
               {indicators.map((r) => (
                 <li key={`${r.name}|${r.timeFrame || ''}`}>
-                  <span className="font-mono text-xs">{r.name}</span>{r.timeFrame ? ` ${r.timeFrame}` : ''}:{' '}
+                  <span className="font-mono text-xs">{r.name}</span>{r.timeFrame ? ` ${timeframeLabel(r.timeFrame)}` : ''}:{' '}
                   <span className="font-semibold tabular-nums">{countText(r)}</span>
                 </li>
               ))}
@@ -212,7 +213,7 @@ export const RefillReport = ({ report }) => {
           <p className="font-medium mb-1">First affected bar per timeframe</p>
           {first.length === 0 ? <p className="text-gray-500">—</p> : (
             <ul className="space-y-0.5">
-              {first.map((f) => <li key={f.tf}>{f.tf}: <span className="font-semibold">{fmtTs(f.date)}</span></li>)}
+              {first.map((f) => <li key={f.tf}>{timeframeLabel(f.tf)}: <span className="font-semibold">{fmtTs(f.date)}</span></li>)}
             </ul>
           )}
         </div>

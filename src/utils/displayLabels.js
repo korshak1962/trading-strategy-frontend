@@ -20,7 +20,7 @@
 // run's `bar` in every mode: `the bar's close is above the previous week's high`.
 // A kind this version does not know shows its code caption + " (not in this version)", never empty.
 
-import { isLongerTimeframe } from '../api/timeframes';
+import { isLongerTimeframe, timeframeLabel } from '../api/timeframes';
 import { ownKeyOf } from '../components/strategyConstructor/channelMinWidth';
 import {
   applyLinks, pruneLinks, linkValue, isLevelEvent, isWithin, LEVEL_FIELDS, LEVELS_DEFAULTS, rearmOf,
@@ -169,7 +169,7 @@ export const bare = (phrase) => (phrase.startsWith('the ') ? phrase.slice(4) : p
 
 // ---- options: mode + Levels set tags ----
 
-const tfWordOf = (tf) => String(tf).toLowerCase();
+const tfWordOf = (tf) => timeframeLabel(tf).toLowerCase();
 
 /**
  * The TF an operand is worded with in the mode, null when unworded (RUN: the run's own TF; a fixed
@@ -418,9 +418,9 @@ export const operandText = (o, opts, runPossessive = false) => {
   if (k === 'STICKY_SINCE_ENTRY') return `the entry's sticky support${tagOf(o.levels)}`;
   // P1 S0 (backend DisplayLabels): "the trailing stop 1.2 × ATR(14, day) below the highest close since entry"
   if (k === 'TRAIL_ATR_SINCE_ENTRY') {
-    const atrTf = String(o.atrTf || 'DAY').toLowerCase();
+    const atrWord = tfWordOf(o.atrTf || 'DAY');
     const x = String(o.x?.kind || 'CLOSE').toLowerCase();
-    return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrTf}) below the highest ${x} since entry`;
+    return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrWord}) below the highest ${x} since entry`;
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
   if (readsChannel(o)) return channelValueText(o, mode);

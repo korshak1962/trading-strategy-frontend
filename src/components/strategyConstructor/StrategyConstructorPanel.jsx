@@ -33,7 +33,7 @@
 // rule shows the filter as one read-only block with its status (the stored version's
 // `filterLinkStatus`). Update, "Turn into editable conditions" and "Remove link" change the draft only;
 // Save writes the next version, as for Import and Unpack.
-import { runsOnText, useTimeframes } from '../../api/timeframes';
+import { runsOnText, useTimeframes, timeframeLabel } from '../../api/timeframes';
 import { firstRunCause, runProblemText } from '../../utils/whereCanRun';
 import RunsOnLine from './RunsOnLine';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -1098,7 +1098,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
                     <tbody>
                       {runs.map((u, i) => (
                         <tr key={i}>
-                          <td className="pr-3">v{u.version}</td><td className="pr-3">{u.ticker}</td><td className="pr-3">{u.timeframe}</td>
+                          <td className="pr-3">v{u.version}</td><td className="pr-3">{u.ticker}</td><td className="pr-3">{timeframeLabel(u.timeframe)}</td>
                           <td className="pr-3 text-right">{u.backtests}</td><td className="pr-3 text-right">{u.optimizations}</td>
                           <td className="pr-3 text-right">{u.combinations.toLocaleString('en-US')}</td><td>{fmtWhen(u.lastRunAt)}</td>
                         </tr>

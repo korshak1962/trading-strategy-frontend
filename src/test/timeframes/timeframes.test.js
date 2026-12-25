@@ -147,7 +147,7 @@ describe('selects, screener, watches', () => {
     const h = html('DAY', valueTimeframes('CORR'));
     expect(h.match(/<option/g)).toHaveLength(6);
     expect(h).toContain('disabled="">5 Min (not available)');
-    expect(h).toContain('5 Min, Hour: hourly bars of different tickers do not start at the same minute. Pick Day, Week or Month.');
+    expect(h).toContain('5 Min, Hour: intraday bars of different tickers do not start at the same minute. Pick Day, Week or Month.');
     const id = /aria-describedby="([^"]+)"/.exec(h)[1];
     expect(h).toContain(`id="${id}"`);
     expect(html('DAY', valueTimeframes('SMA'))).not.toContain('s-why');
@@ -156,7 +156,7 @@ describe('selects, screener, watches', () => {
   it('a stored timeframe that is not possible any more stays chosen, enabled and amber', () => {
     const h = html('HOUR', valueTimeframes('CORR'));
     expect(h).toContain('<option value="HOUR" selected="">Hour (not available)');
-    expect(h).toContain('text-amber-700">Hour is not available here: hourly bars');
+    expect(h).toContain('text-amber-700">Hour is not available here: intraday bars');
   });
 
   it('a screener filter: Month possible, intraday not (T7); a watch likewise (T8)', () => {

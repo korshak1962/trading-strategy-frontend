@@ -12,6 +12,7 @@ import {
 } from '../../api/downloaderApi';
 import { StatusBadge } from './DownloadJobTable';
 import { TIMEFRAMES, pickTimeFrame } from './timeFrames';
+import { timeframeLabel } from '../../api/timeframes';
 
 const MARKETS = ['US', 'MOEX'];
 const REFRESH_MS = 30000;
@@ -536,7 +537,7 @@ export default function SchedulePanel({ onJobStarted, currentJobId, jobActive, p
 
                         {/* Source · TF */}
                         <td className="px-3 py-2 whitespace-nowrap">
-                          {rowSourceLabel(s)}{s.sourceIsDefault ? ' (default)' : ''} · {s.timeFrame}
+                          {rowSourceLabel(s)}{s.sourceIsDefault ? ' (default)' : ''} · {timeframeLabel(s.timeFrame)}
                         </td>
 
                         {/* Time */}

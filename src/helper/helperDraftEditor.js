@@ -9,6 +9,7 @@
 //     draft's ("definition changed: saving creates vN+1").
 
 import { fromConstructedDTO } from '../api/constructedApi';
+import { timeframeLabel } from '../api/timeframes';
 
 const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
 
@@ -57,7 +58,7 @@ export const helperDraftStripText = (hd) => {
   let text = `${parts[0]}.`;
   const lp = hd?.lastPreview;
   if (lp?.ticker) {
-    text += ` Designed and previewed on ${lp.ticker} ${lp.timeframe} ${day(lp.startDate) || ''} – ${day(lp.endDate) || 'now'}: these results are in-sample. Preview settings are filled from the Helper's last preview.`;
+    text += ` Designed and previewed on ${lp.ticker} ${timeframeLabel(lp.timeframe)} ${day(lp.startDate) || ''} – ${day(lp.endDate) || 'now'}: these results are in-sample. Preview settings are filled from the Helper's last preview.`;
   }
   return `${text} Save it to keep it.`;
 };

@@ -93,7 +93,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 
 **Markets.** Two markets: **US** (NYSE / NASDAQ stocks and ETFs) and **MOEX** (Moscow Exchange).
 
-**Timeframes.** Five bar sizes everywhere in the app: **MIN5** (5 minutes), **HOUR**, **DAY**, **WEEK**, **MONTH**. Only MIN5, HOUR and DAY are downloaded; the larger timeframes are built from the smaller ones (section 3.1).
+**Timeframes.** Five bar sizes everywhere in the app: **5 Min**, **Hour**, **Day**, **Week**, **Month**. Only 5 Min, Hour and Day are downloaded; the larger timeframes are built from the smaller ones (section 3.1).
 
 **Sessions and closed bars.** A signal counts only on a **closed** bar: one whose period is over and whose data has settled.
 - US: the regular session closes at 16:00 ET; a DAY bar counts as closed 30 minutes later (16:30 ET).
@@ -161,7 +161,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 
 **How to**
 1. Ask for a run in plain words, for example "Run Price vs MA on SPY DAY for the last 5 years", "Explain my last backtest" (on the Strategy Backtester, with a result on screen) or "Draft a level breakout strategy for SPY DAY".
-2. While it works, the answer lists its steps, newest at the bottom ("⟳ Running backtest · SPY DAY · …", "✓ Backtest SPY DAY · AR-…"). A run that takes more than a few seconds shows a moving bar, the time so far and "stops at 1:00" (the time limit of one run). **■ Stop** stops the Helper; finished runs keep their cards. When the answer ends, the steps fold into one line such as "▸ 3 steps · 1 run · 6 s"; click it to see them again.
+2. While it works, the answer lists its steps, newest at the bottom ("⟳ Running backtest · SPY Day · …", "✓ Backtest SPY Day · AR-…"). A run that takes more than a few seconds shows a moving bar, the time so far and "stops at 1:00" (the time limit of one run). **■ Stop** stops the Helper; finished runs keep their cards. When the answer ends, the steps fold into one line such as "▸ 3 steps · 1 run · 6 s"; click it to see them again.
 3. Read the card, then the text under it. Click a button on the card to see the run on the real screen.
 
 **The run card**
@@ -349,7 +349,7 @@ Three panels: **Watchlist** (the table of watches), **Notifications** (the inbox
 
 | Column | Meaning |
 |---|---|
-| **TF** | DAY, WEEK or MONTH |
+| **TF** | Day, Week or Month |
 | **Name** | Watch name; below it "case <name>" (with "(deleted)" if the source case was deleted later; the watch keeps working) and a red "N unread" pill |
 | **Mode** | **C · wait entry** or **A · holding** (with "bought <day> @ <price>") |
 | **Status** | ACTIVE, PAUSED, CLOSED or BROKEN (section 2.5) |
@@ -560,7 +560,7 @@ The tab has four parts: **Download prices** (the form), **Download job** (progre
 ### 3.1 What data exists
 
 - **Markets**: US and MOEX. MOEX tickers are stored with the suffix **_MOEX**; in the Downloader form you type them without it (for example `SBER`), elsewhere in the app they appear as `SBER_MOEX`.
-- **Timeframes**: **5 Min** (MIN5), **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). WEEK and MONTH are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
+- **Timeframes**: **5 Min**, **Hour**, **Day** are downloaded ("Raw download granularity; higher timeframes are aggregated from it."). Week and Month are always built from the daily bars, and daily bars from hourly ones where hourly data exists. So downloading Hour updates Hour, Day, Week and Month.
 - **Indicators** stored with the prices: SMA, ATR, RSI, HV, Trend. They are recalculated after each download for the affected bars.
 - **Sources** (as named in the **Source** list):
 
@@ -601,7 +601,7 @@ A timeframe the chosen source cannot serve is shown as "(not supported)" and can
 **Behavior**
 - For every ticker the app looks at what is already stored and fetches only what is missing: older history back to **From**, and new bars up to today (or **To**). Existing bars may be updated if the source corrected them.
 - Only one download job runs at a time across the app (including scheduled jobs and refills). Starting another shows "A download is already running — showing that job." and attaches to it.
-- History limit warning: if **From** is earlier than the source keeps (for example Hour from Yahoo), an amber box says "<Source> keeps only ~730 days of hourly history; data before <date> will not be requested and the backfill will stop there. Use DAY for older history." with a **Use last N days** button. It also warns that "a forward update of a ticker whose latest Hour bar is older than <date> fails with "would leave a gap — use another source or timeframe"": the app refuses to add new bars when that would leave a hole between the stored history and the new data.
+- History limit warning: if **From** is earlier than the source keeps (for example Hour from Yahoo), an amber box says "<Source> keeps only ~730 days of hourly history; data before <date> will not be requested and the backfill will stop there. Use Day for older history." with a **Use last N days** button. It also warns that "a forward update of a ticker whose latest Hour bar is older than <date> fails with "would leave a gap — use another source or timeframe"": the app refuses to add new bars when that would leave a hole between the stored history and the new data.
 - **Cancel**: "Cancel requested — the stage in progress finishes first, remaining tickers are cancelled." Data already saved is kept.
 
 Form errors: "Add at least one ticker", "Select a source", "<Source> cannot serve <TF>", "From date is required", "From must be on or before To", "From cannot be in the future".
@@ -708,7 +708,7 @@ Schedule statuses (**Last run**):
 **How to find gaps**
 1. **Ticker (as stored)**: type it with the suffix for MOEX (the list offers the tickers of the download form).
 2. Click **Find gaps** (**Scanning…**).
-3. For each timeframe (MIN5, HOUR, DAY, WEEK, MONTH): "<first bar> … <last bar>, N bars" or "no data", and **no gaps** in green, or a gap table.
+3. For each timeframe (5 Min, Hour, Day, Week, Month): "<first bar> … <last bar>, N bars" or "no data", and **no gaps** in green, or a gap table.
 
 A gap is a run of trading days on which the reference ticker has a bar and this ticker does not. Before the reference ticker's own history begins, a Monday–Friday calendar is used and the gap is marked **weekday calendar** (it may be an exchange holiday). SPY and SBER_MOEX are the reference calendars and never show their own gaps ("… is the reference calendar and never shows its own gaps.").
 
@@ -722,7 +722,7 @@ Gap table: **From (last bar before)**, **To (first bar after)**, **Missing tradi
 
 Deleting and refilling are disabled while a download job runs ("A download job is running — deleting is disabled until it finishes. Find gaps still works.").
 
-**Refill missing days** (**Refill…** on a gap, **Refill all gaps of this TF…**, or **Refill days…** for a reference ticker). WEEK / MONTH gaps show "refill via a lower timeframe": they are rebuilt from DAY.
+**Refill missing days** (**Refill…** on a gap, **Refill all gaps of this TF…**, or **Refill days…** for a reference ticker). Week / Month gaps show "refill via a lower timeframe": they are rebuilt from Day.
 
 "Step 1 — **Probe** asks the source for the missing days and writes nothing. Step 2 — **Apply** inserts exactly what the probe showed (existing rows are never overwritten); higher timeframes are aggregated and indicators recalculated. Partial days are only reported, not refilled."
 

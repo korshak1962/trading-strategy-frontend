@@ -7,7 +7,7 @@
 // "Open in Backtest" do something else. An unknown type, or a payload missing a required id, is
 // dropped (not rendered). Nothing happens until the user clicks.
 
-import { isTimeframe } from '../api/timeframes';
+import { isTimeframe, timeframeLabel } from '../api/timeframes';
 
 const RUN_ID_RE = /^AR-\d{8}-\d+$/;
 const TICKER_RE = /^[A-Z0-9.^=_-]{1,20}$/;
@@ -89,10 +89,10 @@ export const actionView = (action, ctx = {}) => {
       return { label: 'Open draft in Constructor', glyph: '✎', title: 'Open the Helper\'s draft as an unsaved strategy. Nothing is saved until you press Save.' };
     case 'SHOW_CHART': {
       const range = [p.from, p.to].filter(Boolean).join('–');
-      return { label: 'Open chart', glyph: '⌇', title: `Open ${p.ticker} ${p.timeframe}${range ? ` ${range}` : ''} on the Indicators Chart` };
+      return { label: 'Open chart', glyph: '⌇', title: `Open ${p.ticker} ${timeframeLabel(p.timeframe)}${range ? ` ${range}` : ''} on the Indicators Chart` };
     }
     case 'OFFER_DOWNLOAD': {
-      const t = `${p.tickers.join(', ')} ${p.timeFrame}`;
+      const t = `${p.tickers.join(', ')} ${timeframeLabel(p.timeFrame)}`;
       return { label: `Download ${t}`, glyph: '⤓', title: `Downloads ${t} prices for the full available history, like the Downloader. Takes up to a few minutes.` };
     }
     case 'RUN_ONE_MORE':

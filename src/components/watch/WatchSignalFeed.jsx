@@ -9,6 +9,7 @@ import { reasonTitle } from '../tradesReason';
 import {
   BIG_BAR_CHANGE_PCT, STATE_LABELS, actionOf, fmtDay, fmtPct, fmtPrice, fmtTs, signalPrices, zoneShort,
 } from './format';
+import { timeframeLabel } from '../../api/timeframes';
 
 const FLAG_TITLES = {
   late: 'Appeared on a bar older than the last closed bar of the previous check (the past was repainted)',
@@ -42,7 +43,7 @@ const WatchSignalFeed = ({
         >
           <option value="">All watches</option>
           {watches.map((w) => (
-            <option key={w.id} value={w.id}>{w.ticker} {w.timeFrame} · {w.name}</option>
+            <option key={w.id} value={w.id}>{w.ticker} {timeframeLabel(w.timeFrame)} · {w.name}</option>
           ))}
         </select>
       </label>
@@ -96,7 +97,7 @@ const WatchSignalFeed = ({
                 >
                   <td className="px-3 py-2 whitespace-nowrap tabular-nums">{fmtDay(s.barDate)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    {s.ticker} {s.timeFrame}
+                    {s.ticker} {timeframeLabel(s.timeFrame)}
                     {s.watchName && <span className="block text-xs text-gray-500">{s.watchName}</span>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">

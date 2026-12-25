@@ -13,6 +13,7 @@ import {
 import { exchangeToday, exchangeZoneForMarket } from '../../utils/dates';
 import { StatusBadge, RefillReport } from './DownloadJobTable';
 import { REFILL_TIMEFRAMES, REFERENCE_TICKERS } from './timeFrames';
+import { timeframeLabel } from '../../api/timeframes';
 
 const PROBE_POLL_MS = 1000;
 const PROBE_TTL_MS = 30 * 60 * 1000;
@@ -281,7 +282,7 @@ export default function RefillPanel({
     : gapsOf(tf).filter((g) => selected.has(g.lastBefore)).map((g) => dayOf(g.lastBefore)).sort()[0];
   const today = exchangeToday(zone);
   const sourceProblem = (s) => {
-    if (!(s.supportedTimeFrames || []).includes(tf)) return `cannot serve ${tf}`;
+    if (!(s.supportedTimeFrames || []).includes(tf)) return `cannot serve ${timeframeLabel(tf)}`;
     const limit = historyLimitFor(s, tf);
     if (limit && oldestDay) {
       const age = daysBetween(oldestDay, today);
@@ -445,7 +446,7 @@ export default function RefillPanel({
             disabled={probing || refillJobRunning}
             className="p-2 border rounded bg-white"
           >
-            {tfChoices.length === 0 && <option value={tf}>{tf}</option>}
+            {tfChoices.length === 0 && <option value={tf}>{timeframeLabel(tf)}</option>}
             {tfChoices.map((t) => (
               <option key={t} value={t}>
                 {t}{!isReference ? ` — ${gapsOf(t).length} gap${gapsOf(t).length === 1 ? '' : 's'}` : ''}
@@ -463,7 +464,7 @@ export default function RefillPanel({
             disabled={probing || refillJobRunning}
             className="w-full p-2 border rounded bg-white"
           >
-            <option value="">Market default (backend picks one that can serve {tf})</option>
+            <option value="">Market default (backend picks one that can serve {timeframeLabel(tf)})</option>
             {sources.map((s) => {
               const problem = sourceProblem(s);
               return (
@@ -478,8 +479,8 @@ export default function RefillPanel({
       {sourcesError && <div className="form-error" role="alert">{sourcesError}</div>}
       {lowerTfWithGaps && (
         <div className="mt-2 p-2 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="note">
-          {lowestGapTf} has gaps too. Filling at {tf} closes the gap in {tf} and above only — it stays in {lowestGapTf}
-          {' '}and Find gaps keeps showing it there. Fill at {lowestGapTf} unless its source cannot reach these days.
+          {timeframeLabel(lowestGapTf)} has gaps too. Filling at {timeframeLabel(tf)} closes the gap in {timeframeLabel(tf)} and above only — it stays in {timeframeLabel(lowestGapTf)}
+          {' '}and Find gaps keeps showing it there. Fill at {timeframeLabel(lowestGapTf)} unless its source cannot reach these days.
         </div>
       )}
 
@@ -622,7 +623,7 @@ export default function RefillPanel({
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2 text-sm">
             <span className="font-semibold">Probe</span>
             <StatusBadge status={expired ? 'LOST' : (probe?.status || 'RUNNING')} />
-            {probe && <span className="text-gray-600">{[probe.ticker, probe.timeFrame, probe.source].filter(Boolean).join(' · ')}</span>}
+            {probe && <span className="text-gray-600">{[probe.ticker, timeframeLabel(probe.timeFrame), probe.source].filter(Boolean).join(' · ')}</span>}
             {probe?.status === 'DONE' && !refillJobId && (
               <span className={ttlOver ? 'text-red-700' : 'text-gray-500'}>
                 {ttlOver
@@ -651,7 +652,7 @@ export default function RefillPanel({
               )}
               {probe.dayOnlyFallback && (
                 <div className="mb-2 p-2 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="note">
-                  Fill level {probe.timeFrame} is above the lowest timeframe with this hole: the lower timeframes keep it.
+                  Fill level {timeframeLabel(probe.timeFrame)} is above the lowest timeframe with this hole: the lower timeframes keep it.
                 </div>
               )}
               {probeWarnings.map((w) => (
@@ -727,8 +728,8 @@ export default function RefillPanel({
                                   </span>
                                 )}
                                 {g.hourGrid && (
-                                  <span className="block text-gray-600" title="HOUR grid the new days get (decision В4)">
-                                    HOUR grid {g.hourGrid === 'CLOCK' ? ':00' : g.hourGrid === 'SESSION' ? ':30' : g.hourGrid}
+                                  <span className="block text-gray-600" title="Hour grid the new days get (decision В4)">
+                                    Hour grid {g.hourGrid === 'CLOCK' ? ':00' : g.hourGrid === 'SESSION' ? ':30' : g.hourGrid}
                                   </span>
                                 )}
                                 {gapWarnings.map((w) => <span key={w} className="block text-amber-700">{w}</span>)}

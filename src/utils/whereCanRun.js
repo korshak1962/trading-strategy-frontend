@@ -69,7 +69,7 @@ const causesOf = (condition) => {
   const reads = readsOf(condition);
   timeframeCodes().forEach((run) => reads.forEach((read) => {
     const { general, rules } = limitsOf(read, run);
-    if (general) add(`reads ${read.tf}`, run, { ruleKind: 'GENERAL', reads: read.tf, reason: null, advice: null });
+    if (general) add(`reads|${read.tf}`, run, { ruleKind: 'GENERAL', reads: read.tf, reason: null, advice: null });
     rules.forEach((r) => add(`${read.what}|${r.reason}|${r.advice}`, run, {
       // "Run on Day or Week." of a limit on the run alone says no more than the list of timeframes beside it
       ruleKind: r.id, what: read.what, reason: r.reason, advice: (r.operandTimeframes || r.maxBarsBack != null) && r.advice ? r.advice : null,

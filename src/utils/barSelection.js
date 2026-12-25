@@ -58,3 +58,16 @@ export const keyIsForeign = (event, container, modals = []) => {
   if (dialog && !dialog.contains(container)) return true;
   return modals.some((m) => !m.contains(container));
 };
+
+/**
+ * What a click on the price chart does, for the chart help. `barsSelectable`: any candle can be clicked;
+ * `channelOnBar`: this chart draws the channel of a clicked candle (the Preview has the rule checklist only);
+ * `signalChannels`: a signal has channels of its own.
+ */
+export const clickHelpText = ({ barsSelectable, channelOnBar, signalChannels }) => {
+  if (!barsSelectable) return 'Click a signal to see why it fired; click it again or press Esc to clear the selection.';
+  const signal = channelOnBar || signalChannels ? 'the channels its rule read and why it fired' : 'why it fired';
+  const candle = channelOnBar ? 'the channel on that bar and why nothing fired' : 'why nothing fired on that bar';
+  return `Click a signal to see ${signal}, or any other candle to see ${candle}; the details are under the price chart. `
+    + 'Left / Right arrow: the next bar; the same bar again or Esc clears the selection.';
+};

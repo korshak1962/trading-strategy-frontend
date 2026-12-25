@@ -12,6 +12,7 @@ import AskHelperLink from '../helper/AskHelperLink';
 import {
   HEALTH_INFO, actionOf, describeCode, fmtDay, fmtTs, modeLabel, positionText, signalPriceText, zoneShort,
 } from './format';
+import { timeframeLabel } from '../../api/timeframes';
 
 const STATUS_CLS = {
   ACTIVE: 'bg-green-50 text-green-800 border-green-300',
@@ -152,7 +153,7 @@ const WatchTable = ({ watches, busyId, rowMessages = {}, onOpen, onSetStatus, on
                       data-testid="watch-row"
                       data-watch-id={w.id}
                     >
-                      <td className="px-3 py-2 whitespace-nowrap">{w.timeFrame}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{timeframeLabel(w.timeFrame)}</td>
                       <td className="px-3 py-2 min-w-[10rem]">
                         <span className="font-medium" title={w.note || undefined}>{w.name}</span>
                         {w.sourceCaseName && (

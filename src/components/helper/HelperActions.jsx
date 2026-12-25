@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { actionView } from '../../helper/showActions';
 import { fetchJob, startDownload } from '../../api/downloaderApi';
+import { timeframeLabel } from '../../api/timeframes';
 
 const POLL_MS = 3000;
 const MAX_PER_ROW = 4;
@@ -17,7 +18,7 @@ function DownloadButton({ action, ctx }) {
   const [st, setSt] = useState({ phase: 'idle', text: null });
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const what = `${action.payload.tickers.join(', ')} ${action.payload.timeFrame}`;
+  const what = `${action.payload.tickers.join(', ')} ${timeframeLabel(action.payload.timeFrame)}`;
 
   const poll = (jobId) => {
     timer.current = setTimeout(async () => {

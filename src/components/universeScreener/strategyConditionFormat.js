@@ -218,7 +218,7 @@ export const strategyCaseOptions = (cases, strategyId) => (cases || [])
     const keys = (Array.isArray(c.strategyKeys) ? c.strategyKeys : []).filter((k) => parseStrategyKey(k) != null);
     const own = keys.map(parseStrategyKey).filter((k) => k && k.id === strategyId);
     if (!own.length) return null;
-    const head = [`#${c.id}`, c.ticker, c.timeframe, `${fmtDayOf(c.startDate)}…${fmtDayOf(c.endDate)}`].filter(Boolean).join(' ');
+    const head = [`#${c.id}`, c.ticker, timeframeLabel(c.timeframe), `${fmtDayOf(c.startDate)}…${fmtDayOf(c.endDate)}`].filter(Boolean).join(' ');
     const stats = [c.trades != null ? pluralOf(c.trades, 'trade') : null, signedPct(c.longPnlPercent), `v${own[0].version}`].filter(Boolean).join(' · ');
     const multi = keys.length > 1;
     return {
@@ -258,7 +258,7 @@ export const pinnedStatusOf = (c, index, strategyStatus = [], info = null) => {
 export const smaCoverageText = (info) => {
   const rows = (info?.smaCoverage || []).filter((x) => x.n != null && x.total != null && x.stored != null && x.stored < x.total);
   if (!rows.length) return null;
-  const parts = rows.map((x) => `${x.tf || 'DAY'} SMA ${x.n} is stored for ${x.stored} of ${x.total} universe members`);
+  const parts = rows.map((x) => `${timeframeLabel(x.tf || 'DAY')} SMA ${x.n} is stored for ${x.stored} of ${x.total} universe members`);
   return `${parts.join('; ')}. The others are not evaluated until it is computed: saving the active filter starts that in the background.`;
 };
 

@@ -464,7 +464,7 @@ export default function StrategyConditionRow({
             <div className="text-xs text-gray-600" data-testid="strategy-case-facts">
               {cases != null && !caseRow && (condition.pinStatus?.caseDeleted || !caseOptions.some((o) => o.caseId === s.source.caseId))
                 ? `Case #${s.source.caseId} was deleted; the values stored in the filter are used.`
-                : `Fitted on ${s.source.ticker || '?'} (${[caseRow?.timeframe, `${fmtDay(s.source.startDate)}…${fmtDay(s.source.endDate)}`, caseRow?.trades != null ? plural(caseRow.trades, 'trade') : null].filter(Boolean).join(', ')}).`}
+                : `Fitted on ${s.source.ticker || '?'} (${[timeframeLabel(caseRow?.timeframe), `${fmtDay(s.source.startDate)}…${fmtDay(s.source.endDate)}`, caseRow?.trades != null ? plural(caseRow.trades, 'trade') : null].filter(Boolean).join(', ')}).`}
               {isCaseStart && ' The run-from date is the case\'s start.'}
             </div>
           )}

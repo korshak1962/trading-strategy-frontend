@@ -35,7 +35,7 @@ import {
 import InfoTooltip from './common/InfoTooltip';
 import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
 import { recordedChannels, recordedLines, fetchedLines, channelStatusText } from '../utils/barChannels';
-import { isClick, signalHitRadius, toggleBar, stepBar, viewWithBar, keyIsForeign } from '../utils/barSelection';
+import { isClick, signalHitRadius, toggleBar, stepBar, viewWithBar, keyIsForeign, clickHelpText } from '../utils/barSelection';
 import { useBarChannels } from '../hooks/useBarChannels';
 import { useEscapeLayer } from '../hooks/useEscapeLayer';
 import BarDecisionPanel from './charts/BarDecisionPanel';
@@ -1714,10 +1714,12 @@ const ReporterStyleChart = ({
           Click and drag horizontally to zoom in on a specific time range, use the mouse wheel to zoom in/out,
           or drag the slider below the price chart (its handles resize the window, its middle pans it).
           Price axis: drag the price labels up/down (or use the wheel over them), or Shift/Ctrl + wheel over
-          the price chart, to zoom vertically; Shift + drag pans it; double-click the labels to auto-fit.
-          {barsSelectable
-            ? 'Click a signal to see the channels its rule read and why it fired, or any other candle to see the channel on that bar and why nothing fired; the details are under the price chart. Left / Right arrow: the next bar; the same bar again or Esc clears the selection.'
-            : 'Click a signal to see why it fired; click it again or press Esc to clear the selection.'}
+          the price chart, to zoom vertically; Shift + drag pans it; double-click the labels to auto-fit.{' '}
+          {clickHelpText({
+            barsSelectable,
+            channelOnBar: (barChannelSources || NONE).length > 0,
+            signalChannels: (data?.tradeChannels || NONE).length > 0 || (data?.channels || NONE).length > 0,
+          })}
         </div>
       )}
 

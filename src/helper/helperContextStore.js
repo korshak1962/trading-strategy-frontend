@@ -14,6 +14,8 @@
 // Nothing here is sent anywhere by itself: the panel shows exactly this snapshot under
 // "Screen info shared" and sends it only with a question.
 
+import { timeframeLabel } from '../api/timeframes';
+
 export const CONTEXT_MAX_CHARS = 8000;
 export const STRATEGY_DRAFT_MAX_CHARS = 4000;
 export const PROBLEM_MAX_AGE_SECONDS = 15 * 60;
@@ -268,17 +270,19 @@ const LABELS = {
 
 const human = (k) => LABELS[k] || k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
 
-const valueText = (v) => {
+// a timeframe by its label, as everywhere on the screen; the snapshot itself keeps the code
+const TIMEFRAME_KEYS = ['timeframe', 'timeframes'];
+const valueText = (v, key = null) => {
   if (v == null || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'on' : 'off';
-  if (Array.isArray(v)) return v.length ? v.map(valueText).join(', ') : '—';
-  if (isPlain(v)) return Object.entries(v).filter(([, x]) => x != null).map(([k, x]) => `${human(k)} ${valueText(x)}`).join(', ') || '—';
-  return String(v);
+  if (Array.isArray(v)) return v.length ? v.map((x) => valueText(x, key)).join(', ') : '—';
+  if (isPlain(v)) return Object.entries(v).filter(([, x]) => x != null).map(([k, x]) => `${human(k)} ${valueText(x, k)}`).join(', ') || '—';
+  return TIMEFRAME_KEYS.includes(key) ? timeframeLabel(v) : String(v);
 };
 
 /**
  * The snapshot as [{label, value}] lines for the panel's "Screen info shared" disclosure: the
- * same data that is sent, nothing more.
+ * same data that is sent, nothing more (a timeframe is shown by its label).
  */
 export const describeHelperContext = (ctx) => {
   if (!ctx) return [];
@@ -287,7 +291,7 @@ export const describeHelperContext = (ctx) => {
   if (isPlain(view)) {
     Object.entries(view).forEach(([k, v]) => {
       if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
-      lines.push({ label: human(k), value: valueText(v) });
+      lines.push({ label: human(k), value: valueText(v, k) });
     });
   }
   const p = ctx.lastProblem;
@@ -318,7 +322,7 @@ export const summarizeHelperContext = (ctx) => {
     const keys = ['mode', 'ticker', 'timeframe', 'filterName', 'strategyName', 'view', 'selectedWatch'];
     keys.filter((k) => view[k] != null && view[k] !== '').slice(0, 3).forEach((k) => {
       const v = view[k];
-      parts.push(isPlain(v) ? valueText(v.name ?? v) : valueText(v));
+      parts.push(isPlain(v) ? valueText(v.name ?? v) : valueText(v, k));
     });
   }
   const p = ctx.lastProblem;

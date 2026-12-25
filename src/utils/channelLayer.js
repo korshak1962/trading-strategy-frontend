@@ -246,7 +246,7 @@ export const readsPeriodBefore = (tc) => Boolean(tc?.asOfPreviousPeriod ?? tc?.w
 
 /** "Day channel · current channel" / "Week channel as of the week before · parent channel". */
 export const tradeChannelTitle = (tc) => {
-  const tf = channelTimeframeTitle(tc?.channelTf, readsPeriodBefore(tc));
+  const channel = channelTimeframeTitle(tc?.channelTf, readsPeriodBefore(tc));
   const level = LEVEL_NAME[tc?.depth];
-  return level ? `${tf} · ${level}` : tf;
+  return level ? `${channel} · ${level}` : channel;
 };

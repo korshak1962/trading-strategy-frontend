@@ -312,7 +312,7 @@ describe('context columns, week used, notes', () => {
 
   it('SMA coverage text', () => {
     const d = normalizeStrategyDraft(DRAFT);
-    expect(smaCoverageText(d.strategy)).toMatch(/^DAY SMA 50 is stored for 24 of 206 universe members/);
+    expect(smaCoverageText(d.strategy)).toMatch(/^Day SMA 50 is stored for 24 of 206 universe members/);
     expect(smaCoverageText({ smaCoverage: [{ tf: 'DAY', n: 50, stored: 206, total: 206 }] })).toBeNull();
   });
 });
@@ -329,7 +329,7 @@ describe('case options of a strategy (designer §2.3)', () => {
     ];
     const opts = strategyCaseOptions(cases, 54);
     expect(opts.map((o) => o.caseId)).toEqual([321, 400]);
-    expect(opts[0]).toMatchObject({ label: '#321 QQQ DAY 2020-01-01…2026-11-02 · 24 trades · +81.3 % · v1', disabled: false, version: 1, title: 'QQQ levels best' });
+    expect(opts[0]).toMatchObject({ label: '#321 QQQ Day 2020-01-01…2026-11-02 · 24 trades · +81.3 % · v1', disabled: false, version: 1, title: 'QQQ levels best' });
     expect(opts[1].disabled).toBe(true);
     expect(opts[1].label).toMatch(/2 strategies in the case \(not supported\)$/);
   });

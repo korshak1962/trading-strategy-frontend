@@ -24,7 +24,7 @@ describe('SavedCasesPanel', () => {
 describe('savedCasesFilter', () => {
   it('filter on: the request carries ticker and timeframe', () => {
     expect(savedCasesFilter(true, ' spy ', 'DAY')).toEqual({
-      request: { ticker: 'spy', timeframe: 'DAY' }, ticker: 'spy', timeframe: 'DAY', label: 'spy DAY',
+      request: { ticker: 'spy', timeframe: 'DAY' }, ticker: 'spy', timeframe: 'DAY', label: 'spy Day',
     });
   });
 
@@ -33,7 +33,7 @@ describe('savedCasesFilter', () => {
     const week = savedCasesFilter(true, 'SPY', 'WEEK');
     expect(week.request).toEqual({ ticker: 'SPY', timeframe: 'WEEK' });
     expect(week.timeframe).not.toBe(day.timeframe);
-    expect(week.label).toBe('SPY WEEK');
+    expect(week.label).toBe('SPY Week');
   });
 
   it('filter on with an empty ticker: nothing to request', () => {

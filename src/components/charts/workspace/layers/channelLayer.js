@@ -15,7 +15,7 @@
 // }
 import { LineSeries, createSeriesMarkers } from 'lightweight-charts';
 import { withAlpha } from '../../../../theme/theme';
-import { timeframeRank } from '../../../../api/timeframes';
+import { timeframeRank, timeframeLabel } from '../../../../api/timeframes';
 import { isProvisional, channelKey } from '../../../channelExplorer/format';
 import { toBarTime, findBarIndex, findBarFloorIndex } from '../bars';
 
@@ -632,7 +632,7 @@ export function createChannelLayer() {
       const extended = barIndex > pick.endIdx ? ' · extended' : '';
       const color = pick.key === selectedKey ? tv().selected : pick.color;
       return [
-        { label: `Channel ${pick.ch.timeframe ?? ''} (${which}${extended})`, color },
+        { label: `Channel ${timeframeLabel(pick.ch.timeframe)} (${which}${extended})`, color },
         { label: 'Upper', value: fmtPrice(upper) },
         { label: 'Lower', value: fmtPrice(lower) },
         { label: 'Position', value: position === null ? '–' : position.toFixed(2) },

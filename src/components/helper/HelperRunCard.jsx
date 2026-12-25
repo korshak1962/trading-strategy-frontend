@@ -13,6 +13,7 @@ import {
 } from '../../helper/cardFormat';
 import { runCardActions } from '../../helper/showActions';
 import { HelperActionRow } from './HelperActions';
+import { timeframeLabel } from '../../api/timeframes';
 
 function Tile({ label, title, value, tone = '', sub = null }) {
   return (
@@ -44,7 +45,7 @@ function RunId({ runId }) {
 const trialsLines = (d) => {
   const f = d.facts || {};
   const t = f.trials || {};
-  const where = [d.ticker, d.timeframe].filter(Boolean).join(' ');
+  const where = [d.ticker, timeframeLabel(d.timeframe)].filter(Boolean).join(' ');
   const lines = [];
   const n = t.chatRunsSameData;
   const budget = t.variantBudget;
@@ -98,7 +99,7 @@ export default function HelperRunCard({ data: d, mark = null, ctx }) {
       </div>
       <div className="helper-card-body">
         {mark && <div className="helper-card-warn" data-testid="helper-run-mark">{mark}</div>}
-        <div className="helper-card-title">{[title, d.ticker, d.timeframe].filter(Boolean).join(' · ')}</div>
+        <div className="helper-card-title">{[title, d.ticker, timeframeLabel(d.timeframe)].filter(Boolean).join(' · ')}</div>
         <div className="helper-card-sub">
           {[
             `${dayOf(period.start) || dayOf(stamp.firstBar) || '…'} → ${period.endOpen ? 'now' : (dayOf(period.end) || dayOf(stamp.lastBar) || '…')}`,
@@ -122,7 +123,7 @@ export default function HelperRunCard({ data: d, mark = null, ctx }) {
         </div>
         {d.kind === 'DRAFT_PREVIEW' && (
           <div className="helper-card-sub">
-            Designed and previewed on {d.ticker} {d.timeframe} {dayOf(period.start) || dayOf(stamp.firstBar)} – {dayOf(stamp.lastBar)}: these results are in-sample.
+            Designed and previewed on {d.ticker} {timeframeLabel(d.timeframe)} {dayOf(period.start) || dayOf(stamp.firstBar)} – {dayOf(stamp.lastBar)}: these results are in-sample.
           </div>
         )}
         {d.kind === 'REPLAY' && match && (

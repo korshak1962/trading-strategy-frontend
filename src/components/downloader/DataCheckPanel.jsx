@@ -4,7 +4,7 @@
 // delete one side of a gap (dry run first, then the real delete, then an automatic re-scan).
 // Contract: screener TASK_downloader_gaps.md §2.1 (GET /gaps), §2.2 (POST /delete), §3 (UI).
 // Refill of missing days (probe → apply): architect_refill_gaps.md §7.3, see RefillPanel.jsx.
-import { timeframeCodes } from '../../api/timeframes';
+import { timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useState, useCallback, Fragment } from 'react';
 import { fetchGaps, deleteRange } from '../../api/downloaderApi';
 import RefillPanel from './RefillPanel';
@@ -154,7 +154,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
     try {
       const counts = normalizeCounts(await deleteRange({ ...body, dryRun: false }));
       setPending(null);
-      const done = `Deleted ${countsText(counts)} (${body.ticker} ${body.timeFrame}, `
+      const done = `Deleted ${countsText(counts)} (${body.ticker} ${timeframeLabel(body.timeFrame)}, `
         + `${body.side === 'BEFORE' ? 'before' : 'after'} ${fmtBar(body.boundary)}`
         + `${body.cascade ? ', cascaded to higher timeframes' : ''}).`;
       setNotice(`${done} Re-scanning…`);
@@ -266,7 +266,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
             return (
               <div key={b.timeFrame} data-testid={`gaps-${b.timeFrame}`}>
                 <div className="flex flex-wrap items-baseline gap-x-3 mb-2">
-                  <h3 className="font-semibold">{result.ticker} · {b.timeFrame}</h3>
+                  <h3 className="font-semibold">{result.ticker} · {timeframeLabel(b.timeFrame)}</h3>
                   <span className="text-sm text-gray-600">
                     {b.bars > 0
                       ? <>{fmtBar(b.firstBar)} … {fmtBar(b.lastBar)}, {fmtInt(b.bars)} bars</>
@@ -283,14 +283,14 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
                       type="button"
                       onClick={() => openRefill(b.timeFrame, null)}
                       disabled={refillDisabled}
-                      title={jobActive ? JOB_RUNNING_MESSAGE : `Probe all ${gaps.length} ${b.timeFrame} gaps, then apply`}
+                      title={jobActive ? JOB_RUNNING_MESSAGE : `Probe all ${gaps.length} ${timeframeLabel(b.timeFrame)} gaps, then apply`}
                       className="px-2 py-0.5 rounded border border-blue-600 text-blue-600 hover:bg-blue-50 text-xs disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
                     >
                       Refill all gaps of this TF…
                     </button>
                   )}
                   {gaps.length > 0 && !REFILL_TIMEFRAMES.includes(b.timeFrame) && (
-                    <span className="text-xs text-gray-400" title="WEEK / MONTH are always aggregated from DAY">
+                    <span className="text-xs text-gray-400" title="Week / Month are always aggregated from Day">
                       refill via a lower timeframe
                     </span>
                   )}
@@ -349,7 +349,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
                                       type="button"
                                       onClick={() => handlePreview(b.timeFrame, g, 'BEFORE')}
                                       disabled={deleteDisabled}
-                                      title={jobActive ? JOB_RUNNING_MESSAGE : `Delete every ${b.timeFrame} row before ${fmtBar(g.firstAfter)}`}
+                                      title={jobActive ? JOB_RUNNING_MESSAGE : `Delete every ${timeframeLabel(b.timeFrame)} row before ${fmtBar(g.firstAfter)}`}
                                       className="px-2 py-0.5 rounded border border-red-600 text-red-600 hover:bg-red-50 text-xs disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
                                     >
                                       Delete before
@@ -358,7 +358,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
                                       type="button"
                                       onClick={() => handlePreview(b.timeFrame, g, 'AFTER')}
                                       disabled={deleteDisabled}
-                                      title={jobActive ? JOB_RUNNING_MESSAGE : `Delete every ${b.timeFrame} row after ${fmtBar(g.lastBefore)}`}
+                                      title={jobActive ? JOB_RUNNING_MESSAGE : `Delete every ${timeframeLabel(b.timeFrame)} row after ${fmtBar(g.lastBefore)}`}
                                       className="px-2 py-0.5 rounded border border-red-600 text-red-600 hover:bg-red-50 text-xs disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-transparent"
                                     >
                                       Delete after
@@ -384,7 +384,7 @@ export default function DataCheckPanel({ tickers, market, jobActive, job, onJobS
                                       <div className="p-3 rounded bg-red-50 border border-red-300 text-red-800 text-sm" role="alertdialog" aria-label="Confirm delete">
                                         <p className="font-medium">
                                           Delete {pending.body.side === 'BEFORE' ? 'before' : 'after'}{' '}
-                                          {fmtBar(pending.body.boundary)} ({pending.body.ticker} {pending.body.timeFrame}
+                                          {fmtBar(pending.body.boundary)} ({pending.body.ticker} {timeframeLabel(pending.body.timeFrame)}
                                           {pending.body.cascade ? ' + higher timeframes' : ''})?
                                         </p>
                                         <p className="mt-1">Delete {countsText(pending.counts)}.</p>

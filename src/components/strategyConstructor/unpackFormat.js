@@ -5,7 +5,7 @@
 // the parameters table texts, the counters line, the trades-per-parameter warning (D1) and the
 // hand-over of the unpacked definition to the editor draft (Q-U4, D3). The backend does the merge
 // (pin, fold, rename, limits): nothing here recomputes it, the dialog only shows the server's answer.
-import { timeframesText } from '../../api/timeframes';
+import { timeframesText, timeframeLabel } from '../../api/timeframes';
 import { UNPACK_MODE, UNPACK_PREFIX_RE, referenceCount } from '../../api/constructedApi';
 import { isConstructedKey, parseConstructedKey } from './constructedFormat';
 import { channelReadsOf } from '../../utils/channelOperand';
@@ -79,7 +79,7 @@ export const caseSourceGroups = (cases, strategies = []) => {
     groups.get(label).push(opt);
   };
   (cases || []).filter((c) => c && c.id != null && (c.source == null || c.source === 'OPTIMIZATION')).forEach((c) => {
-    const head = [`#${c.id}`, c.ticker, c.timeframe, `${fmtDay(c.startDate)}…${fmtDay(c.endDate)}`]
+    const head = [`#${c.id}`, c.ticker, timeframeLabel(c.timeframe), `${fmtDay(c.startDate)}…${fmtDay(c.endDate)}`]
       .filter(Boolean).join(' ');
     const stats = [c.trades != null ? plural(c.trades, 'trade') : null, fmtPct(c.longPnlPercent)].filter(Boolean).join(' · ');
     const keys = (Array.isArray(c.strategyKeys) ? c.strategyKeys : []).filter(isConstructedKey);

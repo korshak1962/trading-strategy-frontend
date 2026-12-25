@@ -282,7 +282,7 @@ export default function UniversePanel({ code = UNIVERSE_CODE }) {
   const toggleSchedule = async () => {
     if (!schedule?.id) return;
     const enable = !schedule.enabled;
-    if (enable && !window.confirm('Enable the daily UNIVERSE_US download (DAY, 17:30 New York)? Do it after the initial history load.')) return;
+    if (enable && !window.confirm('Enable the daily UNIVERSE_US download (Day, 17:30 New York)? Do it after the initial history load.')) return;
     try {
       await setScheduleEnabled(schedule.id, enable);
       refresh();
@@ -488,7 +488,7 @@ export default function UniversePanel({ code = UNIVERSE_CODE }) {
                         </div>
                       </td>
                       <td className="px-2 py-1 whitespace-nowrap text-xs">
-                        {m.firstDate || m.lastDate ? `${fmtDay(m.firstDate)} … ${fmtDay(m.lastDate)}` : <span className="text-gray-400">no DAY data</span>}
+                        {m.firstDate || m.lastDate ? `${fmtDay(m.firstDate)} … ${fmtDay(m.lastDate)}` : <span className="text-gray-400">no Day data</span>}
                         {m.historyPending && <div className="text-amber-700">history pending</div>}
                       </td>
                       <td className="px-2 py-1 text-xs">{m.indicatorSet || '—'}</td>

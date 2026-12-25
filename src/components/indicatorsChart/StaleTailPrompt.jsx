@@ -6,6 +6,7 @@
 // the existing calculation path (POST /api/indicators/sma-tail) and redraws; "Not now" is
 // remembered for this session per (ticker, timeframe, length): the chip keeps its warning.
 import { formatBarKey } from '../charts/workspace/bars';
+import { timeframeLabel } from '../../api/timeframes';
 
 /**
  * @param {Object} props
@@ -37,7 +38,7 @@ export default function StaleTailPrompt({ ticker, timeframe, stale, busy, error,
       <div className="ic-stale__text">
         {lines.map(l => <div key={l}>{l}.</div>)}
         <div>
-          Calculate the missing rows for {ticker} {timeframe}? They are written to the database the same way a
+          Calculate the missing rows for {ticker} {timeframeLabel(timeframe)}? They are written to the database the same way a
           download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
         </div>
         {done && <div className="ic-stale__done" data-testid="ic-stale-done">{done}</div>}

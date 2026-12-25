@@ -42,8 +42,8 @@ const ScreeningSettings = ({
   const longRun = est.msHi > LONG_RUN_MS;
   const tfLabel = timeframeLabel(timeFrame);
   const channelText = stability?.enabled
-    ? `${stability.channelTimeFrame} channels, ${fmtDetectorParams(stability.params)} (from the stability section)`
-    : `${timeFrame} channels, default detector params`;
+    ? `${timeframeLabel(stability.channelTimeFrame)} channels, ${fmtDetectorParams(stability.params)} (from the stability section)`
+    : `${timeframeLabel(timeFrame)} channels, default detector params`;
 
   const running = !!activeJob;
   const measuredEta = running && Number.isFinite(activeJob.etaMs) && (activeJob.done || 0) > 0 ? activeJob.etaMs : null;

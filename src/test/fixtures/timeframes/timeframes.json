@@ -8,7 +8,7 @@
   ],
   "rules": [
     {"id": "T1", "feature": "CORR", "operandTimeframes": ["DAY", "WEEK", "MONTH"],
-     "reason": "hourly bars of different tickers do not start at the same minute", "advice": "Pick Day, Week or Month."},
+     "reason": "intraday bars of different tickers do not start at the same minute", "advice": "Pick Day, Week or Month."},
     {"id": "T2", "feature": "CORR", "runTimeframes": ["MIN5", "HOUR"], "operandTimeframes": ["DAY", "WEEK", "MONTH"], "maxBarsBack": -1,
      "reason": "the benchmark has no bar of the same minute", "advice": "Set Bars back −1 or earlier."},
     {"id": "T3", "feature": "POSITION_VALUE", "runTimeframes": ["DAY"], "operandTimeframes": ["WEEK", "MONTH"], "maxBarsBack": -1,

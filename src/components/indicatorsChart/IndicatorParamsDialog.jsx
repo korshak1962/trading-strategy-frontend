@@ -11,7 +11,7 @@
 // switch) or a custom colour. A descriptor's choice params (CORR's benchmark, KAIRI's form) are a
 // <select> of the choices of the ticker's market (all when no ticker is loaded; a choice without a
 // market - KAIRI's forms - is offered everywhere); their value stays a string.
-import { isLongerTimeframe, timeframeCodes } from '../../api/timeframes';
+import { isLongerTimeframe, timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import RecursiveParamsPanel, { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
 import { CHANNEL_VIEW } from '../../api/channelApi';
@@ -151,7 +151,7 @@ export default function IndicatorParamsDialog({
       const err = paramError(p, values[p.name]);
       if (err) { out[p.name] = err; continue; }
       if (p.storedOnly && stored && !stored.some(s => s.length === Number(values[p.name]))) {
-        out[p.name] = `${descriptor.displayName}(${values[p.name]}) is not stored for ${meta.ticker} ${meta.timeframe}. Stored: ${storedText || 'none'}`;
+        out[p.name] = `${descriptor.displayName}(${values[p.name]}) is not stored for ${meta.ticker} ${timeframeLabel(meta.timeframe)}. Stored: ${storedText || 'none'}`;
       }
     }
     for (const p of choiceParams) {
@@ -316,7 +316,7 @@ export default function IndicatorParamsDialog({
             </label>
             {coarser.length > 0 && (
               <div className="ic-dialog__field">
-                <span className="ic-dialog__label">Also detect on (drawn on {chartTf} candles)</span>
+                <span className="ic-dialog__label">Also detect on (drawn on {timeframeLabel(chartTf)} candles)</span>
                 <div className="ta-tf-toggles">
                   {coarser.map(tf => (
                     <button
@@ -328,7 +328,7 @@ export default function IndicatorParamsDialog({
                         coarserTfs: s.coarserTfs.includes(tf) ? s.coarserTfs.filter(t => t !== tf) : [...s.coarserTfs, tf],
                       }))}
                     >
-                      {tf}
+                      {timeframeLabel(tf)}
                     </button>
                   ))}
                 </div>

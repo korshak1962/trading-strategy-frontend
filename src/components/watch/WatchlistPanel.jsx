@@ -15,6 +15,7 @@ import WatchTable from './WatchTable';
 import WatchSignalFeed from './WatchSignalFeed';
 import { describeError, fmtTs, notificationKindLabel, positionText, zoneShort } from './format';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
+import { timeframeLabel } from '../../api/timeframes';
 
 const REFRESH_MS = 60_000;
 const FEED_LIMIT = 200;
@@ -315,7 +316,7 @@ const WatchlistPanel = ({ onOpenInBacktest, latestNotificationId = null, onNotif
                   </div>
                   {n.body && <div className="text-xs whitespace-pre-line break-words">{n.body}</div>}
                   <div className="text-xs text-gray-400">
-                    {notificationKindLabel(n.kind)} · {n.ticker} {n.timeFrame}{n.watchName ? ` · ${n.watchName}` : ''} · {fmtTs(n.createdAt)} {zoneShort(n.zone, n.ticker)}
+                    {notificationKindLabel(n.kind)} · {n.ticker} {timeframeLabel(n.timeFrame)}{n.watchName ? ` · ${n.watchName}` : ''} · {fmtTs(n.createdAt)} {zoneShort(n.zone, n.ticker)}
                   </div>
                 </button>
                 {!n.read && (

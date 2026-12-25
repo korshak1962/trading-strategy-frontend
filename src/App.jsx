@@ -2104,7 +2104,7 @@ const App = () => {
                   <h2 className="text-xl font-bold mb-4">
                     Signals for {signalCharts.charts.ticker || ticker}
                     {signalCharts.charts.timeFrame && (
-                      <span className="text-base font-normal text-gray-500"> · {signalCharts.charts.timeFrame}</span>
+                      <span className="text-base font-normal text-gray-500"> · {timeframeLabel(signalCharts.charts.timeFrame)}</span>
                     )}
                   </h2>
                   <SignalChartsView key={signalCharts.seq} charts={signalCharts.charts} />

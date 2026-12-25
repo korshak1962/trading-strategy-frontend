@@ -346,7 +346,7 @@ export default function ConstructedPreview({
             <p className="text-sm text-gray-700 mb-2" role="status" data-testid="preview-updating">Updating the preview…</p>
           ) : (
             <p className="text-sm text-gray-700 mb-2" data-testid="preview-summary">
-              <b>{preview.ticker}</b> · {preview.timeFrame} · {preview.bars} bars ·{' '}
+              <b>{preview.ticker}</b> · {timeframeLabel(preview.timeFrame)} · {preview.bars} bars ·{' '}
               {preview.signals.length} signal{preview.signals.length === 1 ? '' : 's'}
               {Object.keys(typeCounts).length > 0 && (
                 <> ({Object.entries(typeCounts).map(([t, n]) => `${t} ${n}`).join(', ')})</>

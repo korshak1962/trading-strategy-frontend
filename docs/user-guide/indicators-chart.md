@@ -133,7 +133,7 @@ You can add the same indicator several times with different parameters (e.g. SMA
 
 - Each parameter has a label (e.g. **SMA length in bars**), an input and a hint with its range, e.g. "2 – 100, whole number".
 - A wrong value shows an error under the field and disables **OK**: "n is required", "n must be a number", "n must be a whole number", "n must be at least 2", "n must be at most 100".
-- **Stored lengths only** (SMA, SMA tilt): the length is a drop-down of the SMA lengths stored for this ticker and timeframe, e.g. "Stored lengths only: 20, 50, 200". A length that is stored but out of date is marked "(stale: stored to 2026-11-20)". A length that is not stored at all is marked "(not stored)" and gives the error "SMA(30) is not stored for SPY DAY. Stored: …".
+- **Stored lengths only** (SMA, SMA tilt): the length is a drop-down of the SMA lengths stored for this ticker and timeframe, e.g. "Stored lengths only: 20, 50, 200". A length that is stored but out of date is marked "(stale: stored to 2026-11-20)". A length that is not stored at all is marked "(not stored)" and gives the error "SMA(30) is not stored for SPY Day. Stored: …".
 - **Warm-up: …** says how many bars the indicator needs before its first value (section 3.4).
 - **Colour**: eight palette colours (they follow the light / dark theme) or **Custom colour**. A new indicator gets the first palette colour not yet used.
 
@@ -202,7 +202,7 @@ Chip states:
 SMA (and SMA tilt) values are read from the stored SMA data. When the stored SMA of a length ends before the prices (for example new prices were downloaded but the SMA was not recalculated), a panel appears above the chart:
 
 > SMA(50) is stored to 2026-11-20, prices to 2026-12-04 (10 bars missing).
-> Calculate the missing rows for SPY DAY? They are written to the database the same way a download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
+> Calculate the missing rows for SPY Day? They are written to the database the same way a download writes them. Until then the line stops at the last stored row and a strategy on this range is refused.
 
 - **Calculate** (**Calculating…** while it runs) writes the missing SMA rows and redraws. All stale lengths of the panel are calculated together; the chip's **Calculate tail** does one length. The result is shown, e.g. "SMA(50): 10 rows written, stored to 2026-12-04", "SMA(50): already up to date", or "SMA(50): written to …; the open bar is not kept" (the still-open bar is not stored). **Close** hides the result.
 - **Not now** hides the panel for this ticker, timeframe and length until you reload the page; the chip keeps its ⚠ warning.
@@ -252,7 +252,7 @@ To change them later: **✎** on the **Channels** chip. The chip also has a quic
 |---|---|---|---|
 | **Channels view** | **A · As seen today** (full-history view) or **B · As the strategy saw them** (strategy view). | A | See 5.4. |
 | **Show only last actual channels** | Keep only the most recent channels. | On | On: only the two most recent innermost channels and the larger channels that contain them are drawn. Off: every channel of the period. |
-| **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: WEEK, MONTH). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
+| **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: Week, Month). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
 | **Channel Coverage (%)** | How much of the bars' highs and lows the channel must contain; the rest may stick out. | 0.95 (0.80–0.99) | Lower = narrower channels with more wicks poking outside; higher = wider channels that contain almost every bar. |
 | **Min Annual Yield (%)** | Hide channels falling faster than this per year (how a year is counted: "Slope per year" in section 5.6). | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
 | **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
@@ -282,9 +282,9 @@ The chip says **full-history view (A)** or **strategy view (B)**.
 
 ### 5.6 Under the chart: timeframe tabs, facts and cards
 
-**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **DAY 7**, **WEEK 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
+**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **Day 7**, **Week 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
 
-**Facts per timeframe** — e.g. "**DAY** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
+**Facts per timeframe** — e.g. "**Day** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
 
 **Channel cards** — one per drawn channel, in this order: the current channel chain first (its draft children, the current channel, then its parents up to the outermost), then the others (finer timeframe first, deeper first, newer first). Each card shows:
 - direction **▲ Ascending** / **▼ Descending** / **→ Flat**, the timeframe, the depth (**d0** = outermost), a status badge **confirmed** or **draft**, and **current** for the channel the price is in now;
@@ -383,7 +383,7 @@ These grey messages are not errors. A red message is a request error (try again)
 Load the ticker on **Day**, **+ Add indicator** → **SMA**, choose **200** in **SMA length in bars**, **OK**. Only stored lengths can be chosen; if 200 is not in the list, it is not calculated for this ticker yet (see [watchlist-and-data.md](watchlist-and-data.md)).
 
 **Why is Corr greyed out in the menu?**
-It needs Day, Week or Month bars: hourly bars of different tickers do not start at the same minute. It is also greyed out on MOEX tickers ("no benchmark for this market").
+It needs Day, Week or Month bars: intraday bars of different tickers do not start at the same minute. It is also greyed out on MOEX tickers ("no benchmark for this market").
 
 **Why does my SMA line stop before the last bar?**
 The stored SMA ends before the prices (chip "⚠ stale…"). Click **Calculate** in the panel above the chart or **Calculate tail** on the chip.
