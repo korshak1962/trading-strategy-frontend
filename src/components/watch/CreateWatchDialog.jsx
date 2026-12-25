@@ -4,7 +4,7 @@
 // Modes: C (WAIT_ENTRY) - start flat, the model's entry and exit are reported; A (HOLDING) - "I
 // already bought on <date> at <price>": the strategy manages that position and reports the sale.
 // The entry price defaults to the close of the entry day's bar (first trading bar on/after it).
-// Client-side hints (DAY / WEEK only, long-only) are advisory; the backend's 400 codes decide and
+// Client-side hints (timeframe, long-only) are advisory; the backend's 400 codes decide and
 // are shown readably. After creation: the warnings (amber) and the baseline state.
 // Constructor stage 4c-1 (spec v3 §3.4): in mode A, when a constructed strategy of the case reads
 // AT_ENTRY(close) (a percent stop from the entry), a hint says it is measured from the seed bar's

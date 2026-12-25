@@ -104,10 +104,10 @@ describe('source menu', () => {
     expect(validateCondition(filter).join()).toContain('Channel line is for strategies');
   });
 
-  it.each(['HOUR', 'MIN5', 'MONTH'])('stays selectable with the preview on %s; the strategy does not run there', (runTf) => {
+  it.each(['HOUR', 'MIN5', 'MONTH'])('is offered with the preview on %s, and the strategy runs there', (runTf) => {
     expect(itemOf({ side: 'right', runTf, levels: true }).disabledReason).toBeNull();
-    expect(firstRunCause([rule([rc(cmp())])], runTf).text).toMatch(/\(Channel line\): not available on this timeframe yet/);
-    expect(runTfsOf([rule([rc(cmp())])])).toEqual(expect.not.arrayContaining([runTf]));
+    expect(firstRunCause([rule([rc(cmp())])], runTf)).toBeNull();
+    expect(runTfsOf([rule([rc(cmp())])])).toContain(runTf);
   });
 
   it('survives the screener metadata, which does not list it', () => {

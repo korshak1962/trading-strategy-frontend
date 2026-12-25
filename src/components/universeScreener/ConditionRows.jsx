@@ -149,7 +149,6 @@ function ValueGroup({ title, tooltip, children, testId }) {
  *   linkedValue(suffix) - the linked value of that threshold (a number) or null: the input is then
  *                         replaced by the value
  *   caption             - overrides the live caption (e.g. with "($Gap = 2)")
- *   runTf               - the TF the preview runs on: where a new margin starts (Bars back)
  *   renderOperand({side, value, onChange, picker, otherUnit}) - stage 4b: renders a side itself
  *                         (a Levels value or a sequence brick); `picker` is the default OperandPicker
  *   marginCtx           - `{channelSpec, channelCtx}` of the margin's indicator when it reads a channel
@@ -164,14 +163,13 @@ function ValueGroup({ title, tooltip, children, testId }) {
  */
 export function CompareConditionRow({
   condition, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, caption = null,
-  runTf = null, renderOperand = null, help = null, sourceKinds = null, marginCtx = null, problemRest = '', ...shell
+  renderOperand = null, help = null, sourceKinds = null, marginCtx = null, problemRest = '', ...shell
 }) {
   const editorHelp = useEditorHelp();
   const oh = editorHelp.operand;
   const set = (patch) => onChange({ ...condition, ...patch });
   const sideProps = (side) => ({
     allowRun,
-    runTf,
     otherUnit: side === 'right' ? operandUnit(condition.left) : null,
     linkSlot: renderLink ? (field) => renderLink(`${side}.${field}`) : null,
     linkedValue: linkedValue ? (field) => linkedValue(`${side}.${field}`) : null,
@@ -185,9 +183,9 @@ export function CompareConditionRow({
   // BA F5 (stage 4): an older version's own min width on a value of this row, until the next save
   const widthCtx = useChannelMinWidth();
   const ownNotice = filterReadsChannel && widthCtx?.source === 'filter' ? ownWidthNotice(condition, widthCtx) : '';
-  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { runTf, allowRun })) : set({ [side]: v }));
+  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { allowRun })) : set({ [side]: v }));
   const marginProps = {
-    evalTf, allowRun, runTf, renderLink, linkedValue, disabled: shell.disabled,
+    evalTf, allowRun, renderLink, linkedValue, disabled: shell.disabled,
     marginCtx: marginCtx || { channelCtx: filterChannelCtx('margin.of.') },
   };
   const sideEditor = (side) => {

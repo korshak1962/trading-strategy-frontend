@@ -11,7 +11,8 @@
 // old: 0 = that channel, 1 = its parent, 2 = its grandparent.
 
 import { channelReadsOf } from './channelOperand';
-import { isConstructedSource, channelFetchTimeFrame, withBestValues } from './channelLayer';
+import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle, withBestValues } from './channelLayer';
+import { isIntraday, isLongerTimeframe } from '../api/timeframes';
 
 const AFTER_BAR_STRATEGY = 'CausalChannelBreakoutStrategy';
 const QUARTILE_STRATEGY = 'ChannelQuartileStrategy';
@@ -27,8 +28,8 @@ export const readsAfterBar = (source) => source?.strategy === AFTER_BAR_STRATEGY
  * The detection end date that gives the channels `source`'s strategy saw on bar `barIndex`.
  * Class strategies: the date of the bar before (or of the bar itself, see readsAfterBar); bars are
  * filtered by date <= end. Constructed strategies: the bar's own opening time stamp - their bars
- * count only once closed at that moment, so the selected bar (and the week it is in, for a week
- * channel on a daily run) is left out, and an evening session that settles after midnight is not.
+ * count only once closed at that moment, so the selected bar (and the period it is in, for a channel
+ * longer than the run) is left out, and an evening session that settles after midnight is not.
  * @param {Object} source
  * @param {Array<{date: string}>} prices the run's bars
  * @param {number} barIndex
@@ -41,24 +42,24 @@ export const channelEndDate = (source, prices, barIndex) => {
   return prices[barIndex - 1]?.date ?? null;
 };
 
-const weekOf = (date) => {
-  const day = new Date(`${String(date).slice(0, 10)}T00:00:00Z`);
-  return Math.floor((day.getTime() / 86400000 + 3) / 7); // weeks from Monday
-};
+/** True when the channel of `source` is longer than the run: then a period is read as of the one before. */
+export const isLongerChannel = (source) => isLongerTimeframe(channelFetchTimeFrame(source), source?.timeFrame);
 
 /**
- * The bar whose channel a read with `offset` (-k) uses on bar `barIndex`: k channel bars back. For a week channel on a
- * daily run, the last day of the week k weeks before. null = before the first bar.
+ * True when Bars back of `source` counts the stored bars of the channel's timeframe, not the bars of the chart: a
+ * channel longer than the run, or an intraday one (the chart can hold bars outside the main session).
  */
-export const readBarIndex = (source, prices, barIndex, offset) => {
-  if (!offset) return barIndex;
-  if (channelFetchTimeFrame(source) !== 'WEEK' || source.timeFrame === 'WEEK') return barIndex + offset < 0 ? null : barIndex + offset;
-  let left = -offset;
-  for (let i = barIndex - 1; i >= 0; i -= 1) {
-    if (weekOf(prices[i].date) !== weekOf(prices[i + 1].date)) left -= 1;
-    if (left === 0) return i;
-  }
-  return null;
+export const countsChannelBars = (source) => isLongerChannel(source) || isIntraday(channelFetchTimeFrame(source));
+
+/**
+ * The date of the channel bar `offset` (-k) bars before the one that holds `barDate`. A bar's date is its start, so
+ * the last bar that starts at or before `barDate` holds it.
+ * @param {Array<{date: string, inRunSession?: boolean}>} bars the bars of the channel's timeframe
+ * @returns {string|null} null = before the first bar
+ */
+export const channelBarBack = (bars, barDate, offset) => {
+  const own = (bars || []).filter((b) => b.inRunSession !== false && b.date <= barDate);
+  return own[own.length - 1 + offset]?.date ?? null;
 };
 
 /** `Constructed:63@4` -> {id: 63, version: 4}; null for anything else (a draft, a class strategy). */
@@ -237,13 +238,10 @@ export const lineEnd = (points) => {
   return isNum(p) ? p : null;
 };
 
-const TF_NAME = { MIN5: '5-minute', HOUR: 'Hour', DAY: 'Day', WEEK: 'Week', MONTH: 'Month' };
-
-/** "Day channel" / "Week channel as of the week before" (a week channel on a daily run). */
+/** "Day channel" / "Week channel as of the week before" (a channel longer than the run). */
 export const channelTfName = (source, runTimeFrame) => {
   const tf = channelFetchTimeFrame(source);
-  const name = `${TF_NAME[tf] || tf} channel`;
-  return tf === 'WEEK' && runTimeFrame === 'DAY' ? `${name} as of the week before` : name;
+  return channelTimeframeTitle(tf, isLongerTimeframe(tf, runTimeFrame));
 };
 
 const ROLE = {
@@ -291,12 +289,12 @@ export const recordedLines = ({ role, channel, extend }, barDate, prices) => {
   };
 };
 
-/** The lines to draw of useBarChannels results: {upper, lower, direction, level, week}. */
+/** The lines to draw of useBarChannels results: {upper, lower, direction, level, longer}. */
 export const fetchedLines = (results, runTimeFrame) => (results || []).flatMap((r) => (r.entries || [])
   .filter((e) => e.channel)
   .map((e) => ({
     upper: e.upper, lower: e.lower, direction: e.channel.direction, level: e.level,
-    week: channelFetchTimeFrame(r.source) === 'WEEK' && runTimeFrame === 'DAY',
+    longer: isLongerTimeframe(channelFetchTimeFrame(r.source), runTimeFrame),
   })));
 
 /** One line of words about the channels of the selected bar, for the view without the panel; null = lines are drawn. */
@@ -304,6 +302,7 @@ export const channelStatusText = (tradeChannels, results) => {
   const notes = (tradeChannels || []).map((tc) => tc.note?.text).filter(Boolean);
   (results || []).forEach((r) => {
     if (r.loading) notes.push('loading the channel…');
+    else if (r.idle) notes.push('channel not loaded');
     else if (r.error) notes.push(r.error);
     else (r.entries || []).forEach((e) => { if (e.missing) notes.push(e.missing); });
   });

@@ -218,7 +218,7 @@ export default function StrategyConditionRow({
       const { d, tf } = await draftAnyTf({ key: nextKey, tf: condition.tf, state: s.state, carryValues: carry ? s.values : null });
       const got = d?.condition?.strategy || {};
       const ruleLabels = (d?.strategy?.rules || []).map((r) => r.label);
-      if (tf !== condition.tf) setStatusLine(`${strategyVersionText(nextKey)} can't run on ${condition.tf}: the timeframe is set to ${tf}.`);
+      if (tf !== condition.tf) setStatusLine(`${strategyVersionText(nextKey)} can't run on ${timeframeLabel(condition.tf)}: the timeframe is set to ${timeframeLabel(tf)}.`);
       onChange({
         ...condition,
         tf,
@@ -312,7 +312,7 @@ export default function StrategyConditionRow({
     const limit = featureLimit('SCREENER', code);
     if (limit || !runTfs || runTfs.includes(code)) return { code, limit };
     const cause = def ? firstRunCause(def.rules, code) : null;
-    return { code, limit: { reason: cause ? cause.text : `${nameV} does not run on it`, advice: '' }, always: true };
+    return { code, limit: { reason: cause ? cause.text : `${nameV} does not run on it`, advice: '' } };
   });
 
   // ---- row checks that need the version (the server repeats them) ----

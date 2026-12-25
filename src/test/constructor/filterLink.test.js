@@ -402,8 +402,8 @@ describe('client validation of links (mirror of architect §1.2)', () => {
   it('a well-formed linked draft validates (the conditions themselves are checked as usual)', () => {
     const { draft } = applyFilterImport(draftOf([]), { ruleIndex: null, signalType: 'LongOpen' }, LINK);
     expect(validateDraft(draft, { maxConditions: 10 }).ok).toBe(true);
-    expect(runTfsOf(draft.rules)).toEqual(['DAY']);
-    expect(whereCanRun(draft.rules).causes[0]).toMatchObject({ filterName: 'Rising channel, lower quarter', timeframes: ['MIN5', 'HOUR'] });
+    expect(runTfsOf(draft.rules)).toEqual(['MIN5', 'HOUR', 'DAY']);
+    expect(whereCanRun(draft.rules).causes[0]).toMatchObject({ filterName: 'Rising channel, lower quarter', timeframes: ['WEEK', 'MONTH'] });
   });
 });
 
@@ -526,8 +526,8 @@ describe('F5: backend error paths open the linked group', () => {
     expect(groupErrorOpen(g, p)).toBe(true);
   });
 
-  it('the run-TF reasons of a linked filter have their hints; CHANNEL_RUN_TF too', () => {
-    expect(constructedErrorHint('x', 'CHANNEL_RUN_TF')).toBe(REASON_ADVICE.CHANNEL_RUN_TF);
+  it('a refused run timeframe needs no hint: the message says it all', () => {
+    expect(constructedErrorHint('x', 'TF_NOT_ALLOWED')).toBeNull();
     expect(Object.prototype.hasOwnProperty.call(REASON_ADVICE, 'TF_NOT_ALLOWED')).toBe(true);
   });
 });
@@ -543,10 +543,9 @@ describe('F6: tester findings', () => {
     expect(firstRunCause(d.rules, 'DAY')).toBeNull();
   });
 
-  it('HOUR / MIN5 / MONTH: the channel limit names the condition of the filter', () => {
-    const d = { ...STRATEGY, rules: [STRATEGY.rules[0]] };
-    const p = firstRunCause(d.rules, 'HOUR');
-    expect(p.text).toMatch(/^R1, condition 1 of filter «Rising channel, lower quarter» \(channel\): only Day and Week/);
+  it('Month: the shorter value names the condition of the filter', () => {
+    const p = firstRunCause([STRATEGY.rules[0]], 'MONTH');
+    expect(p.text).toMatch(/^R1, condition 1 of filter «Rising channel, lower quarter» reads Day\./);
   });
 
   it('the precheck gives the editor a path into the group (it opens)', () => {
@@ -561,7 +560,7 @@ describe('F6: tester findings', () => {
   it('own conditions name no filter', () => {
     const own = { id: 1, signalType: 'LongOpen', note: '', conditions: [{ ...LINK.conditions[3], fromFilter: undefined }] };
     delete own.conditions[0].fromFilter;
-    expect(firstRunCause([own], 'HOUR').filterName).toBeNull();
+    expect(firstRunCause([own], 'MONTH').filterName).toBeNull();
   });
 
   it('Into: no "rule rule"; signal types as the editor labels them', () => {

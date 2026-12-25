@@ -99,6 +99,7 @@ This applies to bar times, signal times, "Linked", notification times, download 
 - US: the regular session closes at 16:00 ET; a DAY bar counts as closed 30 minutes later (16:30 ET).
 - MOEX: the weekday evening session closes at 23:50 MSK (closed after 00:10, i.e. after midnight); weekend sessions close at 19:00 MSK (closed at 19:20).
 - WEEK bars: a US week closes on its last trading day (usually Friday 16:30 ET; on a holiday-shortened week, the last trading day of that week). A MOEX week closes on Saturday at 19:20 MSK; a Sunday session already belongs to the next week.
+- MONTH bars: a month closes after its last trading day. A watch on Month opens with the month so far; its signals are **provisional** until the month is over, so a confirmed signal comes at most once a month.
 - A bar that is still forming (today's DAY bar during the session, the current week's WEEK bar) is shown and used, but anything that happens on it is **provisional** until it closes.
 - For intraday runs (HOUR / MIN5) strategies decide only on bars of the main session: 09:30–16:00 ET for US, 10:00–18:50 MSK for MOEX, the opening bar included. The MOEX morning and evening bars give no signals. The Indicators Chart shades the bars outside it (see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)).
 
@@ -263,7 +264,7 @@ The user guide is written in English. The app can show a guide page translated b
 **What a watch is.** A watch is a forward test of a saved case: the ticker, timeframe, strategies and parameters of the case are frozen into the watch, and after every data download the app re-runs that frozen setup on the newest data. When the run produces a new **BUY** or **SELL** on a closed bar, you get a notification. A watch never places orders; it tells you what the backtest model would do so you can act yourself at the next session.
 
 Version limits (enforced when you create a watch):
-- timeframe **DAY** or **WEEK** only;
+- timeframe **Day**, **Week** or **Month**. An hourly or 5-minute case cannot be watched: prices arrive once a day after the close, so an intraday signal would come too late;
 - the case must be **long-only** (saved with **Long only** ticked);
 - every strategy of the case must still exist.
 
@@ -271,7 +272,7 @@ Version limits (enforced when you create a watch):
 
 **How to**
 1. Open the **Strategy Backtester** and find the case in the saved-cases list (or run and save a new one).
-2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is not DAY / WEEK ("This case runs on Hour and cannot be watched: watches work on Day and Week.") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
+2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is intraday ("This case runs on Hour and cannot be watched: prices arrive once a day after the close, so an intraday signal would come too late. Watch a Day, Week or Month case.") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
    Alternatively, right after **Save case** a **Watch this setup** button appears next to "Saved as «…»".
 3. The **Watch this case** dialog opens (section 2.2).
 
@@ -348,7 +349,7 @@ Three panels: **Watchlist** (the table of watches), **Notifications** (the inbox
 
 | Column | Meaning |
 |---|---|
-| **TF** | DAY or WEEK |
+| **TF** | DAY, WEEK or MONTH |
 | **Name** | Watch name; below it "case <name>" (with "(deleted)" if the source case was deleted later; the watch keeps working) and a red "N unread" pill |
 | **Mode** | **C · wait entry** or **A · holding** (with "bought <day> @ <price>") |
 | **Status** | ACTIVE, PAUSED, CLOSED or BROKEN (section 2.5) |
@@ -396,7 +397,7 @@ Health answers: "if the watch is silent, does that really mean no signal?" Hover
 | **⚠ Data not updated** | The reference ticker lacks that session too: the market's download did not run or failed | Check the **WATCH** schedule in the Downloader (enabled? last run status?); **Run now** |
 | **✖ Error** | The last check failed (the message is in the tooltip and under the row) | Read the message; **Check now** after fixing the data |
 
-WEEK watches are judged by the daily bars too (weeks are built from days). A ⚠ or ✖ on any watch puts the **⚠** on the Watchlist tab in the header.
+Week and Month watches are judged by the daily bars too (weeks and months are built from days). A ⚠ or ✖ on any watch puts the **⚠** on the Watchlist tab in the header.
 
 ### 2.7 Opening a watch in Backtest
 
@@ -499,7 +500,7 @@ The same card appears under a Backtest result (see [backtest.md](backtest.md#42-
 | The ticker has no hourly history: the forward-only WATCH download will skip it. Download the history once. | The daily update only adds new bars to existing history | Click **Download <ticker> hourly history** |
 | No bars in the trading window yet — waiting for data. | — | Wait for the next download |
 
-Errors that stop creation: the case no longer exists; timeframe not DAY / WEEK; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
+Errors that stop creation: the case no longer exists; an hourly or 5-minute case; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
 
 ### 2.10 Notifications and toasts
 
@@ -518,7 +519,7 @@ All signals recorded by the watches, newest bar first (up to 200). Filters: **Wa
 
 | Column | Meaning |
 |---|---|
-| **Bar** | Signal bar (day; for WEEK the week's bar) |
+| **Bar** | Signal bar (day; for Week and Month the bar of the week or month) |
 | **Watch** | Ticker, timeframe, watch name |
 | **Signal** | BUY or SELL |
 | **Price** | The backtest fill: the close, or for a stop exit the stop level with "stop level; close …" below |
@@ -741,10 +742,10 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 ## FAQ
 
 **How do I get notified when my strategy buys or sells?**
-Save the case in the Strategy Backtester (DAY or WEEK, **Long only** ticked), click **Watch** next to it, choose a mode and click **Create watch**. Notifications appear in the Watchlist inbox, as a badge on the Watchlist tab and as toasts.
+Save the case in the Strategy Backtester (Day, Week or Month, **Long only** ticked), click **Watch** next to it, choose a mode and click **Create watch**. Notifications appear in the Watchlist inbox, as a badge on the Watchlist tab and as toasts.
 
 **Why is the Watch button grey?**
-The case is not DAY / WEEK or not long-only; the tooltip says which. Re-run on DAY or WEEK, tick **Long only** and save the case again.
+The case is hourly or 5-minute, or not long-only; the tooltip says which. Re-run on Day, Week or Month, tick **Long only** and save the case again.
 
 **I already own the stock. Which mode?**
 **A · I already hold it**, with the day and price you bought. The watch then tells you when the strategy would sell.

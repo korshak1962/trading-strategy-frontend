@@ -1,14 +1,13 @@
 // at_entry_higher_tf (screener logs/agents/architect_at_entry_higher_tf_v1.md §3 + owner decisions): a position
 // operand's X (bar field / indicator) may read a longer TF than the run with Bars back −1 or earlier -
-// the run-TF rule, the X picker's MONTH (kinds that run on MONTH only), the auto −1, client validation, hints.
+// the run-TF rule, the X picker's MONTH (from the server's rules), the auto −1, client validation, hints.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import {
-  runTfsOf, withClosedPeriod, validateStagedCondition, REASON_ADVICE,
-  constructedErrorHint,
+  runTfsOf, withClosedPeriod, validateStagedCondition,
 } from '../../components/strategyConstructor/constructedFormat';
 import { validateOperand } from '../../components/universeScreener/conditionFormat';
-import { runProblemText, valueTimeframeCodes, whereCanRun } from '../../utils/whereCanRun';
+import { IN_POSITION, runProblemText, valueTimeframeCodes, whereCanRun } from '../../utils/whereCanRun';
 
 const SMA = { name: 'SMA', displayName: 'SMA', params: [{ name: 'n', min: 5, max: 200, defaultValue: 50, step: 5 }], unit: 'PRICE',
   lo: 0, hi: null, timeframes: ['DAY', 'WEEK', 'RUN'], runTimeframes: ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'] };
@@ -49,11 +48,11 @@ describe('run TFs of a position operand X (architect §3)', () => {
 });
 
 describe('X picker and validation', () => {
-  it('Month is offered only inside a position operand and only for kinds that run on MONTH', () => {
-    expect(valueTimeframeCodes('LOW', { inPosition: true })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
-    expect(valueTimeframeCodes('SMA', { inPosition: true })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
-    expect(valueTimeframeCodes('CORR', { inPosition: true })).toEqual(['RUN', 'DAY', 'WEEK']);
-    expect(valueTimeframeCodes('LOW')).toEqual(['RUN', 'DAY', 'WEEK']);
+  it('a value of the open long offers only what a Day or Week run can read; a plain value every timeframe', () => {
+    expect(valueTimeframeCodes('LOW', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('SMA', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('CORR', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+    expect(valueTimeframeCodes('LOW')).toEqual(['RUN', 'MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
   });
 
   it('switching X to Week or Month at Bars back 0 sets −1 (owner Q-A3); other edits keep the offset', () => {
@@ -64,17 +63,11 @@ describe('X picker and validation', () => {
     expect(withClosedPeriod(x('WEEK', -1), x('DAY', -1)).offset).toBe(-1);
   });
 
-  it('MONTH is accepted only in a position X, at Bars back −1 or earlier, for a kind that runs on MONTH', () => {
+  it('MONTH is accepted in a position X at Bars back −1 or earlier only', () => {
     expect(validateStagedCondition(cond(x('MONTH', -1)))).toEqual([]);
     expect(validateStagedCondition(cond(x('WEEK', 0)))).toEqual([]); // valid on a WEEK run; the run TF decides
     expect(validateStagedCondition(cond(x('MONTH', 0))).join(' | ')).toMatch(/x\.offset.*month still forming/);
-    expect(validateStagedCondition(cond({ ...x('MONTH', -1, 'CORR'), n: 60 })).join(' | ')).toMatch(/Corr: Month is not available here/);
-    expect(validateOperand(x('MONTH', -1), 'left', true).join(' | ')).toMatch(/Month is not available here/);
-  });
-
-  it('POSITION_PERIOD_FORMING has its advice', () => {
-    expect(REASON_ADVICE.POSITION_PERIOD_FORMING).toMatch(/Bars back −1 or earlier/);
-    expect(constructedErrorHint('Rule R1, condition 1: a week value of your open long must be a closed week: set Bars back to −1 or earlier.',
-      'POSITION_PERIOD_FORMING')).toMatch(/closed week \/ month/);
+    expect(validateStagedCondition(cond(x('HOUR', -1))).join(' | ')).toMatch(/Hour is not available here/);
+    expect(validateOperand(x('MONTH', 0), 'left', true)).toEqual([]); // outside the open long: the month so far
   });
 });

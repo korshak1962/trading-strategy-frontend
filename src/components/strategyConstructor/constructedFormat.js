@@ -22,7 +22,7 @@
 // spec, the client checks (no X / lag / output / offset, tf RUN, `levels` in range).
 
 import { timeframeLabel, timeframesText } from '../../api/timeframes';
-import { closedPeriodWidens, runTimeframesOf, valueTimeframeProblem } from '../../utils/whereCanRun';
+import { IN_EVENT, IN_POSITION, closedPeriodWidens, needsClosedPeriod, runTimeframesOf, valueTimeframeProblem } from '../../utils/whereCanRun';
 import { marginKProblem, marginProblems } from '../../utils/margin';
 import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
 import {
@@ -1184,7 +1184,7 @@ export const runTfsOf = runTimeframesOf;
 setRunTfsResolver(runTfsOf);
 
 /**
- * A position operand's X after an edit (owner Q-A3): switched to a longer timeframe (Week, Month) at Bars
+ * A position operand's X after an edit (owner Q-A3): switched to a longer timeframe at Bars
  * back 0 → −1 (the closed period before the bar's), when that lets the strategy run on more timeframes. Week 0 stays possible by hand (valid on a WEEK run).
  */
 export const withClosedPeriod = (prev, next) => {
@@ -1620,10 +1620,11 @@ export const validateStagedCondition = (c, ctx = {}) => {
     if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
     else if (isBrickOperand(x)) checkSide(x, 'left', `${path}.x`, true, false);
     else {
-      // at_entry_higher_tf: a bar field / indicator X may read MONTH, a closed month only (POSITION_PERIOD_FORMING)
-      errs.push(...validateOperand(x, 'left', true, true).map((e) => `${at(`${path}.x`)}: ${e}`));
-      if (x.tf === 'MONTH' && (Number(x.offset) || 0) === 0) {
-        errs.push(`${at(`${path}.x.offset`)}: a Month value at Bars back 0 is the month still forming: set Bars back −1 or earlier (the month before)`);
+      // at_entry_higher_tf: a timeframe longer than every run is read as a closed period only (POSITION_PERIOD_FORMING)
+      errs.push(...validateOperand(x, 'left', true, IN_POSITION).map((e) => `${at(`${path}.x`)}: ${e}`));
+      if (needsClosedPeriod(x.tf) && (Number(x.offset) || 0) === 0) {
+        const period = timeframeLabel(x.tf);
+        errs.push(`${at(`${path}.x.offset`)}: a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
       }
     }
   };
@@ -1647,7 +1648,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
         if (isPositionOperand(x)) errs.push(`${at(`${path}.x`)}: one market condition (no position operands inside a brick)`);
         else if (!x || x.kind === CONST_KIND || isBrickOperand(x)) errs.push(`${at(`${path}.x`)}: X must be a bar field, an indicator or a Levels value (no constant, no brick)`);
         else if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
-        else errs.push(...validateOperand(x, 'left', true).map((e) => `${at(`${path}.x`)}: ${e}`));
+        else errs.push(...validateOperand(x, 'left', true, IN_EVENT).map((e) => `${at(`${path}.x`)}: ${e}`));
         if (o.kind !== 'AT_LAST') {
           const lag = Number(o.lag);
           if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= bm.lagMax)) errs.push(`${at(`${path}.lag`)} must be an integer in [0, ${bm.lagMax}]`);
@@ -1797,19 +1798,14 @@ const HINT = Object.freeze({
   constraint: 'An axis constraint compares two different axes of one kind (a length with a length, a constant with a constant), '
     + `at most ${MAX_CONSTRAINTS} of them, each once; the axes' default values must satisfy it.`,
   channelMetricB: 'Touch counts (TOUCHES_UPPER / TOUCHES_LOWER) are not available in strategies yet: use Position, Slope, Width, Age or Exists.',
-  channelRunTf: 'A strategy with channel conditions runs on DAY or WEEK only (a DAY channel: DAY only).',
   boundsOrder: 'On this point of the axes’ grid the channel condition’s min is above its max: narrow the two axes’ Min / Max '
     + 'or add an axis constraint (e.g. $BuyLow < $BuyHigh).',
   channelDetector: 'Channel detector params: coverage in (0.5, 1], min bars 2..1000, min width in [0, 1), min age 0..500 bars.',
   positionShortClose: 'Position operands read a LONG position. A ShortClose rule with them could only cancel this bar’s long signals: '
     + 'use LongClose for an exit from the long.',
-  positionRunTf: 'AT_ENTRY / MAX_SINCE_ENTRY / MIN_SINCE_ENTRY / STICKY_SINCE_ENTRY / TRAIL_ATR_SINCE_ENTRY run on DAY or WEEK. '
-    + 'Their X reads the run timeframe, or (a bar field or an indicator) a longer one with Bars back −1 or earlier; Levels values and bricks inside read the run timeframe.',
   positionPlacement: 'A position operand stands only on a side of a rule’s comparison: not inside a brick, not in WITHIN’s event, not in a screener filter.',
   positionX: 'The X of AT_ENTRY / *_SINCE_ENTRY is a market operand (a bar field, an indicator, a Levels value or a brick), not a constant.',
   positionOffset: 'A position operand has no offset; MAX_SINCE_ENTRY / MIN_SINCE_ENTRY shift their window with lag (lag 1 = the line as of the previous bar), AT_ENTRY has none.',
-  levelsRunTf: 'A strategy with Levels conditions or sequence bricks runs on DAY or WEEK only.',
-  brickTf: 'Operands inside a brick (its X and its anchor event) must read the run timeframe: use RUN operands, or run on WEEK.',
   brickAnchor: 'A brick’s anchor (and WITHIN’s event) is one market condition: a Levels event, a channel condition or a comparison without bricks.',
   brickOffset: 'A brick has no offset: MAX_SINCE / MIN_SINCE shift their window with lag (lag 1 = the line as of the previous bar).',
   levelsField: 'Levels params: strengths in (0, 50]; buffers and touch tolerance in [0, 5]; RunawayAtr [0, 10]; bar counts whole numbers '
@@ -1817,10 +1813,6 @@ const HINT = Object.freeze({
   levelsStrength: 'SUPPORT_BREAK / RESISTANCE_REACHED need a zone strength in (0, 50].',
   screenerStage4: 'Levels conditions and sequence bricks are not available in screener filters yet (stage 4d).',
   distAtr: 'DIST_SUPPORT_ATR / DIST_RESISTANCE_ATR are distances in ATR, not prices: compare them only with another DIST_* or a number.',
-  runTfFixedOffset: 'On HOUR / MIN5 / MONTH a constructed strategy takes only RUN operands with offset [0] (and constants). '
-    + 'Offsets and fixed DAY / WEEK operands there are not supported yet — run it on DAY or WEEK, or use RUN [0].',
-  indicatorTf: 'The stage-3b indicators (SMA tilt, IBS, ATR, ATR %, efficiency ratio, RSI) do not run on MIN5 yet: '
-    + 'run the strategy on HOUR or a coarser timeframe, or use SMA / bar fields on MIN5.',
   runTfScreener: 'The RUN timeframe exists only inside constructed strategies, not in screener filters.',
   linkedInvalid: 'A linked threshold is invalid on that point of the axes\' grid: narrow the axis range (Min / Max) or change the link.',
   axisOutOfRange: 'An axis value is outside its allowed range: change the axis Min / Max (or its fixed value).',
@@ -1853,9 +1845,9 @@ export const UNPACK_HINTS = Object.freeze({
  */
 export const REASON_ADVICE = Object.freeze({
   RUN_TF_SCREENER: HINT.runTfScreener,
+  // where a value or a strategy runs: the message carries the reason and the advice of api/timeframes.js
   TF_NOT_ALLOWED: null,
-  RUN_TF_FIXED_OFFSET: HINT.runTfFixedOffset,
-  INDICATOR_TF: HINT.indicatorTf,
+  INDICATOR_TF: null,
   LENGTH_RANGE: HINT.lengthRange,
   OFFSET_RANGE: null,
   TOLERANCE_RANGE: null,
@@ -1869,19 +1861,22 @@ export const REASON_ADVICE = Object.freeze({
   AXIS_UNKNOWN: null,
   AXIS_CONSTRAINT: HINT.constraint,
   BOUNDS_ORDER: HINT.boundsOrder,
-  CHANNEL_RUN_TF: HINT.channelRunTf,
   CHANNEL_METRIC_B: HINT.channelMetricB,
   CHANNEL_DETECTOR_RANGE: HINT.channelDetector,
-  LEVELS_RUN_TF: HINT.levelsRunTf,
+  LEVELS_RUN_TF: null,
   LEVELS_FIELD_RANGE: HINT.levelsField,
   LEVELS_STRENGTH: HINT.levelsStrength,
-  BRICK_TF: HINT.brickTf,
+  BRICK_TF: null,
   BRICK_ANCHOR: HINT.brickAnchor,
   BRICK_OFFSET: HINT.brickOffset,
-  POSITION_RUN_TF: HINT.positionRunTf,
+  POSITION_RUN_TF: null,
   // at_entry_higher_tf: a reason with no master message (no CONSTRUCTED_HINTS entry / regex)
-  POSITION_PERIOD_FORMING: 'Inside a value of your open long, a Week or Month value longer than the run’s bars needs Bars back −1 or earlier: '
-    + 'Bars back 0 is the period still forming. −1 = the closed week / month before the one of the bar (e.g. the low of the week before the buy).',
+  POSITION_PERIOD_FORMING: null,
+  // Min channel width: the message names the number and what to enter
+  CHANNEL_MIN_WIDTH_RANGE: null,
+  CHANNEL_MIN_WIDTH_GRID: null,
+  CHANNEL_MIN_WIDTH_TF: null,
+  CHANNEL_MIN_WIDTH_BASE: null,
   POSITION_SHORT_CLOSE: HINT.positionShortClose,
   POSITION_PLACEMENT: HINT.positionPlacement,
   POSITION_X: HINT.positionX,
@@ -1978,18 +1973,14 @@ export const constructedErrorHint = (message, reason = null) => {
   // Stage 4a channel conditions: "R2.C1: TOUCHES_UPPER is not in semantics B yet", "channel conditions run on
   // DAY / WEEK in stage 4", "R1.C2.min = $BuyLow=0.3 > R1.C2.max = $BuyHigh=0.2", "R1.C1.channel.minBars must be in [2, 1000]"
   if (/not in semantics B yet/i.test(m)) return HINT.channelMetricB;
-  if (/channel conditions run on DAY/i.test(m)) return HINT.channelRunTf;
   if (/\.min = .*> .*\.max = /.test(m)) return HINT.boundsOrder;
   if (/\.channel\.\w+ must be/i.test(m)) return HINT.channelDetector;
   // Stage 4c-1: position operands
   if (/ShortClose rule with them/i.test(m)) return HINT.positionShortClose;
-  if (/position operands run on DAY|operands inside AT_ENTRY/i.test(m)) return HINT.positionRunTf;
   if (/no position operands inside|exist only in constructed strategy rules/i.test(m)) return HINT.positionPlacement;
   if (/reads a market series/i.test(m)) return HINT.positionX;
   if (/position operands have no offset|only MAX_SINCE_ENTRY \/ MIN_SINCE_ENTRY have a lag/i.test(m)) return HINT.positionOffset;
   // Stage 4b: Levels / sequence bricks
-  if (/level conditions and sequence bricks run on DAY/i.test(m)) return HINT.levelsRunTf;
-  if (/WEEK operands inside a brick|count bars of the run timeframe/i.test(m)) return HINT.brickTf;
   if (/anchor event must be one market condition/i.test(m)) return HINT.brickAnchor;
   if (/use lag/i.test(m)) return HINT.brickOffset;
   if (/\.levels\.\w+.*must be/i.test(m)) return HINT.levelsField;
@@ -1998,10 +1989,6 @@ export const constructedErrorHint = (message, reason = null) => {
   if (/UNIT_MISMATCH/i.test(m) && /ATR_MULTIPLE/.test(m)) return HINT.distAtr;
   const unit = unitMismatchHint(m);
   if (unit) return unit;
-  // #49: "R1 LongOpen: offsets and fixed timeframes on HOUR are not supported yet ('…'; use RUN operands at [0])"
-  if (/offsets and fixed timeframes|stage 3b/i.test(m)) return HINT.runTfFixedOffset;
-  // F10: "R1 LongOpen: ATR(14) on MIN5 is not supported yet"; TIMEFRAME_NOT_SUPPORTED "ATR on MIN5 is not supported yet"
-  if (/on MIN5 is not supported yet|TIMEFRAME_NOT_SUPPORTED/i.test(m)) return HINT.indicatorTf;
   if (/RUN is for constructed strategies/i.test(m)) return HINT.runTfScreener;
   // "R1.C1.n ($MaLength = 205): must be an integer SMA length in [5, 200], got 205" (#45: any kind, "… ATR length …")
   if (/\$[A-Za-z][A-Za-z0-9_]*\s*=/.test(m) && /not stored|is not a length|outside|must be an integer \w+ length/i.test(m)) {

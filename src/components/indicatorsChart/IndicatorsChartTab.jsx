@@ -464,7 +464,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         message = `${item.kind} is not in the indicator registry`;
       } else if (activeTf && !runnable(item)) {
         state = 'inactive';
-        message = marketIssueOf(item) || `not supported on ${activeTf} yet`;
+        message = marketIssueOf(item) || `not supported on ${timeframeLabel(activeTf)} yet`;
       } else if (active && st.key === activeKey) {
         if (st.errors.has(k)) { state = 'error'; message = st.errors.get(k); }
         else if (st.bySpec.has(k)) {

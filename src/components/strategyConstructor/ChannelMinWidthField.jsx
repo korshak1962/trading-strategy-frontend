@@ -27,7 +27,7 @@ export const CMW_TEXTS = Object.freeze({
   useOne: 'Use one for the whole strategy',
   linkTooltip: 'Give this number a search range for Optimize.',
   atrTooltip: 'A multiple of ATR 14 on the channel\'s own timeframe, measured on the channel\'s last bar; the newest channel until it is confirmed. '
-    + '5 = every confirmed channel. Useful on Day: 6 to 8, on Week: 5 to 6.',
+    + '5 = every confirmed channel; useful numbers are 5 to 8, the smaller ones for longer timeframes.',
 });
 
 const num = 'p-1 border rounded text-sm w-20';

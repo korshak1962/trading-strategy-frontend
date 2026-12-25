@@ -1,4 +1,4 @@
-import { startTimeframes, timeframeCodes, timeframeLabel, useTimeframes } from './api/timeframes';
+import { timeframeCodes, timeframeLabel, useTimeframes } from './api/timeframes';
 import { runProblemText, runTimeframesOf } from './utils/whereCanRun';
 import useConstructedVersions from './components/strategyConstructor/useConstructedVersions';
 import { useState, useEffect, useMemo, useRef, useCallback, useReducer } from 'react';
@@ -13,7 +13,7 @@ import TabPane from './components/TabPane';
 import { channelsRequestFromScreener } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
-import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun } from './components/strategyConstructor/runMinWidth';
+import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
 import StrategyResults from './components/StrategyResults';
@@ -227,8 +227,7 @@ const App = () => {
   const [helperBanner, setHelperBanner] = useState(null);
   // The Helper run being re-opened: {runId, createdAt, expected, resolve, started} until its auto-run ends.
   const helperRunPending = useRef(null);
-  useTimeframes(); // names and limits of the timeframes: the whole tree re-renders when the server's answer arrives
-  useEffect(() => startTimeframes(), []);
+  useTimeframes(); // known before the app opens (TimeframesGate)
   const markWatchEdited = () => setWatchContext((c) => (c && !c.edited ? { ...c, edited: true } : c));
 
   // State for available strategies
@@ -291,6 +290,8 @@ const App = () => {
   const [errorState, setError] = useReducer(problemReducer, null);
   const error = errorState?.text ?? null;
   const errorReason = errorState?.reason ?? null;
+  // The form as it was when the error came: a refused number is marked in its row until the form changes
+  const errorForm = useMemo(() => (errorState ? selectedStrategies : null), [errorState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Signals mode (screener TASK_position_dependable_and_signals_tab.md §2.5) ----
   // Its own result (adaptSignalCharts of POST /signal-charts), never mixed with `results`. Cleared
@@ -2025,6 +2026,7 @@ const App = () => {
                     onUpdateVersion={handleUpdateConstructedVersion}
                     ticker={ticker}
                     attemptsRefresh={attemptsRefresh}
+                    refused={errorState && errorForm === selectedStrategies ? refusedParam(errorState, selectedStrategies) : null}
                   />
                 </div>
               )}

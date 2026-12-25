@@ -97,7 +97,7 @@ describe('the operand', () => {
     expect(errorsOf(cmp({ left: atr(), right: close })).join()).toContain('ATR compares only with ATR or a number (for');
     expect(errorsOf(cmp({ left: width({ mode: 'PCT' }), right: number(10), margin: plus() })).join()).toContain('A margin is a distance in price');
     expect(errorsOf(cmp({ margin: plus({ of: width({ mode: 'PCT' }) }) })).join()).toContain('such as ATR or Channel width in price');
-    expect(runTfsOf([rule([rc(cmp())])])).toEqual(['DAY', 'WEEK']);
+    expect(runTfsOf([rule([rc(cmp())])])).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
   });
 
   it('the server\'s unit message has its advice, so no second hint about ATR', () => {

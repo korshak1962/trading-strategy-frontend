@@ -162,7 +162,7 @@ export default function ChannelDetectorBlock({
           {inFilter ? FILTER_CHANNEL_TEXTS.footer : (
             <>
               Not a threshold: these params are fixed, never swept. Bar t sees the channel tree built up to bar t−1, replayed from
-              the ticker&apos;s first stored DAY bar, so the strategy may show other channels than the Channel Explorer / screener on a short window.
+              the ticker&apos;s first bar, so the strategy may show other channels than the Indicators Chart over a short window.
             </>
           )}
         </span>

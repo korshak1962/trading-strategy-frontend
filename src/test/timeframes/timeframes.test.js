@@ -1,16 +1,16 @@
-// Timeframes from the server: facts, limits, where a strategy can run and why not, and the table for a server
-// that does not know the endpoint.
+// Timeframes from the server: facts, limits, where a strategy can run and why not, and waiting for the answer.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fixture from '../fixtures/timeframes/timeframes.json';
 import {
-  featureLimit, featureTimeframes, getTimeframes, isIntraday, isLongerTimeframe, isTimeframe, readsEarlierBars, setTimeframes,
-  shortestTimeframe, startTimeframes, timeframeCodes, timeframeLabel, timeframesText,
+  featureLimit, isIntraday, isLongerTimeframe, isTimeframe, runsOnText, setTimeframes, shortestTimeframe, startTimeframes,
+  timeframeCodes, timeframeLabel, timeframesKnown, timeframesText,
 } from '../../api/timeframes';
 import { closedPeriodWidens, runProblemText, runTimeframesOf, valueTimeframeCodes, valueTimeframes, whereCanRun } from '../../utils/whereCanRun';
 import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import TimeframeSelect from '../../components/common/TimeframeSelect';
+import TimeframesGate from '../../components/common/TimeframesGate';
 import StrategyConstructorPanel from '../../components/strategyConstructor/StrategyConstructorPanel';
 import RunsOnLine from '../../components/strategyConstructor/RunsOnLine';
 import { watchBlockReason } from '../../components/watch/format';
@@ -32,7 +32,7 @@ beforeEach(() => {
   setIndicatorCatalog({ indicators: [kind('SMA', ALL), kind('ATR', ALL.slice(1)), kind('CORR', DAY_WEEK), { ...kind('CH_LINE', DAY_WEEK), readsChannel: true }] });
   setTimeframes(fixture);
 });
-afterEach(() => { setTimeframes(null); vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { setTimeframes(fixture); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('facts', () => {
   it('order, names and intraday come from the answer', () => {
@@ -64,7 +64,6 @@ describe('where a strategy can run (rules of the server)', () => {
     expect(runs(channel('RUN'))).toEqual(ALL);
     expect(runs(channel('WEEK'), cmp(op('CLOSE', 'MONTH')))).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK']);
     expect(runs(cmp(op('CLOSE'), op('SMA'), { margin: { sign: 'PLUS', k: 1, of: op('ATR', 'HOUR') } }))).toEqual(['MIN5', 'HOUR']);
-    expect(readsEarlierBars('HOUR')).toBe(true);
   });
 
   it('T1 / T2: a correlation of Day on an intraday run needs Bars back −1; of Run TF it stays on Day and longer', () => {
@@ -79,8 +78,13 @@ describe('where a strategy can run (rules of the server)', () => {
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'WEEK', 0))))).toEqual(['WEEK']);
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'MONTH', -1))))).toEqual(DAY_WEEK);
     expect(runs(event)).toEqual(DAY_WEEK);
-    expect(runs({ type: 'WITHIN', bars: 3, of: cmp(op('CLOSE', 'WEEK')) })).toEqual(DAY_WEEK);
+    expect([runsOnText('EVENTS'), runsOnText('CHANNEL')]).toEqual(['Runs on Day and Week.', '']);
+    // everything inside an event reads the bars of the run: a longer timeframe there leaves only its own run
+    const within = (of) => runs({ type: 'WITHIN', bars: 3, of });
+    expect([within(cmp(op('CLOSE'))), within(cmp(op('CLOSE', 'WEEK'))), within(cmp(op('CLOSE', 'WEEK', -1)))]).toEqual([DAY_WEEK, ['WEEK'], ['WEEK']]);
+    expect(within(channel('WEEK'))).toEqual(['WEEK']);
     expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH'), a: channel('DAY') })))).toEqual(['DAY']);
+    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK'), a: cmp(op('CLOSE')) })))).toEqual(['WEEK']);
     expect([closedPeriodWidens('WEEK'), closedPeriodWidens('MONTH'), closedPeriodWidens('DAY'), closedPeriodWidens('RUN')]).toEqual([true, true, false, false]);
     // sticky support stays a Levels value when the position rule is gone
     setTimeframes({ ...fixture, rules: fixture.rules.filter((r) => r.id !== 'T4') });
@@ -171,89 +175,36 @@ describe('selects, screener, watches', () => {
   });
 });
 
-describe('a server without the endpoint', () => {
-  // verbatim from before api/timeframes.js (constructedFormat.runTfsOf), without the indicators' own limits inside operands
-  const legacy = (conditions) => {
-    let anyDay = false; let anyWeek = false; let runOffset = false; let staged = false; let posAllowed = null;
-    const xRunTfs = (x) => {
-      if (!x || x.tf == null || x.tf === 'RUN') return null;
-      const back = (Number(x.offset) || 0) !== 0;
-      if (x.tf === 'DAY') return ['DAY'];
-      if (x.tf === 'WEEK') return back ? ['DAY', 'WEEK'] : ['WEEK'];
-      return back ? ['DAY', 'WEEK'] : [];
-    };
-    const walkOp = (o) => {
-      if (!o || o.kind === 'CONST') return;
-      if (o.kind === 'AT_ENTRY') {
-        staged = true;
-        const allowed = xRunTfs(o.x);
-        if (allowed) posAllowed = posAllowed ? posAllowed.filter((tf) => allowed.includes(tf)) : allowed;
-        if (o.x?.tf !== 'MONTH') walkOp(o.x);
-        return;
-      }
-      if (o.kind === 'AT_LAST') { staged = true; walkOp(o.x); walkCond(o.a); return; }
-      if (o.tf === 'RUN') { if ((Number(o.offset) || 0) !== 0) runOffset = true; } else if (o.tf === 'DAY') anyDay = true; else if (o.tf === 'WEEK') anyWeek = true;
-    };
-    const walkCond = (c) => {
-      if (!c) return;
-      if (c.type === 'CHANNEL_METRIC') { if (c.tf === 'DAY') anyDay = true; else anyWeek = true; return; }
-      if (c.type === 'LEVEL_EVENT') { staged = true; return; }
-      if (c.type === 'WITHIN') { staged = true; walkCond(c.of); return; }
-      [c.left, c.right, c.margin?.of].forEach(walkOp);
-    };
-    conditions.forEach(walkCond);
-    let out = anyDay ? ['DAY'] : anyWeek || runOffset || staged ? DAY_WEEK : ALL;
-    if (posAllowed) out = out.filter((tf) => posAllowed.includes(tf));
-    const kinds = conditions.flatMap((c) => [c.left, c.right, c.margin?.of]).map((o) => o?.kind);
-    const kindRuns = { ATR: ALL.slice(1), CORR: DAY_WEEK, CH_LINE: DAY_WEEK };
-    return out.filter((tf) => kinds.every((k) => !kindRuns[k] || kindRuns[k].includes(tf)));
-  };
+describe('waiting for the server', () => {
+  const answer = (status, body) => ({ ok: status === 200, status, statusText: '', json: async () => body, text: async () => JSON.stringify(body) });
 
-  it('allows exactly what it allowed: every pair of conditions', () => {
+  it('asks until the timeframes come, also a server that does not know the endpoint yet', async () => {
     setTimeframes(null);
-    expect(getTimeframes().fromServer).toBe(false);
-    const values = ['CLOSE', 'SMA', 'ATR', 'CORR', 'CH_LINE'].flatMap((k) => ['RUN', 'DAY', 'WEEK'].flatMap((tf) => [0, -1].map((o) => op(k, tf, o))));
-    const xs = ['RUN', 'DAY', 'WEEK', 'MONTH'].flatMap((tf) => [0, -1].map((o) => op('AT_ENTRY', 'RUN', 0, { x: op('LOW', tf, o) })));
-    const all = [
-      ...values.map((v) => cmp(v)), ...values.map((v) => cmp(op('CLOSE'), op('SMA'), { margin: { sign: 'PLUS', k: 1, of: v } })), ...xs.map((x) => cmp(op('CLOSE'), x)),
-      channel('RUN'), channel('DAY'), channel('WEEK'), event, { type: 'WITHIN', bars: 2, of: event }, { type: 'WITHIN', bars: 2, of: cmp(op('CLOSE', 'WEEK')) },
-      cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'DAY'), a: event })),
-    ];
-    let n = 0;
-    all.forEach((a) => all.forEach((b) => {
-      expect(runs(a, b), JSON.stringify([a, b])).toEqual(legacy([a, b]));
-      n += 1;
-    }));
-    expect(n).toBeGreaterThan(5000);
-  });
-
-  it('the selects list only what is possible, as before; screener and watches: Day and Week', () => {
-    setTimeframes(null);
-    const h = renderToStaticMarkup(createElement(TimeframeSelect, { value: 'DAY', options: valueTimeframes('CLOSE'), onChange: () => {}, testId: 's' }));
-    expect(h.match(/<option/g)).toHaveLength(3);
-    expect(h).not.toContain('s-why');
-    expect(valueTimeframeCodes('CLOSE', { strategy: false })).toEqual(DAY_WEEK);
-    expect(featureTimeframes('WATCH')).toEqual(DAY_WEEK);
-    expect([readsEarlierBars('HOUR'), readsEarlierBars('DAY')]).toEqual([false, true]);
-  });
-
-  it('404 is definite; a server that is starting is asked again', async () => {
-    setTimeframes(null);
+    expect(timeframesKnown()).toBe(false);
     vi.useFakeTimers();
-    const answer = (status, body) => ({ ok: status === 200, status, statusText: '', json: async () => body, text: async () => JSON.stringify(body) });
-    const fetchMock = vi.fn().mockResolvedValueOnce(answer(500, null)).mockResolvedValueOnce(answer(200, fixture));
-    vi.stubGlobal('fetch', fetchMock);
-    const stop = startTimeframes({ retryMs: 100 });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(answer(500, null)).mockResolvedValueOnce(answer(404, { error: 'Not Found' }))
+      .mockResolvedValueOnce(answer(200, fixture)));
+    const problems = [];
+    startTimeframes({ retryMs: 100, onProblem: (k) => problems.push(k) });
     await vi.advanceTimersByTimeAsync(50);
-    expect(getTimeframes().fromServer).toBe(false);
-    await vi.advanceTimersByTimeAsync(200);
-    expect(getTimeframes().fromServer).toBe(true);
-    stop();
-    setTimeframes(null);
-    fetchMock.mockReset().mockResolvedValue(answer(404, { error: 'Not Found' }));
-    startTimeframes({ retryMs: 100 });
+    expect([timeframesKnown(), problems]).toEqual([false, ['DOWN']]);
+    await vi.advanceTimersByTimeAsync(300);
+    expect([timeframesKnown(), problems]).toEqual([true, ['DOWN', 'OLD']]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('stopped: no more questions', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(500, null)));
+    startTimeframes({ retryMs: 100 })();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(getTimeframes().fromServer).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('the app opens only with the timeframes', () => {
+    const gate = () => renderToStaticMarkup(createElement(TimeframesGate, null, 'the app'));
+    expect(gate()).toBe('the app');
+    setTimeframes(null);
+    expect(gate()).not.toContain('the app');
   });
 });

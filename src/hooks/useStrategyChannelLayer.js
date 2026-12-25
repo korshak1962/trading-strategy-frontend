@@ -7,29 +7,33 @@
 //
 // Responses are cached per (source incl. its bar set and channel TF, view) for the life of the hook's owner, so flipping A <-> B
 // back and forth does not refetch. A response that arrives after the source / view changed is
-// dropped.
+// dropped. The whole history of a short timeframe can take minutes: `stop` gives up waiting, `retry` asks again.
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { detectChannels, normalizeViewInfo, CHANNEL_VIEW } from '../api/channelApi';
 import {
   channelSourceKey, detectParamsFromSource, channelFetchTimeFrame, isConstructedSource, BAR_SET,
 } from '../utils/channelLayer';
 
 const IDLE = { channels: [], viewInfo: null, loading: false, error: null };
+const STOPPED = { ...IDLE, stopped: true };
 
 /**
  * @param {Object|null} source resolveChannelSource(...) result; null = no layer
  * @param {{enabled: boolean, view: 'FULL'|'INCREMENTAL'}} options
- * @returns {{channels: Array, viewInfo: Object|null, loading: boolean, error: string|null}}
+ * @returns {{channels: Array, viewInfo: Object|null, loading: boolean, startedAt?: number,
+ *   error: string|null, stopped?: boolean, stop: () => void, retry: () => void}}
  */
 export function useStrategyChannelLayer(source, { enabled, view = CHANNEL_VIEW.FULL }) {
   const sourceKey = channelSourceKey(source);
   const cache = useRef(new Map());
   const [state, setState] = useState(IDLE);
+  const [attempt, setAttempt] = useState(0);
+  const running = useRef(null); // the AbortController of the request on its way
 
   useEffect(() => {
     if (!enabled || !source) { setState(IDLE); return undefined; }
-    // A constructed source is detected on its channel TF (Day / Week), on the conditions' own bars
+    // A constructed source is detected on its channel TF, on the conditions' own bars
     // in view B; its view A is the plain full detection over the same data window.
     const tf = channelFetchTimeFrame(source);
     const barSet = isConstructedSource(source) && view === CHANNEL_VIEW.INCREMENTAL ? BAR_SET.CONSTRUCTED : null;
@@ -37,24 +41,28 @@ export function useStrategyChannelLayer(source, { enabled, view = CHANNEL_VIEW.F
     const hit = cache.current.get(key);
     if (hit) { setState({ ...hit, loading: false, error: null }); return undefined; }
 
-    let cancelled = false;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    const controller = new AbortController();
+    running.current = controller;
+    setState((prev) => ({ ...prev, loading: true, startedAt: Date.now(), error: null, stopped: false }));
     detectChannels(
-      source.ticker, source.startDate, source.endDate, [tf], detectParamsFromSource(source), true, view, { barSet }
+      source.ticker, source.startDate, source.endDate, [tf], detectParamsFromSource(source), true, view,
+      { barSet, signal: controller.signal }
     )
       .then((data) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const entry = { channels: data?.channelsByTimeframe?.[tf] || [], viewInfo: normalizeViewInfo(data, tf) };
         cache.current.set(key, entry);
         setState({ ...entry, loading: false, error: null });
       })
       .catch((err) => {
-        if (!cancelled) setState({ channels: [], viewInfo: null, loading: false, error: err.message });
+        if (!controller.signal.aborted) setState({ channels: [], viewInfo: null, loading: false, error: err.message });
       });
-    return () => { cancelled = true; };
+    return () => controller.abort();
     // `source` is represented by sourceKey (a parent may rebuild the object every render)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sourceKey, view, enabled]);
+  }, [sourceKey, view, enabled, attempt]);
 
-  return state;
+  const stop = useCallback(() => { running.current?.abort(); setState(STOPPED); }, []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { ...state, stop, retry };
 }

@@ -708,3 +708,14 @@ export const fieldLine = (model, params, name, mode = 'backtest') => {
   if (model.different) return { id: 'T2a', action: null, text: nb(`Used for all conditions. Saved: ${own}; clear the box to return to them.`) };
   return null;
 };
+
+/**
+ * The number of the run form a server error is about: `{strategyName, paramName, text}`, or null. The error names the
+ * parameter in `path` (`channelMinWidth.hour.pct`), not the strategy: with several candidates no row is marked.
+ */
+export const refusedParam = (problem, selected) => {
+  if (!minWidthParamOf(problem?.path)) return null;
+  const names = Object.keys(selected || {}).filter((name) => selected[name]?.[problem.path]);
+  if (names.length !== 1) return null;
+  return { strategyName: names[0], paramName: problem.path, text: problem.text.replace(/^(Backtest|Signals|Optimization|Screening) failed: /, '') };
+};

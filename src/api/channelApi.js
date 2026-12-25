@@ -33,6 +33,7 @@ export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMEN
 
 /**
  * POST /api/channels/detect.
+ * `signal` abandons the answer; the server is not told and may calculate on.
  * `view` is sent only for B: an A request stays byte-for-byte the pre-feature one (the backend
  * treats a missing view as FULL). The response carries, per timeframe, `viewInfo[tf]`
  * ({view, semantics, firstBarDate, lastProcessedBarDate, barCount, formingBarDate,
@@ -42,16 +43,19 @@ export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMEN
  */
 export const detectChannels = async (
   ticker, startDate, endDate, timeframes, params = null, lastActualChannelsOnly = false,
-  view = CHANNEL_VIEW.FULL, { barSet = null } = {}
+  view = CHANNEL_VIEW.FULL, { barSet = null, runTimeFrame = null, signal = null } = {}
 ) => {
   const body = { ticker, startDate: fmtDt(startDate), endDate: fmtDt(endDate, true), timeframes, params, lastActualChannelsOnly };
   if (view === CHANNEL_VIEW.INCREMENTAL) body.view = CHANNEL_VIEW.INCREMENTAL;
-  // A constructed strategy's own bars (view B, Day / Week only): absent = the strategies' bars
+  // A constructed strategy's own bars (view B only): absent = the strategies' bars
   if (barSet) body.barSet = barSet;
+  // The channels a run on this timeframe saw on its bar `endDate`
+  if (runTimeFrame) body.runTimeFrame = runTimeFrame;
   const res = await fetch(`${API_BASE_URL}/detect`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   });
   if (!res.ok) {
     let detail = '';
@@ -99,14 +103,14 @@ export const normalizeViewInfo = (result, tf) => {
  * older backend: callers treat a non-numeric volume as "no volume". HOUR / MIN5 bars also carry
  * `inRunSession` (does a strategy decide on the bar); other timeframes and an older backend do not.
  */
-export const fetchPrices = async (ticker, timeframe, startDate, endDate) => {
+export const fetchPrices = async (ticker, timeframe, startDate, endDate, { signal = null } = {}) => {
   const params = new URLSearchParams({
     ticker,
     timeframe,
     start: fmtDt(startDate),
     end: fmtDt(endDate, true),
   });
-  const res = await fetch(`${API_BASE_URL}/prices?${params}`);
+  const res = await fetch(`${API_BASE_URL}/prices?${params}`, signal ? { signal } : undefined);
   if (!res.ok) {
     recordProblem({ source: 'Price fetch', status: res.status, message: `Price fetch failed: ${res.status} ${res.statusText}` });
     throw new Error(`Price fetch failed: ${res.status} ${res.statusText}`);

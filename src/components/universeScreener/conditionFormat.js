@@ -4,7 +4,7 @@
 // backend FilterValidator rules (architect.md "Universe screener rev 1" §8.4). The server stays the
 // authority: its 400 message is shown as is.
 
-import { isLongerTimeframe, shortestTimeframe, timeframeLabel } from '../../api/timeframes';
+import { isLongerTimeframe, isTimeframe, shortestTimeframe, timeframeLabel } from '../../api/timeframes';
 import { valueTimeframeProblem } from '../../utils/whereCanRun';
 import { isMultiple, marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/margin';
 import { channelOperandProblems, readsChannel, sameChannelSpec, channelReadsOf } from '../../utils/channelOperand';
@@ -116,9 +116,15 @@ export const evalTfOf = (conditions) => {
   return shortestTimeframe(tfs) || 'DAY';
 };
 
-/** A value of a longer timeframe at [0] (WEEK[0] in a DAY filter): the forming period, provisional until it closes. */
+/** A value of a longer timeframe at [0] (WEEK[0] in a DAY filter): the period so far, provisional until it closes. */
 export const isProvisionalOperand = (o, evalTf) =>
   !!o && o.kind !== 'CONST' && (Number(o.offset) || 0) === 0 && isLongerTimeframe(o.tf, evalTf);
+
+/** The tooltip of that provisional value: "The week so far, built from the bars up to the basis day: ..." */
+export const provisionalText = (tf, evalTf) => {
+  const period = timeframeLabel(tf).toLowerCase();
+  return `The ${period} so far, built from the bars up to the last ${timeframeLabel(evalTf).toLowerCase()} the filter sees: provisional until the ${period} closes.`;
+};
 
 /** `opts.filter`: a screener filter's operand (its channel's min width is the filter's, not printed). */
 export const operandCaption = (o, evalTf, opts = {}) => {
@@ -210,9 +216,9 @@ export const RUN_TF = 'RUN';
 
 /**
  * Errors of one plain operand (field / indicator / CONST); also the constructor's brick X (stage 4b).
- * `inPosition`: the value inside a value of the open long, which has timeframes of its own.
+ * `inside`: IN_POSITION / IN_EVENT, a value inside a function that limits its timeframes (whereCanRun.js).
  */
-export const validateOperand = (o, side, allowRun, inPosition = false) => {
+export const validateOperand = (o, side, allowRun, inside = null) => {
   const errs = [];
   const { kinds } = getIndicatorCatalog();
   if (side === 'left' && o?.kind === CONST_KIND) {
@@ -237,7 +243,7 @@ export const validateOperand = (o, side, allowRun, inPosition = false) => {
   });
   if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
   else {
-    const tfProblem = valueTimeframeProblem(o.kind, o.tf, { strategy: allowRun, inPosition });
+    const tfProblem = valueTimeframeProblem(o.kind, o.tf, { strategy: allowRun, inside });
     if (tfProblem) errs.push(`${kindName(o.kind)}: ${tfProblem}`);
   }
   const off = Number(o.offset);
@@ -476,4 +482,17 @@ export const REASON_TEXT = Object.freeze({
   STRATEGY_ERROR: 'the strategy failed on this ticker',
 });
 
-export const reasonText = (r) => (r ? REASON_TEXT[r] || r : '');
+/** `status`: on a timeframe with few bars a missing parent is no answer (not evaluated), else it is a fail. */
+export const reasonText = (r, status = null) => {
+  if (!r) return '';
+  const text = REASON_TEXT[r] || r;
+  return status === 'NOT_EVALUATED' && r.startsWith('NO_PARENT_') ? `${text}: too few bars in the history to expect one` : text;
+};
+
+/** The tooltip of a flag of a result row, or null. */
+export const flagTitle = (flag) => {
+  const stored = /^([A-Z0-9]+)_STORED_MISMATCH$/.exec(flag || '');
+  if (!stored || !isTimeframe(stored[1])) return null;
+  const period = timeframeLabel(stored[1]).toLowerCase();
+  return `The stored ${period} differs from the ${period} built from its days. The filter used the ${period} built from the days.`;
+};

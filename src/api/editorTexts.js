@@ -20,8 +20,8 @@ import { useSyncExternalStore } from 'react';
 export const SOURCE_GROUPS = Object.freeze([
   { name: 'MARKET', label: 'Market data', tooltip: 'A price-bar field or an indicator.' },
   { name: 'NUMBER', label: 'Number', tooltip: 'A fixed number (right side only).' },
-  { name: 'LEVELS', label: 'Levels (DAY / WEEK)', tooltip: 'Lines and distances from the level tracker (DAY / WEEK runs only).' },
-  { name: 'EVENT_FUNCTIONS', label: 'From the last event (DAY / WEEK)',
+  { name: 'LEVELS', label: 'Levels', tooltip: 'Lines and distances from the level tracker.' },
+  { name: 'EVENT_FUNCTIONS', label: 'From the last event',
     tooltip: 'A value remembered since a market event last happened. It follows the event, not your trade.' },
   { name: 'POSITION_FUNCTIONS', label: 'From my open long (LONG only)',
     tooltip: 'A value from your open long. Without one the condition is false. Not in "Cover short" rules.' },
@@ -32,7 +32,7 @@ export const SOURCE_TEXTS = Object.freeze({
   PRICE_BAR: { label: 'Price bar',
     tooltip: 'The bar (candle) itself: open, high, low, close or volume. "Price broke the previous high" = Price bar Close, bars back 0, is above Price bar High, bars back −1.' },
   CONST: { label: 'Number', tooltip: 'A fixed number. Fits any unit. Linkable.' },
-  LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the support / resistance level tracker (run TF, DAY / WEEK).' },
+  LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the support / resistance level tracker (Run TF).' },
   // an editor choice, never an operand kind: the number 0 with a margin
   MULTIPLE: { label: 'k × indicator', tooltip: 'A multiple of an indicator that is a distance in price: 7 × ATR 14.' },
 });
@@ -71,13 +71,9 @@ export const OPERATOR_TEXTS = Object.freeze({
   LTE: { menuLabel: 'is at or below (≤)', tooltip: 'The left value is less than or equal to the right value.' },
 });
 
-/** Operand timeframes (the written `tf` codes stay RUN / DAY / WEEK). */
+/** Operand timeframes: the server describes its own, only Run TF has a copy here. */
 export const TIMEFRAME_TEXTS = Object.freeze({
   RUN: { label: 'Run TF', tooltip: 'The backtest\'s own timeframe.' },
-  DAY: { label: 'Day', tooltip: 'The DAY bar. On a DAY run the same as Run TF.' },
-  WEEK: { label: 'Week', tooltip: 'The WEEK bar. On a DAY run the forming week (provisional).' },
-  // at_entry_higher_tf: offered only in the X picker of a value of your open long (backend EditorHelpTexts)
-  MONTH: { label: 'Month', tooltip: 'The MONTH bar. Only inside a value of your open long, with Bars back −1 or earlier (a closed month).' },
 });
 
 /** Help of the operand / comparison controls (meta.operandHelp.help). */
@@ -85,7 +81,7 @@ export const OPERAND_HELP = Object.freeze({
   leftValue: 'The value tested on each bar.',
   rightValue: 'The value the left value is compared with.',
   source: 'Where the value comes from: the price bar, an indicator, a number, the level tracker or a value remembered since an event or since your entry.',
-  tf: 'Where the value is read. Run TF = the backtest\'s own timeframe. On HOUR / MIN5 / MONTH only Run TF with Bars back 0. WEEK on a DAY run = the forming week (provisional). Month only inside a value of your open long, Bars back −1 or earlier.',
+  tf: 'Where the value is read. Run TF = the backtest\'s own timeframe. A strategy can read its own timeframe or a longer one. A longer one with Bars back 0 = the period so far (provisional).',
   field: 'Which price of the bar: open, high, low, close or volume.',
   n: 'Bars the indicator uses. Linkable.',
   const: 'The number to compare with. Linkable.',
@@ -107,7 +103,7 @@ export const MARGIN_HELP = Object.freeze({
   marginSource: 'The indicator the distance is measured in: one whose value is a distance in price.',
   marginTf: 'The timeframe the margin\'s indicator is read on. Run TF = the backtest\'s own timeframe.',
   marginLength: 'Bars the margin\'s indicator uses. Linkable.',
-  marginOffset: '−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar, the only choice on HOUR and MONTH runs.',
+  marginOffset: '−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar.',
 });
 
 // ---- Levels (meta.levels) ----
@@ -210,7 +206,7 @@ export const BRICK_TEXTS = Object.freeze({
 
 export const BRICKS_HELP = Object.freeze({
   groupLabel: 'From the last event',
-  group: 'A value remembered since a market event last happened. It follows the event, not your trade. DAY / WEEK only. Levels starts at the run window start, so results depend on the From date.',
+  group: 'A value remembered since a market event last happened. It follows the event, not your trade. Levels starts at the run window start, so results depend on the From date.',
   x: 'Value X: what the function reads (a bar field, an indicator or a Levels line).',
   a: 'Event: the market event the function counts from.',
   anchorType: 'The kind of event the function counts from: a Levels event, a comparison or a channel condition (no functions inside).',
@@ -224,7 +220,7 @@ export const BRICKS_HELP = Object.freeze({
 
 export const POSITION_TEXTS = Object.freeze({
   AT_ENTRY: { label: 'Value at entry',
-    tooltip: 'X on your long\'s entry bar (a seeded watch: the seed bar). Close at entry above 0 = "in a long"; close below close at entry with tolerance −5 = a 5 % stop. Low, Week, −1 on a Day run = the low of the week before the week you bought in.' },
+    tooltip: 'X on your long\'s entry bar (a seeded watch: the seed bar). Close at entry above 0 = "in a long"; close below close at entry with tolerance −5 = a 5 % stop.' },
   MAX_SINCE_ENTRY: { label: 'Highest since entry', tooltip: 'The highest X since entry (the entry bar excluded), skipping the last n bars: a trailing line.' },
   MIN_SINCE_ENTRY: { label: 'Lowest since entry', tooltip: 'The lowest X since entry (the entry bar excluded), skipping the last n bars.' },
   // R5 v2 F1
@@ -237,14 +233,14 @@ export const POSITION_TEXTS = Object.freeze({
 export const POSITION_HELP = Object.freeze({
   groupLabel: 'From my open long',
   group: 'A value from your open long. Without one the condition is false. Not in "Cover short" rules.',
-  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run (Week or Month on a Day run, Month on a Week run) with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.',
+  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.',
   lag: 'Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.',
   levels: "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
   // Helper access P1 S0: the trailing ATR stop's fields (backend EditorHelpTexts.positionHelp)
   trailX: 'Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.',
   trailK: "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
   trailN: 'ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.',
-  trailAtrTf: "ATR timeframe: Day or Week. The ATR of the last day / week closed by the previous bar's close. On a weekly run the stop is checked at week closes only.",
+  trailAtrTf: "The timeframe of the ATR. The ATR of its last bar closed by the previous bar's close. The stop is checked at the closes of the run's bars only.",
   badge: 'uses my open long',
   badgeTooltip: 'This rule reads your open long, so the strategy depends on the position.',
   noLong: 'Without an open long the condition is false.',
@@ -266,7 +262,7 @@ export const positionRefusedText = () => POSITION_REFUSED_REASON;
 export const CHANNEL_METRIC_TEXTS = Object.freeze({
   POSITION: { label: 'Position in channel',
     tooltip: 'Where the close sits in the channel: 0 = on the lower line, 1 = on the upper line; below 0 or above 1 = outside.' },
-  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising.' },
+  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year. Positive = rising.' },
   WIDTH_PCT: { label: 'Width, % of price', tooltip: 'Width of the channel in % of price.' },
   WIDTH: { label: 'Width, price', tooltip: 'Width of the channel in price on the bar: upper line − lower line.' },
   AGE_BARS: { label: 'Age, bars', tooltip: 'Bars of the channel\'s timeframe since the channel started.' },
@@ -277,7 +273,7 @@ export const CHANNEL_METRIC_TEXTS = Object.freeze({
 /** Screener metrics (semantics A, ScreenerMetaDTO.metricHelp; TOUCHES_* only here). */
 export const SCREENER_METRIC_TEXTS = Object.freeze({
   WIDTH_PCT: { label: 'Width, % of price', tooltip: 'Width of the channel in % of price.' },
-  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising.' },
+  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year. Positive = rising.' },
   POSITION: { label: 'Position in channel',
     tooltip: 'Where the close sits in the channel: 0 = on the lower line, 1 = on the upper line; below 0 or above 1 = outside.' },
   AGE_BARS: { label: 'Age, bars', tooltip: 'Bars of the channel\'s timeframe since the channel started.' },
@@ -287,10 +283,8 @@ export const SCREENER_METRIC_TEXTS = Object.freeze({
 
 export const CHANNEL_HELP = Object.freeze({
   source: 'A condition on the recursive price channel as of the previous bar (no look-ahead).',
-  tf: 'Timeframe of the channel. Channels run on DAY / WEEK only.',
-  'tf.RUN': 'The timeframe the strategy runs on (DAY or WEEK).',
-  'tf.DAY': 'A DAY channel: the strategy then runs on DAY only.',
-  'tf.WEEK': 'A WEEK channel (weeks built from DAY bars); on a DAY run the channel as of the previous week.',
+  tf: 'Timeframe of the channel: that of the run or a longer one.',
+  'tf.RUN': 'The timeframe the strategy runs on.',
   level: 'Channel depth: 0 = the deepest confirmed channel, 1 its parent, 2 its grandparent.',
   'level.0': 'Current (0)',
   'level.1': 'Parent (1)',
@@ -345,9 +339,9 @@ export const AXIS_HELP = Object.freeze({
 export const RULE_TEXTS = Object.freeze({
   emptyRule: 'No conditions yet. Add a Comparison, Channel, Level event or Within below.',
   rowCompare: 'Compare two values on the bar: a price, an indicator, a Levels line, a value from the last event or from your open long.',
-  rowChannel: 'A condition on the recursive price channel (position inside it, slope, width, age, exists), as of the previous bar. DAY / WEEK only.',
-  rowLevel: 'An event of the support/resistance level tracker on this bar (breakout, confirmation, failure, support break, resistance reached). DAY / WEEK only.',
-  rowWithin: 'True if an event happened on any of the last k bars, e.g. "a confirmation within the last 5 bars". DAY / WEEK only.',
+  rowChannel: 'A condition on the recursive price channel (position inside it, slope, width, age, exists), as of the previous bar.',
+  rowLevel: 'An event of the support/resistance level tracker on this bar (breakout, confirmation, failure, support break, resistance reached).',
+  rowWithin: 'True if an event happened on any of the last k bars, e.g. "a confirmation within the last 5 bars".',
   signalType: 'What the rule does when all its conditions hold on a bar.',
   unknownSuffix: '(not in this version)',
 });

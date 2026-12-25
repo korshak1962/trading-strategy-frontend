@@ -4,7 +4,7 @@
 // applies the limits of api/timeframes.js to conditions. Both answers keep every reason, so a screen never
 // shows an impossible timeframe without words.
 import {
-  RUN, featureTimeframes, getTimeframes, isTimeframe, limitText, limitsOf, timeframeCodes, timeframeLabel, timeframesText,
+  RUN, featureTimeframes, isTimeframe, limitText, limitsOf, timeframeCodes, timeframeLabel, timeframesText,
 } from '../api/timeframes';
 import {
   CONST_KIND, LEVEL_KIND, descriptorOf, isPositionLevelsOperand, isPositionOperand, isStagedOperand, kindName,
@@ -13,51 +13,47 @@ import { POSITION_TEXTS, BRICK_TEXTS } from '../api/editorTexts';
 
 const kindLabel = (kind) => POSITION_TEXTS[kind]?.label || BRICK_TEXTS[kind]?.label || descriptorOf(kind)?.menuLabel || kindName(kind);
 
-/** FALLBACK: a server without the endpoint limits an indicator by the lists of its description. */
-const kindRules = (kind, inPosition = false) => {
-  const d = getTimeframes().fromServer ? null : descriptorOf(kind);
-  if (!d) return [];
-  const own = d.timeframes.filter((tf) => tf !== RUN);
-  const values = inPosition ? [...own, ...d.runTimeframes] : [...own, ...(d.timeframes.includes(RUN) ? d.runTimeframes : [])];
-  const rule = (o) => ({ id: 'OLD_INDICATOR', feature: kind, runTimeframes: null, operandTimeframes: null, maxBarsBack: null, advice: '', ...o });
-  return [
-    rule({ runTimeframes: d.runTimeframes, reason: 'not available on this timeframe yet' }),
-    ...(own.length ? [rule({ operandTimeframes: values, reason: 'no value of this timeframe yet' })] : []),
-  ];
-};
+/** Where a value stands: inside a value of the open long, inside Within / From the last event (null = neither). */
+export const IN_POSITION = 'POSITION';
+export const IN_EVENT = 'EVENT';
+/** The feature of the function around the value, and the feature of a value inside it. */
+const PLACE = Object.freeze({
+  [IN_POSITION]: { around: 'POSITION', value: 'POSITION_VALUE' },
+  [IN_EVENT]: { around: 'EVENTS', value: 'EVENT_VALUE' },
+});
 
-const valueRead = (kind, tf, barsBack, inPosition = false) => ({
-  what: kindLabel(kind),
-  features: [kind, ...(inPosition ? ['POSITION_VALUE'] : [tf && tf !== RUN ? 'FIXED_TIMEFRAME' : barsBack ? 'BARS_BACK' : null])].filter(Boolean),
+/** One value (`kind`), or a channel condition (null), read on `tf`. */
+const valueRead = (kind, tf, barsBack, inside = null) => ({
+  what: kind ? kindLabel(kind) : 'channel',
+  features: [kind || 'CHANNEL', PLACE[inside]?.value].filter(Boolean),
   tf: tf || RUN,
   barsBack,
-  extraRules: kindRules(kind, inPosition),
 });
 
 /** Everything one condition reads, in reading order: `[{what, features, tf, barsBack}]`. */
 export const readsOf = (condition) => {
   const out = [];
   const feature = (what, ...features) => out.push({ what, features, tf: RUN, barsBack: 0 });
-  const walkOperand = (o, inPosition = false) => {
+  const walkOperand = (o, inside = null) => {
     if (!o?.kind || o.kind === CONST_KIND) return;
     if (isPositionOperand(o)) {
       feature(kindLabel(o.kind), 'POSITION', ...(isPositionLevelsOperand(o) ? ['LEVELS'] : []));
-      walkOperand(o.x, true);
+      walkOperand(o.x, IN_POSITION);
     } else if (o.kind === LEVEL_KIND) feature('Levels', 'LEVELS');
     else if (isStagedOperand(o)) {
       feature(kindLabel(o.kind), 'EVENTS');
-      walkOperand(o.x);
-      walkCondition(o.a);
-    } else out.push(valueRead(o.kind, o.tf, Number(o.offset) || 0, inPosition));
+      walkOperand(o.x, IN_EVENT);
+      walkCondition(o.a, IN_EVENT);
+    } else out.push(valueRead(o.kind, o.tf, Number(o.offset) || 0, inside));
   };
-  const walkCondition = (c) => {
+  const walkCondition = (c, inside = null) => {
     if (!c) return;
-    if (c.type === 'CHANNEL_METRIC') out.push({ what: 'channel', features: ['CHANNEL'], tf: c.tf || RUN, barsBack: 0 });
+    if (c.type === 'CHANNEL_METRIC') out.push(valueRead(null, c.tf, 0, inside));
     else if (c.type === 'LEVEL_EVENT') feature('Levels', 'LEVELS');
     else if (c.type === 'WITHIN') {
       feature('Within', 'EVENTS');
-      walkCondition(c.of);
-    } else [c.left, c.right, c.margin?.of].forEach((o) => walkOperand(o));
+      walkCondition(c.of, IN_EVENT);
+    } else [c.left, c.right, c.margin?.of].forEach((o) => walkOperand(o, inside));
   };
   walkCondition(condition);
   return out;
@@ -74,7 +70,10 @@ const causesOf = (condition) => {
   timeframeCodes().forEach((run) => reads.forEach((read) => {
     const { general, rules } = limitsOf(read, run);
     if (general) add(`reads ${read.tf}`, run, { ruleKind: 'GENERAL', reads: read.tf, reason: null, advice: null });
-    rules.forEach((r) => add(`${read.what}|${r.reason}|${r.advice}`, run, { ruleKind: r.id, what: read.what, reason: r.reason, advice: r.advice || null }));
+    rules.forEach((r) => add(`${read.what}|${r.reason}|${r.advice}`, run, {
+      // "Run on Day or Week." of a limit on the run alone says no more than the list of timeframes beside it
+      ruleKind: r.id, what: read.what, reason: r.reason, advice: (r.operandTimeframes || r.maxBarsBack != null) && r.advice ? r.advice : null,
+    }));
   }));
   return [...found.values()];
 };
@@ -147,15 +146,15 @@ const firstLimit = (tf, readFor, runs) => {
 /**
  * The timeframes of a value: `[{code, limit}]`, `limit` = the rule that makes it impossible, null = possible.
  * @param {string|null} kind the value's kind; null = a channel condition
- * @param {{strategy?: boolean, inPosition?: boolean}} [opts] `strategy` false = a screener filter (no Run TF, the
- *   filter itself works on the timeframe); `inPosition` = the value inside a value of the open long
+ * @param {{strategy?: boolean, inside?: string|null}} [opts] `strategy` false = a screener filter (no Run TF, the
+ *   filter itself works on the timeframe); `inside` = IN_POSITION / IN_EVENT
  */
-export const valueTimeframes = (kind, { strategy = true, inPosition = false } = {}) => {
+export const valueTimeframes = (kind, { strategy = true, inside = null } = {}) => {
   const codes = timeframeCodes();
   const read = (tf) => {
-    if (!strategy) return { features: ['SCREENER', kind], tf, barsBack: 0, extraRules: kindRules(kind) };
-    const r = kind ? valueRead(kind, tf, -1, inPosition) : { features: ['CHANNEL'], tf, barsBack: 0 };
-    return inPosition ? { ...r, features: [...r.features, 'POSITION'] } : r;
+    const r = valueRead(kind, tf, strategy && kind ? -1 : 0, inside);
+    const around = strategy ? PLACE[inside]?.around : 'SCREENER';
+    return around ? { ...r, features: [around, ...r.features] } : r;
   };
   const list = codes.map((code) => ({ code, limit: firstLimit(code, read, strategy ? codes : [code]) }));
   return strategy ? [{ code: RUN, limit: null }, ...list] : list;
@@ -172,17 +171,20 @@ export const valueTimeframeProblem = (kind, tf, opts) => {
   return `${timeframeLabel(tf) || 'This timeframe'} is not available here${why ? `: ${why}` : '.'}`;
 };
 
+const canReadInPosition = (tf, barsBack, run) => {
+  const l = limitsOf({ features: [PLACE[IN_POSITION].around, PLACE[IN_POSITION].value], tf, barsBack }, run);
+  return !l.general && l.rules.length === 0;
+};
+
 /**
  * Inside a value of the open long: does Bars back −1 let the strategy run on timeframes where 0 does not (there the
  * period of `tf` is still forming).
  */
-export const closedPeriodWidens = (tf) => tf !== RUN && timeframeCodes().some((run) => {
-  const can = (barsBack) => {
-    const l = limitsOf({ features: ['POSITION', 'POSITION_VALUE'], tf, barsBack }, run);
-    return !l.general && l.rules.length === 0;
-  };
-  return can(-1) && !can(0);
-});
+export const closedPeriodWidens = (tf) => tf !== RUN && timeframeCodes().some((run) => canReadInPosition(tf, -1, run) && !canReadInPosition(tf, 0, run));
+
+/** Inside a value of the open long: no run reads `tf` at Bars back 0, but one reads it at −1 (Month today). */
+export const needsClosedPeriod = (tf) => tf !== RUN && isTimeframe(tf) && !timeframeCodes().some((run) => canReadInPosition(tf, 0, run))
+  && timeframeCodes().some((run) => canReadInPosition(tf, -1, run));
 
 /** The timeframes of the screener: a filter's values and its strategy conditions. */
 export const screenerTimeframes = () => featureTimeframes('SCREENER').filter(isTimeframe);

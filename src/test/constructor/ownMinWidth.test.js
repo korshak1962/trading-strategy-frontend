@@ -36,7 +36,7 @@ const rule = (id, signalType, conditions) => ({ id, signalType, note: '', condit
 const values = (params, ...names) => names.map((n) => params[n]?.value);
 
 beforeEach(() => setTimeframes(timeframes));
-afterEach(() => setTimeframes(null));
+afterEach(() => setTimeframes(timeframes));
 
 // R1 reads Hour (the width condition), Day and Week
 const THREE = [rule(1, 'LongOpen', [metric(1, 'DAY', 'POSITION', { max: 0.25 }), width(2, 'HOUR', 5), metric(3, 'WEEK', 'POSITION', { max: 0.5 })])];
@@ -192,9 +192,9 @@ describe('run: which numbers are shown', () => {
   });
 
   it('a server that does not say it takes own numbers: no button', () => {
-    expect(OLD_META.ownTimeframes).toBeNull();
+    expect(OLD_META.ownTimeframes).toEqual([]);
     const ps = paramsOf();
-    expect(addableOwn(run(ps, { own: OLD_META.ownTimeframes || [] }), ps)).toEqual([]);
+    expect(addableOwn(run(ps, { own: OLD_META.ownTimeframes }), ps)).toEqual([]);
   });
 
   it('Optimize: a range on an unused number goes fixed, on a used one it stays; an untouched run is not changed', () => {
@@ -270,7 +270,7 @@ describe('constructor: own numbers', () => {
     const f = minWidthFields([rule(1, 'LongOpen', [metric(1, 'RUN', 'POSITION', { max: 1 })])]);
     expect(f.tfs).toEqual(ALL);
     expect(addableTimeframes({ unit: 'PCT', value: 5, hour: '' }, f, META)).toEqual(['MIN5', 'DAY', 'WEEK', 'MONTH']);
-    expect(addableTimeframes({ unit: 'PCT', value: 5 }, f, OLD_META)).toEqual(['WEEK']); // what a server that does not say stores
+    expect(addableTimeframes({ unit: 'PCT', value: 5 }, f, OLD_META)).toEqual([]); // a server that does not say
     expect(commonTimeframes({ unit: 'PCT', value: 5, hour: 1, week: '' }, f)).toEqual(['MIN5', 'DAY', 'WEEK', 'MONTH']);
     const ctx = { setting: { unit: 'PCT', value: 5, hour: 1 }, fields: f, unit: 'PCT' };
     ctx.valueFor = (tf) => minWidthFor(ctx.setting, f, tf);

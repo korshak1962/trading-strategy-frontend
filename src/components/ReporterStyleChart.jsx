@@ -40,6 +40,7 @@ import { useBarChannels } from '../hooks/useBarChannels';
 import { useEscapeLayer } from '../hooks/useEscapeLayer';
 import BarDecisionPanel from './charts/BarDecisionPanel';
 import { panelDate } from '../utils/barChannels';
+import { periodSoFar, timeframeLabel } from '../api/timeframes';
 
 // Pane canvases, top to bottom - used to tell which pane the cursor is over.
 const PANE_CANVASES = [
@@ -51,9 +52,9 @@ const PANE_CANVASES = [
   { pane: 'indicator', selector: '.indicator-chart-canvas', many: true },
 ];
 
-// "Wed 2023-01-11" of a bar time (exchange-local fields carried as UTC, utils/dates).
+// "Wed 2023-01-11", with the time for a bar inside the day, of a bar time (exchange-local fields carried as UTC, utils/dates).
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const weekdayDate = (date) => `${WEEKDAYS[date.getUTCDay()]} ${date.toISOString().slice(0, 10)}`;
+const barMoment = (date) => `${WEEKDAYS[date.getUTCDay()]} ${panelDate(date.toISOString())}`;
 
 // Extra hit width (px, each side) around a trade bar - a 1-2 bar trade is only a few px wide.
 const TRADE_HIT_SLOP_PX = 4;
@@ -522,7 +523,7 @@ const ReporterStyleChart = ({
   // Everything else - a bar without a signal, a signal nothing was recorded for - asks the detection
   const everySignalRead = selectedSignals.length > 0 && selectedSignals.every((signal) => (
     selectedTradeChannels.some((tc) => tc.signalType === signal.type) || recordedChannels(data?.channels, signal).length > 0));
-  const barResults = useBarChannels(everySignalRead ? null : barChannelSources, data?.prices, selectedIndex, Boolean(selection?.viaKey));
+  const { results: barResults, ask: askChannel, cancel: cancelChannel } = useBarChannels(everySignalRead ? null : barChannelSources, data?.prices, selectedIndex, Boolean(selection?.viaKey));
   const panelOpen = selectedIndex !== null && !priceOnly;
   const runTimeFrame = barChannelSources?.[0]?.timeFrame ?? null;
   const barLines = useMemo(() => {
@@ -1102,7 +1103,8 @@ const ReporterStyleChart = ({
           const value = ruleValueAtMs(series, closestMs);
           if (value === null) return;
           const notes = [];
-          if (series.partialPeriod === 'WEEK') notes.push(`week so far (to ${weekdayDate(closestPrice.date)})`);
+          if (series.partialPeriod) notes.push(`${periodSoFar(series.partialPeriod)} (to ${barMoment(closestPrice.date)})`);
+          if (series.asOfPreviousPeriod) notes.push(`as of the ${timeframeLabel(series.timeFrame).toLowerCase()} before`);
           if (isProvisionalAtMs(series, closestMs)) notes.push('not closed yet');
           indicatorValues.push({ name: seriesLabel(series), value, color: series.color, note: notes.join(', ') || null,
             title: series.codeLabel ? `${seriesLabel(series)} (${series.codeLabel})` : null });
@@ -1911,6 +1913,8 @@ const ReporterStyleChart = ({
           checklist={selectedChecklist}
           runTimeFrame={runTimeFrame}
           onClear={clearSelection}
+          onAskChannel={askChannel}
+          onCancelChannel={cancelChannel}
         />
       )}
 

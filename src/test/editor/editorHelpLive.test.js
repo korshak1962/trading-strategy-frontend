@@ -187,9 +187,18 @@ describe('one "From my open long" refused text (R4 / M6)', () => {
   });
 });
 
+// A backend text that names timeframes says what this backend can do: the copy here stays general (or is absent),
+// so that a new timeframe changes nothing here
+const OF_TIMEFRAME = /^TIMEFRAME_TEXTS\.(?!RUN\.)/;
+const NAMES_TIMEFRAME = /\b(MIN5|HOUR|DAY|WEEK|MONTH|5 Min|Hour|Day|Week|Month)\b/;
+
 describe('fallbacks equal the backend texts (M8, meta_help.txt copy)', () => {
+  it('no fallback names a timeframe', () => {
+    expect(pairs().filter(([, fb]) => NAMES_TIMEFRAME.test(fb ?? '')).map(([p, fb]) => `${p}: ${fb}`)).toEqual([]);
+  });
+
   it('every key on both sides, every text equal', () => {
-    const diffs = pairs().filter(([, fb, live]) => (fb ?? null) !== (live ?? null))
+    const diffs = pairs().filter(([p, fb, live]) => (fb ?? null) !== (live ?? null) && !OF_TIMEFRAME.test(p) && !NAMES_TIMEFRAME.test(live ?? ''))
       .map(([p, fb, live]) => `${p}\n   fallback: ${JSON.stringify(fb)}\n   backend:  ${JSON.stringify(live)}`);
     expect(diffs, diffs.join('\n')).toEqual([]);
   });

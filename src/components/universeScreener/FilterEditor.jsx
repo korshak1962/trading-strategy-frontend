@@ -272,7 +272,7 @@ export default function FilterEditor({
           </h2>
           <div className="text-sm text-gray-600">
             Evaluated on <b>{timeframeLabel(evalTf)}</b> closes
-            <span className="ml-1 text-xs text-gray-500">(Day when any condition, operand or strategy runs on Day; a strategy condition always makes it Day)</span>
+            <span className="ml-1 text-xs text-gray-500">(the shortest timeframe of the conditions; a strategy condition always makes it Day)</span>
           </div>
         </div>
 

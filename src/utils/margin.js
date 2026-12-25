@@ -15,7 +15,7 @@ import {
   CONST_KIND, defaultLengthOf, descriptorOf, getIndicatorCatalog, isStagedOperand, operandUnitOf,
   offersKind, readsChannelKind,
 } from '../api/indicatorCatalog';
-import { RUN, readsEarlierBars } from '../api/timeframes';
+import { RUN } from '../api/timeframes';
 import { valueTimeframeCodes } from './whereCanRun';
 
 export const MARGIN_UNIT = 'PRICE_RANGE';
@@ -34,7 +34,7 @@ export const marginKinds = (allowRun = true) => getIndicatorCatalog().kinds
   .filter((kind) => descriptorOf(kind) && operandUnitOf({ kind }) === MARGIN_UNIT && offersKind(kind, allowRun));
 
 /** The Bars back a margin indicator starts at: the bar before, but this bar for a channel (known since the bar before). */
-export const marginOffsetOf = (kind, runTf) => (!readsEarlierBars(runTf) || readsChannelKind(kind) ? 0 : -1);
+export const marginOffsetOf = (kind) => (readsChannelKind(kind) ? 0 : -1);
 
 const isPriceSide = (o) => !!o && (o.kind === CONST_KIND || ['PRICE', MARGIN_UNIT].includes(operandUnitOf(o)));
 
@@ -46,10 +46,10 @@ export const marginDisabledReason = (c) => (marginFits(c) ? null : MARGIN_UNIT_T
 
 /**
  * The margin "+ Margin" adds: + for "is above", − for "is below"; k 1; the first margin indicator at its
- * default length; the right side's timeframe (the left side's when the right is a number); Bars back −1,
- * or 0 on a run timeframe that allows only 0. null when no indicator can be a margin.
+ * default length; the right side's timeframe (the left side's when the right is a number); Bars back as
+ * marginOffsetOf. null when no indicator can be a margin.
  */
-export const newMargin = (c, { allowRun = false, runTf = null } = {}) => {
+export const newMargin = (c, { allowRun = false } = {}) => {
   const kind = marginKinds(allowRun)[0];
   if (!kind) return null;
   const from = c?.right && c.right.kind !== CONST_KIND ? c.right : c?.left;
@@ -59,7 +59,7 @@ export const newMargin = (c, { allowRun = false, runTf = null } = {}) => {
     sign: ['LT', 'LTE'].includes(c?.op) ? 'MINUS' : 'PLUS',
     k: MARGIN_K.defaultValue,
     of: {
-      kind, n: defaultLengthOf(kind), tf: tfs.includes(tf) ? tf : tfs[0], offset: marginOffsetOf(kind, runTf), value: '',
+      kind, n: defaultLengthOf(kind), tf: tfs.includes(tf) ? tf : tfs[0], offset: marginOffsetOf(kind), value: '',
     },
   };
 };
@@ -85,14 +85,14 @@ export const multipleDisabledReason = (leftUnit) => (leftUnit === MARGIN_UNIT
  * The comparison after its right side became `right`: picking the form writes 0 + k × ATR of the left value's
  * timeframe without a tolerance, leaving it removes the margin. `allowRun` false = a screener filter.
  */
-export const withRight = (c, right, { runTf = null, allowRun = true } = {}) => {
+export const withRight = (c, right, { allowRun = true } = {}) => {
   const was = isMultiple(c);
   if (!!right?.asMultiple === was) return { ...c, right };
   if (was) {
     const { margin: _margin, ...rest } = c;
     return { ...rest, right };
   }
-  const margin = newMargin({ ...c, right }, { allowRun, runTf });
+  const margin = newMargin({ ...c, right }, { allowRun });
   if (!margin) return c;
   const k = readsChannelKind(c.left?.kind) ? CHANNEL_WIDTH_K : MARGIN_K.defaultValue;
   return { ...c, right, tolerancePct: 0, margin: { ...margin, sign: 'PLUS', k } };

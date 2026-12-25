@@ -105,6 +105,7 @@ export const buildRuleSeriesEntries = (chartDataDTO, alignPrices = null) => {
       defaultHidden: s.defaultOn === false,
       group: ruleGroupId(s.strategyKey || ''),
       partialPeriod: s.partialPeriod || null,
+      asOfPreviousPeriod: s.asOfPreviousPeriod === true,
       priceIndicatorKey: s.priceIndicatorKey || null,
       provisionalFrom: Number.isInteger(s.provisionalFrom) ? s.provisionalFrom : null,
       segmentStarts: new Set((s.segmentStarts || []).filter(Number.isInteger)),

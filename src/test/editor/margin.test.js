@@ -77,8 +77,8 @@ describe('prefill', () => {
     expect(newMargin(newCompareCondition()).of.tf).toBe('DAY');
   });
 
-  it('Bars back is −1, but 0 on HOUR / MONTH runs, where only 0 is allowed', () => {
-    expect(['DAY', 'WEEK', 'HOUR', 'MONTH'].map((runTf) => newMargin(cmp(), { allowRun: true, runTf }).of.offset)).toEqual([-1, -1, 0, 0]);
+  it('Bars back is −1', () => {
+    expect(newMargin(cmp(), { allowRun: true }).of.offset).toBe(-1);
   });
 });
 
@@ -124,10 +124,10 @@ describe('which margins, where', () => {
 
   it('the margin counts for the run timeframes', () => {
     expect(runTfsOf([rule([rc(cmp())])])).toContain('HOUR');
-    expect(runTfsOf([rule([rc(cmp({ margin: margin() }))])])).toEqual(['DAY', 'WEEK']);
-    expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])])).toEqual(['HOUR', 'DAY', 'WEEK', 'MONTH']);
-    expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ tf: 'DAY' }) }) }))])])).toEqual(['DAY']);
-    expect(firstRunCause([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])], 'MIN5').what).toMatch(/ATR/);
+    expect(runTfsOf([rule([rc(cmp({ margin: margin() }))])])).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
+    expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ offset: 0 }) }) }))])])).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
+    expect(runTfsOf([rule([rc(cmp({ margin: margin({ of: atr({ tf: 'DAY' }) }) }))])])).toEqual(['MIN5', 'HOUR', 'DAY']);
+    expect(firstRunCause([rule([rc(cmp({ margin: margin({ of: atr({ tf: 'DAY' }) }) }))])], 'WEEK').reads).toBe('DAY');
     const week = { ...newCompareCondition(), left: op('CLOSE', { tf: 'WEEK' }), right: op('SMA', { n: 50, tf: 'WEEK' }) };
     expect(evalTfOf([week])).toBe('WEEK');
     expect(evalTfOf([{ ...week, margin: margin({ of: atr({ tf: 'DAY' }) }) }])).toBe('DAY');

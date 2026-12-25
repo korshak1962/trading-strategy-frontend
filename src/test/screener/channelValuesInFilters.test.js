@@ -176,7 +176,8 @@ describe('the row', () => {
     expect(errs({ channel: { ...SPEC, minBars: 1 } })).toContain('channel.minBars must be');
     expect(errs({ params: { position: 11 } })).toContain('Channel line');
     expect(errs({ tf: 'RUN' })).toContain('RUN is for constructed strategies');
-    expect(errs({ tf: 'MONTH' })).toContain('Month is not available here: the screener works on Day and Week.');
+    expect(errs({ tf: 'MONTH' })).toBe('');
+    expect(errs({ tf: 'HOUR' })).toContain('Hour is not available here');
     expect(validateCondition({ ...load([WIDE]).conditions[0], right: c.left })).not.toEqual([]);
   });
 });

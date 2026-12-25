@@ -3,13 +3,13 @@
 // A timeframe select with its reasons: every timeframe in one order, an impossible one disabled and marked
 // "(not available)", the reasons in visible text under the select.
 import { useId } from 'react';
-import { getTimeframes, limitText, timeframeLabel, timeframesList, useTimeframes } from '../../api/timeframes';
+import { limitText, timeframeLabel, timeframesList, useTimeframes } from '../../api/timeframes';
 import { reasonLines } from './timeframeReasons';
 
 /**
  * @param {Object} props
  * @param {string} props.value the chosen code; one that is not possible stays chosen and enabled
- * @param {Array<{code: string, limit: Object|null, always?: boolean}>} props.options valueTimeframes()
+ * @param {Array<{code: string, limit: Object|null}>} props.options valueTimeframes()
  * @param {(tf: string) => void} props.onChange
  * @param {(select: JSX.Element) => JSX.Element} [props.wrap] the heading around the select; the line stays outside
  *   of it and takes its own row of a wrapping parent
@@ -21,16 +21,14 @@ export default function TimeframeSelect({
 }) {
   useTimeframes();
   const lineId = useId();
-  // FALLBACK: a server without the endpoint keeps the selects as they were, without the impossible ones
-  const shown = getTimeframes().fromServer ? options : options.filter((o) => !o.limit || o.always || o.code === value);
   const chosen = options.find((o) => o.code === value);
-  const lines = reasonLines(shown.filter((o) => o.code !== value));
+  const lines = reasonLines(options.filter((o) => o.code !== value));
   const lost = !chosen || chosen.limit
     ? `${timeframeLabel(value)} is not available here${limitText(chosen?.limit) ? `: ${limitText(chosen.limit)}` : '.'}` : null;
   const select = (
     <select className={className} value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel} aria-describedby={lost || lines.length ? lineId : undefined} data-testid={testId} title={titleOf(value)}>
-      {shown.map(({ code, limit }) => (
+      {options.map(({ code, limit }) => (
         <option key={code} value={code} disabled={!!limit && code !== value} title={titleOf(code)}>
           {timeframeLabel(code)}{limit ? ' (not available)' : ''}
         </option>

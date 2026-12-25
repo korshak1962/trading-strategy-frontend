@@ -200,10 +200,11 @@ const ConstructedName = ({ strategyKey, availableStrategies, onUpdateVersion }) 
  * ticker / attemptsRefresh: the attempt counter line (Q14).
  * onReplaceParams(strategy, params): several numbers in one step (Min channel width and the width conditions move
  * together, strategyConstructor/runMinWidth.js). loadSeq: changes when a case / watch / job is loaded into the form.
+ * refused: `{strategyName, paramName, text}` a number the server refused (runMinWidth.js refusedParam), marked in its row.
  */
 const StrategyConfig = ({
   selectedStrategies, onRemoveStrategy, onUpdateParam, mode, timeFrame, profileChips = null,
-  availableStrategies = [], onUpdateVersion = null, ticker = '', attemptsRefresh = 0, onReplaceParams = null, loadSeq = 0,
+  availableStrategies = [], onUpdateVersion = null, ticker = '', attemptsRefresh = 0, onReplaceParams = null, loadSeq = 0, refused = null,
 }) => {
   // Holds only explicit collapses, not the full strategy set: a strategy absent from this map
   // counts as expanded (see isExpanded). Seeding it from selectedStrategies instead would freeze
@@ -353,6 +354,7 @@ const StrategyConfig = ({
     const problem = view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
       : field ? fieldProblem(model, params, paramName, runMode)
         : minWidthProblem(strategyName, paramName, params[paramName] || param);
+    const refusal = refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null;
     const scope = scopeText(model, params, paramName, runMode);
     const unused = isLastField ? unusedText(model, params, runMode) : '';
     const addable = isLastField ? addableOwn(model, params, runMode) : [];
@@ -362,11 +364,11 @@ const StrategyConfig = ({
         removeLabel={field?.added ? `Remove the own number for ${timeframeLabel(field.tf)} channels` : undefined} />
     );
     const ids = (own) => [own && id, (scope || unused) && `${id}-scope`].filter(Boolean).join(' ') || undefined;
-    if (problem) {
+    if (problem || refusal) {
       return {
         invalid: true,
         describedBy: ids(true),
-        node: <><div id={id} className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{problem}</div>{scopeNode}</>,
+        node: <><div id={id} className="col-span-full text-xs text-red-600" role="alert" data-testid="cmw-param-error">{problem || refusal}</div>{scopeNode}</>,
       };
     }
     if (!model) return {};

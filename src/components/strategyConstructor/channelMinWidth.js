@@ -17,7 +17,6 @@
 import {
   RUN, featureTimeframes, isTimeframe, timeframeLabel, timeframeRank, timeframesText,
 } from '../../api/timeframes';
-import { FALLBACK_OWN_WIDTH_TIMEFRAMES } from '../../api/timeframesFallback'; // FALLBACK
 import { channelReadsOf } from '../../utils/channelOperand';
 import {
   CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf,
@@ -59,11 +58,8 @@ export const ownKeysOf = (setting) => Object.keys(setting || {}).filter((k) => !
 /** "Min channel width" / "Min channel width for Hour channels" */
 export const minWidthName = (tf = null) => (tf ? `Min channel width for ${timeframeLabel(tf)} channels` : 'Min channel width');
 
-/**
- * The timeframes the server takes an own number for: `ownTimeframes` of `meta.channelMinWidth`.
- * FALLBACK: a server that does not say knows one in the definition of a strategy, and none added in a run.
- */
-export const ownTimeframesOf = (meta) => meta?.ownTimeframes ?? FALLBACK_OWN_WIDTH_TIMEFRAMES;
+/** The timeframes the server takes an own number for: `ownTimeframes` of `meta.channelMinWidth` ([] before it is loaded). */
+export const ownTimeframesOf = (meta) => meta?.ownTimeframes ?? [];
 
 // ---- wire ----
 

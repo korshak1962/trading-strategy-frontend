@@ -8,5 +8,7 @@ export default defineConfig({
   test: {
     include: ['src/test/**/*.test.js'],
     environment: 'node',
+    // the tests start with the server's timeframes, as the app does (components/common/TimeframesGate.jsx)
+    setupFiles: ['src/test/setup.js'],
   },
 });

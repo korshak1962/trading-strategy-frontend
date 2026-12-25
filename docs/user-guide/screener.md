@@ -26,7 +26,9 @@ Related sections: [constructor.md](constructor.md) (building the strategies a st
 
 **Basis week (W\*).** The last week that is closed as of the basis day. A US week is closed on its last trading day (normally Friday; Thursday when Friday is an exchange holiday).
 
-**Evaluation timeframe (Eval TF).** A filter is evaluated on the close of the basis bar of its evaluation timeframe: **DAY** when any condition (or any operand in a comparison) uses DAY or the filter has a strategy condition, otherwise **WEEK**. The editor shows it at the top right: "Evaluated on **DAY** closes".
+**Basis month.** The last month that is closed as of the basis day. Only a filter evaluated on Month uses it.
+
+**Evaluation timeframe (Eval TF).** A filter is evaluated on the close of the basis bar of its evaluation timeframe: the shortest timeframe of its conditions, **Day**, **Week** or **Month**; a filter with a strategy condition is always evaluated on **Day**. A Month filter answers for the last closed month, so its result changes once a month. The editor shows the timeframe at the top right: "Evaluated on **Day** closes". Hour and 5 Min are not available: such prices exist for only a few tickers of the universe.
 
 **Conditions are AND-ed.** A ticker passes only when every condition passes.
 
@@ -38,7 +40,7 @@ Related sections: [constructor.md](constructor.md) (building the strategies a st
 | **FAIL** | At least one condition does not hold (including "no current channel", "not enough history"). FAIL wins over "not evaluated": if one condition fails and another could not be evaluated, the ticker is FAIL. |
 | **not evaluated** | A data problem prevented a decision (stale data, data gap, ...). It is neither a pass nor a fail. When prices are behind, the results offer to load them: see [Missing prices](#missing-prices). |
 
-**Provisional (forming) week.** In a DAY filter, a condition may read the *current* week (WEEK with **Bars back** 0). That week is built from the days up to the basis day and is not finished; its result can change when the week closes. Such values and rows are marked *provisional* (`ᴾ`, **prov.**).
+**Provisional (forming) week or month.** A condition may read a longer timeframe than the filter is evaluated on, with **Bars back** 0: the *current* week in a Day filter, the current month in a Day or Week filter. That period is built from the days up to the basis day and is not finished; its result can change when it closes. Such values and rows are marked *provisional* (`ᴾ`, **prov.**).
 
 **Filter versions.** Every save of a filter creates a new version (v1, v2, ...). Each run remembers the version it used, so old results keep their meaning after you edit the filter.
 
@@ -142,7 +144,7 @@ Each condition is a numbered row with a coloured heading (**Channel**, **Compare
 
 **Purpose.** Test a measurement of a price channel of the ticker on the basis bar: "the current daily channel is rising more than 20 % a year and the close is in its lower quarter".
 
-**How the channel is chosen.** For each ticker the channels are found on the bars from **Channel window start** to the basis day (DAY) or to the basis week (WEEK), with the filter's **Detector params** — the same picture the Indicators Chart draws with those dates and settings. The *current* channel is the deepest confirmed channel that is visible on the last bar; its parent and grandparent are the channels it sits inside. Only closed bars are used: the forming week never takes part in WEEK channel detection. To compare a price with a channel's line, or a channel's width with ATR, use a comparison: see [Channel line and Channel width](#channel-values).
+**How the channel is chosen.** For each ticker the channels are found on the bars from **Channel window start** to the basis day (Day), the basis week (Week) or the basis month (Month), with the filter's **Detector params** — the same picture the Indicators Chart draws with those dates and settings. The *current* channel is the deepest confirmed channel that is visible on the last bar; its parent and grandparent are the channels it sits inside. Only closed bars are used: the forming week or month never takes part in a Week or Month channel. To compare a price with a channel's line, or a channel's width with ATR, use a comparison: see [Channel line and Channel width](#channel-values).
 
 Note: the screener measures the channel picture as it looks at the basis day. Strategies in the Constructor read channels bar by bar, as known at each past bar; that is why a filter's channel conditions can behave differently when copied into a strategy (see [Using a filter in the Constructor](#using-a-filter-in-the-constructor)).
 
@@ -150,7 +152,7 @@ Note: the screener measures the channel picture as it looks at the basis day. St
 
 | Label | Meaning | Default / range |
 |---|---|---|
-| **Timeframe** | Timeframe of the channel. | DAY; DAY or WEEK |
+| **Timeframe** | Timeframe of the channel. | **Day**; **Week**, **Month** |
 | **Channel** | Depth: **Current (0)** = the current channel, **Parent (1)**, **Grandparent (2)**. | Current (0) |
 | **Metric** | What is measured (table below). | Width, % of price |
 | **Min** | Lower bound, inclusive; empty = no bound. | empty |
@@ -161,7 +163,7 @@ At least one of Min / Max is required ("set min, max or both"); "min must be ≤
 | Metric | Meaning | Unit |
 |---|---|---|
 | **Width, % of price** | Distance from the lower to the upper line, in % of price. | % |
-| **Slope, % per year** | Signed slope of the channel per year (252 daily / 52 weekly bars). −30 = falling 30 % a year. | %/yr |
+| **Slope, % per year** | Signed slope of the channel per year (252 daily / 52 weekly / 12 monthly bars). −30 = falling 30 % a year. | %/yr |
 | **Position in channel** | Where the close is in the channel: 0 = on the lower line, 1 = on the upper line. Not clipped: below 0 = under the channel, above 1 = over it. | — |
 | **Age, bars** | Bars of the channel's timeframe since the channel started (not since it was confirmed). | bars |
 | **Touches of upper line** | How many times price touched the upper line. | count |
@@ -182,7 +184,7 @@ Examples: "near the lower line of a rising channel" = DAY · Current · Slope �
 | Label | Meaning | Default / range |
 |---|---|---|
 | **Source** | Where the value comes from: **Price bar** (a field of the bar) or an indicator; on the right side also **Number** and **k × indicator**. | Left: Price bar; Right: SMA |
-| **Timeframe** | **Day** or **Week**. Week on a DAY filter with Bars back 0 = the forming week (badge **provisional**). | Day |
+| **Timeframe** | **Day**, **Week** or **Month**. Longer than the filter's own timeframe with Bars back 0 = the week or month so far (badge **provisional**). | Day |
 | **Field** | For Price bar: **Open**, **High**, **Low**, **Close**, **Volume**. | Close |
 | **Length** | Bars the indicator uses (each indicator has its own range; hover the box). | indicator default |
 | **Benchmark** | For correlation: the ETF it is correlated with (US benchmarks: SPY, QQQ). | SPY |
@@ -219,21 +221,21 @@ How to find tickers that closed above their channel:
 How to keep only wide channels: left value **Channel width**, **In** Price; **Op** **is at or above (≥)**; right value **k × indicator**, ATR 14, **Multiple k** 7. Start from 6 or 7: a channel is confirmed only when it is at least 5 ATR wide, so "at least 5" passes almost always.
 
 Behavior:
-- **What is read.** The channel as it was known on the bar before the basis bar, with its lines extended to the basis bar. On **Day** that is the day before the basis day; on **Week** the channel after the week before. With **Bars back** −1 everything moves one bar back.
+- **What is read.** The channel as it was known on the bar before the basis bar, with its lines extended to the basis bar. On **Day** that is the day before the basis day; on **Week** or **Month** the channel after the week or month before. With **Bars back** −1 everything moves one bar back.
 - **Two readings on one day.** A **+ Channel metric** condition measures the channel including the basis day, Channel line and Channel width the one known the bar before. On a day when the price leaves its channel the two can differ: the metric may already see another channel while the line is still that of the channel just broken. The note under the row reminds you of this.
 - **Settings.** Each value has its own **Channel detector** block for coverage, min length and min age. Its min width is the filter's **Min Width** from **Detector params**, shown in the block ("min width 7 × ATR (filter)"); one filter never reads two widths. **Change** in the block opens **Detector params** at the field. The yield limits and the **Channel window start** do not change the value.
 - **Min Width is not a "no signal" filter.** A narrower recent channel is replaced by the wider one around it. To drop tickers with a narrow channel, add a condition on **Channel width**, for example at least 7 × ATR 14.
 - **In a strategy.** A filter linked into a strategy keeps its own Min Width, also in × ATR; the rule names it when it differs from the strategy's. A copied filter takes the strategy's **Min channel width**; if the strategy reads no channel yet, it takes the filter's.
 - **Older filter versions.** A version saved with its own min width on a value keeps running as it was saved. When you open it, the row says, for example, "⚠ Saved with its own Min width 10 % for this value. It now uses the filter's Min Width (5 %); Save stores that as a new version."
-- **The same answer as a strategy.** The value uses the whole price history of the ticker and only bars that were known at that moment, exactly as a strategy does. So the same comparison with the same settings gives the same answer in a filter and in a strategy on that bar. One exception: a WEEK filter reads closed weeks only. If the basis week of a ticker is still open (for example a Moscow ticker with weekend sessions and a Friday basis day), the condition is "not evaluated" with **data gap**, while a strategy shows a provisional number.
+- **The same answer as a strategy.** The value uses the whole price history of the ticker and only bars that were known at that moment, exactly as a strategy does. So the same comparison with the same settings gives the same answer in a filter and in a strategy on that bar. One exception: a Week filter reads closed weeks only (a Month filter closed months). If the basis week of a ticker is still open (for example a Moscow ticker with weekend sessions and a Friday basis day), the condition is "not evaluated" with **data gap**, while a strategy shows a provisional number.
 - **No channel.** Without a channel at the chosen depth the comparison does not pass.
 - **On the chart.** Clicking a ticker opens the Indicators Chart with the filter's **Detector params** (Min Width with its unit) and includes the basis day, so the channel drawn there can differ from the one the value was read from.
-- **Day** and **Week** only. More about both values: [Channel line](constructor.md#channel-line), [Channel width](constructor.md#channel-width).
+- **Day**, **Week** and **Month**. More about both values: [Channel line](constructor.md#channel-line), [Channel width](constructor.md#channel-width).
 
 **Which bar is read.**
-- DAY, Bars back 0 = the basis day; −k = the k-th trading day before it.
-- WEEK in a WEEK filter, Bars back 0 = the basis week (last closed week).
-- WEEK in a DAY filter, Bars back 0 = the week of the basis day, built from its days up to the basis day (provisional until the week closes); −1 = always the week before that week.
+- Day, Bars back 0 = the basis day; −k = the k-th trading day before it.
+- Week in a Week filter, Bars back 0 = the basis week (last closed week). Month in a Month filter = the basis month (last closed month).
+- Week in a Day filter, Bars back 0 = the week of the basis day, built from its days up to the basis day (provisional until the week closes); −1 = always the week before that week. Month in a Day or Week filter works the same way with the month of the basis day.
 - If a bar that should exist on the market calendar is missing for the ticker, the condition is "not evaluated" with **data gap**.
 
 **Unit errors.** "Both sides of a comparison must be in one unit: a price (open / high / low / close / SMA) with a price, volume with volume, a % value (RSI, ATR %, SMA tilt) with a % value, a ratio (IBS, efficiency ratio) with a ratio. A constant fits any side." For ATR: "ATR is a distance in price, not a price: compare it only with another ATR or a number. For a threshold in % of the price take ATR % instead."
@@ -249,7 +251,7 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 2. **Strategy**: pick one of your constructed strategies ("Choose a strategy"). If you have none: "Build one in the Strategy Constructor first."
 3. **Version**: the version to run (the current one is marked "(current)"). The condition stays on this version until you switch.
 4. **Parameter values**: **Strategy defaults** or **Saved case** (then choose a case from the list). "N values · ▸ show" lists the values; values different from the defaults are bold (hover shows the default). A **Min channel width, %** that comes from the case is listed too when the strategy's conditions have different widths; it has no default then and is not bold.
-5. **Timeframe**: DAY or WEEK (only the timeframes the strategy can run on are enabled).
+5. **Timeframe**: **Day**, **Week** or **Month** (only the timeframes the strategy can run on are enabled).
 6. **State on the basis bar**: what must be true (table below); for **Bought within the last N bars** enter the number in **bars**; for **A rule holds** pick the rule ("Pick a rule").
 7. **Run from**: the start of the strategy run (follows the filter's **Channel window start** until you change it).
 8. **Preview** with a few tickers in **Only tickers** first: a strategy run over the whole universe takes about 40 s.
@@ -258,10 +260,10 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 
 | Label | Meaning | Default / range |
 |---|---|---|
-| **Strategy** | One of your constructed strategies. The facts line under it shows rules, parameters, "runs on DAY / WEEK", "has short rules", "uses Levels", "uses a channel". | — |
+| **Strategy** | One of your constructed strategies. The facts line under it shows rules, parameters, "runs on Day, Week", "has short rules", "uses Levels", "uses a channel". | — |
 | **Version** | Version pinned by the condition. A newer version shows the button "vN available · Use vN". | the current version when picked |
 | **Parameter values** | **Strategy defaults**: each parameter's default. **Saved case**: the best values an optimization found (cases of this strategy only). The values are copied into the filter: later changes to the strategy or the case do not change the condition. There is no grid: the screener does not optimize. | Strategy defaults |
-| **Timeframe** | Bars the strategy runs on. DAY: up to the basis day. WEEK: the week of the basis day while that week is still open (provisional, its days up to the basis day), else the last closed week. | DAY |
+| **Timeframe** | Bars the strategy runs on. Day: up to the basis day. Week, Month: the week or month of the basis day while it is still open (provisional, its days up to the basis day), else the last closed one. | Day |
 | **State on the basis bar** | See below. | Bought on the basis bar |
 | **bars** | For **Bought within the last N bars**: 1 to 20 bars of the timeframe, the basis bar included (1 = bought on the basis bar). | 3 |
 | rule | For **A rule holds**: the rule (shown as "R1 Buy: …"). | — |
@@ -284,7 +286,7 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 
 **Strategy runs and the limit.** Each different *setup* — strategy, version, parameter values, timeframe, Run from — is one run over the whole universe (about 40 s). Several conditions with the same setup and different states share one run and cost nothing extra. At most **3** runs per filter; the counter "Strategy runs: N of 3" is shown, and **+ Strategy** is disabled at the limit ("3 strategy runs already — the most in a filter …"). The editor shows the expected time, e.g. "2 strategy runs: about 1½ min for the universe. Try a few tickers in "Only tickers" first."
 
-A strategy condition always makes the filter a DAY filter.
+A strategy condition always makes the filter a Day filter, also when the strategy itself runs on Week or Month.
 
 **Why Run from matters.** A strategy's state today can depend on where its run started (an earlier trade still open, a filter warm-up). A fixed date makes yesterday's answer stable: it never changes without new data. An earlier date gives a slower run and less dependence on the start. Changing it can change today's answer for some tickers (in tests about 4–12 % of the universe).
 
@@ -302,11 +304,11 @@ A strategy condition always makes the filter a DAY filter.
 | ⚠ "… is not stored … (the last computation failed: …)" | The background computation failed. Use **Recalc indicators** in the Universe sub-tab, or save the filter again to retry. |
 | "Fitted on QQQ (DAY, 2021-01-04…2025-12-31, 42 trades)." | Facts of the chosen saved case. "Case #N was deleted; the values stored in the filter are used." if it is gone. |
 | "Version set to vN: the case was optimized on vN." / "Run from set to …, the case's start." | Picking a case also takes its version and start date. |
-| "vN can't run on DAY: the timeframe is set to WEEK." | The picked version cannot run on the row's timeframe; it was switched. |
+| "vN can't run on Day: the timeframe is set to Week." | The picked version cannot run on the row's timeframe; it was switched. |
 
 **Case warnings** (shown under the case): the case had a trade start date (the screener runs from the Run from date with no trade start); the case was fitted on another timeframe; the case lacks values for some parameters (defaults are used); the case was fitted on a ticker that is not in the universe. A case with two or more strategies is listed as "(not supported)".
 
-**Row errors.** "choose a strategy", "choose the state on the basis bar", "the number of bars must be a whole number from 1 to 20", "pick a rule of «X» vN", "the run-from date must be a date from 2000-01-01 and can't be in the future", "«X» vN can't run on WEEK. Choose DAY.", "this would be strategy run 4; at most 3 in a filter (about 40 s each). Use the same strategy setup as condition N with another state, or remove a strategy condition."
+**Row errors.** "choose a strategy", "choose the state on the basis bar", "the number of bars must be a whole number from 1 to 20", "pick a rule of «X» vN", "the run-from date must be a date from 2000-01-01 and can't be in the future", "«X» vN can't run on Week. Choose Day.", "this would be strategy run 4; at most 3 in a filter (about 40 s each). Use the same strategy setup as condition N with another state, or remove a strategy condition."
 
 #### Save warnings (strategy conditions)
 After **Save** the list may show warnings in amber:
@@ -388,11 +390,12 @@ Empty states: "Choose a filter.", "This filter has no runs yet — press "Run no
 |---|---|
 | **Basis day** | The day the run evaluated (D). |
 | **Basis week** | The last closed week (W\*). |
-| **Eval TF** | DAY or WEEK. |
+| **Basis month** | Instead of the basis week in a filter evaluated on Month: the last closed month, shown by its first day (2026-11-01 = November). |
+| **Eval TF** | Day, Week or Month. |
 | **As of** | The moment (New York time) the run or preview was evaluated as of: the time of the run, or the **Preview as of** value. |
 | **Filter vN** | The filter version the run used. |
 | **basis unchanged** | The basis is the same as in the previous run of this filter (e.g. you ran it twice on one day). |
-| **S1 week** | For a WEEK strategy condition: the week the strategy used, "forming week of 2026-11-23 (bars to 2026-11-25)" (with **provisional**) or "closed week of 2026-11-16". |
+| **S1 week**, **S1 month** | For a strategy condition on Week or Month: the week or month the strategy used, "forming week of 2026-11-23 (bars to 2026-11-25)" (with **provisional**) or "closed week of 2026-11-16". |
 
 "This run used filter v3; the columns follow the current v4." appears when the column layout comes from a newer version than the run.
 
@@ -452,11 +455,11 @@ Click a ticker chip to open it in the Indicators Chart.
 
 | Column | Meaning |
 |---|---|
-| **Ticker** | Click: opens the Indicators Chart with the filter's detector params, from the **Channel window start** to the basis day, on the timeframe of the first channel condition (DAY if none). |
+| **Ticker** | Click: opens the Indicators Chart with the filter's detector params, from the **Channel window start** to the basis day, on the timeframe of the first channel condition (Day if none). |
 | **Name** | Company / fund name. |
 | **Kind** | STOCK or ETF. |
 | **Status** | PASS / FAIL / not evaluated, with the reason under it. |
-| **Prov.** | **prov.** when a provisional (forming) week took part: a WEEK value with Bars back 0, or a strategy run on the forming week. |
+| **Prov.** | **prov.** when a week or month that was not over took part: a Week or Month value with Bars back 0, or a strategy run on it. |
 | **Close** | Close on the basis bar. |
 | one column per condition | ✓ pass, ✗ fail, — not evaluated, plus the value (see below). The header is the short form (`DAY L0 Slope %/year`, `W high[0] > W high[−1]`, `S1 bought today`); hover it for the full plain-English text. |
 | **Last entry**, **Trades**, **Won**, **Open P&L** | Strategy context (per strategy run). |
@@ -466,7 +469,7 @@ Click a ticker chip to open it in the Indicators Chart.
 **Condition cells.**
 - Channel metric: the measured value.
 - Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. With **k × indicator** the right value is the multiple itself. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
-- `ᴾ` = a provisional (forming) week took part.
+- `ᴾ` = a week or month that was not over took part.
 - A reason under the cell when it is not a pass and differs from the ticker's reason.
 - Hover: the bar dates of each side, the channel used (start date, level), the last bar of the series, missing calendar dates.
 
@@ -503,7 +506,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | **case ticker** | The saved case's values were optimized on this ticker: its results here are in-sample (too optimistic). |
 | **dup of X** | An index duplicate of member X (see [Universe](#universe)). |
 | **SUSPECT_JUMP** | The basis close is more than 40 % above the previous close (or below it by more than about 29 %, the same jump downwards): check for a split or a bad quote. |
-| **WEEK_STORED_MISMATCH** | The stored week differed from the week built from its days; the screener used the rebuilt week, so the Indicators Chart may draw a slightly different WEEK channel. |
+| **WEEK_STORED_MISMATCH**, **MONTH_STORED_MISMATCH** | The stored week (month) differed from the one built from its days; the screener used the rebuilt one, so the Indicators Chart may draw a slightly different Week (Month) channel. Hover the flag for this text. |
 | LEVERAGED, INVERSE, ULTRASHORT, NON_US, LOW_LIQUIDITY, STALE | Member flags (see [Universe](#universe)). |
 
 ### Reasons
@@ -521,7 +524,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
 | not enough history | FAIL | Too few bars for the channel (fewer than Min Bars) or for the strategy to start trading. |
-| no current (confirmed, visible) channel / no visible parent (level 1) / no visible grandparent (level 2) | FAIL | The channel asked for does not exist on the basis bar (or is hidden by the yield limits). |
+| no current (confirmed, visible) channel / no visible parent (level 1) / no visible grandparent (level 2) | FAIL | The channel asked for does not exist on the basis bar (or is hidden by the yield limits). On Month a missing parent or grandparent is **not evaluated**, with "too few bars in the history to expect one": a price history has only some hundreds of months, so a missing one says nothing. |
 | SMA not stored for this ticker yet … / stored SMA out of date … | not evaluated | See [SMA preparation](#sma-preparation). |
 | the strategy failed on this ticker | not evaluated | The strategy run hit an error on this ticker. |
 
@@ -615,7 +618,7 @@ Check the status buttons (PASS is the default view) and the counts. If many tick
 Today's bar is not closed until the US session ends and the data is downloaded. The screener only uses closed bars, so before that it evaluates the previous trading day.
 
 **What does "provisional" / ᴾ mean?**
-A forming week took part (a WEEK value with Bars back 0 in a DAY filter, or a WEEK strategy run while the week is open). The result can change when the week closes. Use Bars back −1 for closed weeks only.
+A week or month that was not over took part (a Week or Month value with Bars back 0 in a filter on a shorter timeframe, or a strategy on Week or Month run while its period is open). The result can change when the period closes. Use Bars back −1 for closed periods only.
 
 **Why is a ticker "not evaluated" instead of FAIL?**
 Something in the data prevented a decision (no bar on the basis day, data gap). It is not counted as a fail and appears under "Undetermined (data)" in the comparison. If another condition fails, the ticker is FAIL anyway.

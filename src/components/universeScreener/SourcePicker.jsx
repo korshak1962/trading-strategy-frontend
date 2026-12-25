@@ -4,13 +4,15 @@
 // operand (Market data · Number · Levels · From the last event · From my open long) and the
 // operand's Timeframe select (Run TF and the server's timeframes, or a muted "Run TF" for the run-TF-only sources).
 // Used by the screener rows and the constructor. Option values stay codes (PRICE_BAR, SMA, CONST,
-// LEVEL, AT_LAST, …, the TF codes RUN / DAY / WEEK); disabled items carry their reason in `title`.
+// LEVEL, AT_LAST, …, the timeframe codes); disabled items carry their reason in `title`.
+import { useContext } from 'react';
 import FieldLabel from '../common/FieldLabel';
 import TimeframeSelect from '../common/TimeframeSelect';
+import { ValuePlaceContext } from '../common/ValuePlaceContext';
 import { useEditorHelp } from '../../api/editorTexts';
 import { readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { marginKinds } from '../../utils/margin';
-import { valueTimeframes } from '../../utils/whereCanRun';
+import { IN_POSITION, valueTimeframes } from '../../utils/whereCanRun';
 import { sourceGroups, sourceItemOf, sourceOf, transition } from '../strategyConstructor/operandSource';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -73,8 +75,9 @@ export default function SourcePicker({
  */
 export function TimeframeField({ value, kind, inPosition = false, onChange, allowRun = false, disabled, side, testId, tooltip = null }) {
   const help = useEditorHelp().operand;
+  const place = useContext(ValuePlaceContext);
   return (
-    <TimeframeSelect value={value} options={valueTimeframes(kind, { strategy: allowRun, inPosition })} onChange={onChange}
+    <TimeframeSelect value={value} options={valueTimeframes(kind, { strategy: allowRun, inside: inPosition ? IN_POSITION : place })} onChange={onChange}
       disabled={disabled} ariaLabel={`${side} timeframe`} testId={testId} titleOf={(tf) => help.timeframes[tf]?.tooltip}
       wrap={(select) => (
         <FieldLabel label="Timeframe" tooltip={tooltip || help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>{select}</FieldLabel>

@@ -70,7 +70,7 @@ describe('fields, validation, signature', () => {
   it('the readable timeframes: fixed ones, and every run timeframe of a Run TF read', () => {
     expect(minWidthFields([rule([row(chCond())])])).toEqual({ any: true, tfs: ['DAY'], several: false, run: false });
     expect(minWidthFields([rule([row(chCond({ tf: 'WEEK' }))])])).toMatchObject({ tfs: ['WEEK'], several: false });
-    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])])).toMatchObject({ tfs: ['DAY', 'WEEK'], several: true, run: true });
+    expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])])).toMatchObject({ tfs: ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'], several: true, run: true });
     expect(minWidthFields([rule([row(chCond({ tf: 'RUN' }))])], ['DAY'])).toMatchObject({ tfs: ['DAY'], several: false, run: true });
     expect(minWidthFields([])).toMatchObject({ any: false });
   });
@@ -319,11 +319,11 @@ describe('texts and charts', () => {
     expect(html).not.toContain('Week channels');
     const both = minWidthFields([rule([row(chCond({ tf: 'RUN' }))])]);
     const html2 = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10 }, fields: both, onChange: () => {} }));
-    expect(html2).toContain('Used for Day and Week channels. Narrower channels are skipped;');
+    expect(html2).toContain('Used for 5 Min, Hour, Day, Week and Month channels. Narrower channels are skipped;');
     expect(html2).not.toContain('Run TF uses the number');
     const own = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: { unit: 'PCT', value: 10, week: 15 }, fields: both, onChange: () => {} }));
     expect(own).toContain('Week channels');
-    expect(own).toContain('Used for Day channels.');
+    expect(own).toContain('Used for 5 Min, Hour, Day and Month channels.');
     expect(own).toContain('Run TF uses the number of the timeframe you run on.');
     const legacy = renderToStaticMarkup(createElement(ChannelMinWidthField, { setting: null, fields: day, ownValues: [5, 10], onChange: () => {} }));
     expect(legacy).toContain('set in each condition (5 % and 10 % of price)');

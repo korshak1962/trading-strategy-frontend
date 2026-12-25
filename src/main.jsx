@@ -4,6 +4,7 @@ import './index.css'
 // Applies the remembered theme (data-theme on <html>) before the first render
 import './theme/theme.js'
 import App from './App.jsx'
+import TimeframesGate from './components/common/TimeframesGate.jsx'
 
 // `?guide=<file>` opens a page of the user guide (a Helper citation, in a new browser tab) instead of the app
 const GuidePage = lazy(() => import('./components/helper/GuidePage.jsx'))
@@ -13,6 +14,6 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     {guideFile
       ? <Suspense fallback={null}><GuidePage file={guideFile} /></Suspense>
-      : <App />}
+      : <TimeframesGate><App /></TimeframesGate>}
   </StrictMode>,
 )

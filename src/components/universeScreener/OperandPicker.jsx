@@ -13,8 +13,7 @@
 // Stage 3b (F1): the kinds and their rules come from the backend's indicator descriptors
 // (indicatorCatalog.js, filled from meta): the menu name and tooltip, whether the kind has a length
 // n and its default / range / step, the value unit (shown next to the operand), the operand TFs and
-// the run TFs. `runTf` (constructed strategies: the TF the preview runs on) disables a kind that
-// does not run there (a stage-3b indicator on MIN5). `otherUnit` (the right side: the left
+// the run TFs. `otherUnit` (the right side: the left
 // operand's unit) disables the kinds of another unit, so only comparable values can be picked
 // (PRICE_RANGE = ATR only with ATR or a constant).
 //
@@ -51,7 +50,7 @@ import {
 } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
-import { isProvisionalOperand, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
+import { isProvisionalOperand, provisionalText, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
 import SourcePicker, { TimeframeField } from './SourcePicker';
 import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
@@ -271,7 +270,7 @@ export default function OperandPicker({
           {provisional && (
             <span
               className="watch-state-badge watch-state-badge--PROVISIONAL"
-              title="WEEK[0] in a DAY filter is the forming week built from the days up to the basis day: provisional until the week closes"
+              title={provisionalText(value.tf, evalTf)}
             >
               provisional
             </span>

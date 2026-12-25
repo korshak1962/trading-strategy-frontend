@@ -5,7 +5,7 @@
 // ChannelExplorer.jsx without a change of behaviour; the selection is shared with the chart.
 import { useEffect, useRef } from 'react';
 import { CHANNEL_VIEW } from '../../api/channelApi';
-import { TF_LINE_WIDTH } from '../charts/workspace/layers/channelLayer';
+import { timeframeLineWidth } from '../charts/workspace/layers/channelLayer';
 import {
   isProvisional, formatStatus, formatAge, formatBarDate, formatExitSide, channelKey, formatPct, formatSlopePctYear,
 } from '../channelExplorer/format';
@@ -43,7 +43,7 @@ export default function ChannelsPanel({ overlay, scrollToSelection, onToggleCard
             onClick={() => toggleVisibleTf(tf)}
             title={`Toggle ${tf} channels on the chart`}
           >
-            <span className="ta-tab-width-swatch" style={{ height: `${TF_LINE_WIDTH[tf] ?? 1}px` }} />
+            <span className="ta-tab-width-swatch" style={{ height: `${timeframeLineWidth(tf)}px` }} />
             {tf}
             <span className="ta-tab-count">{result.channelsByTimeframe?.[tf]?.length ?? 0}</span>
           </button>

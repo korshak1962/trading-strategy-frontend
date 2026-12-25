@@ -305,14 +305,15 @@ export const POSITION_KIND_META = Object.freeze(withTexts(POSITION_TEXTS, [
 export const POSITION_REFUSED_IN = Object.freeze(['ShortClose']);
 /**
  * Fallback of meta.position.trailAtr (backend PositionMetaDTO.TrailAtr): X, the multiple k (editor default 2.0),
- * the ATR length n (never an axis), the ATR timeframe (DAY / WEEK, never an axis) and the default `$TrailK` axis
+ * the ATR length n (never an axis), the ATR timeframe (never an axis) and the default `$TrailK` axis
  * (CONST, step 0.5, bounds 0.5..5; created only while the stop is the strategy's only exit).
  */
 export const TRAIL_ATR_META = Object.freeze({
   x: Object.freeze(['CLOSE', 'HIGH']), xDefault: 'CLOSE',
   k: Object.freeze({ min: 0.5, max: 5, step: 0.1, defaultValue: 2 }),
   n: Object.freeze({ min: 2, max: 100, step: 1, defaultValue: 14 }),
-  atrTf: Object.freeze(featureTimeframes('POSITION')), atrTfDefault: 'DAY',
+  // the server's limits, asked when read: they are not known yet when this module loads
+  get atrTf() { return featureTimeframes('POSITION'); }, atrTfDefault: 'DAY',
   axis: Object.freeze({ name: '$TrailK', kind: 'CONST', min: 0.5, max: 1.5, step: 0.5, lo: 0.5, hi: 5, note: 'trailing stop multiple' }),
 });
 export const DEFAULT_POSITION_META = Object.freeze({
@@ -455,7 +456,7 @@ export const DEFAULT_META = Object.freeze({
   bricks: DEFAULT_BRICKS_META,
   position: DEFAULT_POSITION_META,
   maxAxes: MAX_AXES,
-  channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40, ownTimeframes: null }),
+  channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40, ownTimeframes: [] }),
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -513,7 +514,7 @@ export const normalizeChannelMeta = (m) => {
  * A known unit falls back to the static description field by field. No meta at all → both units (stage 2); a meta
  * that lists only % (an older backend) → % only, so the editor shows no unit select.
  * `ownTimeframes: ["HOUR", ...]` - the timeframes the server takes an own number for, in a strategy and as a parameter
- * `channelMinWidth.<timeframe>.pct|atr` of a run; null when it does not say (ownTimeframesOf, useOwnWidthTimeframes).
+ * `channelMinWidth.<timeframe>.pct|atr` of a run; [] when it does not say (ownTimeframesOf, useOwnWidthTimeframes).
  */
 export const normalizeChannelMinWidthMeta = (m) => {
   const listed = (Array.isArray(m?.units) ? m.units : []).filter((u) => u && typeof u.unit === 'string').map((u) => {
@@ -534,7 +535,7 @@ export const normalizeChannelMinWidthMeta = (m) => {
     pct: units.find((u) => u.unit === CMW_PCT_UNIT.unit) || CMW_PCT_UNIT,
     atr: units.find((u) => u.unit === CMW_ATR_UNIT.unit) || null,
     maxGridValues: isNum(m?.maxGridValues) ? m.maxGridValues : 40,
-    ownTimeframes: Array.isArray(m?.ownTimeframes) ? m.ownTimeframes.filter((tf) => typeof tf === 'string' && tf) : null,
+    ownTimeframes: Array.isArray(m?.ownTimeframes) ? m.ownTimeframes.filter((tf) => typeof tf === 'string' && tf) : [],
   };
 };
 
@@ -1357,7 +1358,7 @@ let ownWidthAnswer = null;
 /** `meta.channelMinWidth.ownTimeframes` for the run forms ([] when the server does not say); asked once, a failure is asked again. */
 export const getOwnWidthTimeframes = () => {
   ownWidthAnswer ??= apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed').then(readJson)
-    .then((raw) => normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes || [])
+    .then((raw) => normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes)
     .catch((err) => { ownWidthAnswer = null; throw err; });
   return ownWidthAnswer;
 };
