@@ -220,7 +220,7 @@ The channels are then remembered: runs with other entry and exit numbers are fas
 **While it works** a card above the previous result shows the timeframe, the bars done, the time passed and about how much is left. A shorter calculation starts without a question; the card appears when it takes more than a second.
 - **Cancel** stops the calculation: "Cancelled. Nothing was run; the previous result is unchanged."
 - The run uses the numbers of the moment you pressed the button. If you edit the form meanwhile, the card says "The form has changed. This run uses the earlier numbers."
-- You can open another tab of the app: the run goes on. If you close or reload the page, the run is lost but the calculation is not: press the button again and it continues from where it is.
+- You can open another tab of the app: the run goes on. In the constructor, closing the strategy you are editing stops the calculation of its **Preview**. If you close or reload the page, the run is lost but the calculation is not: press the button again and it continues from where it is.
 - "Waiting for another calculation to finish…": only one calculation works at a time.
 - "No answer from the server. Trying again…": temporary, nothing to do.
 - "The calculation was lost because the server restarted. Press Run Backtest again.": do what it says.
@@ -389,8 +389,8 @@ Behavior:
 - The panel says so when there is nothing to draw: "No current channel on this bar", "No parent channel on this bar", or, for a sell by a rule without channel conditions, "exit rule R2 has no channel condition".
 - ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel. CausalChannelBreakoutStrategy reads finished channels, which can end long before the signal: zoom out to see them.
 - The price axis fits the candles, not the channel: a channel line outside the visible prices is cut off. Zoom the price axis out to see it.
-- On Hour and 5 Min runs finding the channel of one bar takes a while: up to about half a minute on Hour, minutes on 5 Min. The panel shows "loading…" with the time passed.
-  - **Stop waiting** gives up; a click on another bar does too.
+- After a Backtest with channel conditions the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: up to about half a minute on Hour, minutes on 5 Min. The panel shows "loading…" with the time passed. Long ones are found one after another.
+  - **Stop waiting** stops the calculation; a click on another bar does too. For a constructed strategy it stops on the server as well, so it does not hold up the next one.
   - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
   - After an error press **Try again**.
 
@@ -402,7 +402,7 @@ Over the price chart the tooltip sits in the corner of the chart with the fewest
 
 **Channels of a constructed strategy (behavior).** When a strategy from the Strategy Constructor has channel conditions, the result chart shows the channels its trades used.
 - **Trade channels**: on each buy or sell fired by a rule with a channel condition, a Channel line or a Channel width, the chart draws the channel that condition looked at on that bar — the channel as known at the close of the previous bar, its lines extended to the signal bar — and the panel under the chart (after a click on the signal) shows each channel value with its bound (for example "Position in channel 0.18 ≤ 0.25"; for a Channel width its value, for example "Width 106.93" or "Width 15.83 %"). These are exactly the values the rule used. An exit by a rule without channel conditions shows no channel (the panel says, e.g., "exit rule R2 has no channel condition"); an exit because there was no channel at that depth shows only that text.
-- **Channels** layer: views **A · as seen today** and **B · as the strategy saw them**, as for the channel strategies. For a constructed strategy, view B is the same channel history its conditions read: it starts from the ticker's first bars, not from your **Start Date**, so a channel can begin before the chart does. A channel longer than the run is the channel as of the period before. On short timeframes the picture can take minutes: the line shows the time passed, **Stop waiting** gives up and **Try again** starts anew.
+- **Channels** layer: views **A · as seen today** and **B · as the strategy saw them**, as for the channel strategies. For a constructed strategy, view B is the same channel history its conditions read: it starts from the ticker's first bars, not from your **Start Date**, so a channel can begin before the chart does. A channel longer than the run is the channel as of the period before. On short timeframes the picture can take minutes: the line shows the time passed, **Stop waiting** gives up (view B of a constructed strategy also stops on the server) and **Try again** starts anew.
 - Different channel settings (timeframe, detector settings) in one strategy are separate channel pictures; pick one in the layer's list. Depth and **Min age** choose which channel of the picture a condition reads, so a trade channel can be a parent channel.
 - Optimize does not change channel settings (they are never swept), so every combination reads the same channels; the chart shows the trades of the best combination.
 - Saved cases keep no chart: run the case to see its channels. The Signals mode has no channel layer.

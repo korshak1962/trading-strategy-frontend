@@ -5,7 +5,8 @@
 //   true = run now, then flow.finish(ok); false = do not run; null = replaced by a newer start or reset.
 // The server says what is long: READY → run at once; RUNNING → progress (shown after 1 s); CONFIRM → the
 // question first. A question the server cannot answer (an older one: 404) never stops a run. One request
-// at a time, and only while a calculation is watched. Pure (no React): useChannelPrep.js holds the state.
+// at a time, and only while a calculation is watched. A calculation nobody here waits for any more is stopped
+// on the server, where only one works at a time. Pure (no React): useChannelPrep.js holds the state.
 import { askChannelPrep, cancelChannelPrep, fetchChannelPrep, PREP_STATUS } from '../../api/channelPrepApi';
 import { describeApiError } from '../../api/httpClient';
 import { findingTitle, kindText, prepPercent, PREP_KIND } from './channelPrepText';
@@ -42,10 +43,18 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
 
   const put = (next) => { state = next; onState(state); };
   const patch = (r, p) => { if (run === r) put({ ...state, ...p }); };
+  // Calculations let go of. The next start may need the same one: they are stopped once it knows its own
+  const left = new Set();
+  const stopLeft = () => {
+    if (run && !run.known) return;
+    left.forEach((id) => { if (id !== run?.jobId) Promise.resolve(api.cancel(id)).catch(() => {}); });
+    left.clear();
+  };
   const drop = () => {
     const r = run;
     run = null;
     if (!r) return;
+    if (r.jobId) left.add(r.jobId);
     clearTimeout(r.showTimer);
     clearTimeout(r.pollTimer);
     r.wake?.();
@@ -60,6 +69,7 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
   const cancelled = (r) => end(r, PHASE.CANCELLED, { said: 'Cancelled.' });
   const go = (r) => {
     if (r.cancel) return cancelled(r);
+    r.jobId = null; // done, nothing to stop
     clearTimeout(r.showTimer);
     patch(r, state.shown
       ? { phase: PHASE.RUNNING, said: kindText(state.kind).running, noAnswer: false }
@@ -123,19 +133,36 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
     }
   };
 
+  /** One question to the server: its answer; a calculation started for a run dropped meanwhile is let go of. */
+  const question = async (r, body, opts) => {
+    r.known = false;
+    let answer = null;
+    try {
+      answer = await api.ask(body, opts);
+    } finally {
+      r.known = true;
+      if (answer?.status === PREP_STATUS.RUNNING) {
+        if (run === r) r.jobId = answer.jobId;
+        else left.add(answer.jobId);
+      }
+      stopLeft();
+    }
+    return answer;
+  };
+
   /**
    * @param {{kind: string, body: Object, form?: string}} req `body` the run's own request body
    * @returns {Promise<boolean|null>}
    */
   const start = async ({ kind, body, form = null }) => {
     drop();
-    const r = { cancel: false, jobId: null, leftAt: 0, quarter: 0, decide: null, wake: null, showTimer: null, pollTimer: null };
+    const r = { cancel: false, jobId: null, known: false, leftAt: 0, quarter: 0, decide: null, wake: null, showTimer: null, pollTimer: null };
     run = r;
     const optimize = kind === PREP_KIND.OPTIMIZE;
     put({ ...IDLE_STATE, phase: PHASE.CHECKING, kind, form });
     let answer = null;
     try {
-      answer = await api.ask(body, { confirm: false, optimize });
+      answer = await question(r, body, { confirm: false, optimize });
     } catch {
       // no such endpoint, or a request the run itself is refused for with its own words
     }
@@ -153,7 +180,7 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
       patch(r, { phase: PHASE.FINDING, question: null, confirmed: true });
       show(r);
       try {
-        answer = await api.ask(body, { confirm: true, optimize });
+        answer = await question(r, body, { confirm: true, optimize });
       } catch (err) {
         if (run !== r) return null;
         if (r.cancel) return cancelled(r);
@@ -163,7 +190,6 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
     }
 
     if (optimize || answer?.status !== PREP_STATUS.RUNNING) return go(r);
-    r.jobId = answer.jobId;
     patch(r, { phase: PHASE.FINDING });
     if (!state.shown) r.showTimer = setTimeout(() => show(r), SHOW_AFTER_MS);
     if (r.cancel) sendCancel(r);
@@ -188,9 +214,9 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
       run = null;
       put({ ...IDLE_STATE, said: shown && ok ? 'The result is ready.' : '' });
     },
-    /** Forget the run and what is shown of it; the server goes on calculating. */
-    reset: () => { drop(); put(IDLE_STATE); },
-    /** The page is left: no more requests, no more state. */
-    dispose: () => { onState = () => {}; drop(); },
+    /** Forget the run and what is shown of it; its calculation is stopped. */
+    reset: () => { drop(); stopLeft(); put(IDLE_STATE); },
+    /** The screen is left: its calculation is stopped, no more state. (Closing the page does not come here.) */
+    dispose: () => { onState = () => {}; drop(); stopLeft(); },
   };
 };

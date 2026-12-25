@@ -31,9 +31,16 @@ export const fmtDt = (val, endOfDay = false) => {
 //                 on, ending on the last CLOSED bar <= endDate (a forming bar is drawn, not processed).
 export const CHANNEL_VIEW = Object.freeze({ FULL: 'FULL', INCREMENTAL: 'INCREMENTAL' });
 
+let requests = 0;
+const newRequestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${requests += 1}`;
+const stopDetection = (requestId) => {
+  fetch(`${API_BASE_URL}/detect/${requestId}/cancel`, { method: 'POST' }).catch(() => {});
+};
+
 /**
  * POST /api/channels/detect.
- * `signal` abandons the answer; the server is not told and may calculate on.
+ * `signal` abandons the answer. With `barSet` (a whole history, up to minutes) the server is told to stop too:
+ * POST /api/channels/detect/{requestId}/cancel; an older backend knows neither and calculates on.
  * `view` is sent only for B: an A request stays byte-for-byte the pre-feature one (the backend
  * treats a missing view as FULL). The response carries, per timeframe, `viewInfo[tf]`
  * ({view, semantics, firstBarDate, lastProcessedBarDate, barCount, formingBarDate,
@@ -51,12 +58,21 @@ export const detectChannels = async (
   if (barSet) body.barSet = barSet;
   // The channels a run on this timeframe saw on its bar `endDate`
   if (runTimeFrame) body.runTimeFrame = runTimeFrame;
-  const res = await fetch(`${API_BASE_URL}/detect`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    ...(signal ? { signal } : {}),
-  });
+  const requestId = barSet && signal ? newRequestId() : null;
+  if (requestId) body.requestId = requestId;
+  const onAbort = () => stopDetection(requestId);
+  if (requestId) signal.addEventListener('abort', onAbort, { once: true });
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}/detect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      ...(signal ? { signal } : {}),
+    });
+  } finally {
+    if (requestId) signal.removeEventListener('abort', onAbort); // answered: nothing to stop
+  }
   if (!res.ok) {
     let detail = '';
     try { const j = await res.json(); detail = j?.message || j?.error || ''; } catch { /* not JSON */ }

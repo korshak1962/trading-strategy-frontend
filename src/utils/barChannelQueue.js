@@ -1,7 +1,7 @@
 // src/utils/barChannelQueue.js
 //
 // The answers of the selected bar (hooks/useBarChannels.js), without React. An answer takes no time on Day and up to
-// minutes on the shortest timeframe, and the server goes on calculating after the page stops waiting. So:
+// minutes on the shortest timeframe, and the server makes long ones one after another. So:
 //   - another bar abandons what is still loading; a late answer never shows on another bar;
 //   - a source that was slow once is asked for the next bars only on a click (`ask`), so that a walk along the bars
 //     does not pile up work on the server;

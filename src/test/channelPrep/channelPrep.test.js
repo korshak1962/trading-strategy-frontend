@@ -267,7 +267,7 @@ describe('while the channels are found', () => {
     expect(seen).toEqual([50, 50, 30, 30]);
   });
 
-  it('the page is left: no more requests, no more state, no run', async () => {
+  it('the screen is left: the calculation is stopped, no more requests, no more state, no run', async () => {
     const { api, flow, states, go } = await started();
     const [polls, n] = [api.job.mock.calls.length, states.length];
     flow.dispose();
@@ -275,7 +275,7 @@ describe('while the channels are found', () => {
     expect(api.job).toHaveBeenCalledTimes(polls);
     expect(states).toHaveLength(n);
     expect(go.value).toBe(null);
-    expect(api.cancel).not.toHaveBeenCalled(); // the server goes on, the next run joins it
+    expect(api.cancel.mock.calls).toEqual([['cp-1']]); // it would hold up the next one
   });
 
   it('another ticker is started: the first is let go, the second runs; reset lets go too', async () => {
@@ -288,6 +288,41 @@ describe('while the channels are found', () => {
     await tick();
     expect(second.value).toBe(null);
     expect(now()).toEqual(IDLE_STATE);
+  });
+
+  it('a newer run: the old calculation is stopped once the new one is known, not when it is the same', async () => {
+    const other = { ...answer('running'), jobId: 'cp-2' };
+    const s = await started({ ask: [answer('confirm'), answer('running'), answer('running'), other] });
+    const second = s.begin(); // other entry numbers, the same channels
+    await tick();
+    expect(s.api.cancel).not.toHaveBeenCalled();
+    s.begin(); // other channels
+    await tick();
+    expect(second.value).toBe(null);
+    expect(s.api.cancel.mock.calls).toEqual([['cp-1']]);
+    s.flow.reset();
+    expect(s.api.cancel.mock.calls).toEqual([['cp-1'], ['cp-2']]);
+    await tick(30000);
+    expect(s.now()).toEqual(IDLE_STATE);
+  });
+
+  it('left before the calculation is known: stopped as soon as it is; a finished one never', async () => {
+    let release;
+    const s = setup({ ask: [answer('ready')], jobs: [job('done')], cancel: vi.fn(async () => { throw httpErr(404); }) });
+    s.api.ask.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+    s.begin();
+    s.flow.reset();
+    expect(s.api.cancel).not.toHaveBeenCalled();
+    release(answer('running'));
+    await tick();
+    expect(s.api.cancel.mock.calls).toEqual([['cp-1']]);
+    s.api.ask.mockResolvedValueOnce(answer('running'));
+    const go = s.begin();
+    await tick();
+    expect(go.value).toBe(true);
+    s.flow.reset();
+    s.flow.dispose();
+    expect(s.api.cancel).toHaveBeenCalledTimes(1);
   });
 });
 
