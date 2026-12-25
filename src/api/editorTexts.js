@@ -262,7 +262,7 @@ export const positionRefusedText = () => POSITION_REFUSED_REASON;
 export const CHANNEL_METRIC_TEXTS = Object.freeze({
   POSITION: { label: 'Position in channel',
     tooltip: 'Where the close sits in the channel: 0 = on the lower line, 1 = on the upper line; below 0 or above 1 = outside.' },
-  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year. Positive = rising.' },
+  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year, a year counted in bars of the channel\'s timeframe. Positive = rising.' },
   WIDTH_PCT: { label: 'Width, % of price', tooltip: 'Width of the channel in % of price.' },
   WIDTH: { label: 'Width, price', tooltip: 'Width of the channel in price on the bar: upper line − lower line.' },
   AGE_BARS: { label: 'Age, bars', tooltip: 'Bars of the channel\'s timeframe since the channel started.' },
@@ -273,7 +273,7 @@ export const CHANNEL_METRIC_TEXTS = Object.freeze({
 /** Screener metrics (semantics A, ScreenerMetaDTO.metricHelp; TOUCHES_* only here). */
 export const SCREENER_METRIC_TEXTS = Object.freeze({
   WIDTH_PCT: { label: 'Width, % of price', tooltip: 'Width of the channel in % of price.' },
-  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year. Positive = rising.' },
+  SLOPE_PCT_YEAR: { label: 'Slope, % per year', tooltip: 'Slope of the channel in % per year, a year counted in bars of the channel\'s timeframe. Positive = rising.' },
   POSITION: { label: 'Position in channel',
     tooltip: 'Where the close sits in the channel: 0 = on the lower line, 1 = on the upper line; below 0 or above 1 = outside.' },
   AGE_BARS: { label: 'Age, bars', tooltip: 'Bars of the channel\'s timeframe since the channel started.' },

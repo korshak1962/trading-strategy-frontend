@@ -81,7 +81,7 @@
     }, {
       "name" : "SLOPE_PCT_YEAR",
       "label" : "Slope, % per year",
-      "tooltip" : "Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising."
+      "tooltip" : "Slope of the channel in % per year, a year counted in bars of the channel's timeframe. Positive = rising."
     }, {
       "name" : "WIDTH_PCT",
       "label" : "Width, % of price",
@@ -871,7 +871,7 @@
   }, {
     "label" : "Slope, % per year",
     "name" : "SLOPE_PCT_YEAR",
-    "tooltip" : "Slope of the channel in % per year (252 DAY / 52 WEEK bars). Positive = rising."
+    "tooltip" : "Slope of the channel in % per year, a year counted in bars of the channel's timeframe. Positive = rising."
   }, {
     "label" : "Position in channel",
     "name" : "POSITION",
