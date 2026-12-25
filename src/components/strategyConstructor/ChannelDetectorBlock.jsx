@@ -65,7 +65,7 @@ function PercentInput({ value, onChange, disabled, label, testId }) {
  * @param {boolean|string} [props.errorOpen] a server error names the block (or its field)
  * @param {(() => void)|null} [props.onApplyToAll] copy the settings into every channel condition
  * @param {boolean} [props.inFilter] an operand of a screener filter: its settings are not the filter's
- * @param {string} [props.tf] the channel's timeframe (RUN / DAY / WEEK): which number of the strategy it uses
+ * @param {string} [props.tf] the channel's timeframe (RUN or a fixed one): which number of the strategy it uses
  * @param {boolean} props.disabled
  */
 export default function ChannelDetectorBlock({

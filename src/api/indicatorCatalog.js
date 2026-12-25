@@ -470,7 +470,7 @@ export const POSITION_KINDS = Object.freeze(['AT_ENTRY', 'MAX_SINCE_ENTRY', 'MIN
   'TRAIL_ATR_SINCE_ENTRY']);
 /**
  * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1): the trailing ATR stop, form TRAIL_ATR -
- * `{kind, x: CLOSE|HIGH (RUN), k, n, atrTf: DAY|WEEK}`: the highest X since entry minus k × ATR(n) of the last
+ * `{kind, x: CLOSE|HIGH (RUN), k, n, atrTf}`: the highest X since entry minus k × ATR(n) of the last
  * closed atrTf bar, never moving down. Unit PRICE (X's).
  */
 export const TRAIL_ATR_KIND = 'TRAIL_ATR_SINCE_ENTRY';

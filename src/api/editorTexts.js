@@ -206,15 +206,15 @@ export const BRICK_TEXTS = Object.freeze({
 
 export const BRICKS_HELP = Object.freeze({
   groupLabel: 'From the last event',
-  group: 'A value remembered since a market event last happened. It follows the event, not your trade. Levels starts at the run window start, so results depend on the From date.',
-  x: 'Value X: what the function reads (a bar field, an indicator or a Levels line).',
-  a: 'Event: the market event the function counts from.',
+  group: 'A value remembered since a market event last happened. It follows the event, not your trade. Everything is counted in bars of the run. Levels starts at the run window start, so its results depend on the From date.',
+  x: 'Value X: what the function reads (a bar field, an indicator or a Levels line). A longer timeframe than the run needs Bars back −1 or earlier: a remembered value must come from a finished period.',
+  a: 'Event: the market event the function counts from. It may read a longer timeframe than the run; the bars are still counted in bars of the run.',
   anchorType: 'The kind of event the function counts from: a Levels event, a comparison or a channel condition (no functions inside).',
   'anchorType.LEVEL_EVENT': 'Levels event',
   'anchorType.COMPARE': 'Comparison',
   'anchorType.CHANNEL_METRIC': 'Channel',
-  lag: 'Skip last bars: ignore the last n bars. 1 = as of the previous bar (the usual ratchet), so today\'s value cannot exit today. 0 to 10.',
-  bars: 'Within the last k bars, 1 to 250. Linkable.',
+  lag: 'Skip last bars: ignore the last n bars. 1 = as of the previous bar (the usual ratchet), so a bar\'s own value cannot exit on that bar. 0 to 10.',
+  bars: 'Within the last k bars of the run, 1 to 250. Linkable.',
   within: 'True if the event happened on this bar or on any of the k − 1 bars before.',
 });
 
@@ -227,20 +227,20 @@ export const POSITION_TEXTS = Object.freeze({
   STICKY_SINCE_ENTRY: { label: 'Sticky support since entry', tooltip: 'Exit line of the Levels sticky support, from your entry; never moves down.' },
   // Helper access P1 S0 (backend EditorHelpTexts)
   TRAIL_ATR_SINCE_ENTRY: { label: 'Trailing ATR stop',
-    tooltip: 'The highest close (or high) since entry minus k × ATR, with the ATR of the last day / week closed by the previous bar; never moves down. Sell when the close is below it.' },
+    tooltip: 'The highest close (or high) since entry minus k × ATR, with the ATR of the last bar of its timeframe that had ended by the previous bar\'s close; never moves down. Sell when the close is below it.' },
 });
 
 export const POSITION_HELP = Object.freeze({
   groupLabel: 'From my open long',
   group: 'A value from your open long. Without one the condition is false. Not in "Cover short" rules.',
-  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run with Bars back −1 or earlier: a closed period before the one of the bar. Levels values and event values read the run TF.',
+  x: 'Value X: what to read (a bar field, an indicator, a Levels line or a value from the last event). Bar fields and indicators may also read a longer timeframe than the run with Bars back −1 or earlier: a closed period before the one of the bar. A value from the last event follows the same rule. Levels values read the run TF.',
   lag: 'Skip last bars: 1 = the line as of the previous bar (a ratchet). Not optimizable. 0 to 10.',
   levels: "Sticky support since entry has no X and no lag: it reads its own Levels settings (the same as a Levels line) and follows the trade's sticky support zone.",
   // Helper access P1 S0: the trailing ATR stop's fields (backend EditorHelpTexts.positionHelp)
   trailX: 'Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.',
   trailK: "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
   trailN: 'ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.',
-  trailAtrTf: "The timeframe of the ATR. The ATR of its last bar closed by the previous bar's close. The stop is checked at the closes of the run's bars only.",
+  trailAtrTf: "ATR timeframe: any, longer or shorter than the run. The ATR of its last bar that had ended by the previous bar's close. The stop itself is checked only at the close of each bar of the run.",
   badge: 'uses my open long',
   badgeTooltip: 'This rule reads your open long, so the strategy depends on the position.',
   noLong: 'Without an open long the condition is false.',

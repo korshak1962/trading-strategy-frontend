@@ -1,7 +1,10 @@
 // Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1 A-1 / A-7, owner decisions on v2): the
 // trailing ATR stop in the editor - JSON round trip, captions, client checks, the only-exit mirror of the
 // backend TrailAtrAxisRule and the automatic `$TrailK` axis / its fold.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
+import BrickOperandEditor from '../../components/strategyConstructor/BrickOperandEditor';
 import {
   toRuleRequest, fromRuleDTO, linkSuffixKind, linkableSuffixes, normalizePositionMeta, TRAIL_ATR_META,
 } from '../../api/constructedApi';
@@ -43,16 +46,28 @@ describe('TRAIL_ATR_SINCE_ENTRY operand', () => {
   it('captions: the backend code label and the plain sentence', () => {
     expect(anyOperandCaption(stop(1.2), 'DAY')).toBe('TRAIL_ATR_SINCE_ENTRY(close, 1.2 × ATR(14, DAY))');
     expect(operandText(stop(1.2, { atrTf: 'WEEK' }))).toBe('the trailing stop 1.2 × ATR(14, week) below the highest close since entry');
+    expect(operandText(stop(1.2, { atrTf: 'MIN5' }))).toBe('the trailing stop 1.2 × ATR(14, 5 min) below the highest close since entry');
   });
 
-  it('client checks: k 0.5..5, n 2..100, ATR timeframe Day / Week, X close / high of the run TF', () => {
+  it('client checks: k 0.5..5, n 2..100, any ATR timeframe of the server, X close / high of the run TF', () => {
     expect(trailAtrErrors(stop(1.2))).toEqual([]);
     expect(trailAtrErrors(stop(0.4)).map((e) => e.field)).toEqual(['k']);
     expect(trailAtrErrors(stop(1.2, { n: 1 })).map((e) => e.field)).toEqual(['n']);
-    const tf = trailAtrErrors(stop(1.2, { atrTf: 'MONTH' }));
-    expect(tf[0].text).toBe('ATR timeframe: Month is not available. Pick Day or Week.');
-    expect(trailAtrErrors(stop(1.2, { atrTf: 'HOUR' })).map((e) => e.field)).toEqual(['atrTf']);
+    ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'].forEach((atrTf) => expect(trailAtrErrors(stop(1.2, { atrTf }))).toEqual([]));
+    expect(trailAtrErrors(stop(1.2, { atrTf: 'FOO' })).map((e) => e.text)).toEqual(['ATR timeframe: FOO is not available. Pick 5 Min, Hour, Day, Week or Month.']);
     expect(trailAtrErrors(stop(1.2, { x: { ...close, kind: 'LOW' } })).map((e) => e.field)).toEqual(['x']);
+  });
+
+  it('the editor: every timeframe can be picked for the ATR, a remembered value and the event', () => {
+    const html = (value) => renderToStaticMarkup(createElement(BrickOperandEditor, {
+      side: 'right', value, onChange: () => {}, picker: null, prefix: 'right.', allowPosition: true, ctx: { evalTf: 'DAY' },
+    }));
+    const atLast = { kind: 'AT_LAST', tf: 'RUN', offset: 0, x: close, a: { type: 'COMPARE', left: { ...close, tf: 'WEEK' }, op: 'GT', right: { ...close, tf: 'HOUR' }, tolerancePct: 0 } };
+    [[stop(1.2, { atrTf: 'MONTH' }), 1], [atLast, 3]].forEach(([value, selects]) => {
+      const h = html(value);
+      expect(h.match(/<option value="MIN5"/g)).toHaveLength(selects);
+      expect(h).not.toContain('not available');
+    });
   });
 
   it('links: P.k is a CONST suffix, P.n is never linkable', () => {

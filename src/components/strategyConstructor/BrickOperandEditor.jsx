@@ -33,7 +33,7 @@ import {
 import { levelOutputUnit, unitLabel, UNIT_HINT, unitHintOf, operandUnitOf } from '../../api/indicatorCatalog';
 import { BRICKS_HELP, LEVELS_HELP, firstSentence, positionRefusedText, useEditorHelp } from '../../api/editorTexts';
 import {
-  newLevelCondition, newPlainOperand, newChannelCondition,
+  newLevelCondition, newPlainOperand, newChannelCondition, withClosedPeriod,
 } from './constructedFormat';
 import PositionOperandEditor from './PositionOperandEditor';
 import { LevelEventFields } from './LevelConditionRow';
@@ -140,7 +140,6 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
   const nestedCtx = { ...ctx, renderLink: null, linkedValue: null, linkInfo: null };
   const types = ANCHOR_TYPES.includes(type) ? ANCHOR_TYPES : [...ANCHOR_TYPES, type];
   return (
-    <ValuePlaceContext.Provider value={IN_EVENT}>
     <div className="flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`anchor-${pathId(prefix)}`}>
       <FieldLabel label="Event type" tooltip={bh.anchorType} testId={`info-anchor-${pathId(prefix)}-type`}>
         <select className={sel} value={type} disabled={ctx.disabled} onChange={(e) => changeType(e.target.value)}
@@ -166,12 +165,12 @@ export function AnchorConditionEditor({ condition, onChange, prefix, linkable = 
       )}
       {extra}
     </div>
-    </ValuePlaceContext.Provider>
   );
 }
 
 /**
- * The X of AT_LAST / MAX_SINCE / MIN_SINCE: a plain operand (no constant) or a Levels value. One
+ * The X of AT_LAST / MAX_SINCE / MIN_SINCE: a plain operand (no constant; a longer timeframe than the run needs a
+ * closed period, as in the open long) or a Levels value. One
  * Source menu (Market data + Levels); the legacy form select's transitions (operandSource).
  */
 function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
@@ -180,6 +179,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
   const linkedValue = linkable && ctx.linkedValue ? (field) => ctx.linkedValue(`${prefix}${field}`) : null;
   const sourceCtx = { levels: true, levelsSpec: ctx.levelsSpec, channelSpec: ctx.channelSpec };
   const value = x || newPlainOperand();
+  const setX = (nx) => onChange(withClosedPeriod(value, nx, IN_EVENT));
   return (
     <ValuePlaceContext.Provider value={IN_EVENT}>
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={`brick-x-${pathId(prefix)}`}>
@@ -191,7 +191,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
           <LevelOperandFields operand={x} onChange={onChange} prefix={prefix} linkable={linkable} ctx={ctx} />
         </>
       ) : (
-        <OperandPicker side="left" value={value} onChange={onChange} evalTf={ctx.evalTf} disabled={ctx.disabled}
+        <OperandPicker side="left" value={value} onChange={setX} evalTf={ctx.evalTf} disabled={ctx.disabled}
           allowRun linkSlot={linkSlot} linkedValue={linkedValue} sourceCtx={sourceCtx}
           channelCtx={ctx.channelCtxOf ? ctx.channelCtxOf(prefix) : null} testId={`brick-x-${pathId(prefix)}-op`} />
       )}

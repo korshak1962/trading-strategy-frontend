@@ -6,17 +6,16 @@
 // BA spec §4.3 / §5.2 (Q11). The server stays the authority: its 400 text is shown as is.
 // Stage 4a (architect "этап 4a" §6): channel conditions (CHANNEL_METRIC, semantics B) - their
 // caption, the thresholds `R<r>.C<c>.min` / `.max`, the client checks (metric in B, bounds,
-// min ≤ max on every grid point, detector ranges), the run TFs they allow (DAY / WEEK) and the
+// min ≤ max on every grid point, detector ranges) and the
 // static "channel LongBlock without an EXISTS = 0 rule" warning.
 // Stage 4b (architect_constructor_stage4b.md §4, §6, §8): Levels conditions / operands and the
 // sequence bricks - threshold paths (`strength`, `bars`, `[P.]levels.<field>`, `P.x.n`), captions in
 // the backend's label form, the client checks (event / strength, Levels ranges, bars / lag, the
-// brick's X and anchor A, units with ATR_MULTIPLE), run TFs DAY / WEEK, new rows and the Levels
+// brick's X and anchor A, units with ATR_MULTIPLE), new rows and the Levels
 // template a new occurrence copies ("Apply to all Levels").
 // Stage 4c-1 (screener architect.md §2.7, §4): position operands AT_ENTRY / MAX_SINCE_ENTRY /
 // MIN_SINCE_ENTRY (LONG only) - captions, new operands, the client checks (X a market operand, no
-// offset, lag on the windows only, not inside a brick / WITHIN, never in a ShortClose rule), the run
-// TFs (DAY / WEEK; a fixed-TF X pins it), the LongOpen / LongBlock warning and `usesPosition`.
+// offset, lag on the windows only, not inside a brick / WITHIN, never in a ShortClose rule), the LongOpen / LongBlock warning and `usesPosition`.
 // R5 v2 F1 (screener architect_r5_migration_v2.md §6): STICKY_SINCE_ENTRY(levels), form LEVELS - the
 // caption `STICKY_SINCE_ENTRY[@Ln]` (the backend's label), a new one takes the strategy's Levels
 // spec, the client checks (no X / lag / output / offset, tf RUN, `levels` in range).
@@ -527,7 +526,7 @@ const rangeText = (r) => `${r.minExclusive ? '(' : '['}${fmtNum(r.min)}, ${fmtNu
 
 /**
  * Errors of a channel condition of a rule (client copy of FilterValidator's constructor branch):
- * TF RUN / DAY / WEEK, level 0..2, metric in semantics B (TOUCHES_* refused), min or max (numbers),
+ * TF RUN or any timeframe, level 0..2, metric in semantics B (TOUCHES_* refused), min or max (numbers),
  * min ≤ max at the axes' defaults, detector params in range. `c` has the links applied.
  */
 export const validateChannelCondition = (c, { metrics = CHANNEL_METRICS, ranges = CHANNEL_RANGES, where = '' } = {}) => {
@@ -996,7 +995,7 @@ export const positionRuleWarnings = (rules) => (rules || []).flatMap((r, i) => {
 /**
  * The field errors of a trailing ATR stop `[{field, text}]` (client copy of the backend's checks): X the close or
  * the high of the run TF, k in [0.5, 5] (TRAIL_ATR_RANGE), n an integer in [2, 100] (LENGTH_RANGE), the ATR
- * timeframe Day or Week (TRAIL_ATR_TF), no lag.
+ * timeframe one of the server's (TRAIL_ATR_TF), no lag.
  */
 export const trailAtrErrors = (o, meta = TRAIL_ATR_META) => {
   const errs = [];
@@ -1184,11 +1183,12 @@ export const runTfsOf = runTimeframesOf;
 setRunTfsResolver(runTfsOf);
 
 /**
- * A position operand's X after an edit (owner Q-A3): switched to a longer timeframe at Bars
- * back 0 → −1 (the closed period before the bar's), when that lets the strategy run on more timeframes. Week 0 stays possible by hand (valid on a WEEK run).
+ * The X of a position operand or of an event function (`inside`: IN_POSITION / IN_EVENT) after an edit (owner Q-A3):
+ * switched to a longer timeframe at Bars back 0 → −1 (the closed period before the bar's), when that lets the strategy
+ * run on more timeframes. 0 stays possible by hand (the run's own bar on a run of that timeframe).
  */
-export const withClosedPeriod = (prev, next) => {
-  if (!next || next.tf === prev?.tf || !closedPeriodWidens(next.tf)) return next;
+export const withClosedPeriod = (prev, next, inside) => {
+  if (!next || next.tf === prev?.tf || !closedPeriodWidens(next.tf, inside)) return next;
   return (Number(next.offset) || 0) === 0 ? { ...next, offset: -1 } : next;
 };
 
@@ -1584,11 +1584,19 @@ export const validateStagedCondition = (c, ctx = {}) => {
     } else if (a.type === 'COMPARE') checkCompare(a, path, false);
     else errs.push(`${at(path)}: unknown condition type`);
   };
+  /** A plain X kept since the entry or an event: a timeframe no run can read at Bars back 0 needs a closed period. */
+  const checkRemembered = (x, path, inside) => {
+    errs.push(...validateOperand(x, 'left', true, inside).map((e) => `${at(path)}: ${e}`));
+    if (needsClosedPeriod(x.tf, inside) && (Number(x.offset) || 0) === 0) {
+      const period = timeframeLabel(x.tf);
+      errs.push(`${at(`${path}.offset`)}: a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
+    }
+  };
   /**
    * Stage 4c-1: AT_ENTRY(X) / MAX_SINCE_ENTRY(X, lag) / MIN_SINCE_ENTRY(X, lag) on a side of a rule
    * condition (FilterValidator.positionOperand): tf RUN, no offset, lag on the windows only (0..lagMax),
    * X a market operand (a bar field, an indicator, LEVEL or a brick; no constant, no position operand); a bar
-   * field / indicator X may read MONTH at Bars back −1 or earlier (at_entry_higher_tf).
+   * field / indicator X longer than the run reads closed periods only (at_entry_higher_tf).
    */
   const checkPosition = (o, path) => {
     if (o.tf != null && o.tf !== '' && o.tf !== RUN_TF) errs.push(`${at(`${path}.tf`)}: position operands read the run timeframe (tf RUN)`);
@@ -1620,12 +1628,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
     if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
     else if (isBrickOperand(x)) checkSide(x, 'left', `${path}.x`, true, false);
     else {
-      // at_entry_higher_tf: a timeframe longer than every run is read as a closed period only (POSITION_PERIOD_FORMING)
-      errs.push(...validateOperand(x, 'left', true, IN_POSITION).map((e) => `${at(`${path}.x`)}: ${e}`));
-      if (needsClosedPeriod(x.tf) && (Number(x.offset) || 0) === 0) {
-        const period = timeframeLabel(x.tf);
-        errs.push(`${at(`${path}.x.offset`)}: a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
-      }
+      checkRemembered(x, `${path}.x`, IN_POSITION);
     }
   };
   const checkSide = (o, side, path, bricksAllowed, positionAllowed = bricksAllowed) => {
@@ -1648,7 +1651,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
         if (isPositionOperand(x)) errs.push(`${at(`${path}.x`)}: one market condition (no position operands inside a brick)`);
         else if (!x || x.kind === CONST_KIND || isBrickOperand(x)) errs.push(`${at(`${path}.x`)}: X must be a bar field, an indicator or a Levels value (no constant, no brick)`);
         else if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
-        else errs.push(...validateOperand(x, 'left', true, IN_EVENT).map((e) => `${at(`${path}.x`)}: ${e}`));
+        else checkRemembered(x, `${path}.x`, IN_EVENT);
         if (o.kind !== 'AT_LAST') {
           const lag = Number(o.lag);
           if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= bm.lagMax)) errs.push(`${at(`${path}.lag`)} must be an integer in [0, ${bm.lagMax}]`);

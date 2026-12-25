@@ -33,7 +33,7 @@
 // rule shows the filter as one read-only block with its status (the stored version's
 // `filterLinkStatus`). Update, "Turn into editable conditions" and "Remove link" change the draft only;
 // Save writes the next version, as for Import and Unpack.
-import { runsOnText, useTimeframes, timeframeLabel } from '../../api/timeframes';
+import { useTimeframes, timeframeLabel } from '../../api/timeframes';
 import { firstRunCause, runProblemText } from '../../utils/whereCanRun';
 import RunsOnLine from './RunsOnLine';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -1202,7 +1202,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             <div className="mt-3 text-xs text-purple-800" data-testid="constructed-position-note">
               Position operands read the trade: LONG only (in FLAT / SHORT their conditions fail, NOT_LONG). A percent stop
               {' '}<code>close &lt; AT_ENTRY(close)</code> with tolerance −5 is measured from the entry bar&apos;s close; on a seeded
-              watch (“I already hold it”) that is the seed bar&apos;s close, not the price you paid. {runsOnText('POSITION')}
+              watch (“I already hold it”) that is the seed bar&apos;s close, not the price you paid.
             </div>
           )}
           {positionWarnings.length > 0 && (

@@ -29,7 +29,7 @@
 //   operand `{kind: 'LEVEL', tf: 'RUN', offset, output, levels}`,
 //   operands `{kind: AT_LAST|MAX_SINCE|MIN_SINCE, tf: 'RUN', offset: 0, x, a, lag?}` / `{kind: 'BARS_SINCE', a}`.
 // Thresholds are paths (`strength`, `bars`, `of.strength`, `[P.]levels.<field>`, `P.x.n`), linked
-// to axes like the stage 3a suffixes; get / set by path below. Run on DAY / WEEK only; at most
+// to axes like the stage 3a suffixes; get / set by path below; at most
 // `meta.maxAxes` (16) axes; template options (`{takeProfit, regime}`) on create.
 //
 // Stage 4c-1 (screener logs/agents/architect.md §2.7, backend_dev.md): position operands, LONG only,
@@ -52,7 +52,7 @@
 // filter version for both modes (the single converter: touches skipped, yield limit → slope on COPY);
 // the strategy DTO carries the derived `filterLinkStatus[]`, the list summary `filterLinkUpdates`.
 
-import { featureTimeframes } from './timeframes';
+import { timeframeCodes } from './timeframes';
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
@@ -312,8 +312,8 @@ export const TRAIL_ATR_META = Object.freeze({
   x: Object.freeze(['CLOSE', 'HIGH']), xDefault: 'CLOSE',
   k: Object.freeze({ min: 0.5, max: 5, step: 0.1, defaultValue: 2 }),
   n: Object.freeze({ min: 2, max: 100, step: 1, defaultValue: 14 }),
-  // the server's limits, asked when read: they are not known yet when this module loads
-  get atrTf() { return featureTimeframes('POSITION'); }, atrTfDefault: 'DAY',
+  // every timeframe, asked when read: not known yet when this module loads
+  get atrTf() { return timeframeCodes(); }, atrTfDefault: 'DAY',
   axis: Object.freeze({ name: '$TrailK', kind: 'CONST', min: 0.5, max: 1.5, step: 0.5, lo: 0.5, hi: 5, note: 'trailing stop multiple' }),
 });
 export const DEFAULT_POSITION_META = Object.freeze({

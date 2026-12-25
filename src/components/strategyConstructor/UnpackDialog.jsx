@@ -7,7 +7,7 @@
 // change re-asks `POST /unpack` (300 ms debounce on the prefix, an older answer is dropped), and
 // "Unpack" hands the server's merged definition to the editor (`onUnpack`); the editor's Save stores
 // it - a new strategy (Q-U4 default when this one is referenced) or the next version of this one.
-import { runsOnText, timeframesList } from '../../api/timeframes';
+import { timeframesList } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
@@ -576,7 +576,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
                 {d1 && <div data-testid="unpack-d1-warning">⚠ {d1}</div>}
                 {tfText && <div>⚠ {tfText}</div>}
                 {addsShort && <div>⚠ The source has short rules (Sell short / Cover). They run only when the backtest is not long-only.</div>}
-                {becomesPd && <div>⚠ An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only). {runsOnText('POSITION')}</div>}
+                {becomesPd && <div>⚠ An unpacked rule reads the open trade: the whole strategy becomes position dependent (LONG only).</div>}
                 {warnings.map((w, i) => <WarningLine key={i} entry={w} testId="unpack-warning" />)}
               </div>
             )}
