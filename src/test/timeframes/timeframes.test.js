@@ -7,7 +7,9 @@ import {
   featureLimit, isIntraday, isLongerTimeframe, isTimeframe, runsOnText, setTimeframes, shortestTimeframe, startTimeframes,
   timeframeCodes, timeframeLabel, timeframesKnown, timeframesText,
 } from '../../api/timeframes';
-import { closedPeriodWidens, runProblemText, runTimeframesOf, valueTimeframeCodes, valueTimeframes, whereCanRun } from '../../utils/whereCanRun';
+import {
+  IN_EVENT, IN_POSITION, closedPeriodWidens, needsClosedPeriod, runProblemText, runTimeframesOf, valueTimeframeCodes, valueTimeframes, whereCanRun,
+} from '../../utils/whereCanRun';
 import { setIndicatorCatalog } from '../../api/indicatorCatalog';
 import TimeframeSelect from '../../components/common/TimeframeSelect';
 import TimeframesGate from '../../components/common/TimeframesGate';
@@ -73,22 +75,31 @@ describe('where a strategy can run (rules of the server)', () => {
     expect(valueTimeframeCodes('CORR')).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
   });
 
-  it('T3 to T6: position, events, Levels', () => {
+  it('T3, T3_EVENT, T6: position and events everywhere, a remembered longer period only when it is finished, Levels', () => {
     const atEntry = (x) => op('AT_ENTRY', 'RUN', 0, { x });
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'WEEK', 0))))).toEqual(['WEEK']);
-    expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'MONTH', -1))))).toEqual(DAY_WEEK);
-    expect(runs(event)).toEqual(DAY_WEEK);
-    expect([runsOnText('EVENTS'), runsOnText('CHANNEL')]).toEqual(['Runs on Day and Week.', '']);
-    // everything inside an event reads the bars of the run: a longer timeframe there leaves only its own run
-    const within = (of) => runs({ type: 'WITHIN', bars: 3, of });
-    expect([within(cmp(op('CLOSE'))), within(cmp(op('CLOSE', 'WEEK'))), within(cmp(op('CLOSE', 'WEEK', -1)))]).toEqual([DAY_WEEK, ['WEEK'], ['WEEK']]);
-    expect(within(channel('WEEK'))).toEqual(['WEEK']);
-    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH'), a: channel('DAY') })))).toEqual(['DAY']);
-    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK'), a: cmp(op('CLOSE')) })))).toEqual(['WEEK']);
-    expect([closedPeriodWidens('WEEK'), closedPeriodWidens('MONTH'), closedPeriodWidens('DAY'), closedPeriodWidens('RUN')]).toEqual([true, true, false, false]);
-    // sticky support stays a Levels value when the position rule is gone
-    setTimeframes({ ...fixture, rules: fixture.rules.filter((r) => r.id !== 'T4') });
+    expect(runs(cmp(op('CLOSE'), atEntry(op('LOW', 'MONTH', -1))))).toEqual(ALL);
     expect(runs(cmp(op('CLOSE'), atEntry(op('LOW'))))).toEqual(ALL);
+    expect(runs(cmp(op('CLOSE'), op('TRAIL_ATR_SINCE_ENTRY', 'RUN', 0, { x: op('CLOSE'), k: 2, n: 14, atrTf: 'DAY' })))).toEqual(ALL);
+    expect(runs(event)).toEqual(DAY_WEEK);
+    expect([runsOnText('LEVELS'), runsOnText('CHANNEL')]).toEqual(['Runs on Day and Week.', '']);
+    // the event is an ordinary condition: it reads the run's timeframe or a longer one, also the period so far
+    const within = (of) => runs({ type: 'WITHIN', bars: 3, of });
+    expect([within(cmp(op('CLOSE'))), within(cmp(op('CLOSE', 'WEEK'))), within(cmp(op('CLOSE', 'WEEK', -1)))]).toEqual([ALL, ALL.slice(0, 4), ALL.slice(0, 4)]);
+    expect(within(channel('WEEK'))).toEqual(ALL.slice(0, 4));
+    expect(within(event)).toEqual(DAY_WEEK);
+    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH'), a: channel('DAY') })))).toEqual(['MIN5', 'HOUR', 'DAY']);
+    // the remembered value: a longer period only when it is finished
+    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK'), a: cmp(op('CLOSE')) })))).toEqual(['WEEK']);
+    expect(runs(cmp(op('CLOSE'), op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK', -1), a: cmp(op('CLOSE')) })))).toEqual(ALL.slice(0, 4));
+    // an event function as the X of a value of the open long keeps both rules
+    expect(runs(cmp(op('CLOSE'), atEntry(op('AT_LAST', 'RUN', 0, { x: op('HIGH', 'WEEK'), a: channel('MONTH') }))))).toEqual(['WEEK']);
+    [IN_POSITION, IN_EVENT].forEach((inside) => {
+      expect(['RUN', ...ALL].filter((tf) => closedPeriodWidens(tf, inside))).toEqual(ALL.slice(1));
+      expect(ALL.some((tf) => needsClosedPeriod(tf, inside))).toBe(false);
+      expect(valueTimeframeCodes('HIGH', { inside })).toEqual(['RUN', ...ALL]);
+    });
+    // sticky support is a Levels value
     expect(runs(cmp(op('CLOSE'), op('STICKY_SINCE_ENTRY')))).toEqual(DAY_WEEK);
   });
 
@@ -96,14 +107,14 @@ describe('where a strategy can run (rules of the server)', () => {
     const rules = [
       { id: 1, conditions: [{ condition: channel('RUN') }, { condition: cmp(op('CLOSE', 'DAY')) }] },
       { id: null, filterLinks: [{ filterId: 7, name: 'Dips' }], conditions: [{ condition: channel('RUN') }, { fromFilter: 7, condition: cmp(op('CLOSE', 'WEEK')) }] },
-      { id: 5, conditions: [{ id: 9, condition: cmp(op('CLOSE'), op('TRAIL_ATR_SINCE_ENTRY', 'RUN', 0, { x: op('CLOSE') })) }] },
+      { id: 5, conditions: [{ id: 9, condition: cmp(op('CLOSE'), op('STICKY_SINCE_ENTRY')) }] },
     ];
     const { allowed, causes } = whereCanRun(rules);
     expect(allowed).toEqual(['DAY']);
     expect(causes.map((c) => [c.timeframes, c.text])).toEqual([
       [['WEEK', 'MONTH'], 'R1, condition 2 reads Day. A strategy can read its own timeframe or a longer one.'],
       [['MONTH'], 'new rule 2, condition 1 of filter «Dips» reads Week. A strategy can read its own timeframe or a longer one.'],
-      [['MIN5', 'HOUR', 'MONTH'], 'R5, condition 1 (Trailing ATR stop): not available yet on this timeframe.'],
+      [['MIN5', 'HOUR', 'MONTH'], 'R5, condition 1 (Sticky support since entry): not available yet on this timeframe.'],
     ]);
     expect(causes[2]).toMatchObject({ ruleId: 5, conditionId: 9, filterName: null });
     const html = renderToStaticMarkup(createElement(RunsOnLine, { rules, testId: 'r' }));

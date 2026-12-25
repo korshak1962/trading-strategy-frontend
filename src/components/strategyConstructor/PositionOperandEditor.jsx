@@ -14,13 +14,13 @@
 // Levels sticky-support exit line of the open long. No X and no lag: the block shows its own Levels
 // settings (the shared LevelsSpecEditor, links `P.levels.<field>`) instead of "Value X".
 // at_entry_higher_tf (screener architect_at_entry_higher_tf_v1 §3 + owner Q-A3): a bar field / indicator X may
-// read a longer TF than the run with Bars back −1 or earlier; the X picker offers Month too (kinds that run on
-// MONTH) and switching X to Week or Month with Bars back 0 sets −1 (Week 0 stays valid on a WEEK run by hand).
+// read a longer TF than the run with Bars back −1 or earlier; switching X to a timeframe that is longer than a
+// possible run with Bars back 0 sets −1 (0 stays possible by hand: the bar of a run on that timeframe).
 import OperandPicker from '../universeScreener/OperandPicker';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
 import TimeframeSelect from '../common/TimeframeSelect';
-import { featureLimit, timeframeCodes } from '../../api/timeframes';
+import { timeframeCodes } from '../../api/timeframes';
 import {
   DEFAULT_LEVELS_META, DEFAULT_POSITION_META, POSITION_WINDOW_KINDS, isPositionLevelsOperand, TRAIL_ATR_META,
   isTrailAtrOperand,
@@ -28,6 +28,7 @@ import {
 import { unitLabel, unitHintOf, operandUnitOf } from '../../api/indicatorCatalog';
 import { POSITION_HELP } from '../../api/editorTexts';
 import { fmtNum } from '../universeScreener/conditionFormat';
+import { IN_POSITION } from '../../utils/whereCanRun';
 import { newPlainOperand, withClosedPeriod } from './constructedFormat';
 import LevelsSpecEditor from './LevelsSpecEditor';
 
@@ -40,7 +41,7 @@ const numOrBlank = (v) => (v === '' ? '' : Number(v));
 /**
  * Helper access P1 S0 (screener architect_assistant_access_p1_v2 §1 A-1 / A-7): the trailing ATR stop's fields -
  * Reference (highest close / high since entry), Multiple k (linkable as `P.k` only while the stop is the strategy's
- * only exit: `ctx.trailOnlyExit`), ATR length n and ATR timeframe (Day / Week; never axes).
+ * only exit: `ctx.trailOnlyExit`), ATR length n and ATR timeframe (never axes).
  */
 function TrailAtrFields({ value, onChange, prefix, linkable, ctx, help, meta, tid }) {
   const set = (patch) => onChange({ ...value, ...patch });
@@ -50,7 +51,7 @@ function TrailAtrFields({ value, onChange, prefix, linkable, ctx, help, meta, ti
   const xKind = value.x?.kind || meta.xDefault;
   const xs = meta.x.includes(xKind) ? meta.x : [...meta.x, xKind];
   const atrTfs = timeframeCodes().map((code) => ({
-    code, limit: meta.atrTf.includes(code) ? null : featureLimit('POSITION', code) || { reason: '', advice: '' },
+    code, limit: meta.atrTf.includes(code) ? null : { reason: '', advice: '' },
   }));
   return (
     <div className="flex flex-col gap-0.5" data-testid={`position-trail-${pathId(prefix)}`}>
@@ -120,7 +121,7 @@ export default function PositionOperandEditor({ value, onChange, prefix, linkabl
   const tid = `side-${pathId(prefix)}`;
   const x = value.x || newPlainOperand();
   const unit = operandUnitOf(value);
-  const setX = (nx) => onChange({ ...value, x: withClosedPeriod(x, nx) });
+  const setX = (nx) => onChange({ ...value, x: withClosedPeriod(x, nx, IN_POSITION) });
   // X's plain form: the screener's operand picker (no constant), its length linkable as `P.x.n`
   const xPicker = (
     <OperandPicker side="left" value={x} onChange={setX} evalTf={ctx.evalTf}

@@ -13,7 +13,7 @@ import { POSITION_TEXTS, BRICK_TEXTS } from '../api/editorTexts';
 
 const kindLabel = (kind) => POSITION_TEXTS[kind]?.label || BRICK_TEXTS[kind]?.label || descriptorOf(kind)?.menuLabel || kindName(kind);
 
-/** Where a value stands: inside a value of the open long, inside Within / From the last event (null = neither). */
+/** Where a value stands: inside a value of the open long, remembered since an event (null = neither, also the event itself). */
 export const IN_POSITION = 'POSITION';
 export const IN_EVENT = 'EVENT';
 /** The feature of the function around the value, and the feature of a value inside it. */
@@ -43,17 +43,17 @@ export const readsOf = (condition) => {
     else if (isStagedOperand(o)) {
       feature(kindLabel(o.kind), 'EVENTS');
       walkOperand(o.x, IN_EVENT);
-      walkCondition(o.a, IN_EVENT);
+      walkCondition(o.a); // the event is an ordinary condition, checked on every bar of the run
     } else out.push(valueRead(o.kind, o.tf, Number(o.offset) || 0, inside));
   };
-  const walkCondition = (c, inside = null) => {
+  const walkCondition = (c) => {
     if (!c) return;
-    if (c.type === 'CHANNEL_METRIC') out.push(valueRead(null, c.tf, 0, inside));
+    if (c.type === 'CHANNEL_METRIC') out.push(valueRead(null, c.tf, 0));
     else if (c.type === 'LEVEL_EVENT') feature('Levels', 'LEVELS');
     else if (c.type === 'WITHIN') {
       feature('Within', 'EVENTS');
-      walkCondition(c.of, IN_EVENT);
-    } else [c.left, c.right, c.margin?.of].forEach((o) => walkOperand(o, inside));
+      walkCondition(c.of);
+    } else [c.left, c.right, c.margin?.of].forEach((o) => walkOperand(o));
   };
   walkCondition(condition);
   return out;
@@ -171,20 +171,21 @@ export const valueTimeframeProblem = (kind, tf, opts) => {
   return `${timeframeLabel(tf) || 'This timeframe'} is not available here${why ? `: ${why}` : '.'}`;
 };
 
-const canReadInPosition = (tf, barsBack, run) => {
-  const l = limitsOf({ features: [PLACE[IN_POSITION].around, PLACE[IN_POSITION].value], tf, barsBack }, run);
+const canRead = (inside, tf, barsBack, run) => {
+  const l = limitsOf({ features: [PLACE[inside].around, PLACE[inside].value], tf, barsBack }, run);
   return !l.general && l.rules.length === 0;
 };
 
 /**
- * Inside a value of the open long: does Bars back −1 let the strategy run on timeframes where 0 does not (there the
- * period of `tf` is still forming).
+ * Inside `inside` (IN_POSITION / IN_EVENT): does Bars back −1 let the strategy run on timeframes where 0 does not
+ * (there the period of `tf` is still forming).
  */
-export const closedPeriodWidens = (tf) => tf !== RUN && timeframeCodes().some((run) => canReadInPosition(tf, -1, run) && !canReadInPosition(tf, 0, run));
+export const closedPeriodWidens = (tf, inside) => tf !== RUN
+  && timeframeCodes().some((run) => canRead(inside, tf, -1, run) && !canRead(inside, tf, 0, run));
 
-/** Inside a value of the open long: no run reads `tf` at Bars back 0, but one reads it at −1 (Month today). */
-export const needsClosedPeriod = (tf) => tf !== RUN && isTimeframe(tf) && !timeframeCodes().some((run) => canReadInPosition(tf, 0, run))
-  && timeframeCodes().some((run) => canReadInPosition(tf, -1, run));
+/** Inside `inside`: no run reads `tf` at Bars back 0, but one reads it at −1. */
+export const needsClosedPeriod = (tf, inside) => tf !== RUN && isTimeframe(tf) && !timeframeCodes().some((run) => canRead(inside, tf, 0, run))
+  && timeframeCodes().some((run) => canRead(inside, tf, -1, run));
 
 /** The timeframes of the screener: a filter's values and its strategy conditions. */
 export const screenerTimeframes = () => featureTimeframes('SCREENER').filter(isTimeframe);

@@ -355,7 +355,7 @@ export default function RuleEditor({
         <button type="button" disabled={disabled || rule.conditions.length >= maxConditions}
           onClick={() => addCondition(newRuleWithinCondition(levelsTemplate?.spec))}
           className="py-1 px-3 border rounded text-gray-700 hover:bg-gray-100 text-sm disabled:text-gray-400" data-testid="rule-add-within"
-          title={`WITHIN(A, k): the event A passed on one of the last k bars. ${runsOnText('EVENTS')}`}>
+          title={`WITHIN(A, k): the event A passed on one of the last k bars of the run.`}>
           + Within
         </button>
         <span className="text-xs text-gray-500">Conditions are AND-ed. For OR add another rule with the same signal type.</span>

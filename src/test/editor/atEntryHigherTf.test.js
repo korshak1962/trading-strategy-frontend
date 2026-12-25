@@ -7,7 +7,7 @@ import {
   runTfsOf, withClosedPeriod, validateStagedCondition,
 } from '../../components/strategyConstructor/constructedFormat';
 import { validateOperand } from '../../components/universeScreener/conditionFormat';
-import { IN_POSITION, runProblemText, valueTimeframeCodes, whereCanRun } from '../../utils/whereCanRun';
+import { IN_EVENT, IN_POSITION, runProblemText, valueTimeframeCodes, whereCanRun } from '../../utils/whereCanRun';
 
 const SMA = { name: 'SMA', displayName: 'SMA', params: [{ name: 'n', min: 5, max: 200, defaultValue: 50, step: 5 }], unit: 'PRICE',
   lo: 0, hi: null, timeframes: ['DAY', 'WEEK', 'RUN'], runTimeframes: ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'] };
@@ -16,6 +16,7 @@ const CORR = { name: 'CORR', displayName: 'Corr', params: [{ name: 'n', integer:
 
 beforeAll(() => setIndicatorCatalog({ indicators: [SMA, CORR] }));
 
+const ALL = ['MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH'];
 const x = (tf, offset = 0, kind = 'LOW') => ({ kind, tf, offset, n: kind === 'SMA' ? 50 : null, value: '' });
 const atEntry = (xo) => ({ kind: 'AT_ENTRY', tf: 'RUN', offset: 0, n: null, value: '', lag: '', x: xo });
 const cond = (xo) => ({ type: 'COMPARE', left: { kind: 'CLOSE', tf: 'RUN', offset: 0, n: null, value: '' }, op: 'LT', tolerancePct: 0,
@@ -23,13 +24,14 @@ const cond = (xo) => ({ type: 'COMPARE', left: { kind: 'CLOSE', tf: 'RUN', offse
 const rules = (...xs) => [{ id: 1, signalType: 'LongClose', conditions: xs.map((xo) => ({ condition: cond(xo) })) }];
 
 describe('run TFs of a position operand X (architect §3)', () => {
-  it('per X: DAY → DAY; WEEK 0 → WEEK; WEEK −1 / MONTH −1 → DAY / WEEK; MONTH 0 → none; RUN → DAY / WEEK', () => {
+  it('per X: its own timeframe at Bars back 0, every shorter run too at −1; RUN → every timeframe', () => {
     expect(runTfsOf(rules(x('DAY')))).toEqual(['DAY']);
     expect(runTfsOf(rules(x('WEEK', 0)))).toEqual(['WEEK']);
-    expect(runTfsOf(rules(x('WEEK', -1)))).toEqual(['DAY', 'WEEK']);
-    expect(runTfsOf(rules(x('MONTH', -1)))).toEqual(['DAY', 'WEEK']);
-    expect(runTfsOf(rules(x('MONTH', 0)))).toEqual([]);
-    expect(runTfsOf(rules(x('RUN', -1)))).toEqual(['DAY', 'WEEK']);
+    expect(runTfsOf(rules(x('DAY', -1)))).toEqual(['MIN5', 'HOUR', 'DAY']);
+    expect(runTfsOf(rules(x('WEEK', -1)))).toEqual(['MIN5', 'HOUR', 'DAY', 'WEEK']);
+    expect(runTfsOf(rules(x('MONTH', -1)))).toEqual(ALL);
+    expect(runTfsOf(rules(x('MONTH', 0)))).toEqual(['MONTH']);
+    expect(runTfsOf(rules(x('RUN', -1)))).toEqual(ALL);
     // intersection: WEEK[0] and a DAY X → none; WEEK[0] and MONTH −1 → WEEK
     expect(runTfsOf(rules(x('WEEK', 0), x('DAY')))).toEqual([]);
     expect(runTfsOf(rules(x('WEEK', 0), x('MONTH', -1)))).toEqual(['WEEK']);
@@ -48,26 +50,28 @@ describe('run TFs of a position operand X (architect §3)', () => {
 });
 
 describe('X picker and validation', () => {
-  it('a value of the open long offers only what a Day or Week run can read; a plain value every timeframe', () => {
-    expect(valueTimeframeCodes('LOW', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
-    expect(valueTimeframeCodes('SMA', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
+  it('a value of the open long offers every timeframe, as a plain value; a correlation its own', () => {
+    expect(valueTimeframeCodes('LOW', { inside: IN_POSITION })).toEqual(['RUN', ...ALL]);
+    expect(valueTimeframeCodes('SMA', { inside: IN_POSITION })).toEqual(['RUN', ...ALL]);
     expect(valueTimeframeCodes('CORR', { inside: IN_POSITION })).toEqual(['RUN', 'DAY', 'WEEK', 'MONTH']);
     expect(valueTimeframeCodes('LOW')).toEqual(['RUN', 'MIN5', 'HOUR', 'DAY', 'WEEK', 'MONTH']);
   });
 
-  it('switching X to Week or Month at Bars back 0 sets −1 (owner Q-A3); other edits keep the offset', () => {
-    expect(withClosedPeriod(x('RUN'), x('WEEK', 0)).offset).toBe(-1);
-    expect(withClosedPeriod(x('DAY'), x('MONTH', 0)).offset).toBe(-1);
-    expect(withClosedPeriod(x('MONTH', -1), x('WEEK', -3)).offset).toBe(-3);
-    expect(withClosedPeriod(x('WEEK', -1), x('WEEK', 0)).offset).toBe(0); // Week 0 by hand (a WEEK run)
-    expect(withClosedPeriod(x('WEEK', -1), x('DAY', -1)).offset).toBe(-1);
+  it.each([IN_POSITION, IN_EVENT])('switching X to a longer timeframe at Bars back 0 sets −1 (owner Q-A3); other edits keep the offset: %s', (inside) => {
+    expect(withClosedPeriod(x('RUN'), x('DAY', 0), inside).offset).toBe(-1); // an hourly run reads yesterday
+    expect(withClosedPeriod(x('DAY', -1), x('RUN', 0), inside).offset).toBe(0);
+    expect(withClosedPeriod(x('RUN'), x('WEEK', 0), inside).offset).toBe(-1);
+    expect(withClosedPeriod(x('DAY'), x('MONTH', 0), inside).offset).toBe(-1);
+    expect(withClosedPeriod(x('MONTH', -1), x('WEEK', -3), inside).offset).toBe(-3);
+    expect(withClosedPeriod(x('WEEK', -1), x('WEEK', 0), inside).offset).toBe(0); // Week 0 by hand (a WEEK run)
+    expect(withClosedPeriod(x('WEEK', -1), x('DAY', -1), inside).offset).toBe(-1);
   });
 
-  it('MONTH is accepted in a position X at Bars back −1 or earlier only', () => {
+  it('a longer X at Bars back 0 is accepted: a run on its own timeframe reads it; the run timeframe decides', () => {
     expect(validateStagedCondition(cond(x('MONTH', -1)))).toEqual([]);
     expect(validateStagedCondition(cond(x('WEEK', 0)))).toEqual([]); // valid on a WEEK run; the run TF decides
-    expect(validateStagedCondition(cond(x('MONTH', 0))).join(' | ')).toMatch(/x\.offset.*month still forming/);
-    expect(validateStagedCondition(cond(x('HOUR', -1))).join(' | ')).toMatch(/Hour is not available here/);
+    expect(validateStagedCondition(cond(x('MONTH', 0)))).toEqual([]);
+    expect(validateStagedCondition(cond(x('HOUR', -1)))).toEqual([]);
     expect(validateOperand(x('MONTH', 0), 'left', true)).toEqual([]); // outside the open long: the month so far
   });
 });
