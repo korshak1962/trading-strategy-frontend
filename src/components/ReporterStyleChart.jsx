@@ -31,7 +31,7 @@ import { barIndexMap, barTimesMs, itemsBetween, nearestBarIndex, valueAtMs } fro
 import { isDense, thinCandles } from '../utils/thinning';
 import { useElementSize } from '../hooks/useElementSize';
 import {
-  buildLevelZoneRuns, hasLevelZones, clampNearestN, LEVEL_ZONES_MAX_N, LEVEL_ZONES_DEFAULT_SETTINGS,
+  levelZoneRunsOf, hasLevelZones, clampNearestN, LEVEL_ZONES_MAX_N, LEVEL_ZONES_DEFAULT_SETTINGS,
   describeZone, levelZoneSettingsFromStored, levelZoneSettingsToStore
 } from '../utils/levelZones';
 import InfoTooltip from './common/InfoTooltip';
@@ -329,7 +329,7 @@ const ReporterStyleChart = ({
   const commitNearestN = useCallback(() => setNearestNDraft(null), []);
   const levelZoneRuns = useMemo(() => {
     if (!hasLevelZones(data)) return NO_RUNS;
-    return buildLevelZoneRuns(data.prices, data.levelZones, levelZoneSettings);
+    return levelZoneRunsOf(data.prices, data.levelZones, levelZoneSettings);
   }, [data, levelZoneSettings]);
 
   // Price-only fullscreen: just the price pane, its range slider and a floating exit button (✕)

@@ -47,18 +47,11 @@ export const questionTitle = (question) => {
 };
 
 /** The paragraphs under the list of the question. */
-export const questionTexts = (question, kind) => {
-  const optimize = kind === PREP_KIND.OPTIMIZE;
-  const widths = optimize ? [...new Set((question?.items || []).map((i) => i.widths).filter((w) => w > 1))] : [];
+export const questionTexts = (kind) => {
   const out = [];
-  if (widths.length === 1) out.push(`Min channel width takes ${widths[0]} values, so channels are found ${widths[0]} times.`);
-  else if (widths.length > 1) out.push('Min channel width takes several values, so channels are found again for each of them.');
-  if (optimize) out.push('Testing the combinations takes extra time.');
-  // the channels of a searched Min channel width are not kept
-  if (!widths.length) {
-    out.push('The channels are then remembered: runs with other entry and exit numbers are fast. '
-      + 'Another end date or Min channel width needs a new calculation.');
-  }
+  if (kind === PREP_KIND.OPTIMIZE) out.push('Testing the combinations takes extra time.');
+  out.push('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast. '
+    + 'A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation.');
   out.push('A later start date does not make it shorter: channels always use the whole price history.');
   return out;
 };

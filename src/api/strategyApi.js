@@ -1,5 +1,6 @@
 // src/api/strategyApi.js
 
+import { COMPACT_CHART_QUERY, decodeResult } from './compactChart';
 import { problemOf } from './httpClient';
 import { recordProblem } from '../helper/helperContextStore';
 import { withoutEmptyWidths } from '../components/strategyConstructor/runMinWidth';
@@ -45,7 +46,7 @@ export const getAvailableStrategies = async () => {
 
 export const submitStrategies = async (config) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/submitStrategies`, {
+    const response = await fetch(`${API_BASE_URL}/submitStrategies${COMPACT_CHART_QUERY}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
@@ -54,7 +55,7 @@ export const submitStrategies = async (config) => {
       const body = await response.json().catch(() => null);
       throw bodyError({ ...body, error: null }, `Error: ${response.status}`);
     }
-    return await response.json();
+    return decodeResult(await response.json());
   } catch (error) {
     console.error('Failed to submit strategies:', error);
     throw error;
@@ -89,7 +90,7 @@ export const fetchSignalCharts = async (config) => {
 
 export const optimizeStrategies = async (config) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/optimize-strategies`, {
+    const response = await fetch(`${API_BASE_URL}/optimize-strategies${COMPACT_CHART_QUERY}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
@@ -98,7 +99,7 @@ export const optimizeStrategies = async (config) => {
       const body = await response.json().catch(() => null);
       throw bodyError({ ...body, error: null }, `Error: ${response.status}`);
     }
-    return await response.json();
+    return decodeResult(await response.json());
   } catch (error) {
     console.error('Failed to optimize strategies:', error);
     throw error;
@@ -172,9 +173,9 @@ export const fetchCurrentOptimizationJob = async (logSince) => {
 
 /** GET /optimize-jobs/{jobId}/result → StrategyResultDTO (same shape as /optimize-strategies). */
 export const fetchOptimizationResult = async (jobId) => {
-  const res = await fetch(`${API_BASE_URL}/optimize-jobs/${encodeURIComponent(jobId)}/result`);
+  const res = await fetch(`${API_BASE_URL}/optimize-jobs/${encodeURIComponent(jobId)}/result${COMPACT_CHART_QUERY}`);
   if (!res.ok) throw await jobHttpError(res, 'Optimization result fetch failed');
-  return res.json();
+  return decodeResult(await res.json());
 };
 
 /** POST /optimize-jobs/{jobId}/cancel → 202. The run finalises with the best combination so far. */

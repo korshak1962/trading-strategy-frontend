@@ -4,7 +4,7 @@
 //   POST /api/strategy/channel-prep: the body of the run (Backtest / Signals / Optimize config, or the
 //     Preview request) + `confirm`; Optimize also sends `mode: 'OPTIMIZE'`, which only estimates.
 //     200 {status: READY} | 202 {status: RUNNING, jobId, estimateSeconds}
-//     | 200 {status: CONFIRM, estimateSeconds, items: [{ticker, timeframe, bars, widths}]}
+//     | 200 {status: CONFIRM, estimateSeconds, items: [{ticker, timeframe, bars, widths}]} (widths = number of calculations)
 //   GET  …/{jobId}: {status: QUEUED | RUNNING | DONE | CANCELLED | FAILED, ticker, timeframe, done, total,
 //     elapsedSeconds, secondsLeft?, reason?}, 404 = unknown job
 //   POST …/{jobId}/cancel

@@ -24,6 +24,11 @@ const entryOf = (list) => {
   return entry;
 };
 
+/** For a decoder that already knows the times of the list it makes: `times[i]` = the time of `list[i].date`. */
+export const rememberTimes = (list, times) => {
+  timesByList.set(list, { length: list.length, times, ascending: isAscending(times) });
+};
+
 /** Time (ms) of every item: `ms` when set (rule series), else its parsed `date`. The same array on every call. */
 export const barTimesMs = (list) => (Array.isArray(list) ? entryOf(list).times : []);
 

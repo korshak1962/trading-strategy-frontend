@@ -248,11 +248,14 @@ const OptimizationProgress = ({
   const showStop = !terminal && phase !== 'FINALIZING';
   const stopDisabled = stopping || !!job?.cancelRequested;
 
+  // nothing is tested before the channels are found: a stop there leaves no result
+  const findingChannels = done === 0 && !!optimizeChannelsText(job?.channels);
+
   const headerText = lost
     ? (screening ? 'Screening job lost' : 'Optimization job lost')
     : terminal
       ? (screening ? SCREENING_STATUS_TEXT : STATUS_TEXT)[status]
-      : (optimizeChannelsText(job?.channels) // the job finds channels: before the search or between two widths
+      : (optimizeChannelsText(job?.channels) // the job finds channels: before the first combination
         || (screening ? SCREENING_PHASE_TEXT : PHASE_TEXT)[phase] || 'Starting…');
 
   const stopRef = useRef(null);
@@ -287,12 +290,14 @@ const OptimizationProgress = ({
               type="button"
               onClick={onStop}
               disabled={stopDisabled}
-              title={screening
+              title={findingChannels
+                ? 'Stops finding the channels. Nothing has been tested yet, so there will be no result'
+                : screening
                 ? 'Stops after the current sample; the samples done are analysed descriptively (partial: no verdicts)'
                 : 'Stops the search after the current combination and shows the best result found so far'}
               className="py-2 px-4 rounded font-semibold bg-red-600 text-white hover:bg-red-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
             >
-              {stopDisabled ? 'Stopping…' : (screening ? 'Stop — partial, no verdicts' : 'Stop — keep best so far')}
+              {stopDisabled ? 'Stopping…' : findingChannels ? 'Stop' : (screening ? 'Stop — partial, no verdicts' : 'Stop — keep best so far')}
             </button>
           )}
         </div>

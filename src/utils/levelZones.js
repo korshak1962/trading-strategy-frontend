@@ -355,6 +355,25 @@ export const buildLevelZoneRuns = (prices, rawSegments, options = {}) => {
   return runs;
 };
 
+const KEPT_RUNS = 4; // settings per result
+const runsByList = new WeakMap(); // levelZones -> {prices, kept: Map settings -> runs}
+
+/** buildLevelZoneRuns, the runs of the last settings kept per result: switching a toggle back costs nothing. Not to be changed in place. */
+export const levelZoneRunsOf = (prices, rawSegments, options = {}) => {
+  if (!prices || !rawSegments) return [];
+  let entry = runsByList.get(rawSegments);
+  if (entry?.prices !== prices) {
+    entry = { prices, kept: new Map() };
+    runsByList.set(rawSegments, entry);
+  }
+  const key = [clampNearestN(options.nearestN ?? LEVEL_ZONES_DEFAULT_SETTINGS.nearestN), options.showWeak === true, options.allStrong === true].join();
+  const runs = entry.kept.get(key) ?? buildLevelZoneRuns(prices, rawSegments, options);
+  entry.kept.delete(key); // the last used at the end
+  entry.kept.set(key, runs);
+  if (entry.kept.size > KEPT_RUNS) entry.kept.delete(entry.kept.keys().next().value);
+  return runs;
+};
+
 // ---------------------------------------------------------------------------------------------
 // Zone tooltip (screener TASK_level_lines_always_zone_hover_fullscreen.md §B3 / §F2). Moved here
 // from the former utils/levelChart.js when the LevelBreakoutRetest class and its buy / sell
