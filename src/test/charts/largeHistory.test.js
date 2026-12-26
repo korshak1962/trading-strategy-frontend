@@ -5,7 +5,7 @@ import {
   barTimesMs, itemsBetween, nearestBarIndex, sortedByTime, valueAtMs, valuesBetween,
 } from '../../utils/timeIndex';
 import { isDense, rowsToWindow, sliderRowsOf, sliderStep, thinCandles, thinLine, windowToRows } from '../../utils/thinning';
-import { buildLevelZoneRuns, normalizeLevelZoneSegments, selectNearest, slotEdges } from '../../utils/levelZones';
+import { buildLevelZoneRuns, levelZoneRunsOf, normalizeLevelZoneSegments, selectNearest, slotEdges } from '../../utils/levelZones';
 
 const random = (seed) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
 const dateOf = (i) => new Date(Date.UTC(2026, 0, 5, 9, 30) + i * 300000).toISOString().slice(0, 19);
@@ -161,4 +161,17 @@ it('zone bands: the same as bar by bar, in the same order, for every setting', (
     const options = { nearestN, showWeak, allStrong };
     expect(buildLevelZoneRuns(bars, raw, options)).toEqual(plainRuns(bars, raw, options));
   })));
+});
+
+it('zone bands are kept for the last settings of a result', () => {
+  const prices = Array.from({ length: 30 }, (_, i) => ({ date: dateOf(i), close: 10 }));
+  const zones = [{ zoneId: 1, from: dateOf(2), to: dateOf(9), low: 9, high: 11, strong: true },
+    { zoneId: 2, from: dateOf(4), to: dateOf(20), low: 12, high: 13, strong: false }];
+  const runs = levelZoneRunsOf(prices, zones, { nearestN: 1 });
+  expect(runs).toEqual(buildLevelZoneRuns(prices, zones, { nearestN: 1 }));
+  const weak = levelZoneRunsOf(prices, zones, { nearestN: 1, showWeak: true });
+  expect(weak).toEqual(buildLevelZoneRuns(prices, zones, { nearestN: 1, showWeak: true }));
+  expect(weak).toHaveLength(2);
+  expect(levelZoneRunsOf(prices, zones, { nearestN: 1 })).toBe(runs);
+  expect(levelZoneRunsOf(prices.slice(), zones, { nearestN: 1 })).not.toBe(runs); // other bars
 });
