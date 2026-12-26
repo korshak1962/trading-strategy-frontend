@@ -7,7 +7,7 @@
 //
 // Responses are cached per (source incl. its bar set and channel TF, view) for the life of the hook's owner, so flipping A <-> B
 // back and forth does not refetch. A response that arrives after the source / view changed is
-// dropped. The whole history of a short timeframe can take minutes: `stop` gives up waiting, `retry` asks again.
+// dropped. The whole history of a short timeframe can take a minute or more: `stop` gives up waiting, `retry` asks again.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { detectChannels, normalizeViewInfo, CHANNEL_VIEW } from '../api/channelApi';

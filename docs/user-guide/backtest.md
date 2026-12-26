@@ -209,9 +209,9 @@ Errors shown under the button (and the previous result is cleared):
 
 ### 2.7 When finding the channels takes long
 
-A strategy with channel conditions needs the channel of every bar, over the whole price history. The first time this takes a few seconds on Hour and about half a minute for a whole 5 Min history. Backtest, Signals and the constructor's Preview find the channels first and then run.
+A strategy with channel conditions needs the channel of every bar, over the whole price history. The first time this takes a few seconds on Hour and about one to one and a half minutes for a long 5 Min history, depending on the computer. Backtest, Signals and the constructor's Preview find the channels first and then run.
 
-**Before a calculation of more than a minute the app asks you.** This is rare: it needs several long 5 Min histories or a slow computer. The question "Finding channels will take about 4 min" lists what is missing: ticker, timeframe and number of bars.
+**When the app estimates more than a minute, it asks you first.** This can happen on a long 5 Min history. The estimate is rough: a calculation can take somewhat more than a minute without a question. The question "Finding channels will take about 4 min" lists what is missing: ticker, timeframe and number of bars.
 - **Not now** (also Escape, ✕ or a click outside): nothing is run, the form and the previous result stay.
 - **Calculate and run**: the calculation starts, and the run follows by itself.
 
@@ -390,7 +390,7 @@ Behavior:
 - The panel says so when there is nothing to draw: "No current channel on this bar", "No parent channel on this bar", or, for a sell by a rule without channel conditions, "exit rule R2 has no channel condition".
 - ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel. CausalChannelBreakoutStrategy reads finished channels, which can end long before the signal: zoom out to see them.
 - The price axis fits the candles, not the channel: a channel line outside the visible prices is cut off. Zoom the price axis out to see it.
-- After a Backtest of a strategy from the Strategy Constructor with channel conditions, the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: a few seconds on Hour, about half a minute on 5 Min. The panel shows "loading…" with the time passed. Long ones are found one after another.
+- After a Backtest of a strategy from the Strategy Constructor with channel conditions, the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: a few seconds on Hour, about one to one and a half minutes on a long 5 Min history, depending on the computer. The panel shows "loading…" with the time passed. Long ones are found one after another.
   - **Stop waiting** stops the calculation; a click on another bar does too. For a constructed strategy it stops on the server as well, so it does not hold up the next one.
   - ChannelQuartileStrategy and CausalChannelBreakoutStrategy do not use the remembered channels: on Hour and 5 Min each new bar you click is calculated anew, even right after a run; this can take longer, on 5 Min minutes, and **Stop waiting** only stops the waiting.
   - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
