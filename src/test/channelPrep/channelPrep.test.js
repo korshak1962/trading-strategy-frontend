@@ -367,14 +367,14 @@ describe('texts', () => {
 
   it('the question; never "done once"', () => {
     expect(questionTitle(answer('confirm'))).toBe('Finding channels will take about 4 min');
-    const run = questionTexts(answer('confirm'), 'backtest').join(' ');
-    expect(run).toContain('The channels are then remembered: runs with other entry and exit numbers are fast.');
+    const run = questionTexts('backtest').join(' ');
+    expect(run).toContain('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast.');
+    expect(run).toContain('A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation.');
     expect(run).not.toMatch(/once|Testing the combinations/);
-    const opt = questionTexts(answer('confirmOptimize'), 'optimize').join(' ');
-    expect(opt).toContain('Min channel width takes 10 values, so channels are found 10 times.');
+    const opt = questionTexts('optimize').join(' ');
     expect(opt).toContain('Testing the combinations takes extra time.');
-    expect(opt).not.toMatch(/remembered|once/);
-    expect(questionTexts(answer('confirm'), 'optimize').join(' ')).toContain('remembered');
+    expect(opt).toContain('remembered');
+    expect(opt).not.toMatch(/once|times|again/);
   });
 
   const html = (el) => renderToStaticMarkup(el).replace(/<!-- -->/g, '');
@@ -421,8 +421,11 @@ describe('texts', () => {
 
   it('Optimize card: the channel phase only while channels are found', () => {
     const o = (j) => html(createElement(OptimizationProgress, { job: j, logLines: [], onStop: () => {} }));
-    expect(o(FX.optimizeJob)).toContain('Finding channels on Hour bars (3 of 10)…');
-    expect(o(FX.optimizeJob)).toContain('Stop — keep best so far');
+    expect(o(FX.optimizeJob)).toContain('Finding channels on Hour bars (2 of 2)…');
+    // nothing is tested yet: a stop leaves no result
+    expect(o(FX.optimizeJob)).toContain('there will be no result');
+    expect(o(FX.optimizeJob)).not.toContain('keep best so far');
+    expect(o({ ...FX.optimizeJob, channels: undefined, phase: 'GRID', done: 5 })).toContain('Stop — keep best so far');
     expect(o({ ...FX.optimizeJob, channels: undefined })).toContain('Loading prices and preparing the grid…');
     expect(optimizeChannelsText({ ...FX.optimizeJob.channels, index: 1, count: 1 })).toBe('Finding channels on Hour bars…');
   });

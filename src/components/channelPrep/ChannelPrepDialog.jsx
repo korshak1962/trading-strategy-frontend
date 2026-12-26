@@ -65,7 +65,7 @@ export default function ChannelPrepDialog({ question, kind, onDecide }) {
               </div>
             </>
           )}
-          {questionTexts(question, kind).map((t) => <p key={t}>{t}</p>)}
+          {questionTexts(kind).map((t) => <p key={t}>{t}</p>)}
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <button type="button" ref={notNowRef} onClick={no}
