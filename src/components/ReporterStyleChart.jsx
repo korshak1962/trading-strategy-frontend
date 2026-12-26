@@ -54,7 +54,7 @@ const PANE_CANVASES = [
 
 // "Wed 2023-01-11", with the time for a bar inside the day, of a bar time (exchange-local fields carried as UTC, utils/dates).
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const barMoment = (date) => `${WEEKDAYS[date.getUTCDay()]} ${panelDate(date.toISOString())}`;
+const barMoment = (date, timeframe) => `${WEEKDAYS[date.getUTCDay()]} ${panelDate(date.toISOString(), timeframe)}`;
 
 // Extra hit width (px, each side) around a trade bar - a 1-2 bar trade is only a few px wide.
 const TRADE_HIT_SLOP_PX = 4;
@@ -261,6 +261,7 @@ const FOCUS_BARS_AFTER = 5;
  *   series (visibleSeries of kind 'rule') are drawn on the price pane (pane PRICE) or one sub-pane per
  *   pane key (at most MAX_SUB_PANES, then a "+N panes hidden" note); the bar tooltip lists their values
  *   and the rule checklist (data.ruleChecklist).
+ * @param {string|null} [props.timeFrame] - the timeframe of the run shown: how the dates of its bars are written
  * @returns {JSX.Element}
  */
 const ReporterStyleChart = ({
@@ -269,7 +270,7 @@ const ReporterStyleChart = ({
   showRangeSlider = true, votes = null, positionSpans = null, longOnly = false,
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
-  channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null
+  channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null, timeFrame = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -525,7 +526,7 @@ const ReporterStyleChart = ({
     selectedTradeChannels.some((tc) => tc.signalType === signal.type) || recordedChannels(data?.channels, signal).length > 0));
   const { results: barResults, ask: askChannel, cancel: cancelChannel } = useBarChannels(everySignalRead ? null : barChannelSources, data?.prices, selectedIndex, Boolean(selection?.viaKey));
   const panelOpen = selectedIndex !== null && !priceOnly;
-  const runTimeFrame = barChannelSources?.[0]?.timeFrame ?? null;
+  const runTimeFrame = timeFrame ?? barChannelSources?.[0]?.timeFrame ?? null;
   const barLines = useMemo(() => {
     const lines = [...selectedRecorded, ...fetchedLines(barResults, runTimeFrame)];
     return lines.length > 0 ? lines : null;
@@ -1103,7 +1104,7 @@ const ReporterStyleChart = ({
           const value = ruleValueAtMs(series, closestMs);
           if (value === null) return;
           const notes = [];
-          if (series.partialPeriod) notes.push(`${periodSoFar(series.partialPeriod)} (to ${barMoment(closestPrice.date)})`);
+          if (series.partialPeriod) notes.push(`${periodSoFar(series.partialPeriod)} (to ${barMoment(closestPrice.date, runTimeFrame)})`);
           if (series.asOfPreviousPeriod) notes.push(`as of the ${timeframeLabel(series.timeFrame).toLowerCase()} before`);
           if (isProvisionalAtMs(series, closestMs)) notes.push('not closed yet');
           indicatorValues.push({ name: seriesLabel(series), value, color: series.color, note: notes.join(', ') || null,
@@ -1144,7 +1145,7 @@ const ReporterStyleChart = ({
   }, [
     data, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix, barIndexAtX, tooltipDock,
     seriesValueIndex, findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
-    checklistModel
+    checklistModel, runTimeFrame
   ]);
 
   // The signal under the pointer (a bar of a trade), or null.
@@ -1907,7 +1908,7 @@ const ReporterStyleChart = ({
       {!priceOnly && selectedMs !== null && (
         <BarDecisionPanel
           ref={panelRef}
-          title={panelDate(selectedDate)}
+          title={panelDate(selectedDate, runTimeFrame)}
           reasons={selectedReasons}
           tradeChannels={selectedTradeChannels}
           recorded={selectedRecorded}

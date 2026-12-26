@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   barChannelSources, channelEndDate, channelStatusText, channelTfName, currentChain, extendLine, fetchedLines,
   channelBarBack, countsChannelBars, parseConstructedKey, readChannels, readsFromDefinition, readsFromDepths, readsFromParams,
-  recordedChannels, recordedLines,
+  panelDate, recordedChannels, recordedLines,
 } from '../../utils/barChannels';
 import { detectChannels, fetchPrices } from '../../api/channelApi';
 import { loadBarChannels } from '../../hooks/useBarChannels';
@@ -214,4 +214,14 @@ describe('channels recorded for a class strategy signal', () => {
     expect(upper.map((p) => p.date)).toEqual([prices[0].date, prices[1].date]);
     expect(upper[1].price).toBeCloseTo(110, 9);
   });
+});
+
+it('the date of a bar by its timeframe: a 09:00 bar of an hourly run keeps its time', () => {
+  expect(panelDate('2025-06-04T09:00:00', 'HOUR')).toBe('2025-06-04 09:00');
+  expect(panelDate('2025-06-04T00:00:00', 'MIN5')).toBe('2025-06-04 00:00');
+  ['DAY', 'WEEK', 'MONTH'].forEach((tf) => expect(panelDate('2025-06-04T09:00:00', tf)).toBe('2025-06-04'));
+  // an unknown timeframe: as before
+  expect(panelDate('2025-06-04T09:00:00')).toBe('2025-06-04');
+  expect(panelDate('2025-06-04T10:00:00')).toBe('2025-06-04 10:00');
+  expect(panelDate(null, 'HOUR')).toBe('');
 });

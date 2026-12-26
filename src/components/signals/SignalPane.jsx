@@ -133,6 +133,7 @@ const SignalPane = ({
         votes={votes}
         positionSpans={positionSpans}
         longOnly={charts.longOnly}
+        timeFrame={charts.timeFrame || null}
         priceTitle={title}
         showInstructions={false}
         windowStart={windowStart}

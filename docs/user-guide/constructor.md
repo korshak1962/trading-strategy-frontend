@@ -265,6 +265,7 @@ All indicators are computed per bar from data up to that bar. Every kind can be 
 
 **Behavior and edge cases**
 - **SMA needs stored lengths.** A strategy reading an SMA length that is not stored (or not stored up to the last bar) for the ticker / timeframe is refused with an error; use a stored length or calculate it first (Indicators Chart can top up a stale tail, see [indicators-chart.md](indicators-chart.md)). SMA slope reads the same stored SMA.
+- **SMA with Bars back.** An SMA of the run's own timeframe with **Bars back** −1 or earlier has a value from the first bar of the run: the bars before the run are read when they are stored.
 - **Kairi works without stored SMA.** It uses the stored SMA where it exists and otherwise averages the closes itself, so it works on any ticker. `Kairi (% form) > k` is the same as `close > SMA × (1 + k / 100)`.
 - **Lowest / Highest of N bars.** On a **Day** strategy you can also read weeks or months: "Highest of N bars (high, **Week**, Length 20, **Bars back** −1)" is the highest weekly high of the 20 finished weeks before this week. With **Bars back** 0 on a week, the current week counts *so far*.
   - *Breakout:* close **is above** Highest of N bars (high, Length 20, **Bars back** −1) — the classic Donchian breakout. With Bars back 0 it can never happen (today's high is never below today's close); the Preview warns you (see [Errors and warnings](#errors)).
@@ -322,7 +323,9 @@ The preview's **Run TF** marks the timeframes your rules can't run on "(not for 
 
 A condition whose stored timeframe is not possible any more keeps it, marked "(not available)", with an amber line under the field. Pick another one to repair the condition.
 
-Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); Week and Month bars inside an unfinished period are provisional. For the prices of the run's own bars, **Bars back** counts only these session bars: on a MOEX hourly run **Bars back** −1 at 10:00 is the last bar of the previous main session (18:00), and the morning bars of that day are not among the bars back. Indicators count every bar, also those outside the session.
+Hourly and 5-minute runs decide only on bars of the main session of the ticker's market: 09:30–16:00 New York for US (the opening bar included), 10:00–18:50 Moscow for MOEX (the last Hour bar is 18:00; see [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)); Week and Month bars inside an unfinished period are provisional.
+
+On MOEX, a strategy on Hour or 5 Min decides only on bars of the main session (10:00–18:50), and **Bars back** counts these bars: at 10:00, **Bars back** −1 is the last main-session bar of the previous trading day. A window such as **Highest of N bars** (Length 20) at **Bars back** −1 ends at that bar, so it contains neither last evening nor this morning, and a price above this morning's high is not required for a breakout. At **Bars back** 0 the window includes them, as indicators count every stored bar.
 
 ---
 
@@ -560,7 +563,7 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 
 **Behavior**
 - Settings are not optimized unless linked to an axis (constant axes). Identical settings in several conditions share one Levels calculation; a different setting makes a separate one ("Levels set 2").
-- On the first 60 bars of the run Levels conditions are not evaluated (**Levels warm-up**), also when the ticker has older history: see *Start of the run* above.
+- On the first 60 bars of the run Levels conditions are not evaluated ("warming up"), also when the ticker has older history: see *Start of the run* above.
 - Decisions on bar t use the zone map after bar t−1 and the ATR of bar t−1, with today's close.
 - **Take-profit consistency** warning: if the re-arm virtual position takes profit at strength X but no Sell rule has "Resistance reached (X)", or vice versa, the editor warns ("Levels re-arm replays a class with take-profit 4 … but no LongClose rule has LEVEL RESISTANCE_REACHED(4) …"). Link both strengths to one axis (for example `$TakeProfitStrength`) or set Take-profit strength to 0.
 - The **Levels legend** under the rules lists the settings in use ("Levels: default settings · re-arm · take-profit 4", "Levels axes: BaseMinBars = 5 …").
@@ -604,7 +607,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 | **Value at entry** | X on your long's entry bar (a seeded watch: the seed bar). | Value X |
 | **Highest since entry** | Highest X since entry (entry bar excluded), skipping the last n bars: a trailing line. | Value X, **Skip last bars** 0..10 (not optimizable) |
 | **Lowest since entry** | Lowest X since entry (entry bar excluded), skipping the last n bars. | Value X, Skip last bars |
-| **Sticky support since entry** | The sticky-support exit line of your trade, from the entry; it never moves down. No X and no skip: it has its own **Levels settings**. | Levels settings |
+| **Sticky support since entry** | The sticky-support exit line of your trade, from the entry; it never moves down. No X and no skip: it has its own **Levels settings**. A position given at the start (a seeded watch) on a bar with no support zone below never gets this line, so a rule on it does not sell. | Levels settings |
 | **Trailing ATR stop** | The highest close (or high) since entry minus k × ATR; it never moves down. See [Trailing ATR stop](#trailing-atr) below. | **Stop settings**: **Reference**, **Multiple k**, **ATR length**, **ATR timeframe** |
 
 **Recipes**
@@ -855,11 +858,11 @@ A condition is **not evaluated** on a bar when its value cannot be computed; the
 |---|---|---|
 | not enough history | Indicator warm-up (Length bars of its timeframe). | Start earlier or use a shorter length. |
 | indicator value missing | No stored value (e.g. SMA not stored for that bar) or not computed yet. | Use a stored SMA length / top up the SMA tail. |
-| data gap | A bar back (−k) goes across a missing bar of the market calendar, or an incomplete week. | Check the data in [watchlist-and-data.md](watchlist-and-data.md). |
+| data gap (in the checklist "a gap in the price data") | A bar back (−k) goes across a missing bar of the market calendar, or an incomplete week. Also a channel, **Channel line** or **Channel width** of a longer timeframe on an Hour or 5 Min run, when a trading day is missing between its last stored bar and the bar being decided: an old channel is not used in place of the missing one. | Check the data in [watchlist-and-data.md](watchlist-and-data.md). |
 | stored WEEK differs from the DAY aggregate | The stored week bar does not match the days. | Data issue; refill. |
 | zero range | The formula divides by 0 (high = low, flat closes, flat returns, SMA or ATR = 0). | — |
 | benchmark bar missing | Correlation: the benchmark has no bar on that date. | Update the benchmark's data. |
-| Levels warm-up | One of the first 60 bars of the run. | Start the run earlier (**Start Date**, in the preview **From**). |
+| warming up | Levels: one of the first 60 bars of the run. | Start the run earlier (**Start Date**, in the preview **From**). |
 | no level zone of that strength | No zone qualifies for a Levels value. | Lower the strength. |
 | not a confirmation bar (no setup line) | Setup stop / zone line exist only on confirmation bars. | Read them with Value at last event / Value at entry. |
 | empty window since the anchor event / the entry | Highest / Lowest since has no bars yet. | Normal right after the event / entry. |
@@ -908,9 +911,31 @@ The same hints appear under a failed Backtest or Optimize of a constructed strat
 - a margin above 0.5 ATR outside a channel line: such a margin is met almost only on a bar that jumps that far at once, see [Channel line](#channel-line);
 - a Channel width compared with 5 × ATR or less on the same timeframe: a channel is confirmed only when it is at least 5 ATR wide, so such a comparison is true (or, with "is below", false) on almost every bar, see [Channel width](#channel-width);
 - channel block without an "exists = 0" rule (a channel condition, a Channel line or a Channel width in a **Block long entry** rule); Levels take-profit mismatch; position operand in a Buy / Block rule; position operand warm-up;
+- a rule that had no data: "“Name” v1, rule R2 (Sell) cannot be checked on any of the 761 bars of the open long: SBER_MOEX has not enough 5 Min data for ATR 14. The stop never sells.", see [A rule that had no data](#rule-without-data);
 - "The chart shows the zones of the first Levels set of … only";
 - "Rule R1 (Buy), condition 1: the close can never be above the highest high of the last 20 bars, because that window includes the current bar. Set Bars back to −1 to compare with the bars before it." (a price **is above** Highest of N bars, or **is below** Lowest of N bars, at **Bars back** 0 where it can never happen: on the same timeframe; across timeframes only a **Day** price against a **Week** Highest of highs or Lowest of lows. "is at or above" / "is at or below" never warn. A screener filter shows the same warning on saving);
 - "The default sweep has a point with … The backend will refuse Optimize with these ranges before the run." (channel bounds on the grid).
+
+<a id="rule-without-data"></a>
+### A rule that had no data
+
+**What it means.** One condition of the rule had no value on *any* bar it was asked on, because prices are missing or there is not enough history. The rule stayed silent for the whole run, so the result is that of a strategy *without* this rule. For a **Sell (close long)** rule this is serious: the stop you see in the rules did not exist in the test. The warning appears above the chart after a Backtest, for the best result of an Optimize, and in the preview, at most once per rule. It never stops the run.
+
+**How to read it.** The warning names the rule, the bars and the data that are missing:
+- "any of the 761 bars of the run", or "of the open long" for a rule that reads your open long and is asked only while you hold;
+- "not enough 5 Min data for ATR 14", "not enough Day data for its channel", "SPY has no Day data on these bars" (the benchmark of a correlation);
+- "its levels are still warming up": the whole run, or the whole open long, lies in the first 60 bars of the run;
+- it ends with what does not happen: "The rule never buys.", "The stop never sells."
+
+A **Trailing ATR stop** is also named when its ATR is missing on only a part of the bars: "… cannot be checked on 7 of 211 bars of the open long, from 2026-05-11 to 2026-05-19: … The stop does not sell on these bars."
+
+**What to do**
+- Download the prices of the timeframe the warning names (**Downloader**), then run again; or
+- choose another timeframe in the condition, one the ticker has data for (for a stop: **ATR timeframe**); or
+- start the run later, where the data begin, or use a shorter length;
+- for levels that are still warming up, start the run earlier.
+
+A rule that was simply never true (no such level, no such event, no channel) gives no warning: that is the market, not missing data.
 
 ---
 

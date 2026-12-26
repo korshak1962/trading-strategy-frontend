@@ -205,7 +205,7 @@ export const TradeChannelSections = ({ tradeChannels, withStrategy }) => {
         )}
         {hasLines && tc.startDate && (
           <div className="chart-tooltip-muted">
-            started {panelDate(tc.startDate)}{tc.startedBeforeWindow ? ' (before the window)' : ''}
+            started {panelDate(tc.startDate, tc.channelTf)}{tc.startedBeforeWindow ? ' (before the window)' : ''}
           </div>
         )}
         {(tc.values || []).map((v, i) => (

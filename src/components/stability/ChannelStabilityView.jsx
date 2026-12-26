@@ -364,6 +364,7 @@ const ChannelStabilityView = ({
                   windowStart={chartResult.windowStart ?? null}
                   priceTitle={`Level ${node.level} · ${fmtParams(node.fitBest?.params)}`}
                   stabilityBand={band}
+                  timeFrame={baseConfig?.timeFrame ?? null}
                 />
               </div>
             )}

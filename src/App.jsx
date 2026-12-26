@@ -428,6 +428,12 @@ const App = () => {
   const barSources = useMemo(() => barChannelSources(channelSources, channelSourceIndex,
     mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current, results?.paramsDTO),
   [channelSources, channelSourceIndex, mode, results]);
+  // The timeframe of the result on screen (the form may already show another one)
+  const resultTimeFrame = useMemo(
+    () => (mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current)?.timeFrame ?? null,
+    // The refs are set together with `results` (they are not render state)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [results, mode]);
   const tradeChannelsAbsent = useMemo(
     () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
   // Constructed chart layers Part 2: a stored result without the rule values (computed before they
@@ -2248,6 +2254,7 @@ const App = () => {
                       channelTree={channelSource && channelLayerOn && channelLayer.channels.length > 0 ? channelLayer.channels : null}
                       tradeChannels={tradeChannelsOn && tradeChannels.length > 0 ? tradeChannels : null}
                       barChannelSources={barSources}
+                      timeFrame={resultTimeFrame}
                     />
                   </div>
 
