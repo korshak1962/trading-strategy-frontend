@@ -367,7 +367,7 @@ Next to each number is **link** ("Give this number a search range for Optimize."
 - *Several timeframes.* One number serves all of them until you give a timeframe its own with **+ Own number**. Short timeframes have narrower channels, so a % that suits Day can leave out most channels on Hour: give Hour a lower number. In × ATR, 6 to 8 is useful on Day and 5 to 6 on Week. **Run TF** uses the number of the timeframe you run on.
 - *Linked filters* keep the width of the filter. The rule shows it when it differs from yours. Turn the conditions into editable ones to use your number.
 - *Older strategies* keep the width of each condition and their results until you press **Use one for the whole strategy** or **Use as Min channel width** and save. In Backtest you can try another width for all rules without saving, see [backtest.md](backtest.md).
-- *Searching the number.* Press **link** at **Min channel width** and set **Min** and **Max** in the axes, or give it a range in Optimize. One search uses one unit. If neighbouring values give very different results, do not trust the best one. Every value finds the channels anew, so a search over the width takes longer than one over a rule threshold.
+- *Searching the number.* Press **link** at **Min channel width** and set **Min** and **Max** in the axes, or give it a range in Optimize. One search uses one unit. If neighbouring values give very different results, do not trust the best one.
 - *Charts and Preview* show the channels the strategy reads, with the same width.
 - *After a change, check the trades again.* The rules read other channels, so entries and exits change.
 

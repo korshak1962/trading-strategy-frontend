@@ -221,8 +221,8 @@ export const minWidthParamLabel = (name) => {
 };
 
 /** Tooltip of the parameter in Backtest / Optimize (designer §8). */
-export const MIN_WIDTH_PARAM_TOOLTIP = 'The narrowest channel the strategy may read, for all its rules. In Optimize every value '
-  + 'finds the channels anew, so the run takes longer. Neighbouring values can give very different results: then the best one '
+export const MIN_WIDTH_PARAM_TOOLTIP = 'The narrowest channel the strategy may read, for all its rules. In Optimize every value may '
+  + 'read other channels. Neighbouring values can give very different results: then the best one '
   + 'is not reliable.';
 
 /** Tooltip of an own number: added to the common tooltip in a run. */
