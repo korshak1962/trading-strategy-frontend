@@ -310,7 +310,14 @@ A level zone is a horizontal price band where the price has repeatedly turned or
 
 The chart shows the **zone map as of the To date**: the zones as they stand on the last closed bar up to **To**, computed over the ticker's whole history up to that bar (not only from **From**). Nothing later than that bar is used. Each zone is drawn as a band from its first touch to the right edge of the chart.
 
-Strategies that trade levels decide on each bar with the map known before that bar, so the zones you see here (as of **To**) can differ from the zones a strategy used on an earlier bar.
+The chart builds its zones the same way as strategies on every timeframe: from the chart's own bars, on **Hour** and **5 Min** only those of the main session. Shaded morning and evening bars make no zone.
+
+Single zones can still differ from those of a strategy:
+- the chart reads the whole history up to **To**, a strategy starts at the first bar of its run;
+- a strategy also counts its own retests and failed breakouts;
+- a strategy decides on each bar with the map known before that bar, the chart shows the map as of **To**.
+
+The exact zones of a run are on the strategy's own chart.
 
 ### 6.2 Adding levels and the options
 
@@ -329,7 +336,7 @@ The chip label shows the settings: **Levels (N 2, strength ≥ 0)**, **Levels (a
 
 - Hover a zone: the tooltip adds a **Level zone** row with its price range (e.g. **581.20–585.90**) and "strength 6.40 · 5 touches". Zones are found by the cursor's price, not by the bar's close.
 - Click a zone to select it (highlighted band). Click it again, click outside every zone, or press **Esc** to clear. A channel line under the cursor takes the click first.
-- The selected zone's card appears under the chart, **Selected level zone**: map date, price range, status, **center**, **strength**, **touches**, **first touch**, **last touch**, **distance** (from the close in ATR), **ATR** with its date, and for some variants **crossed N×** (how many times the price passed through the zone; "penalised" = how many of those lowered its strength; "last" = the latest) and **raw band** (the band before it was narrowed to the trading band). Then the touch table: **Date**, **Source** (timeframe of the touch), **Side** (FROM_BELOW / FROM_ABOVE), **Kind**, **Price**, **Bounce, ATR**. Touch kinds: **PIVOT** = a swing high or low at the zone; **FLIP_SUPPORT** = former resistance that held as support after a breakout; **REJECT_AT_RESISTANCE** = price rejected at the zone from below. More than 6 touches start collapsed; click "N touches" to open.
+- The selected zone's card appears under the chart, **Selected level zone**: map date, price range, status (**Active**), **center**, **strength**, **touches**, **first touch**, **last touch**, **distance** (from the close in ATR), **ATR** with its date, and for some variants **crossed N×** (how many times the price passed through the zone; "penalised" = how many of those lowered its strength; "last" = the latest) and **raw band** (the band before it was narrowed to the trading band). Then the touch table: **Date**, **Source** (the timeframe of the touch: the chart's own or Week. For Week the date is the week's last bar), **Side** (**From below** / **From above**: where the price came from), **Kind**, **Price**, **Bounce, ATR**. Touch kinds: **Swing** = a swing high or low at the zone; **Held as support** = former resistance that held as support after a breakout; **Rejected at resistance** = price rejected at the zone from below. More than 6 touches start collapsed; click "N touches" to open.
 
 ### 6.4 Level messages (on the chip)
 
@@ -337,7 +344,7 @@ The chip label shows the settings: **Levels (N 2, strength ≥ 0)**, **Levels (a
 |---|---|
 | "computing the zone map as of <date>…" | Wait. |
 | "map as of <date>" (hover: "The current bar is not closed yet; the map is as of the last closed bar.") | Normal. The open bar is left out. |
-| "No <TF> bars for <ticker> up to <date>" / "No closed <TF> bar … (the last one is still open)" | No closed bar up to **To**. Move **To** later or load data. |
+| "No <TF> bars for <ticker> up to <date>" / "No closed <TF> bar … (the last one is still open)" / "No <TF> bar of the main session …" | No closed bar up to **To**. Move **To** later or load data. |
 | "<count> <TF> bars up to <date>, need >= <min>" | Not enough history for a map. Use a smaller timeframe or a later **To**. |
 | "ATR(14) is not computable at <date>" | Too little data for ATR. |
 | "No level zones as of <date>" | The map is empty for this ticker / timeframe. |
@@ -413,7 +420,7 @@ Reload (click **Load**) or change any channel parameter: deletion is visual only
 Read the Levels chip: "0 of N zones with strength ≥ X" means **Minimum strength** is too high; "No level zones as of …" means the map is empty; "… need >= …" means too little history. With **Nearest zones** = 0 only zones containing the close are drawn.
 
 **Are the zones here the ones my strategy used?**
-The chart shows the map as of **To** with the variant marked **(used by strategies)** by default. A strategy on an earlier bar used the map known before that bar, which can differ. Other detection variants are chart only.
+The chart shows the map as of **To** with the variant marked **(used by strategies)** by default. The zones are built the same way as in strategies on every timeframe, but single zones can differ: a strategy starts at the first bar of its run, counts its own retests and failed breakouts, and on an earlier bar used the map known before that bar. The exact zones of a run are on the strategy's own chart. Other detection variants are chart only.
 
 **Why does the volume profile change when I scroll?**
 It is computed from the visible bars only. Zoom out (or **Fit**) to see the profile of the whole period.

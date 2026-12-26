@@ -309,9 +309,13 @@ export const channelStatusText = (tradeChannels, results) => {
   return notes.length > 0 ? [...new Set(notes)].join(' · ') : null;
 };
 
-/** A bar's date in the panel: day, week and month bars (stamped 09:00) without the time. */
-export const panelDate = (date) => {
+/**
+ * The date of a bar of `timeframe` in the panel: with the time on an intraday one, the day alone on Day, Week and
+ * Month. Only an unknown timeframe is judged by the time itself (the longer bars are stamped 09:00).
+ */
+export const panelDate = (date, timeframe = null) => {
   const [day, time = ''] = String(date || '').split('T');
   const hm = time.slice(0, 5);
-  return !hm || hm === '09:00' || hm === '00:00' ? day : `${day} ${hm}`;
+  const dayOnly = timeframe ? !isIntraday(timeframe) : hm === '09:00' || hm === '00:00';
+  return !hm || dayOnly ? day : `${day} ${hm}`;
 };

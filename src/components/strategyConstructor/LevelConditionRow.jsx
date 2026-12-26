@@ -4,7 +4,7 @@
 // architect_constructor_stage4b.md §2.2, §8): `LEVEL_EVENT` - the event (meta.levels.events with
 // its hint), the strength threshold for SUPPORT_BREAK / RESISTANCE_REACHED (linkable to a CONST
 // axis: `R<r>.C<c>.strength`, or `of.strength` as WITHIN's anchor) and the folded LevelsSpecEditor.
-// Levels reads the run TF (DAY / WEEK), warms up 60 bars and runs over the bars of the run window.
+// Levels reads the bars of the run on any timeframe; it gives no signals on the first 60.
 // `LevelEventFields` is the body without the frame: also WITHIN's / a brick's anchor event.
 // Frame and style: ChannelConditionRow (stage 4a).
 // Editor UX Stage A: heading "LEVEL EVENT", the Event menu in plain English (meta `label`; events with

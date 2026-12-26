@@ -5,12 +5,28 @@
 // and its touches, the touch list collapsed when it is long.
 import { formatBarKey } from '../charts/workspace/bars';
 import { levelZoneExtras } from '../../utils/levelZones';
-import { timeframeLabel } from '../../api/timeframes';
+import { isLongerTimeframe, timeframeLabel } from '../../api/timeframes';
 
 /** Above this many touches the list starts collapsed. */
 const TOUCHES_OPEN_MAX = 6;
 
 const fmt = (v, digits = 2) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? '–' : Number(v).toFixed(digits));
+
+const SOURCE_HINT = "The timeframe of the touch: the chart's own or Week. For Week the date is the week's last bar.";
+
+// The codes of a zone in words; a code of a newer server is shown in lower case without underscores
+const WORDS = Object.freeze({
+  ACTIVE: 'Active',
+  FROM_BELOW: 'From below',
+  FROM_ABOVE: 'From above',
+  PIVOT: 'Swing',
+  FLIP_SUPPORT: 'Held as support',
+  REJECT_AT_RESISTANCE: 'Rejected at resistance',
+});
+const words = (code) => (code ? WORDS[code] || String(code).toLowerCase().replace(/_/g, ' ') : '–');
+
+/** The timeframe a touch is shown with: a bar of the chart is never shorter than the chart's own timeframe. */
+const touchTimeframe = (touch, chartTf) => (!touch.sourceTf || isLongerTimeframe(chartTf, touch.sourceTf) ? chartTf : touch.sourceTf);
 
 /**
  * @param {Object} props
@@ -31,7 +47,7 @@ export default function LevelZoneCard({ zone, timeframe, asOf = null, onClose })
         <strong>Selected level zone</strong>
         {asOf && <span data-testid="ic-zone-card-asof">· map as of {date(asOf)}</span>}
         <span className="ic-zone-card__range" data-testid="ic-zone-card-range">{fmt(zone.low)}–{fmt(zone.high)}</span>
-        {zone.status && <span className="ta-ch-badge">{zone.status}</span>}
+        {zone.status && <span className="ta-ch-badge">{words(zone.status)}</span>}
         <button type="button" className="ic-chip__btn" onClick={onClose} title="Clear the selection (Esc)" aria-label="Clear the zone selection">×</button>
       </div>
       <div className="ic-zone-card__grid">
@@ -53,15 +69,15 @@ export default function LevelZoneCard({ zone, timeframe, asOf = null, onClose })
           <summary>{touches.length} touch{touches.length === 1 ? '' : 'es'}</summary>
           <table>
             <thead>
-              <tr><th>Date</th><th>Source</th><th>Side</th><th>Kind</th><th>Price</th><th>Bounce, ATR</th></tr>
+              <tr><th>Date</th><th title={SOURCE_HINT}>Source</th><th>Side</th><th>Kind</th><th>Price</th><th>Bounce, ATR</th></tr>
             </thead>
             <tbody>
               {touches.map((t, i) => (
                 <tr key={`${t.touchDate}|${t.sourceTf}|${i}`}>
-                  <td>{t.touchDate ? formatBarKey(t.touchDate, t.sourceTf || timeframe) : '–'}</td>
-                  <td>{timeframeLabel(t.sourceTf) || '–'}</td>
-                  <td>{t.side || '–'}</td>
-                  <td>{t.kind || '–'}</td>
+                  <td>{t.touchDate ? formatBarKey(t.touchDate, touchTimeframe(t, timeframe)) : '–'}</td>
+                  <td>{timeframeLabel(touchTimeframe(t, timeframe))}</td>
+                  <td>{words(t.side)}</td>
+                  <td>{words(t.kind)}</td>
                   <td>{fmt(t.price)}</td>
                   <td>{fmt(t.bounceAtr)}</td>
                 </tr>

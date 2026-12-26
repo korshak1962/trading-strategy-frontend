@@ -1,5 +1,6 @@
 // src/components/charts/RangeSlider.jsx
 import { memo, useCallback, useMemo } from 'react';
+import { rowsToWindow, sliderRowsOf, sliderStep, windowToRows } from '../../utils/thinning';
 import { ComposedChart, LineChart, Line, XAxis, YAxis, Brush } from 'recharts';
 
 // Brush track height; a bit taller than a bare brush because it also carries a mini close-price
@@ -40,12 +41,18 @@ const RangeSlider = ({ rows, startIndex, endIndex, onChange, width }) => {
     (ms) => (intraday ? intradayFormat : dailyFormat).format(new Date(ms)),
     [intraday]
   );
+  // More bars than two per pixel of the track: a row of the slider stands for several bars. The window itself
+  // stays exact: a handle that is not dragged keeps its bar.
+  const step = sliderStep(rows.length, width);
+  const shown = useMemo(() => sliderRowsOf(rows, step), [rows, step]);
+  const shownWindow = windowToRows({ startIndex, endIndex }, step, rows.length, shown.length);
   const handleChange = useCallback((range) => {
     if (!range) return;
-    if (range.startIndex !== startIndex || range.endIndex !== endIndex) {
-      onChange({ startIndex: range.startIndex, endIndex: range.endIndex });
+    const next = rowsToWindow(range, { startIndex, endIndex }, step, rows.length, shown.length);
+    if (next.startIndex !== startIndex || next.endIndex !== endIndex) {
+      onChange({ startIndex: next.startIndex, endIndex: next.endIndex });
     }
-  }, [startIndex, endIndex, onChange]);
+  }, [startIndex, endIndex, onChange, step, rows.length, shown.length]);
 
   // Panorama element memoized so brush re-renders don't rebuild it.
   const panorama = useMemo(() => (
@@ -67,7 +74,7 @@ const RangeSlider = ({ rows, startIndex, endIndex, onChange, width }) => {
       <ComposedChart
         width={width}
         height={RANGE_SLIDER_HEIGHT + 2}
-        data={rows}
+        data={shown}
         margin={{ top: 1, right: 0, left: 0, bottom: 1 }}
       >
         <XAxis dataKey="ms" hide />
@@ -78,8 +85,8 @@ const RangeSlider = ({ rows, startIndex, endIndex, onChange, width }) => {
           fill="var(--chart-slider-fill)"
           travellerWidth={10}
           gap={5}
-          startIndex={startIndex}
-          endIndex={endIndex}
+          startIndex={shownWindow.startIndex}
+          endIndex={shownWindow.endIndex}
           tickFormatter={NO_LABEL}
           onChange={handleChange}
         >

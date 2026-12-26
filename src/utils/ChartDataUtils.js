@@ -1,5 +1,8 @@
 // src/utils/ChartDataUtils.js
 import { parseExchangeTs } from './dates';
+import { barIndexAtOrAfter, barTimesMs, sortedByTime } from './timeIndex';
+
+export { barIndexAtOrAfter };
 
 // Extract trades from signals
 export const extractTradesFromSignals = (signals) => {
@@ -7,9 +10,7 @@ export const extractTradesFromSignals = (signals) => {
     const openSignals = {};
   
     // Sort signals by date
-    const sortedSignals = [...signals].sort((a, b) => 
-      parseExchangeTs(a.date) - parseExchangeTs(b.date)
-    );
+    const sortedSignals = sortedByTime(signals);
   
     sortedSignals.forEach(signal => {
       if (signal.type === 'LongOpen') {
@@ -75,26 +76,6 @@ export const cumulativeClosedPnLByBar = (length, closes) => {
   return pnlAtBar.map(value => (running += value));
 };
 
-/**
- * Index of the first bar at or after `ms` (binary search over ascending bar timestamps);
- * -1 when `ms` is after the last bar.
- */
-export const barIndexAtOrAfter = (barTimes, ms) => {
-  let lo = 0;
-  let hi = barTimes.length - 1;
-  let found = -1;
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1;
-    if (barTimes[mid] >= ms) {
-      found = mid;
-      hi = mid - 1;
-    } else {
-      lo = mid + 1;
-    }
-  }
-  return found;
-};
-
 // ---------------------------------------------------------------------------------------------
 // Trading window (screener tradeStart): the bars before `windowStart` are warm-up only - the
 // strategies see them but hold no position. `windowStart` is the backend's first bar of the
@@ -112,7 +93,7 @@ const windowStartIndex = (prices, windowStart) => {
   if (!windowStart || !Array.isArray(prices) || prices.length === 0) return -1;
   const windowMs = parseExchangeTs(windowStart).getTime();
   if (Number.isNaN(windowMs)) return -1;
-  const barTimes = prices.map(price => parseExchangeTs(price.date).getTime());
+  const barTimes = barTimesMs(prices);
   const index = barIndexAtOrAfter(barTimes, windowMs);
   return index > 0 ? index : -1;
 };
@@ -169,7 +150,7 @@ export const stabilityBandSpan = (prices, band) => {
   const midMs = parseExchangeTs(band.mid).getTime();
   const endMs = parseExchangeTs(band.end).getTime();
   if ([startMs, midMs].some((v) => Number.isNaN(v))) return null;
-  const barTimes = prices.map(price => parseExchangeTs(price.date).getTime());
+  const barTimes = barTimesMs(prices);
   const lastIndex = barTimes.length - 1;
   const startIndex = barIndexAtOrAfter(barTimes, startMs);
   const midIndex = barIndexAtOrAfter(barTimes, midMs);

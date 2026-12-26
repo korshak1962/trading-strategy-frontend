@@ -401,6 +401,7 @@ export default function ConstructedPreview({
                   <ReporterStyleChart
                     key={`${preview.ticker}-${preview.timeFrame}-${prices.length}`}
                     data={backtest.chartDataDTO}
+                    timeFrame={preview.timeFrame}
                     width={isFullscreen ? fullscreenWidth : 1200}
                     height={isFullscreen ? fullscreenHeight : 600}
                     fitHeight={isFullscreen}
@@ -438,6 +439,7 @@ export default function ConstructedPreview({
               <ReporterStyleChart
                 key={`${preview.ticker}-${preview.timeFrame}-${prices.length}`}
                 data={signalsChartData}
+                timeFrame={preview.timeFrame}
                 width={1200}
                 height={420}
                 panes="signals"

@@ -273,7 +273,7 @@ Version limits (enforced when you create a watch):
 **How to**
 1. Open the **Strategy Backtester** and find the case in the saved-cases list (or run and save a new one).
 2. Click **Watch** next to the case. The button is disabled (grey) with a tooltip saying why when the case is intraday ("This case runs on Hour and cannot be watched: prices arrive once a day after the close, so an intraday signal would come too late. Watch a Day, Week or Month case.") or not long-only ("The case is not long-only — re-save it with "Long only" ticked to watch it").
-   Alternatively, right after **Save case** a **Watch this setup** button appears next to "Saved as «…»".
+   Alternatively, right after **Save case** a **Watch this setup** button appears next to "Saved as «…»"; it is disabled for the same reasons.
 3. The **Watch this case** dialog opens (section 2.2).
 
 There is no "new watch" button on the Watchlist tab itself; its intro text reminds you: "Create one with **Watch** next to a saved case (Strategy Backtester)."

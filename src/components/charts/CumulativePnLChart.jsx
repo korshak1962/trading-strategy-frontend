@@ -9,6 +9,7 @@ import {
   drawCumulativePnLLine,
   drawPreWindowShading
 } from '../../utils/ChartDrawingUtils';
+import { barTimesMs } from '../../utils/timeIndex';
 import { useTheme } from '../../theme/useTheme';
 
 /**
@@ -62,8 +63,9 @@ const CumulativePnLChart = ({ points, hasTrades, width, height, dateRange, preWi
     const endMs = endDate.getTime();
     const visibleValues = [];
     let carried = 0;
-    points.forEach(point => {
-      const ms = point.date.getTime();
+    const times = barTimesMs(points);
+    points.forEach((point, i) => {
+      const ms = times[i];
       if (ms < startMs) carried = point.value;
       else if (ms <= endMs) visibleValues.push(point.value);
     });

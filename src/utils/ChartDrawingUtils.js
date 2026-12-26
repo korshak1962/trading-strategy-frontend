@@ -1,5 +1,7 @@
 // src/utils/ChartDrawingUtils.js
 import { parseExchangeTs } from './dates';
+import { barIndexAtOrAfter, barTimesMs, itemsBetween, sortedByTime } from './timeIndex';
+import { isDense, thinCandles, thinLine } from './thinning';
 import { referencePlacement } from './ruleSeries';
 import { readsPeriodBefore } from './channelLayer';
 // Colours come from the theme tokens (src/theme/tokens.css, --chart-*), read at draw time: the
@@ -73,6 +75,14 @@ export const findMinMaxPriceRange = (prices) => {
   // ---------------------------------------------------------------------------------------------
   const FALLBACK_SLOT_MS = 24 * 60 * 60 * 1000;
 
+  // One axis per array of bar times: a zoom step only moves its window
+  const axisByTimes = new WeakMap();
+  const barAxisOf = (barTimes) => {
+    if (!barTimes) return null;
+    if (!axisByTimes.has(barTimes)) axisByTimes.set(barTimes, buildBarAxis(barTimes));
+    return axisByTimes.get(barTimes);
+  };
+
   /** Bar axis for ascending bar times (non-finite and non-increasing entries dropped), or null. */
   const buildBarAxis = (barTimes) => {
     const times = [];
@@ -88,7 +98,7 @@ export const findMinMaxPriceRange = (prices) => {
     };
   };
 
-  /** ms -> logical bar coordinate on `axis` (binary search). */
+  /** ms -> logical bar coordinate on `axis` (binary search; the bar found last or the next one first: drawing goes bar by bar). */
   const msToLogical = (axis, ms) => {
     const { times, headStep, tailStep } = axis;
     const n = times.length;
@@ -96,10 +106,16 @@ export const findMinMaxPriceRange = (prices) => {
     if (ms >= times[n - 1]) return n - 1 + (ms - times[n - 1]) / tailStep;
     let lo = 0;
     let hi = n - 1; // times[lo] <= ms < times[hi]
+    const near = axis.near || 0;
+    if (times[near] <= ms) {
+      if (ms < times[near + 1]) { lo = near; hi = near + 1; }
+      else if (ms < times[near + 2]) { lo = near + 1; hi = near + 2; }
+    }
     while (hi - lo > 1) {
       const mid = (lo + hi) >> 1;
       if (times[mid] <= ms) lo = mid; else hi = mid;
     }
+    axis.near = lo;
     return lo + (ms - times[lo]) / (times[hi] - times[lo]);
   };
 
@@ -194,7 +210,7 @@ export const findMinMaxPriceRange = (prices) => {
     if (!dateRange || !(dateRange[0] instanceof Date) || !(dateRange[1] instanceof Date)) return dateRange;
     const startMs = dateRange[0].getTime();
     const endMs = dateRange[1].getTime();
-    const axis = buildBarAxis(barTimes);
+    const axis = barAxisOf(barTimes);
     if (axis && Number.isFinite(startMs) && Number.isFinite(endMs)) {
       const lo = msToLogical(axis, startMs) - 0.5;
       let hi = msToLogical(axis, Math.max(startMs, endMs)) + 0.5 + extraSlotsRight;
@@ -470,14 +486,13 @@ export const findMinMaxPriceRange = (prices) => {
     const actualCandleWidth = candleWidth || defaultCandleWidth;
     
     // Filter to only show prices within the date range
-    const visiblePrices = prices.filter(price => {
-      const priceDate = parseExchangeTs(price.date);
-      return priceDate >= startDate && priceDate <= endDate;
-    });
+    const visiblePrices = itemsBetween(prices, startDate.getTime(), endDate.getTime());
+    const times = barTimesMs(visiblePrices);
+    const xOf = (i) => timeToX(times[i], dateRange, width);
+    const dense = isDense(visiblePrices.length, width);
     
-    visiblePrices.forEach((price) => {
-      const date = parseExchangeTs(price.date);
-      const x = timeToX(date.getTime(), dateRange, width);
+    (dense ? thinCandles(visiblePrices, xOf) : visiblePrices).forEach((price, i) => {
+      const x = dense ? price.x : xOf(i);
       
       // Calculate y coordinates for the price components
       const openY = height - ((price.open - min) / (max - min)) * height;
@@ -523,6 +538,9 @@ export const findMinMaxPriceRange = (prices) => {
         Math.max(candleHeight, 1)
       );
     });
+    // The long signal markers are outlined in the colour of the last bar
+    const lastBar = visiblePrices[visiblePrices.length - 1];
+    if (dense) ctx.strokeStyle = chartColor(lastBar.close >= lastBar.open ? 'candle-up' : 'candle-down');
   };
   
   export const drawIndicatorLine = (ctx, indicators, dateRange, minMax, width, height, color = null) => {
@@ -538,15 +556,20 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.lineWidth = 1;
     ctx.beginPath();
     
+    const times = barTimesMs(indicators);
+    const xOf = (i) => timeToX(times[i], dateRange, width);
+    const shown = isDense(indicators.length, width)
+      ? thinLine(0, indicators.length - 1, (i) => indicators[i].value, xOf) : indicators.map((_, i) => i);
+
     // NaN / non-numeric values break the polyline rather than drawing a bogus segment.
     let started = false;
-    indicators.forEach((indicator) => {
+    shown.forEach((index) => {
+      const indicator = indicators[index];
       if (typeof indicator.value !== 'number' || Number.isNaN(indicator.value)) {
         started = false;
         return;
       }
-      const date = parseExchangeTs(indicator.date);
-      const x = timeToX(date.getTime(), dateRange, width);
+      const x = xOf(index);
       const y = height - ((indicator.value - min) / (max - min)) * height;
       
       if (!started) {
@@ -614,7 +637,7 @@ export const findMinMaxPriceRange = (prices) => {
       ctx.strokeStyle = resolveColor(entry.color);
       // Dash state lives inside this save/restore, so it never leaks into the next series.
       ctx.lineWidth = entry.dashed ? 1.25 : 1.5;
-      drawSeriesPath(ctx, points, timestamps, span.from, span.to, toXY, entry);
+      drawSeriesPath(ctx, points, timestamps, span.from, span.to, toXY, entry, width);
       ctx.restore();
       // Constructed rule series: the fixed thresholds of its conditions (never widen the axis)
       if (Array.isArray(entry.references) && entry.references.length > 0) {
@@ -624,8 +647,7 @@ export const findMinMaxPriceRange = (prices) => {
   };
 
   /** Bar time (ms) of every point: `ms` when set (rule series), else the parsed `date`. */
-  export const pointTimes = (points) => points.map(point => (Number.isFinite(point?.ms)
-    ? point.ms : parseExchangeTs(point.date).getTime()));
+  export const pointTimes = barTimesMs;
 
   /** Index range of the points in [startMs, endMs] plus one point of overhang each side, or null. */
   export const visibleSpan = (timestamps, startMs, endMs) => {
@@ -652,8 +674,9 @@ export const findMinMaxPriceRange = (prices) => {
    * - `entry.provisionalFrom` (bar index): from that bar on the value is read from a bar / week not
    *   closed yet - that tail is dashed.
    * Points of a rule series carry their bar index in `bar`.
+   * In a dense view (isDense for `width`) only the points the line needs are drawn (thinLine).
    */
-  export const drawSeriesPath = (ctx, points, timestamps, from, to, toXY, entry = {}) => {
+  export const drawSeriesPath = (ctx, points, timestamps, from, to, toXY, entry = {}, width = Infinity) => {
     const baseDash = entry.dashed ? [5, 4] : [];
     const tailFrom = Number.isInteger(entry.provisionalFrom) ? entry.provisionalFrom : Infinity;
     const breaks = entry.segmentStarts instanceof Set ? entry.segmentStarts : null;
@@ -662,14 +685,21 @@ export const findMinMaxPriceRange = (prices) => {
     let prev = null;
     ctx.setLineDash(baseDash);
     ctx.beginPath();
-    for (let i = from; i <= to; i++) {
+    const barOf = (i) => (Number.isInteger(points[i]?.bar) ? points[i].bar : i);
+    const shown = isDense(to - from + 1, width)
+      ? thinLine(from, to, (i) => (Number.isNaN(timestamps[i]) ? NaN : points[i]?.value), (i) => toXY(timestamps[i], 0).x,
+        (i) => (breaks !== null && breaks.has(barOf(i))) || (barOf(i) >= tailFrom && i > from && barOf(i - 1) < tailFrom))
+      : null;
+    const count = shown ? shown.length : to - from + 1;
+    for (let k = 0; k < count; k++) {
+      const i = shown ? shown[k] : from + k;
       const point = points[i];
       const value = point?.value;
       if (typeof value !== 'number' || Number.isNaN(value) || Number.isNaN(timestamps[i])) {
         started = false; // break the line across gaps
         continue;
       }
-      const bar = Number.isInteger(point.bar) ? point.bar : i;
+      const bar = barOf(i);
       const { x, y } = toXY(timestamps[i], value);
       const newSegment = breaks !== null && breaks.has(bar);
       if (!dashedTail && bar >= tailFrom) {
@@ -757,7 +787,7 @@ export const findMinMaxPriceRange = (prices) => {
    */
   export const deriveSignalTradeIndex = (signals) => {
     const map = new Map();
-    const sorted = [...(signals || [])].sort((a, b) => parseExchangeTs(a.date) - parseExchangeTs(b.date));
+    const sorted = sortedByTime(signals);
     const openSignals = {}; // 'Long' | 'Short' -> signal
     const trades = []; // {open, close|null}, in the order each trade closed
 
@@ -852,18 +882,26 @@ export const findMinMaxPriceRange = (prices) => {
     }
 
     const { min, max } = minMax;
+    const times = barTimesMs(signals);
+    // A dense view: of the signals that look the same on the same pixel one is drawn
+    const drawn = isDense(signals.length, width) ? new Set() : null;
 
-    signals.forEach(signal => {
+    signals.forEach((signal, i) => {
       // LongBlock is not an order (a constructed strategy's "do not enter"): it is drawn on the vote
       // strip only, never as a marker - skipped defensively should one ever arrive here.
       if (signal.type === 'LongBlock') return;
-      const date = parseExchangeTs(signal.date);
-      const x = timeToX(date.getTime(), dateRange, width);
+      const x = timeToX(times[i], dateRange, width);
       const y = height - ((signal.price - min) / (max - min)) * height;
+      const highlighted = highlightTradeIndex !== null && signalTradeIndex?.get(signalKey(signal)) === highlightTradeIndex;
+      if (drawn && !highlighted) {
+        const key = `${Math.round(x)}|${Math.round(y)}|${signal.type}|${signal.executed}|${signal.reason}`;
+        if (drawn.has(key)) return;
+        drawn.add(key);
+      }
 
       // Halo behind the selected trade's own signal markers - confirms what got clicked, since
       // the trade's other end can sit far away in time.
-      if (highlightTradeIndex !== null && signalTradeIndex?.get(signalKey(signal)) === highlightTradeIndex) {
+      if (highlighted) {
         ctx.save();
         ctx.fillStyle = chartColor('highlight-fill');
         ctx.strokeStyle = chartColor('highlight-edge');
@@ -1108,9 +1146,36 @@ export const findMinMaxPriceRange = (prices) => {
     armedEdgeDash: [6, 4],
   });
 
+  // More bands in view than this per pixel of width: those that fall on the same pixels are drawn as
+  // one. Below it every band is drawn as it is.
+  const DENSE_ZONE_BANDS_PER_PX = 2;
+  const ROW_KEY = 2 ** 24; // two pixel rows in one number
+
+  /**
+   * Bands of one look joined where they fall on the same pixel rows and follow each other within a
+   * pixel. `bands` ascending by x0, extended in place. Bands that overlap by more than a pixel are joined only with
+   * `union` (one path, no stacked alpha); otherwise both stay, so their fills still stack.
+   */
+  const joinZoneBands = (bands, union) => {
+    const open = new Map(); // pixel rows -> the band still being extended
+    const joined = [];
+    bands.forEach((band) => {
+      const key = Math.round(band.y) * ROW_KEY + Math.round(band.y + band.h);
+      const last = open.get(key);
+      if (last && band.x0 <= last.x1 + 1 && (union || band.x0 >= last.x1 - 1)) {
+        last.x1 = Math.max(last.x1, band.x1);
+      } else {
+        joined.push(band);
+        open.set(key, band);
+      }
+    });
+    return joined;
+  };
+
   /**
    * Draws level zone runs as horizontal bands, one fillRect per run (consecutive bars showing the
-   * same zone segment are already merged by buildLevelZoneRuns). Same x/y mapping as
+   * same zone segment are already merged by buildLevelZoneRuns); in a dense view the runs on the
+   * same pixels share one (joinZoneBands). Same x/y mapping as
    * drawPriceOverlays; drawn under the candles so they stay readable.
    *
    * @param {CanvasRenderingContext2D} ctx
@@ -1138,47 +1203,57 @@ export const findMinMaxPriceRange = (prices) => {
     const yOf = (price) => height - ((price - min) / (max - min)) * height;
 
     // Faint context first (one path, one fill: no stacking, no edge), then weak under strong, the
-    // outlined trigger zone on top.
-    const rank = (run) => (run.outlined ? 2 : run.strong ? 1 : 0);
-    const inView = runs
-      .filter(run => run.endMs >= startMs && run.startMs <= endMs && run.high >= min && run.low <= max);
-    const faint = inView.filter(run => run.faint === true);
-    const visible = inView
-      .filter(run => run.faint !== true)
-      .sort((a, b) => rank(a) - rank(b));
+    // outlined trigger zones on top.
+    const faint = [];
+    const weak = [];
+    const strong = [];
+    const outlined = [];
+    let count = 0;
+    runs.forEach((run) => {
+      if (!(run.endMs >= startMs && run.startMs <= endMs && run.high >= min && run.low <= max)) return;
+      const x0 = Math.max(0, xOf(run.startMs));
+      const x1 = Math.min(width, xOf(run.endMs));
+      if (x1 <= x0) return;
+      const y = yOf(run.high);
+      const band = { x0, x1, y, h: Math.max(1, yOf(run.low) - y), strong: run.strong };
+      count += 1;
+      if (run.faint === true) faint.push(band);
+      else if (run.outlined) outlined.push(band);
+      else (run.strong ? strong : weak).push(band);
+    });
+    const dense = count > width * DENSE_ZONE_BANDS_PER_PX;
+    const drawn = (bands, union = false) => (dense ? joinZoneBands(bands, union) : bands);
+    const { strongFill, weakFill } = LEVEL_ZONE_STYLE;
 
     ctx.save();
     if (faint.length > 0) {
       ctx.beginPath();
-      faint.forEach(run => {
-        const x0 = Math.max(0, xOf(run.startMs));
-        const x1 = Math.min(width, xOf(run.endMs));
-        if (x1 <= x0) return;
-        const yTop = yOf(run.high);
-        ctx.rect(x0, yTop, x1 - x0, Math.max(1, yOf(run.low) - yTop));
-      });
+      drawn(faint, true).forEach(({ x0, x1, y, h }) => ctx.rect(x0, y, x1 - x0, h));
       ctx.fillStyle = LEVEL_ZONE_STYLE.faintFill;
       ctx.fill('nonzero');
     }
-    visible.forEach(run => {
-      const x0 = Math.max(0, xOf(run.startMs));
-      const x1 = Math.min(width, xOf(run.endMs));
-      if (x1 <= x0) return;
-      const yTop = yOf(run.high);
-      const yBottom = yOf(run.low);
-      ctx.fillStyle = run.strong ? LEVEL_ZONE_STYLE.strongFill : LEVEL_ZONE_STYLE.weakFill;
-      ctx.fillRect(x0, yTop, x1 - x0, Math.max(1, yBottom - yTop));
-      if (run.outlined) {
-        ctx.strokeStyle = LEVEL_ZONE_STYLE.armedEdge;
-        ctx.lineWidth = LEVEL_ZONE_STYLE.armedEdgeWidth;
-        ctx.setLineDash(LEVEL_ZONE_STYLE.armedEdgeDash);
+    const fillBand = ({ x0, x1, y, h }) => ctx.fillRect(x0, y, x1 - x0, h);
+    ctx.fillStyle = weakFill;
+    drawn(weak).forEach(fillBand);
+    ctx.fillStyle = strongFill;
+    drawn(strong).forEach(fillBand);
+    if (outlined.length > 0) {
+      ctx.strokeStyle = LEVEL_ZONE_STYLE.armedEdge;
+      ctx.lineWidth = LEVEL_ZONE_STYLE.armedEdgeWidth;
+      ctx.setLineDash(LEVEL_ZONE_STYLE.armedEdgeDash);
+      // a zone's strength may change while it is the trigger: joined only within one look
+      const triggers = dense
+        ? [...drawn(outlined.filter((b) => !b.strong)), ...drawn(outlined.filter((b) => b.strong))]
+        : outlined;
+      triggers.forEach((band) => {
+        ctx.fillStyle = band.strong ? strongFill : weakFill;
+        fillBand(band);
         ctx.beginPath();
-        ctx.moveTo(x0, yTop);
-        ctx.lineTo(x1, yTop);
+        ctx.moveTo(band.x0, band.y);
+        ctx.lineTo(band.x1, band.y);
         ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    });
+      });
+    }
     ctx.restore();
   };
 
@@ -1277,11 +1352,12 @@ export const findMinMaxPriceRange = (prices) => {
     if (totalMs <= 0 || max === min) return;
 
     // Visible bars plus one of overhang each side so the line reaches the canvas edges.
-    let from = points.findIndex(p => p.date.getTime() >= startMs);
+    const times = barTimesMs(points);
+    let from = barIndexAtOrAfter(times, startMs);
     if (from === -1) return;
     from = Math.max(0, from - 1);
-    let to = from;
-    while (to < points.length - 1 && points[to].date.getTime() <= endMs) to++;
+    let to = barIndexAtOrAfter(times, endMs + 1);
+    if (to === -1) to = points.length - 1;
 
     const xOf = (ms) => timeToX(ms, dateRange, width);
     const yOf = (v) => height - ((v - min) / (max - min)) * height;
@@ -1290,12 +1366,16 @@ export const findMinMaxPriceRange = (prices) => {
     // One step path, reused for the stroke and (closed down to zero) for the fill
     const line = new Path2D();
     const area = new Path2D();
-    const firstX = xOf(points[from].date.getTime());
+    const firstX = xOf(times[from]);
     area.moveTo(firstX, zeroY);
     let prevY = null;
     let lastX = firstX;
-    for (let i = from; i <= to; i++) {
-      const x = xOf(points[i].date.getTime());
+    const shown = isDense(to - from + 1, width)
+      ? thinLine(from, to, (i) => points[i].value, (i) => xOf(times[i])) : null;
+    const count = shown ? shown.length : to - from + 1;
+    for (let k = 0; k < count; k++) {
+      const i = shown ? shown[k] : from + k;
+      const x = xOf(times[i]);
       const y = yOf(points[i].value);
       if (prevY === null) {
         line.moveTo(x, y);

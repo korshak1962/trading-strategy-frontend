@@ -14,10 +14,10 @@ import { channelTfName, isLongerChannel, levelName, lineEnd, panelDate, readsAft
 const px = (v) => (v === null ? '–' : v.toFixed(2));
 
 /** "Day channel · current channel: 398.20 – 431.75 on this bar, started 2025-04-08". */
-const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note }) => (
+const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note, timeframe }) => (
   <div>
-    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {endDate ? `at its end ${panelDate(endDate)}` : readDate ? `on ${panelDate(readDate)}` : 'on this bar'}
-    {startDate && <span className="chart-tooltip-muted">, started {panelDate(startDate)}</span>}
+    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {endDate ? `at its end ${panelDate(endDate, timeframe)}` : readDate ? `on ${panelDate(readDate, timeframe)}` : 'on this bar'}
+    {startDate && <span className="chart-tooltip-muted">, started {panelDate(startDate, timeframe)}</span>}
     {note && <span className="chart-tooltip-muted"> ({note})</span>}
   </div>
 );
@@ -26,6 +26,7 @@ const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note }
 const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
   const { source, key, loading, startedAt, idle, error, entries, asOf } = result;
   const title = channelTfName(source, runTimeFrame);
+  const timeframe = channelFetchTimeFrame(source);
   return (
     <div data-testid="bar-channel-source">
       {named && <div className="chart-tooltip-muted">{source.label}</div>}
@@ -61,12 +62,13 @@ const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
           lower={e.lower}
           startDate={e.channel.startDate}
           readDate={e.readDate}
+          timeframe={timeframe}
           note={e.deeperTooYoung ? 'a deeper channel was younger than the strategy’s minimum' : null}
         />
-      ) : <div key={i}>{title}: {e.missing}{e.readDate ? ` (read on ${panelDate(e.readDate)})` : ''}</div>))}
+      ) : <div key={i}>{title}: {e.missing}{e.readDate ? ` (read on ${panelDate(e.readDate, timeframe)})` : ''}</div>))}
       {asOf && (
         <div className="chart-tooltip-muted">
-          as known after the close of {isLongerChannel(source) ? `the ${timeframeLabel(channelFetchTimeFrame(source)).toLowerCase()} of ` : ''}{panelDate(asOf)}
+          as known after the close of {isLongerChannel(source) ? `the ${timeframeLabel(timeframe).toLowerCase()} of ` : ''}{panelDate(asOf, timeframe)}
           {readsAfterBar(source) && !isConstructedSource(source) ? ' (this strategy reads the channels after the bar itself)' : ''}
         </div>
       )}
@@ -116,7 +118,7 @@ const BarDecisionPanel = forwardRef(function BarDecisionPanel({
             {tradeChannels.length > 0
               ? <TradeChannelSections tradeChannels={tradeChannels} withStrategy />
               : <strong>{reasons.length > 0 && recorded.length > 0 ? 'Channel the signal read:' : 'Channel on this bar:'}</strong>}
-            {recorded.map((r, i) => <ChannelLine key={i} {...r} />)}
+            {recorded.map((r, i) => <ChannelLine key={i} {...r} timeframe={runTimeFrame} />)}
             {sources.map((r, i) => (
               <SourceLines
                 key={i}

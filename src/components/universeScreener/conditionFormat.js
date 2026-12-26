@@ -467,7 +467,7 @@ export const REASON_TEXT = Object.freeze({
   NO_PARENT_LEVEL_1: 'no visible parent (level 1)',
   NO_PARENT_LEVEL_2: 'no visible grandparent (level 2)',
   // constructor stage 4b: Levels and sequence bricks
-  WARMUP: 'Levels warm-up (the first 60 bars of the run)',
+  WARMUP: 'warming up (the first 60 bars of the run)',
   NO_ZONE: 'no level zone of that strength',
   NO_EVENT: 'not a confirmation bar (no setup line)',
   NEVER: 'the anchor event never passed yet',

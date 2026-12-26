@@ -26,7 +26,7 @@
 
 import { parseExchangeTs } from '../../utils/dates';
 import { slotEdges } from '../../utils/levelZones';
-import { barIndexAtOrAfter } from '../../utils/ChartDataUtils';
+import { barIndexAtOrAfter, barTimesMs } from '../../utils/timeIndex';
 import { adaptNextTriggers } from '../nextTriggers/nextTriggersAdapter';
 
 /** Bars past which the view warns that zooming may be slow (§2.6; not a block). */
@@ -185,7 +185,7 @@ export const mergedPaneData = (charts) => ({
 
 /** Bar times (ms) and slot edges of the shared prices, computed once per response. */
 export const barGeometry = (prices) => {
-  const barTimes = asArray(prices).map(p => parseExchangeTs(p.date).getTime());
+  const barTimes = barTimesMs(asArray(prices));
   return { barTimes, ...slotEdges(barTimes) };
 };
 
