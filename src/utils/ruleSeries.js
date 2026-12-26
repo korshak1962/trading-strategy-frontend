@@ -10,7 +10,7 @@
 // (chartDataDTO.prices; the constructor preview: PreviewDTO.prices). Points carry the bar time
 // (`ms`) and the bar index (`bar`), so a chart whose own candles differ still places them by date.
 
-import { parseExchangeTs } from './dates';
+import { barIndexMap, barTimesMs } from './timeIndex';
 
 export const RULE_KIND = 'rule';
 export const PRICE_PANE = 'PRICE';
@@ -37,15 +37,10 @@ export const subPaneKeyOf = (series) => {
 const finiteOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 /** Bar time (ms) per bar of a price list. */
-export const barTimesOf = (prices) => (Array.isArray(prices) ? prices : [])
-  .map((p) => parseExchangeTs(p?.date).getTime());
+export const barTimesOf = barTimesMs;
 
 /** Map bar time (ms) -> bar index. */
-export const barIndexMapOf = (times) => {
-  const map = new Map();
-  (times || []).forEach((ms, i) => { if (Number.isFinite(ms)) map.set(ms, i); });
-  return map;
-};
+export const barIndexMapOf = (times) => barIndexMap(times || []);
 
 /** strategyKey -> rule ("R1") -> rule label ("R1 Buy"), from chartDataDTO.ruleChecklist. */
 export const ruleLabelsOf = (checklist) => {

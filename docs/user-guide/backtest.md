@@ -359,6 +359,7 @@ The header reads **Results for TICKER** (or **Optimization Results for TICKER**)
 ### 4.1 Chart
 
 - **Price Chart with Signals**: candles with entry / exit markers, the long (and short) position periods, the warm-up shaded, and the selected indicator lines. Click a signal or a candle to see why a trade happened there or did not, see [Why did it trade, or not? Click a bar](#why-did-it-trade-or-not-click-a-bar).
+  - On a long history with more than two bars per pixel (for example years of 5 Min bars) one drawn candle stands for several bars: their first open, highest high, lowest low and last close. Zoom in to see each bar; the tooltip always shows a single bar.
 - **Individual Trade PnL**: one bar per closed trade.
 - **Cumulative PnL (closed trades…)**: running total of closed trades.
 - **Indicator Chart**: only when a sub-pane indicator is selected.

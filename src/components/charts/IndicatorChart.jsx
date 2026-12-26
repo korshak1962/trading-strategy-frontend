@@ -17,6 +17,7 @@ import {
 import { resolveColor } from '../../theme/theme';
 import { paneValueRange, RULE_KIND } from '../../utils/ruleSeries';
 import { parseExchangeTs, exchangeToday } from '../../utils/dates';
+import { valuesBetween } from '../../utils/timeIndex';
 import { useTheme } from '../../theme/useTheme';
 
 /**
@@ -129,11 +130,7 @@ const IndicatorChart = ({
         }
         return {
           series,
-          points: (indicators[series.name] || []).filter(item => {
-            if (typeof item.value !== 'number' || Number.isNaN(item.value)) return false;
-            const itemDate = parseExchangeTs(item.date);
-            return itemDate >= chartDateRange[0] && itemDate <= chartDateRange[1];
-          })
+          points: valuesBetween(indicators[series.name], startMs, endMs)
         };
       })
       .filter(entry => entry.points.length > 0);
@@ -160,7 +157,7 @@ const IndicatorChart = ({
             ctx.save();
             ctx.strokeStyle = resolveColor(series.color);
             ctx.lineWidth = 1.5;
-            drawSeriesPath(ctx, series.points, timestamps, span.from, span.to, toXY, series);
+            drawSeriesPath(ctx, series.points, timestamps, span.from, span.to, toXY, series, width);
             ctx.restore();
           } else {
             drawIndicatorLine(ctx, points, chartDateRange, minMaxIndicator, width, height, series.color);

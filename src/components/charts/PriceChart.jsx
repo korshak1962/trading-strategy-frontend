@@ -23,6 +23,7 @@ import {
   DATE_AXIS_BAND
 } from '../../utils/ChartDrawingUtils';
 import { parseExchangeTs, exchangeToday } from '../../utils/dates';
+import { itemsBetween } from '../../utils/timeIndex';
 import { useTheme } from '../../theme/useTheme';
 
 const EMPTY_RUNS = [];
@@ -149,10 +150,7 @@ const PriceChart = ({
 
     // Filter to only show prices within the logical window (see visibleRange)
     const shownRange = visibleRange || chartDateRange;
-    const visiblePrices = prices.filter(price => {
-      const priceDate = parseExchangeTs(price.date);
-      return priceDate >= shownRange[0] && priceDate <= shownRange[1];
-    });
+    const visiblePrices = itemsBetween(prices, shownRange[0].getTime(), shownRange[1].getTime());
     
     // Calculate how many candles we're displaying in the current view
     const visibleCandleCount = visiblePrices.length;
@@ -226,10 +224,7 @@ const PriceChart = ({
 
     // Draw signals that are within the date range
     if (signals.length > 0) {
-      const visibleSignals = signals.filter(signal => {
-        const signalDate = parseExchangeTs(signal.date);
-        return signalDate >= shownRange[0] && signalDate <= shownRange[1];
-      });
+      const visibleSignals = itemsBetween(signals, shownRange[0].getTime(), shownRange[1].getTime());
 
       if (visibleSignals.length > 0) {
         drawSignals(

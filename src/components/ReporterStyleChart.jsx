@@ -27,6 +27,8 @@ import {
   stabilityBandSpan, stabilityInitialRange
 } from '../utils/ChartDataUtils';
 import { parseExchangeTs, fmtExchangeIntl } from '../utils/dates';
+import { barIndexMap, barTimesMs, itemsBetween, nearestBarIndex, valueAtMs } from '../utils/timeIndex';
+import { isDense, thinCandles } from '../utils/thinning';
 import { useElementSize } from '../hooks/useElementSize';
 import {
   buildLevelZoneRuns, hasLevelZones, clampNearestN, LEVEL_ZONES_MAX_N, LEVEL_ZONES_DEFAULT_SETTINGS,
@@ -100,28 +102,6 @@ const ESCAPE_SELECTION_IDLE = 5;
 // Price-only fullscreen: its exit button sits in the top right corner, the tooltip goes below it
 const PRICE_ONLY_EXIT_PX = 44;
 const NONE = [];
-
-// Value of every series at each bar time, built once per result: Map<seriesId, Map<ms, number>>
-// (seriesId = `${kind}:${name}`, see indicatorSeries.js). The tooltip reads it on every mouse move
-// instead of scanning the point lists.
-const buildSeriesValueIndex = (data) => {
-  const index = new Map();
-  const add = (kind, source) => {
-    Object.entries(source || {}).forEach(([name, points]) => {
-      const byMs = new Map();
-      (points || []).forEach(point => {
-        const ms = parseExchangeTs(point.date).getTime();
-        if (!Number.isNaN(ms) && typeof point.value === 'number' && !Number.isNaN(point.value)) {
-          byMs.set(ms, point.value);
-        }
-      });
-      index.set(`${kind}:${name}`, byMs);
-    });
-  };
-  add('price', data?.priceIndicators);
-  add('sub', data?.indicators);
-  return index;
-};
 
 // Vertical (price-axis) zoom. The value-axis labels sit at the left of the price pane (drawValueAxis
 // draws them from x=18, ~35px wide); this strip is the "price axis" the drag / wheel / double-click
@@ -296,7 +276,7 @@ const ReporterStyleChart = ({
   const cumulativePoints = useMemo(() => {
     const prices = data?.prices || [];
     if (prices.length === 0) return [];
-    const barTimes = prices.map(price => parseExchangeTs(price.date).getTime());
+    const barTimes = barTimesMs(prices);
     const closes = trades.map(trade => {
       const index = barIndexAtOrAfter(barTimes, trade.closeDate.getTime());
       return { index: index === -1 ? barTimes.length - 1 : index, pnl: trade.pnl };
@@ -351,8 +331,6 @@ const ReporterStyleChart = ({
     if (!hasLevelZones(data)) return NO_RUNS;
     return buildLevelZoneRuns(data.prices, data.levelZones, levelZoneSettings);
   }, [data, levelZoneSettings]);
-  // Series values by bar time, for the tooltip's indicator rows and the zone tooltip.
-  const seriesValueIndex = useMemo(() => buildSeriesValueIndex(data), [data]);
 
   // Price-only fullscreen: just the price pane, its range slider and a floating exit button (✕)
   // filling the viewport - no controls row, legend, zone panel or reason note (screener
@@ -661,14 +639,7 @@ const ReporterStyleChart = ({
     }
 
     // Store processed price data
-    chartData.current.prices = data.prices.map(price => ({
-      date: parseExchangeTs(price.date),
-      open: price.open,
-      high: price.high,
-      low: price.low,
-      close: price.close,
-      volume: price.volume
-    }));
+    chartData.current.prices = data.prices;
     
     // Store date range. A new result (new `data` identity) always starts at the full range (or
     // the trading window, below) - the zoom and any signal selection belong to the previous result.
@@ -692,10 +663,8 @@ const ReporterStyleChart = ({
   }, [data, windowStart, stabilityKey]);
 
   // Bottom range slider rows: one per bar (stable identity per result, so the Brush keeps state).
-  const sliderRows = useMemo(() => (data?.prices || []).map(price => ({
-    ms: parseExchangeTs(price.date).getTime(),
-    close: price.close
-  })), [data]);
+  const barTimes = useMemo(() => barTimesMs(data?.prices || NONE), [data]);
+  const sliderRows = useMemo(() => (data?.prices || []).map((price, i) => ({ ms: barTimes[i], close: price.close })), [data, barTimes]);
 
   // What the panes actually draw: dateRange widened by half a candle slot each side so the edge
   // candles are not cut in half. Every pane gets this, and every mouse <-> time mapping below
@@ -722,8 +691,8 @@ const ReporterStyleChart = ({
   const hasTriggerInfo = Boolean(nextTriggers?.estimate?.lines.some(l => l.informational && l.price !== null));
 
   const plotRange = useMemo(
-    () => plotDateRange(dateRange, sliderRows.map(row => row.ms), triggerSlots),
-    [dateRange, sliderRows, triggerSlots]
+    () => plotDateRange(dateRange, barTimes, triggerSlots),
+    [dateRange, barTimes, triggerSlots]
   );
 
   // The auto-fit price range PriceChart draws without a manual range: the candles in the logical
@@ -732,12 +701,7 @@ const ReporterStyleChart = ({
     const prices = data?.prices || [];
     if (prices.length === 0) return null;
     if (!dateRange) return findMinMaxPriceRange(prices);
-    const startMs = dateRange[0].getTime();
-    const endMs = dateRange[1].getTime();
-    const visible = prices.filter(price => {
-      const ms = parseExchangeTs(price.date).getTime();
-      return ms >= startMs && ms <= endMs;
-    });
+    const visible = itemsBetween(prices, dateRange[0].getTime(), dateRange[1].getTime());
     return findMinMaxPriceRange(visible.length > 0 ? visible : prices);
   }, [data, dateRange]);
   const effectivePriceRange = priceYRange || autoPriceRange;
@@ -807,10 +771,9 @@ const ReporterStyleChart = ({
   // Derived (not separate state), so wheel zoom / drag zoom / Reset Zoom move the slider and
   // there is nothing to keep in sync.
   const sliderIndices = useMemo(() => {
-    const n = sliderRows.length;
+    const n = barTimes.length;
     const last = Math.max(0, n - 1);
     if (n === 0 || !dateRange) return { startIndex: 0, endIndex: last };
-    const barTimes = sliderRows.map(row => row.ms);
     let startIndex = barIndexAtOrAfter(barTimes, dateRange[0].getTime());
     if (startIndex === -1) startIndex = last;
     const afterEnd = barIndexAtOrAfter(barTimes, dateRange[1].getTime() + 1);
@@ -818,7 +781,7 @@ const ReporterStyleChart = ({
     // A window narrower than one bar holds no bar: show the bar it starts on.
     if (endIndex < startIndex) endIndex = startIndex;
     return { startIndex, endIndex };
-  }, [sliderRows, dateRange]);
+  }, [barTimes, dateRange]);
 
   // Slider -> dateRange: snap to the bar dates. Only called when the indices actually changed
   // (RangeSlider compares), and the derived indices then equal these, so there is no loop.
@@ -849,14 +812,7 @@ const ReporterStyleChart = ({
 
   // The price axis PriceChart is drawing right now: the manual range, else the auto-fit of the
   // candles in the logical window.
-  const currentPriceScale = useCallback(() => {
-    if (priceYRange) return priceYRange;
-    const currentDateRange = plotRange || chartData.current.dateRange;
-    if (!currentDateRange || currentDateRange.length !== 2) return null;
-    const [startDate, endDate] = dateRange || currentDateRange;
-    const visiblePrices = chartData.current.prices.filter(p => p.date >= startDate && p.date <= endDate);
-    return findMinMaxPriceRange(visiblePrices.length > 0 ? visiblePrices : chartData.current.prices);
-  }, [priceYRange, plotRange, dateRange]);
+  const currentPriceScale = useCallback(() => effectivePriceRange, [effectivePriceRange]);
 
   // Finds the signal nearest a point, in the Price sub-chart specifically (returns
   // {signal, dist, canvas} or null if the point isn't within that canvas or there's no visible
@@ -884,10 +840,10 @@ const ReporterStyleChart = ({
 
     let closest = null;
     let closestDist = Infinity;
-    data.signals.forEach(signal => {
-      const sDate = parseExchangeTs(signal.date);
-      if (sDate < startDate || sDate > endDate) return;
-      const x = timeToX(sDate.getTime(), currentDateRange, rect.width);
+    const visible = itemsBetween(data.signals, startDate.getTime(), endDate.getTime());
+    const times = barTimesMs(visible);
+    visible.forEach((signal, i) => {
+      const x = timeToX(times[i], currentDateRange, rect.width);
       const y = rect.height - ((signal.price - minMax.min) / (minMax.max - minMax.min)) * rect.height;
       // Vertically zoomed: a marker outside the price range is clipped away (PriceChart), so it
       // must not be clickable at its off-plot position either.
@@ -910,11 +866,7 @@ const ReporterStyleChart = ({
   }, [data, dateRange, plotRange, priceYRange, currentPriceScale]);
 
   // Bar time (ms) -> bar index, and the closes, for the zone tooltip.
-  const barIndexByMs = useMemo(() => {
-    const map = new Map();
-    sliderRows.forEach((row, i) => { if (!Number.isNaN(row.ms)) map.set(row.ms, i); });
-    return map;
-  }, [sliderRows]);
+  const barIndexByMs = useMemo(() => barIndexMap(barTimes), [barTimes]);
   const barCloses = useMemo(() => sliderRows.map(row => Number(row.close)), [sliderRows]);
 
   // The level zones under the cursor on bar `barIndex` of the price pane (§F2): the DRAWN zone runs
@@ -947,14 +899,14 @@ const ReporterStyleChart = ({
   // result's 'resistanceTrigger' price series when it sends one (NaN otherwise).
   const describeZones = useCallback((hits, barIndex) => {
     if (!hits || hits.length === 0) return [];
-    const breakoutLine = seriesValueIndex.get('price:resistanceTrigger')?.get(sliderRows[barIndex]?.ms);
+    const breakoutLine = valueAtMs(data?.priceIndicators?.resistanceTrigger, barTimes[barIndex]);
     const context = {
       closes: barCloses,
       barIndexByMs,
       breakoutLine: typeof breakoutLine === 'number' ? breakoutLine : NaN,
     };
     return hits.map(hit => describeZone(hit, barIndex, context));
-  }, [barCloses, barIndexByMs, seriesValueIndex, sliderRows]);
+  }, [barCloses, barIndexByMs, data, barTimes]);
 
   // The drawn bar (inside the logical window) nearest to a plot x - over the half-slot margin, or an
   // empty weekend at a window edge, the nearest bar in time can be one that is not drawn. -1 = none.
@@ -964,40 +916,28 @@ const ReporterStyleChart = ({
     if (!prices?.length || range?.length !== 2 || !(plotWidth > 0)) return -1;
     const ms = xToTime(plotX, range, plotWidth);
     const shownRange = dateRange || range;
-    const startMs = shownRange[0].getTime();
-    const endMs = shownRange[1].getTime();
-    const anyDrawn = prices.some(price => price.date.getTime() >= startMs && price.date.getTime() <= endMs);
-    let closestIndex = -1;
-    let minTimeDiff = Infinity;
-    prices.forEach((price, index) => {
-      const barMs = price.date.getTime();
-      if (anyDrawn && (barMs < startMs || barMs > endMs)) return;
-      const timeDiff = Math.abs(barMs - ms);
-      if (timeDiff < minTimeDiff) {
-        minTimeDiff = timeDiff;
-        closestIndex = index;
-      }
-    });
-    return closestIndex;
+    return nearestBarIndex(barTimesMs(prices), ms, shownRange[0].getTime(), shownRange[1].getTime());
   }, [plotRange, dateRange]);
 
   // The drawn candles in price-pane px, for the tooltip's corner; built once per view, not per move.
-  const candleBoxes = useRef({ key: null, boxes: NONE });
+  // `dense`: one box per pixel column, in its middle, as they are drawn.
+  const candleBoxes = useRef({ key: null, candles: { boxes: NONE, dense: false } });
   const getCandleBoxes = useCallback((rect) => {
     const scale = currentPriceScale();
     const range = plotRange || chartData.current.dateRange;
-    if (!scale || range?.length !== 2 || !(scale.max > scale.min)) return NONE;
+    if (!scale || range?.length !== 2 || !(scale.max > scale.min)) return { boxes: NONE, dense: false };
     const key = [range, chartData.current.prices, scale.min, scale.max, rect.width, rect.height];
     const cached = candleBoxes.current;
-    if (cached.key && cached.key.every((v, i) => v === key[i])) return cached.boxes;
+    if (cached.key && cached.key.every((v, i) => v === key[i])) return cached.candles;
     const y = (price) => rect.height - ((price - scale.min) / (scale.max - scale.min)) * rect.height;
-    const boxes = [];
-    chartData.current.prices.forEach((price) => {
-      const x = timeToX(price.date.getTime(), range, rect.width);
-      if (x >= 0 && x <= rect.width) boxes.push({ x, top: y(price.high), bottom: y(price.low) });
-    });
-    candleBoxes.current = { key, boxes };
-    return boxes;
+    const inPlot = itemsBetween(chartData.current.prices, range[0].getTime(), range[1].getTime());
+    const times = barTimesMs(inPlot);
+    const xOf = (i) => timeToX(times[i], range, rect.width);
+    const dense = isDense(inPlot.length, rect.width);
+    const boxes = (dense ? thinCandles(inPlot, xOf) : inPlot)
+      .map((price, i) => ({ x: dense ? price.x : xOf(i), top: y(price.high), bottom: y(price.low) }));
+    candleBoxes.current = { key, candles: { boxes, dense } };
+    return candleBoxes.current.candles;
   }, [plotRange, currentPriceScale]);
 
   // Where the price pane's tooltip may dock: the part of the pane on screen, right of the price labels
@@ -1008,6 +948,8 @@ const ReporterStyleChart = ({
     if (!canvas || range?.length !== 2) return null;
     const rect = canvas.getBoundingClientRect();
     const box = containerRef.current.getBoundingClientRect();
+    const { boxes, dense } = getCandleBoxes(rect);
+    const barX = timeToX(barMs, range, rect.width);
     return {
       origin: { x: rect.left - box.left, y: rect.top - box.top },
       area: {
@@ -1016,8 +958,8 @@ const ReporterStyleChart = ({
         right: Math.min(rect.width, window.innerWidth - rect.left),
         bottom: Math.min(rect.height - DATE_AXIS_BAND, window.innerHeight - rect.top),
       },
-      candles: getCandleBoxes(rect),
-      cursor: { x: clientX - rect.left, y: clientY - rect.top, barX: timeToX(barMs, range, rect.width) },
+      candles: boxes,
+      cursor: { x: clientX - rect.left, y: clientY - rect.top, barX: dense ? Math.floor(barX) + 0.5 : barX },
     };
   }, [plotRange, priceOnly, getCandleBoxes]);
 
@@ -1066,8 +1008,8 @@ const ReporterStyleChart = ({
       }
 
       const closestIndex = barIndexAtX(mouseX, plotRect.width);
-      const closestPrice = prices[closestIndex];
-      if (!closestPrice) return;
+      if (!prices[closestIndex]) return;
+      const closestPrice = { ...prices[closestIndex], date: new Date(barTimesMs(prices)[closestIndex]) };
 
       // Cumulative PnL pane: the realized total at this bar.
       if (pane === 'cumulative') {
@@ -1088,15 +1030,10 @@ const ReporterStyleChart = ({
       const zones = pane === 'price' ? describeZones(findZonesAt(closestIndex, clientY), closestIndex) : [];
 
       // Find signals for this price point
-      let signals = [];
-      if (data && data.signals) {
-        signals = data.signals.filter(signal => 
-          parseExchangeTs(signal.date).getTime() === closestPrice.date.getTime()
-        );
-      }
+      const closestMs = closestPrice.date.getTime();
+      const signals = itemsBetween(data?.signals, closestMs, closestMs);
       
       // Indicator values at this bar - only the visible series, in picker order, with colour
-      const closestMs = closestPrice.date.getTime();
       const indicatorValues = [];
       visibleSeries.forEach(series => {
         if (series.kind === RULE_KIND) {
@@ -1111,10 +1048,7 @@ const ReporterStyleChart = ({
             title: series.codeLabel ? `${seriesLabel(series)} (${series.codeLabel})` : null });
           return;
         }
-        const byMs = seriesValueIndex.get(series.id);
-        const value = byMs
-          ? byMs.get(closestMs)
-          : pointsForSeries(data, series).find(ind => parseExchangeTs(ind.date).getTime() === closestMs)?.value;
+        const value = valueAtMs(pointsForSeries(data, series), closestMs);
         if (typeof value === 'number' && !Number.isNaN(value)) {
           indicatorValues.push({ name: seriesLabel(series), value, color: series.color });
         }
@@ -1144,7 +1078,7 @@ const ReporterStyleChart = ({
     }
   }, [
     data, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix, barIndexAtX, tooltipDock,
-    seriesValueIndex, findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
+    findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
     checklistModel, runTimeFrame
   ]);
 
@@ -1205,7 +1139,6 @@ const ReporterStyleChart = ({
   // same result. Zooms on the focus bar with context and selects its signal like a click would.
   useEffect(() => {
     if (!focusDate || controlledZoom || !data?.prices?.length) return;
-    const barTimes = data.prices.map(price => parseExchangeTs(price.date).getTime());
     const focusMs = parseExchangeTs(focusDate).getTime();
     if (Number.isNaN(focusMs)) return;
     let index = barIndexAtOrAfter(barTimes, focusMs);
@@ -1259,12 +1192,12 @@ const ReporterStyleChart = ({
       // the pointer did not move: its tooltip would stay on the bar left behind
       setTooltipData(null);
       setShowCrosshair(false);
-      const view = viewWithBar(sliderRows.map(row => row.ms), sliderIndices, index);
+      const view = viewWithBar(barTimes, sliderIndices, index);
       if (view !== sliderIndices) handleSliderChange(view);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selectedIndex, chartActive, sliderRows, sliderIndices, handleSliderChange, isForeignKey]);
+  }, [selectedIndex, chartActive, sliderRows, barTimes, sliderIndices, handleSliderChange, isForeignKey]);
   // Native fullscreen: the browser takes Esc for itself. Where it can be asked for (Chromium), Esc
   // is ours while a bar is selected, so the first one clears the selection and the next one leaves.
   useEffect(() => {

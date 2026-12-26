@@ -44,6 +44,7 @@
 // Without allStrong the runs carry no `faint` key: the output is exactly the pre-B4 one (gate GB8).
 
 import { parseExchangeTs } from './dates';
+import { barTimesMs } from './timeIndex';
 
 const num = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
 const msOf = (v) => (v === null || v === undefined || v === '' ? NaN : parseExchangeTs(v).getTime());
@@ -218,6 +219,45 @@ export const slotEdges = (barTimes) => {
   return { left, right };
 };
 
+// What does not depend on the settings is kept per result: a toggle only selects again
+const segmentsByList = new WeakMap();
+const segmentsOf = (rawSegments) => {
+  if (!segmentsByList.has(rawSegments)) segmentsByList.set(rawSegments, normalizeLevelZoneSegments(rawSegments));
+  return segmentsByList.get(rawSegments);
+};
+const edgesByTimes = new WeakMap();
+const edgesOf = (barTimes) => {
+  if (!edgesByTimes.has(barTimes)) edgesByTimes.set(barTimes, slotEdges(barTimes));
+  return edgesByTimes.get(barTimes);
+};
+
+/** Puts `seg` into the sorted `list` of at most `n`, after the ones equally near; `nearer(a, b)`: a before b. */
+const insertNearest = (list, seg, n, nearer) => {
+  let at = list.length;
+  while (at > 0 && nearer(seg, list[at - 1])) at -= 1;
+  if (at >= n) return;
+  list.splice(at, 0, seg);
+  if (list.length > n) list.pop();
+};
+const lowerFirst = (a, b) => a.low < b.low;
+const higherFirst = (a, b) => a.high > b.high;
+
+/** selectNearest without sorting every zone (it runs on every bar of the history), added to `out`. */
+const addNearest = (out, segments, ref, nearestN) => {
+  const above = [];
+  const below = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    const seg = segments[i];
+    if (seg.low <= ref && ref <= seg.high) out.push(seg);
+    else if (nearestN > 0) {
+      if (seg.low > ref) insertNearest(above, seg, nearestN, lowerFirst);
+      else insertNearest(below, seg, nearestN, higherFirst);
+    }
+  }
+  for (let i = 0; i < above.length; i += 1) out.push(above[i]);
+  for (let i = 0; i < below.length; i += 1) out.push(below[i]);
+};
+
 /**
  * Builds the drawable zone runs for a result.
  *
@@ -240,44 +280,55 @@ export const buildLevelZoneRuns = (prices, rawSegments, options = {}) => {
   const showWeak = options.showWeak === true;
   const allStrong = options.allStrong === true;
 
-  const segments = normalizeLevelZoneSegments(rawSegments);
+  const segments = segmentsOf(rawSegments);
   if (segments.length === 0) return [];
 
-  const barTimes = bars.map(price => parseExchangeTs(price.date).getTime());
-  const { left, right } = slotEdges(barTimes);
+  const barTimes = barTimesMs(bars);
+  const { left, right } = edgesOf(barTimes);
 
   const runs = [];
-  const openRuns = new Map(); // segment key (+ ':f' when faint) -> run still being extended
+  // segment key -> its run still being extended; the faint ones apart
+  const openRuns = [];
+  const openFaint = [];
+  // The segments covering the bar, sorted out anew only when one begins or ends
   let active = [];
+  let strong = [];
+  let weak = [];
+  let triggers = [];
+  let firstEnd = Infinity;
   let next = 0; // sweep pointer into segments (sorted by fromMs)
 
   for (let i = 0; i < bars.length; i++) {
     const t = barTimes[i];
     if (Number.isNaN(t)) continue;
-    while (next < segments.length && segments[next].fromMs <= t) active.push(segments[next++]);
-    active = active.filter(seg => seg.toMs >= t);
+    let changed = false;
+    while (next < segments.length && segments[next].fromMs <= t) { active.push(segments[next++]); changed = true; }
+    if (changed || firstEnd < t) {
+      active = active.filter(seg => seg.toMs >= t);
+      strong = active.filter(seg => seg.strong);
+      weak = active.filter(seg => !seg.strong);
+      triggers = active.filter(seg => seg.trigger);
+      firstEnd = active.reduce((min, seg) => Math.min(min, seg.toMs), Infinity);
+    }
     if (i === 0) continue; // no close(t-1) for the first bar
 
     const ref = Number(bars[i - 1].close);
     if (!Number.isFinite(ref) || active.length === 0) continue;
 
-    const covering = active; // fromMs <= t <= toMs
-    const strong = covering.filter(seg => seg.strong);
-    const weak = covering.filter(seg => !seg.strong);
-
-    const nearest = selectNearest(strong, ref, nearestN);
-    const nearestSet = new Set(nearest);
-    const selected = new Set(allStrong ? strong : nearest);
-    if (showWeak) selectNearest(weak, ref, nearestN).forEach(seg => selected.add(seg));
+    const nearest = [];
+    addNearest(nearest, strong, ref, nearestN);
+    const selected = allStrong ? strong.slice() : nearest.slice();
+    if (showWeak) addNearest(selected, weak, ref, nearestN);
 
     // The trigger zone is always shown (outlined), even outside the N nearest / when weak.
-    covering.forEach(seg => { if (seg.trigger) selected.add(seg); });
+    triggers.forEach(seg => { if (!selected.includes(seg)) selected.push(seg); });
 
-    selected.forEach(seg => {
+    for (let k = 0; k < selected.length; k += 1) {
+      const seg = selected[k];
       // Faint: a strong zone drawn only because of allStrong (weak ones come from showWeak's own N)
-      const faint = allStrong && seg.strong && !seg.trigger && !nearestSet.has(seg);
-      const runKey = faint ? `${seg.key}:f` : seg.key;
-      const open = openRuns.get(runKey);
+      const faint = allStrong && seg.strong && !seg.trigger && !nearest.includes(seg);
+      const openOf = faint ? openFaint : openRuns;
+      const open = openOf[seg.key];
       if (open && open.endIndex === i - 1) {
         open.endIndex = i;
         open.endMs = right[i];
@@ -297,9 +348,9 @@ export const buildLevelZoneRuns = (prices, rawSegments, options = {}) => {
         };
         if (allStrong) run.faint = faint;
         runs.push(run);
-        openRuns.set(runKey, run);
+        openOf[seg.key] = run;
       }
-    });
+    }
   }
   return runs;
 };
