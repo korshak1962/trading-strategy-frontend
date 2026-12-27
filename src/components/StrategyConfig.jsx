@@ -7,7 +7,7 @@ import './screening/SensitivityView.css';
 import { flagLabel } from './screening/screeningFormat';
 import {
   constructedLabel, currentVersionOf, groupThresholds, isAxisName, isConstructedKey, parseConstructedKey, parseThresholdName,
-  constraintText, firstConstraintViolation, violationText, channelMetricsOf, thresholdTextsOf,
+  constraintText, firstConstraintViolation, violationText, channelMetricsOf, dailyLengthsOf, thresholdTextsOf,
 } from './strategyConstructor/constructedFormat';
 import ConstructedAttempts from './strategyConstructor/ConstructedAttempts';
 import { getConstructedVersionCached } from '../api/constructedApi';
@@ -219,6 +219,7 @@ const StrategyConfig = ({
   const perVersion = (fn) => Object.fromEntries(Object.entries(versions).map(([k, dto]) => [k, fn(dto)]));
   // what each condition measures: the metric (tooltips) and the readable names of the thresholds
   const channelMetrics = perVersion((dto) => channelMetricsOf(dto.rules));
+  const dailyLengths = perVersion((dto) => dailyLengthsOf(dto.rules));
   const thresholdTexts = perVersion((dto) => thresholdTextsOf(dto.rules));
   // stage 3: the Min channel width of each constructed strategy - which axis carries it, in which unit
   const minWidthAxes = perVersion((dto) => minWidthAxesOf(dto.channelMinWidth));
@@ -401,7 +402,7 @@ const StrategyConfig = ({
   };
   const paramTooltip = (strategyName, paramName, model) => {
     const text = getParamDescription(strategyName, paramName,
-      axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName]);
+      axisNote(strategyName, paramName, availableStrategies), channelMetrics[strategyName], dailyLengths[strategyName]);
     if (!model || !text) return text;
     const common = widthFieldOf(model, paramName)?.tf === null && hasOwnNumbers(model) ? ` ${COMMON_WIDTH_TOOLTIP}` : '';
     return `${fieldTooltipPrefix(model, paramName)}${text}${common}`

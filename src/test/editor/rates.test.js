@@ -1,5 +1,5 @@
 // Interest rates in the constructor and the filter editor (screener architect_yield_2y_v1.md §4, §6.1;
-// designer_yield_2y_v1.md §1, §2.3, §6.3). The descriptors are a fixture written from the design.
+// designer_yield_2y_v1.md §1, §2.3, §6.3). The descriptors are the server's own.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -7,15 +7,17 @@ import rateIndicators from '../fixtures/rates/meta_indicators.json';
 import rates from '../fixtures/rates/rates.json';
 import { getIndicatorCatalog, setIndicatorCatalog, unitLabel } from '../../api/indicatorCatalog';
 import { fromConditionDTO, toConditionDTO, fromOperand, toOperand } from '../../api/screenerApi';
-import { fromAnyConditionDTO, toAnyConditionDTO } from '../../api/constructedApi';
+import { fromAnyConditionDTO, previewConstructed, toAnyConditionDTO } from '../../api/constructedApi';
 import { sourceGroups, transition } from '../../components/strategyConstructor/operandSource';
-import { constructedErrorHint, validateStagedCondition, withClosedPeriod } from '../../components/strategyConstructor/constructedFormat';
-import { conditionCaption, evalTfOf, isProvisionalOperand, validateCondition } from '../../components/universeScreener/conditionFormat';
+import { axisHintFor, constructedErrorHint, dailyLengthsOf, newAxis, validateStagedCondition, withClosedPeriod } from '../../components/strategyConstructor/constructedFormat';
+import { conditionCaption, evalTfOf, reasonText, isProvisionalOperand, validateCondition } from '../../components/universeScreener/conditionFormat';
 import { CompareConditionRow } from '../../components/universeScreener/ConditionRows';
 import { conditionText } from '../../utils/displayLabels';
 import { isMarketWideCondition, marketWideNote, rateMarketProblem, withRateRules } from '../../utils/rates';
+import { getParamDescription } from '../../utils/paramDescriptions';
+import { locateRuleProblem } from '../../utils/problemPath';
 import { warningEntries } from '../../utils/warningItems';
-import { buildChecklistModel, sideValue, valuesText } from '../../utils/ruleChecklist';
+import { buildChecklistModel, checklistAt, conditionLine, ruleHead, sideValue, valuesText } from '../../utils/ruleChecklist';
 import { IN_EVENT, runTimeframesOf } from '../../utils/whereCanRun';
 import { timeframeCodes } from '../../api/timeframes';
 import { createRateLoad, missingRatesOf, rateLoadOutcome } from '../../components/common/rateLoad';
@@ -168,6 +170,23 @@ describe('market', () => {
     expect(constructedErrorHint(TEXT, 'SERIES_MARKET')).toBeNull();
   });
 
+  it('the 400 of the server is said once and points at its condition', async () => {
+    const message = 'S, rule R1 (Buy): US 2Y yield works on US tickers only. Remove the condition or choose a US ticker.';
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false, status: 400, statusText: 'Bad Request',
+      json: async () => ({ error: 'CONSTRUCTED_SERIES_MARKET', code: 'CONSTRUCTED_SERIES_MARKET', message, path: 'R1.C2', reason: 'SERIES_MARKET' }),
+    })));
+    try {
+      const err = await previewConstructed({}).catch((e) => e);
+      expect(err).toMatchObject({ status: 400, message, path: 'R1.C2', reason: 'SERIES_MARKET' });
+      expect(constructedErrorHint(err.message, err.reason)).toBeNull();
+      expect(locateRuleProblem(err.path, [ruleOf(compare(close(), num(1)), compare(slope(), num(0)))]))
+        .toMatchObject({ ruleIndex: 0, condIndex: 1 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a condition is the same for all tickers when every value is a rate or a number', () => {
     expect(isMarketWideCondition(compare(slope(), num(0)))).toBe(true);
     expect(isMarketWideCondition(compare(us2y(), us2y({ kind: 'US2Y_SMA', n: 20 })))).toBe(true);
@@ -189,6 +208,47 @@ describe('values on the result chart', () => {
   });
 });
 
+describe('a value that is not loaded', () => {
+  it('is named with its day when the chart knows it', () => {
+    expect(reasonText('RATE_MISSING')).toBe('US 2Y yield not loaded for a day it needs');
+    const at = (missingDates) => {
+      const model = buildChecklistModel({
+        prices: [{ date: '2026-12-23' }, { date: '2026-12-24' }],
+        ruleSeries: [{ id: 's', unit: 'PP_PER_DAY', values: [0.01, null], ...(missingDates ? { missingDates } : {}) }],
+        ruleChecklist: [{
+          strategyKey: 'k', reasonTexts: { RATE_MISSING: 'US 2Y yield not loaded for a day it needs' },
+          rules: [{ rule: 'R1', label: 'R1 Buy', runs: [[0, 'F'], [1, 'N', 'RATE_MISSING']],
+            conditions: [{ index: 0, text: 'slope', left: { series: 's' }, right: { const: 0 }, runs: [[0, 'F'], [1, 'N', 'RATE_MISSING']] }] }],
+        }],
+      });
+      const [rule] = checklistAt(model, [...model.barIndexByMs.keys()][1])[0].rules;
+      return [ruleHead(rule), conditionLine(rule.conditions[0])];
+    };
+    expect(at([[1, '2026-12-22']])).toEqual([
+      'R1 Buy: not evaluated (US 2Y yield not loaded for 2026-12-22)', '– slope: not evaluated: US 2Y yield not loaded for 2026-12-22']);
+    expect(at(null)[1]).toBe('– slope: not evaluated: US 2Y yield not loaded for a day it needs');
+  });
+});
+
+describe('Optimize', () => {
+  it('a new constant axis starts with the step of the value it is compared with', () => {
+    const step = (left, suffix = 'right.const') => newAxis([], 'CONST', 0, axisHintFor(suffix, compare(left, num(0)))).step;
+    expect(step(slope())).toBe(0.001);
+    expect(step(us2y())).toBe(0.05);
+    expect(step({ kind: 'AT_ENTRY', tf: 'RUN', offset: 0, x: us2y() })).toBe(0.05);
+    expect(step(close())).toBe(0.5);
+    expect(step(slope(), 'margin.k')).toBe(0.1);
+    expect(newAxis([], 'CONST', 0, axisHintFor('right.const', compare(slope(), num(0)))).name).toBe('$Level');
+  });
+
+  it('the tooltip of a length says days for a yield, bars for the others', () => {
+    const days = dailyLengthsOf([ruleOf(compare({ kind: 'SMA', n: 50, tf: 'DAY', offset: 0 }, num(1)), compare(us2y(), us2y({ kind: 'US2Y_SMA', n: 20 })))]);
+    const text = (name) => getParamDescription('Constructed:1@1', name, null, null, days);
+    expect(text('R1.C2.right.n')).toMatch(/in days, not bars/);
+    expect(text('R1.C1.left.n')).toMatch(/in bars of its timeframe/);
+  });
+});
+
 describe('Load rates', () => {
   const US = rates.series.find((s) => s.code === 'US2Y');
   const entries = warningEntries(['RATE_MISSING: x', 'OTHER: y'],
@@ -198,6 +258,12 @@ describe('Load rates', () => {
     expect(missingRatesOf(entries)).toEqual({ codes: ['US2Y'], lastMissing: '2026-12-23' });
     expect(entries[1]).toEqual({ text: 'OTHER: y', message: 'y', code: 'OTHER' });
     expect(missingRatesOf([entries[1]])).toBeNull();
+  });
+
+  it('does not take the last listed day for the last missing one when the list is cut', () => {
+    const cut = { code: 'RATE_MISSING', series: 'US2Y', missingDates: ['2026-01-05', '2026-01-06'] };
+    expect(missingRatesOf(warningEntries(['x'], [{ ...cut, missingTotal: 30 }])).lastMissing).toBeNull();
+    expect(missingRatesOf(warningEntries(['x'], [{ ...cut, missingTotal: 2 }])).lastMissing).toBe('2026-01-06');
   });
 
   it('tells how the load ended', () => {

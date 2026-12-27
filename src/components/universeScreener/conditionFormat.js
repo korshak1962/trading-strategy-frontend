@@ -466,7 +466,7 @@ export const REASON_TEXT = Object.freeze({
   WEEK_INCONSISTENT: 'stored WEEK differs from the DAY aggregate',
   ZERO_RANGE: 'zero range (high = low, flat closes, flat returns for a correlation, or SMA or ATR is zero for Kairi): the formula divides by 0',
   BENCHMARK_MISSING: 'benchmark bar missing (the benchmark has no bar on that date)',
-  RATE_MISSING: 'US 2Y yield not loaded for that day',
+  RATE_MISSING: RATE_TEXTS.missing(),
   INSUFFICIENT_HISTORY: 'not enough history',
   NO_CURRENT_CHANNEL: 'no current (confirmed, visible) channel',
   NO_PARENT_LEVEL_1: 'no visible parent (level 1)',

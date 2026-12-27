@@ -9,6 +9,7 @@
 // series (`{series}`, `{series, base}` for a tolerance threshold), the candle (`{barField, overrides?}`)
 // or a constant (`{const}`, with `tolerancePct` the compared value is const × (1 + tol / 100)).
 
+import { RATE_TEXTS } from '../api/editorTexts';
 import { barIndexMapOf, barTimesOf, rulePricesOf } from './ruleSeries';
 
 export const RUN_STATUS = Object.freeze({ P: 'PASS', F: 'FAIL', N: 'NOT_EVALUATED' });
@@ -49,7 +50,10 @@ export const buildChecklistModel = (chartDataDTO, alignPrices = null) => {
   const slopeIds = new Set();
   (chartDataDTO.ruleSeries || []).forEach((s) => { if (s?.id && Array.isArray(s.values)) seriesById.set(s.id, s.values); });
   (chartDataDTO.ruleSeries || []).forEach((s) => { if (s?.unit === 'PP_PER_DAY') slopeIds.add(s.id); });
-  return { strategies, prices, barIndexByMs: barIndexMapOf(barTimesOf(prices)), seriesById, slopeIds, overrides: new WeakMap() };
+  // interest rates: the day whose value a bar lacks, per series
+  const missingDays = new Map((chartDataDTO.ruleSeries || []).filter((s) => s?.id && Array.isArray(s.missingDates))
+    .map((s) => [s.id, new Map(s.missingDates)]));
+  return { strategies, prices, barIndexByMs: barIndexMapOf(barTimesOf(prices)), seriesById, slopeIds, missingDays, overrides: new WeakMap() };
 };
 
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -149,6 +153,12 @@ export const checklistAt = (model, ms, signals = []) => {
   if (bar === undefined) return [];
   return model.strategies.map((s) => {
     const reasonText = (code) => (code ? (s.reasonTexts?.[code] || code.toLowerCase().replace(/_/g, ' ')) : null);
+    // "US 2Y yield not loaded for 2026-12-23": with the day when a side of one of the conditions knows it
+    const reasonOf = (code, conditions) => {
+      const day = code === 'RATE_MISSING' ? conditions.flatMap((c) => [c.left, c.right])
+        .map((side) => model.missingDays?.get(side?.series)?.get(bar)).find(Boolean) : null;
+      return day ? RATE_TEXTS.missing(day) : reasonText(code);
+    };
     const rules = (s.rules || []).map((r) => {
       const run = runAt(r.runs, bar);
       const conditions = (r.conditions || []).map((c) => {
@@ -162,7 +172,7 @@ export const checklistAt = (model, ms, signals = []) => {
           text,
           fromFilter: c.fromFilter || null,
           code: crun?.code || null,
-          reason: reasonText(crun?.reason),
+          reason: reasonOf(crun?.reason, [c]),
           // a margin moves the right value too: "401.80 (before margin 398.10)"
           values: valuesText(left, right, movedBy(!!c.margin, c.tolerancePct)),
           // a side without a value (outside a position, warm-up): the reason says why, not "–"
@@ -175,7 +185,7 @@ export const checklistAt = (model, ms, signals = []) => {
         label: r.label || r.rule,
         signalType: r.signalType,
         code: run?.code || null,
-        reason: reasonText(run?.reason),
+        reason: reasonOf(run?.reason, r.conditions || []),
         fired: ruleFired(r, run?.code, signals),
         provisional: Number.isInteger(r.provisionalFrom) && bar >= r.provisionalFrom,
         conditions,

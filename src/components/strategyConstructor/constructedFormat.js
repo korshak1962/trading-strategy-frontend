@@ -48,7 +48,7 @@ import { rateToleranceProblem } from '../../utils/rates';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
   lengthParamOf, kindName, CONST_KIND, operandUnitOf, numberParamOf, numberParamByName, numberParamProblem,
-  isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT, isDailyKind, rateClashText,
+  isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT, isDailyKind, rateClashText, constStepOf,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
@@ -262,6 +262,10 @@ export const channelMetricsOf = (rules) => {
   return out;
 };
 
+/** The names of the lengths that count days, not bars (`R1.C1.left.n` of an interest rate's average). */
+export const dailyLengthsOf = (rules) => new Set((rules || []).flatMap((r) => (r.conditions || []).flatMap((rc) => (
+  ['left', 'right'].filter((side) => isDailyKind(rc?.condition?.[side]?.kind)).map((side) => `R${r.id}.C${rc.id}.${side}.n`)))));
+
 // Order of a condition's thresholds in the lists: min before max (a channel condition's bounds).
 const FIELD_ORDER = ['left.n', 'min', 'max', 'right.const', 'right.n', 'tolerancePct', 'margin.k', 'margin.n', 'strength', 'bars'];
 
@@ -394,10 +398,15 @@ export const newAxis = (axes, kind = 'LENGTH', value = null, opts = null) => {
 /**
  * Name base and step of a new axis created from a stage 4b threshold (`right.x.levels.stopBuffer`
  * → `$StopBuffer`, step 0.1; an integer field step 1; `strength` → `$Strength`; `bars` → `$Bars`);
+ * the number compared with a value that names its own step (`constStep` of its descriptor) → that step;
  * null for the other suffixes (the kind's default).
  */
-export const axisHintFor = (suffix) => {
+export const axisHintFor = (suffix, condition = null) => {
   if (typeof suffix !== 'string') return null;
+  if (suffix === 'right.const') {
+    const step = constStepOf(condition?.left);
+    return step ? { step } : null;
+  }
   const m = /(?:^|\.)levels\.([A-Za-z]+)$/.exec(suffix);
   if (m) {
     const p = LEVELS_PARAMS.find((x) => x.name === m[1]);

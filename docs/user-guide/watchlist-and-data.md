@@ -771,7 +771,7 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 - **Load now** asks the sources of all series for new values, except the Russian ones while they are switched off. **Try again** on a failed or refused row asks for that series only.
 - **Load Russian rates**: "Off: both Russian series are neither loaded nor offered on the chart. Stored values are kept." Tick it again to go on.
 
-**History of the Russia 2Y yield.** It is loaded day by day, the newest days first, so the first load takes long. It starts by itself, runs in the background and goes on after a restart of the app. The bar shows "1,240 of about 3,270 days, back to <date>"; the time left appears once the speed is known. **Pause** stops it, **Continue** goes on from the same day. It does not block price downloads and is not shown under **Download job**.
+**History of the Russia 2Y yield.** It is loaded day by day, the newest days first, so the first load takes long. It starts by itself, runs in the background and goes on after a restart of the app. The bar shows "1,240 of about 3,270 days, back to <date>"; the time left appears once the speed is known. "3 days skipped" means that the source repeatedly gave no answer for those days; the app goes on with the others and asks for the skipped ones again later. **Pause** stops it, **Continue** goes on from the same day. It does not block price downloads and is not shown under **Download job**.
 
 If the block shows "Cannot read the state of the rates, retrying…", the server is unreachable or answered with an error; the app asks again by itself, and the last known state stays on screen.
 

@@ -76,6 +76,8 @@ export const RATE_TEXTS = Object.freeze({
   timeframe: 'Always daily: the yield has one value a day, on every timeframe of the run.',
   length: (p) => `Number of daily values in the average${p ? ` (${p.min}..${p.max}, step ${p.step}; default ${p.defaultValue})` : ''}. Days, not bars.`,
   daysBack: '0 = the newest value known at the bar. −1 = the daily value before it.',
+  /** Why a condition was not evaluated; the missing day is often not the bar's own day. */
+  missing: (date = null) => `US 2Y yield not loaded for ${date || 'a day it needs'}`,
   tolerance: 'A tolerance in % does not fit a yield: set it to 0.',
   sameForAll: 'Same value for all tickers.',
   fixed: 'Length and threshold stay fixed in Optimize unless you link them.',

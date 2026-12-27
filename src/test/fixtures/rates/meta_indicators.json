@@ -1,22 +1,121 @@
 [
   {
-    "name": "US2Y", "displayName": "US 2Y yield", "menuLabel": "US 2Y yield",
+    "description": "Yield of 2-year US Treasury notes, % a year, as published for the day before",
+    "displayName": "US 2Y yield",
+    "hi": null,
+    "linearInNextClose": false,
+    "lo": null,
+    "menuLabel": "US 2Y yield",
+    "name": "US2Y",
+    "params": [],
+    "source": "US2Y",
     "tooltip": "Yield of 2-year US Treasury notes, in % a year. A bar sees the value of the day before.",
-    "params": [], "unit": "YIELD_PCT", "timeframes": [], "runTimeframes": [], "linearInNextClose": false,
-    "group": "Rates", "daily": true, "marketWide": true, "markets": ["US"], "paneKey": "RATE_US", "decimals": 2
+    "unit": "YIELD_PCT",
+    "warmup": "1 day",
+    "constStep": 0.05,
+    "daily": true,
+    "decimals": 2,
+    "group": "Rates",
+    "marketWide": true,
+    "markets": [
+      "US"
+    ],
+    "paneKey": "RATE_US",
+    "paneLabel": "US rates, %",
+    "runTimeframes": [
+      "MIN5",
+      "HOUR",
+      "DAY",
+      "WEEK",
+      "MONTH"
+    ],
+    "timeframes": []
   },
   {
-    "name": "US2Y_SMA", "displayName": "US 2Y yield SMA", "menuLabel": "US 2Y yield SMA",
+    "description": "Average of the last n daily values of the US 2Y yield, % a year",
+    "displayName": "US 2Y yield SMA",
+    "hi": null,
+    "linearInNextClose": false,
+    "lo": null,
+    "menuLabel": "US 2Y yield SMA",
+    "name": "US2Y_SMA",
+    "params": [
+      {
+        "defaultValue": 20.0,
+        "description": "Number of daily values in the average. Days, not bars.",
+        "integer": true,
+        "max": 250.0,
+        "min": 5.0,
+        "name": "n",
+        "step": 5.0,
+        "storedOnly": false
+      }
+    ],
+    "source": "US2Y",
     "tooltip": "Average of the last Length daily values of the US 2Y yield, in % a year.",
-    "params": [{ "name": "n", "integer": true, "min": 5, "max": 250, "storedOnly": false, "defaultValue": 20, "step": 5, "description": "Number of daily values in the average" }],
-    "unit": "YIELD_PCT", "timeframes": [], "runTimeframes": [], "linearInNextClose": false,
-    "group": "Rates", "daily": true, "marketWide": true, "markets": ["US"], "paneKey": "RATE_US", "decimals": 2
+    "unit": "YIELD_PCT",
+    "warmup": "n days",
+    "constStep": 0.05,
+    "daily": true,
+    "decimals": 2,
+    "group": "Rates",
+    "marketWide": true,
+    "markets": [
+      "US"
+    ],
+    "paneKey": "RATE_US",
+    "paneLabel": "US rates, %",
+    "runTimeframes": [
+      "MIN5",
+      "HOUR",
+      "DAY",
+      "WEEK",
+      "MONTH"
+    ],
+    "timeframes": []
   },
   {
-    "name": "US2Y_SLP", "displayName": "US 2Y yield slope", "menuLabel": "US 2Y yield slope",
+    "description": "Slope of the SMA of the US 2Y yield over its last 5 values, percentage points per day",
+    "displayName": "US 2Y yield slope",
+    "hi": null,
+    "linearInNextClose": false,
+    "lo": null,
+    "menuLabel": "US 2Y yield slope",
+    "name": "US2Y_SLP",
+    "params": [
+      {
+        "defaultValue": 20.0,
+        "description": "Number of daily values in the average. Days, not bars.",
+        "integer": true,
+        "max": 250.0,
+        "min": 5.0,
+        "name": "n",
+        "step": 5.0,
+        "storedOnly": false
+      }
+    ],
+    "source": "US2Y",
     "tooltip": "How fast the average of the US 2Y yield rises or falls, in percentage points per day, over its last 5 values. Above 0: yields are rising. Below 0: falling.",
-    "params": [{ "name": "n", "integer": true, "min": 5, "max": 250, "storedOnly": false, "defaultValue": 20, "step": 5, "description": "Number of daily values in the average" }],
-    "unit": "PP_PER_DAY", "timeframes": [], "runTimeframes": [], "linearInNextClose": false,
-    "group": "Rates", "daily": true, "marketWide": true, "markets": ["US"], "paneKey": "RATE_US_SLOPE", "decimals": 4, "neutral": 0
+    "unit": "PP_PER_DAY",
+    "warmup": "n + 4 days",
+    "constStep": 0.001,
+    "daily": true,
+    "decimals": 4,
+    "group": "Rates",
+    "marketWide": true,
+    "markets": [
+      "US"
+    ],
+    "neutral": 0.0,
+    "paneKey": "RATE_US_SLOPE",
+    "paneLabel": "US 2Y yield slope, pp per day",
+    "runTimeframes": [
+      "MIN5",
+      "HOUR",
+      "DAY",
+      "WEEK",
+      "MONTH"
+    ],
+    "timeframes": []
   }
 ]

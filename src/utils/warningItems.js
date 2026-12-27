@@ -27,6 +27,7 @@ export const warningEntries = (warnings, warningItems) => {
       // a missing interest rate: what "Load rates" loads and up to which day
       ...(nonEmpty(it?.series) ? { series: it.series } : {}),
       ...(Array.isArray(it?.missingDates) ? { missingDates: it.missingDates } : {}),
+      ...(Number.isInteger(it?.missingTotal) ? { missingTotal: it.missingTotal } : {}),
     });
   });
   return out;

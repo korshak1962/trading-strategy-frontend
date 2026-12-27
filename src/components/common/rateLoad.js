@@ -16,13 +16,17 @@ const MAX_POLL_ERRORS = 3;
 
 export const INITIAL_RATE_LOAD = Object.freeze({ phase: 'IDLE', text: null });
 
-/** What the warnings miss: `{codes, lastMissing}`, or null when none is about a rate. */
+/**
+ * What the warnings miss: `{codes, lastMissing}`, or null when none is about a rate. `lastMissing` is null when the
+ * server lists only the first of the missing days: the load is then judged by the state of the series.
+ */
 export const missingRatesOf = (entries) => {
   const items = (entries || []).filter((e) => e?.code === RATE_MISSING);
   if (!items.length) return null;
   const codes = [...new Set(items.map((e) => e.series).filter(Boolean))];
   const dates = items.flatMap((e) => e.missingDates || []).sort();
-  return { codes: codes.length ? codes : CONDITION_SERIES, lastMissing: dates[dates.length - 1] || null };
+  const all = items.every((e) => !(e.missingTotal > (e.missingDates || []).length));
+  return { codes: codes.length ? codes : CONDITION_SERIES, lastMissing: (all && dates[dates.length - 1]) || null };
 };
 
 const trimmed = (s) => String(s).trim().replace(/\.$/, '');

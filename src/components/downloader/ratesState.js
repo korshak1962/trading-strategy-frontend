@@ -107,6 +107,7 @@ export const rateHistory = (s) => {
   const pct = h.totalEstimate > 0 ? Math.min(100, (100 * done) / h.totalEstimate) : 0;
   const text = [
     `${paused ? 'paused at ' : ''}${days}${h.oldestDate ? `, back to ${h.oldestDate}` : ''}`,
+    h.skipped > 0 ? `${num(h.skipped)} ${h.skipped === 1 ? 'day' : 'days'} skipped` : null,
     paused ? null : 'runs in the background',
     paused ? null : timeLeft(h),
   ].filter(Boolean).join(' · ');

@@ -165,6 +165,8 @@ export function normalizeIndicator(d) {
     ...(typeof d.group === 'string' && d.group ? { group: d.group } : {}),
     ...(d.daily === true ? { daily: true } : {}),
     ...(d.marketWide === true ? { marketWide: true } : {}),
+    // the first step of a constant axis compared with the value
+    ...(isNum(d.constStep) && d.constStep > 0 ? { constStep: d.constStep } : {}),
     ...(Array.isArray(d.markets) && d.markets.length ? { markets: d.markets } : {}),
     // editor UX Stage A: the Source-menu name and the ⓘ text (new keys; displayName / description
     // stay for captions, titles and the Indicators Chart)
@@ -275,6 +277,8 @@ export const isChannelWidth = (o) => readsChannelKind(o?.kind) && operandUnitOf(
 export const isDailyKind = (kind) => descriptorOf(kind)?.daily === true;
 /** Is the value of the kind the same for every ticker? */
 export const isMarketWideKind = (kind) => descriptorOf(kind)?.marketWide === true;
+/** A sensible first step of a number compared with the operand (also with what a remembered value keeps), or null. */
+export const constStepOf = (o) => (o ? descriptorOf(o.kind)?.constStep ?? constStepOf(o.x) : null);
 /** The markets whose tickers may use the kind; [] = every market. */
 export const marketsOfKind = (kind) => descriptorOf(kind)?.markets || [];
 /** The series a kind is made of, for texts: "US 2Y yield" of the yield, its SMA and its slope. */

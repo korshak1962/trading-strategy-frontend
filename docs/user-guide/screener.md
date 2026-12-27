@@ -531,7 +531,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | indicator value missing (not computed yet or no stored row) | not evaluated | The indicator has no value on that bar. A simple SMA comparison does not need a stored SMA: the average is calculated during the run. |
 | stored WEEK differs from the DAY aggregate | not evaluated | Week data inconsistent with the days. |
 | zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
-| US 2Y yield not loaded for that day | not evaluated | The daily value is not stored. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
+| US 2Y yield not loaded for a day it needs | not evaluated | A daily value the condition needs is not stored; it is often the value of an earlier day. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
 | not enough history | FAIL | Too few bars for the channel (fewer than Min Bars) or for the strategy to start trading. |
 | no current (confirmed, visible) channel / no visible parent (level 1) / no visible grandparent (level 2) | FAIL | The channel asked for does not exist on the basis bar (or is hidden by the yield limits). On Month a missing parent or grandparent is **not evaluated**, with "too few bars in the history to expect one": a price history has only some hundreds of months, so a missing one says nothing. |

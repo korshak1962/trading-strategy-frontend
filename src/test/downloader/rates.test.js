@@ -117,6 +117,13 @@ describe('rateHistory', () => {
     expect(rateHistory({ ...loading, history: { ...RU2Y.history, state: 'PAUSED' } }).text).not.toContain('background');
   });
 
+  it('names skipped days only when there are some', () => {
+    expect(h({ skipped: 3 }).text).toContain(' · 3 days skipped · ');
+    expect(h({ skipped: 1, state: 'PAUSED' }).text).toMatch(/ · 1 day skipped$/);
+    expect(h({ skipped: 0 }).text).not.toContain('skipped');
+    expect(h({}).text).not.toContain('skipped');
+  });
+
   it('no line when done, not started, or without a history', () => {
     expect(h({ state: 'DONE' })).toBeNull();
     expect(h({ state: 'NONE' })).toBeNull();

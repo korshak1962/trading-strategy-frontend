@@ -679,12 +679,12 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     });
   };
   // "link" on a threshold with no axis of its kind yet: a new fixed axis from its current value
-  const createAxisFrom = (kind, value, suffix = null) => {
+  const createAxisFrom = (kind, value, suffix = null, condition = null) => {
     if ((draft?.axes || []).length >= meta.maxAxes) { // m9: say why instead of silently exceeding the cap
       setNotice(`At most ${meta.maxAxes} axes per strategy: remove an axis, or link this threshold to an existing one.`);
       return null;
     }
-    const axis = newAxis(draft?.axes || [], kind, value, axisHintFor(suffix));
+    const axis = newAxis(draft?.axes || [], kind, value, axisHintFor(suffix, condition));
     addAxis(axis);
     return axis.name;
   };

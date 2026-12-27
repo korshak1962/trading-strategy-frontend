@@ -42724,6 +42724,459 @@
      }
     }
    }
+  },
+  {
+   "id" : "rates-strategy",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y_SLP",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y",
+          "n" : null,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "US2Y_SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 3,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y",
+          "n" : null,
+          "offset" : -1,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "GTE",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 4.5
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 4,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y",
+          "n" : null,
+          "offset" : -3,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "LT",
+         "right" : {
+          "kind" : "US2Y",
+          "n" : null,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 5,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y_SLP",
+          "n" : 50,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "US2Y_SLP",
+          "n" : 50,
+          "offset" : -5,
+          "tf" : null,
+          "value" : null
+         },
+         "tolerancePct" : 0
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "LongClose",
+      "note" : null,
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "type" : "COMPARE",
+         "tf" : null,
+         "level" : null,
+         "metric" : null,
+         "min" : null,
+         "max" : null,
+         "left" : {
+          "kind" : "US2Y_SLP",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : null,
+          "value" : null
+         },
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tolerancePct" : 0
+        }
+       },
+       {
+        "id" : 2,
+        "condition" : {
+         "type" : "WITHIN",
+         "tf" : "RUN",
+         "bars" : 5,
+         "of" : {
+          "type" : "COMPARE",
+          "tf" : null,
+          "level" : null,
+          "metric" : null,
+          "min" : null,
+          "max" : null,
+          "left" : {
+           "kind" : "US2Y_SLP",
+           "n" : 20,
+           "offset" : 0,
+           "tf" : null,
+           "value" : null
+          },
+          "op" : "LT",
+          "right" : {
+           "kind" : "CONST",
+           "n" : null,
+           "offset" : null,
+           "tf" : null,
+           "value" : 0
+          },
+          "tolerancePct" : 0
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "runTfs" : [
+    "DAY",
+    "HOUR",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+      "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+     ],
+     "conditions" : [
+      [
+       "US 2Y yield slope (20) is below 0",
+       "US 2Y yield is above US 2Y yield SMA (20)",
+       "the previous day's US 2Y yield is at or above 4.5",
+       "US 2Y yield 3 days ago is below US 2Y yield",
+       "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+      ],
+      [
+       "US 2Y yield slope (20) is above 0",
+       "US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "conditions" : [
+       [
+        "US 2Y yield slope (20) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20)",
+        "the previous day's US 2Y yield is at or above 4.5",
+        "US 2Y yield 3 days ago is below US 2Y yield",
+        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+       ],
+       [
+        "US 2Y yield slope (20) is above 0",
+        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+       ]
+      ],
+      "rulesTab" : [
+       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "legend" : [ ]
+     },
+     "HOUR" : {
+      "rules" : [
+       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "conditions" : [
+       [
+        "US 2Y yield slope (20) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20)",
+        "the previous day's US 2Y yield is at or above 4.5",
+        "US 2Y yield 3 days ago is below US 2Y yield",
+        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+       ],
+       [
+        "US 2Y yield slope (20) is above 0",
+        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+       ]
+      ],
+      "rulesTab" : [
+       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "conditions" : [
+       [
+        "US 2Y yield slope (20) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20)",
+        "the previous day's US 2Y yield is at or above 4.5",
+        "US 2Y yield 3 days ago is below US 2Y yield",
+        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+       ],
+       [
+        "US 2Y yield slope (20) is above 0",
+        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+       ]
+      ],
+      "rulesTab" : [
+       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
+       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      ],
+      "legend" : [ ]
+     }
+    }
+   }
+  },
+  {
+   "id" : "rates-filter",
+   "filter" : {
+    "conditions" : [
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "US2Y_SLP",
+       "n" : 20,
+       "offset" : 0,
+       "tf" : null,
+       "value" : null
+      },
+      "op" : "LT",
+      "right" : {
+       "kind" : "CONST",
+       "n" : null,
+       "offset" : null,
+       "tf" : null,
+       "value" : 0
+      },
+      "tolerancePct" : 0
+     },
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "US2Y",
+       "n" : null,
+       "offset" : 0,
+       "tf" : null,
+       "value" : null
+      },
+      "op" : "GT",
+      "right" : {
+       "kind" : "US2Y_SMA",
+       "n" : 20,
+       "offset" : 0,
+       "tf" : null,
+       "value" : null
+      },
+      "tolerancePct" : 0
+     },
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "US2Y",
+       "n" : null,
+       "offset" : -1,
+       "tf" : null,
+       "value" : null
+      },
+      "op" : "GTE",
+      "right" : {
+       "kind" : "CONST",
+       "n" : null,
+       "offset" : null,
+       "tf" : null,
+       "value" : 4.5
+      },
+      "tolerancePct" : 0
+     },
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "US2Y",
+       "n" : null,
+       "offset" : -3,
+       "tf" : null,
+       "value" : null
+      },
+      "op" : "LT",
+      "right" : {
+       "kind" : "US2Y",
+       "n" : null,
+       "offset" : 0,
+       "tf" : null,
+       "value" : null
+      },
+      "tolerancePct" : 0
+     },
+     {
+      "type" : "COMPARE",
+      "tf" : null,
+      "level" : null,
+      "metric" : null,
+      "min" : null,
+      "max" : null,
+      "left" : {
+       "kind" : "US2Y_SLP",
+       "n" : 50,
+       "offset" : 0,
+       "tf" : null,
+       "value" : null
+      },
+      "op" : "GT",
+      "right" : {
+       "kind" : "US2Y_SLP",
+       "n" : 50,
+       "offset" : -5,
+       "tf" : null,
+       "value" : null
+      },
+      "tolerancePct" : 0
+     }
+    ]
+   },
+   "expect" : {
+    "screener" : {
+     "conditions" : [
+      "US 2Y yield slope (20) is below 0",
+      "US 2Y yield is above US 2Y yield SMA (20)",
+      "the previous day's US 2Y yield is at or above 4.5",
+      "US 2Y yield 3 days ago is below US 2Y yield",
+      "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+     ]
+    }
+   }
   }
  ]
 }

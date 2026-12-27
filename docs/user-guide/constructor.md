@@ -307,7 +307,7 @@ The group **Rates** of the **Source** menu holds interest rates: the yield of 2-
 - *Bond holidays.* On Columbus Day and Veterans Day stocks trade and bonds do not: the last value stays valid.
 - *Missing value.* If a value that should exist is not loaded, the condition is not evaluated and the rule is silent; a Sell rule does not exit. The amber box above the results of a Preview or Backtest names the days. Press **Load rates** there; when the values have arrived, press **Preview again** or **Run again**. Nothing runs again by itself. If the source has not published the day yet, the box says so: wait. All rates are listed in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).
 - *US tickers only.* With a Moscow ticker the Preview button is disabled and the reason stands under **Ticker**; a Backtest is refused with the same text: "US 2Y yield works on US tickers only. Remove the condition or choose a US ticker."
-- *Optimize.* Length and threshold stay fixed unless you **link** them to an axis or set a range.
+- *Optimize.* Length and threshold stay fixed unless you **link** them to an axis or set a range. A new axis made with **link** from the number starts with step 0.05 for a yield and 0.001 for a slope.
 - *What to expect.* Historically US stocks rose more while the slope was below 0. This is a tendency, not a rule. In recessions yields fall *together* with stocks: in 2001, 2008 and March 2020 this condition did not keep you out of the market. Combine it with a condition on price.
 - *Do not search for the best length.* Keep 20 unless you have a reason; every value you try makes a lucky result more likely.
 
@@ -895,7 +895,7 @@ A condition is **not evaluated** on a bar when its value cannot be computed; the
 | data gap (in the checklist "a gap in the price data") | A bar back (−k) goes across a missing bar of the market calendar, or an incomplete week. Also a channel, **Channel line** or **Channel width** of a longer timeframe on an Hour or 5 Min run, when a trading day is missing between its last stored bar and the bar being decided: an old channel is not used in place of the missing one. | Check the data in [watchlist-and-data.md](watchlist-and-data.md). |
 | stored WEEK differs from the DAY aggregate | The stored week bar does not match the days. | Data issue; refill. |
 | zero range | The formula divides by 0 (high = low, flat closes, flat returns, SMA or ATR = 0). | — |
-| US 2Y yield not loaded for that day | A daily value that should exist is not stored. | Press **Load rates** in the amber box, then run again. See [US 2Y yield](#us-2y-yield). |
+| US 2Y yield not loaded for a day it needs (on the chart with the date: "… not loaded for 2026-12-23") | A daily value that should exist is not stored. It is often the value of an earlier day, not of the bar's own day. | Press **Load rates** in the amber box, then run again. See [US 2Y yield](#us-2y-yield). |
 | benchmark bar missing | Correlation: the benchmark has no bar on that date. | Update the benchmark's data. |
 | warming up | Levels: one of the first 60 bars of the run. | Start the run earlier (**Start Date**, in the preview **From**). |
 | no level zone of that strength | No zone qualifies for a Levels value. | Lower the strength. |
