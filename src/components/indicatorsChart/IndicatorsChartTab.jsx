@@ -40,6 +40,11 @@ import {
   CHANNELS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, detectorApiParams,
   effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
+import {
+  INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, otherMarketNote, rateChipState,
+} from './rateSeries';
+import { createRateLoad, INITIAL_RATE_LOAD } from '../common/rateLoad';
+import { fetchRates, loadRates } from '../../api/ratesApi';
 import '../channelExplorer/ChannelExplorer.css';
 import './IndicatorsChartTab.css';
 import AskHelperLink from '../helper/AskHelperLink';
@@ -129,7 +134,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const [registry, setRegistry] = useState(null);
   const [registryError, setRegistryError] = useState(null);
   const [meta, setMeta] = useState(null);
-  const descriptors = registry?.indicators || null;
+  // the series for information only; each meta tells them anew (the Russian ones can be switched off)
+  const [displaySeries, setDisplaySeries] = useState(null);
+  const descriptors = useMemo(() => chartDescriptors(registry?.indicators, displaySeries), [registry, displaySeries]);
   const descriptorByName = useMemo(() => new Map((descriptors || []).map(d => [d.name, d])), [descriptors]);
 
   const set = useIndicatorSet(descriptors);
@@ -195,7 +202,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   useEffect(() => {
     getAvailableTickers().then(ts => setTickers([...ts].sort())).catch(() => {});
     fetchIndicatorMeta()
-      .then(m => setRegistry(m))
+      .then(m => { setRegistry(m); setDisplaySeries(prev => prev ?? m?.displaySeries ?? null); })
       .catch(err => setRegistryError(`Indicator registry unavailable: ${describeApiError(err)}`));
   }, []);
 
@@ -280,7 +287,11 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       })
       .finally(() => { if (!ctrl.signal.aborted) setPricesLoading(false); });
     fetchIndicatorMeta(active.ticker, active.tf, { signal: ctrl.signal })
-      .then((m) => { if (!ctrl.signal.aborted) setMeta(m); })
+      .then((m) => {
+        if (ctrl.signal.aborted) return;
+        setMeta(m);
+        if (Array.isArray(m?.displaySeries)) setDisplaySeries(m.displaySeries);
+      })
       .catch(() => { /* the chips show the series' own errors; the dialog falls back to number inputs */ });
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -457,8 +468,17 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       let message = null;
       let ind = null;
       let topUpLength = null;
+      let load = null;
+      const remarks = [];
+      const titles = [];
+      if (d?.infoOnly || (!d && item.info)) { remarks.push('info only'); titles.push(INFO_ONLY_TEXT); }
+      const elsewhere = d && !d.infoOnly && isRateSeries(d) ? otherMarketNote(d, activeTicker) : null;
+      if (elsewhere) { remarks.push(elsewhere.sub); titles.push(elsewhere.title); }
       if (!descriptors) {
         state = 'loading';
+      } else if (!d && item.info) {
+        state = 'inactive';
+        message = RUSSIAN_OFF_TEXT;
       } else if (!d) {
         state = 'error';
         message = `${item.kind} is not in the indicator registry`;
@@ -470,21 +490,28 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         else if (st.bySpec.has(k)) {
           ind = st.bySpec.get(k);
           if (ind.status === 'NOT_STORED' || ind.status === 'ERROR') {
-            state = 'error';
-            message = ind.issue?.message || ind.status;
+            const r = isRateSeries(d) ? rateChipState(d, ind, active.from) : null;
+            state = r?.state === 'inactive' ? r.state : 'error';
+            message = r?.state === 'inactive' ? r.message : (ind.issue?.message || ind.status);
+            load = r?.load || null;
           } else if (ind.status === 'STALE') {
             state = 'stale';
             const s = ind.stale;
             message = s ? `stale: stored to ${formatBarKey(s.storedTo, activeTf)}, prices to ${formatBarKey(s.pricesTo, activeTf)}` : (ind.issue?.message || 'stale');
             if (s && !s.topUp?.available && s.topUp?.reason) message += ` — ${s.topUp.reason}`;
             if (s?.topUp?.available && SMA_KINDS.has(spec.kind)) topUpLength = spec.n;
+          } else if (isRateSeries(d)) {
+            const r = rateChipState(d, ind, active.from);
+            load = r.load;
+            if (r.state) { state = r.state; message = r.message; } else if (r.message) remarks.push(r.message);
           }
         } else if (pricesKey === activeKey && prices.length > 0) {
           state = 'loading';
         }
       }
       // KAIRI: the form picks the unit, the pane (paneKind) and the neutral line of the series
-      out.push({ item, d: effectiveDescriptor(d, item.params), label, spec, state, message, ind, topUpLength });
+      out.push({ item, d: effectiveDescriptor(d, item.params), label, spec, state, message, ind, topUpLength, load,
+        sub: remarks.join(' · ') || undefined, title: titles.length ? [message, ...titles].filter(Boolean).join('\n') : undefined });
     }
     return out;
     // seriesVersion: the store (a ref) changed
@@ -526,12 +553,12 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       if (!v.ind || !columnTimes) continue;
       const series = {
         times: columnTimes, values: v.ind.values, reasons: v.ind.reasons || {}, provisional: v.ind.provisional || [],
-        status: v.ind.status, stale: v.ind.stale,
+        valueDates: v.ind.valueDates, missingDates: v.ind.missingDates, firstDate: v.ind.firstDate, status: v.ind.status, stale: v.ind.stale,
       };
       const data = {
         label: v.label, color: v.item.color, hidden: v.item.hidden, paneKey: paneKeyOf(v.d), range: paneRangeOf(v.d),
-        unit: v.d.unit, warmup: warmupText(v.d.warmup, v.spec.n), timeframe: activeTf, kind: v.d.name,
-        neutral: Number.isFinite(v.d.neutral) ? v.d.neutral : null, series,
+        unit: v.d.unit, warmup: v.d.infoOnly ? null : warmupText(v.d.warmup, v.spec.n), timeframe: activeTf, kind: v.d.name,
+        neutral: Number.isFinite(v.d.neutral) ? v.d.neutral : null, step: v.d.step === true, paneLabel: v.d.paneLabel || null, series,
       };
       const prev = cache.get(v.item.id);
       const same = prev && prev.ind === v.ind && prev.times === columnTimes && prev.color === data.color
@@ -598,7 +625,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         });
       } else {
         const v = itemViews.find(x => x.item.id === item.id);
-        if (v) out.push({ item, label: v.label, color: item.color, state: v.state, message: v.message, topUpLength: v.topUpLength });
+        if (v) out.push({ item, label: v.label, color: item.color, state: v.state, message: v.message, topUpLength: v.topUpLength, sub: v.sub, title: v.title, load: v.load });
       }
     }
     return out;
@@ -651,6 +678,29 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     }
   }, [active, activeKey, bump]);
 
+  // ---- interest rates: "Load rates" of a chip ----
+  const [rateLoad, setRateLoad] = useState(INITIAL_RATE_LOAD);
+  const rateFlow = useRef(null);
+  const rateRequest = useRef(null);
+  useEffect(() => {
+    rateFlow.current = createRateLoad({ fetchRates, loadRates }, setRateLoad);
+    return () => rateFlow.current.stop();
+  }, []);
+  const startRateLoad = (request) => {
+    rateRequest.current = request;
+    rateFlow.current.load(request);
+  };
+  useEffect(() => {
+    if (rateLoad.phase !== 'LOADED') return;
+    setRateLoad(INITIAL_RATE_LOAD);
+    const loadedStore = storeRef.current;
+    for (const cache of [loadedStore.bySpec, loadedStore.errors]) {
+      for (const k of [...cache.keys()]) if (isRateSeries(descriptorByName.get(k.split(':')[0]))) cache.delete(k);
+    }
+    setRefreshNonce(x => x + 1);
+    bump();
+  }, [rateLoad, descriptorByName, bump]);
+
   const dismissStale = () => {
     if (staleOffers.length === 0) { setTopUp({ busy: false, error: null, done: null }); return; }
     setDismissedStale(prev => {
@@ -662,7 +712,16 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   };
 
   // ---- picker / dialog ----
-  const openAdd = (kind) => setDialog({ kind, itemId: null });
+  const addFields = (kind) => {
+    const d = descriptorByName.get(kind);
+    return d?.infoOnly ? { info: true, name: d.displayName } : {};
+  };
+  const openAdd = (kind) => {
+    const d = descriptorByName.get(kind);
+    // a rate without parameters needs no dialog; its colour is changed with the chip's Edit
+    if (isRateSeries(d) && !(d.params || []).length) set.add({ kind, params: {}, color: nextColor(items), hidden: false, ...addFields(kind) });
+    else setDialog({ kind, itemId: null });
+  };
   const openEdit = (id) => {
     const it = items.find(x => x.id === id);
     if (it) setDialog({ kind: it.kind, itemId: id });
@@ -672,7 +731,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     if (!dialog) return;
     if (dialog.itemId) set.update(dialog.itemId, patch);
     else if (isBuiltIn(dialog.kind)) set.add({ kind: dialog.kind, params: patch.params, hidden: false });
-    else set.add({ kind: dialog.kind, params: patch.params, color: patch.color, hidden: false });
+    else set.add({ kind: dialog.kind, params: patch.params, color: patch.color, hidden: false, ...addFields(dialog.kind) });
     setDialog(null);
   };
   const dialogItem = dialog?.itemId ? items.find(x => x.id === dialog.itemId) : null;
@@ -804,6 +863,8 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           onRemove={set.remove}
           onTopUp={(n) => runTopUp([n])}
           topUpBusy={topUp.busy}
+          onLoadRates={startRateLoad}
+          ratesBusy={rateLoad.phase === 'LOADING'}
           onChannelView={(view) => channelsItem && set.update(channelsItem.id, { params: { ...channelsItem.params, view } })}
         />
       </div>
@@ -813,6 +874,19 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         <div className="ic-notice" data-testid="ic-set-notice" role="status">
           {set.notice}
           <button type="button" className="ic-chip__btn" onClick={set.dismissNotice} aria-label="Dismiss">×</button>
+        </div>
+      )}
+      {rateLoad.text && rateLoad.phase !== 'LOADED' && (
+        <div className="ic-notice" data-testid="ic-rate-load" data-phase={rateLoad.phase} role={rateLoad.phase === 'FAILED' ? 'alert' : 'status'}>
+          <span>
+            {rateLoad.text}
+            {rateLoad.phase === 'FAILED' && (
+              <button type="button" className="ic-btn ic-notice__action" onClick={() => startRateLoad(rateRequest.current)}>Try again</button>
+            )}
+          </span>
+          {rateLoad.phase !== 'LOADING' && (
+            <button type="button" className="ic-chip__btn" onClick={() => setRateLoad(INITIAL_RATE_LOAD)} aria-label="Dismiss">×</button>
+          )}
         </div>
       )}
       {visibleLines > PRACTICAL_LINE_LIMIT && (

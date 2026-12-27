@@ -725,8 +725,10 @@ function ScreenerPanel({
               onOpenTicker={(row) => { setSelectedTicker(row?.ticker ?? null); openInChannels(row, run, resultsDraft); }}
               onBacktest={(row, i) => { setSelectedTicker(row?.ticker ?? null); handleBacktest(row, i, { kind: 'run', id: run.id ?? runId }); }}
               onSelectTicker={setSelectedTicker}
-              renderDataStatus={latestShown && resultsFilter ? (members) => (
-                <DataStatusBanner kind="run" id={run.id} members={members}
+              again={latestShown && resultsFilter
+                ? { label: 'Run again', run: () => handleRunNow(resultsFilter), disabled: busyId === resultsFilter.id } : null}
+              renderDataStatus={latestShown && resultsFilter ? (members, ratesTold) => (
+                <DataStatusBanner kind="run" id={run.id} members={members} ratesTold={ratesTold}
                   onRerun={() => startRun(resultsFilter)} canRerun={canRerunFilter} />
               ) : null}
               busyTicker={backtestBusy}

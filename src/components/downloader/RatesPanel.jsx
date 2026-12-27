@@ -10,11 +10,11 @@ import {
 } from '../../api/ratesApi';
 import AskHelperLink from '../helper/AskHelperLink';
 import {
-  createRatesFlow, INITIAL_RATES_STATE, isRateOff, rateHistory, rateStatus, rateValue, usedInCell, zonedTime,
+  createRatesFlow, INITIAL_RATES_STATE, isRateOff, rateHistory, rateStatus, rateValue, usedInText, zonedTime,
 } from './ratesState';
 
 const RUSSIAN_TOOLTIP =
-  'Off: both Russian series are not loaded. Stored values are kept.';
+  'Off: both Russian series are neither loaded nor offered on the chart. Stored values are kept.';
 
 const SMALL_BUTTON =
   'px-2 py-0.5 rounded border border-blue-600 bg-white text-blue-600 hover:bg-blue-50 text-xs whitespace-nowrap disabled:border-gray-300 disabled:text-gray-400 disabled:hover:bg-white';
@@ -29,7 +29,7 @@ function SeriesRow({ series, busy, onLoad, onPause, onResume }) {
     <Fragment>
       <tr className="border-t border-gray-200 align-top" data-testid={`rate-${series.code}`}>
         <td className="px-3 py-2 font-medium">{series.name}</td>
-        <td className="px-3 py-2 text-gray-600">{usedInCell(series)}</td>
+        <td className="px-3 py-2 text-gray-600">{usedInText(series.usedIn)}</td>
         <td className={`px-3 py-2 whitespace-nowrap tabular-nums${muted}`}>
           {value ? <>{value} <span className="text-gray-500">{series.lastValueDate}</span></> : '—'}
         </td>
@@ -109,7 +109,7 @@ export function RatesView({ state, onLoad, onPause, onResume, onRussian }) {
         </button>
       </div>
       <p className="mb-4 text-sm text-gray-600">
-        One value a day, loaded automatically. Conditions and the Indicators Chart use the US 2Y yield.
+        One value a day, loaded automatically. Used by conditions and the Indicators Chart.
       </p>
 
       {actionError && <div className="form-error" role="alert">{actionError} <AskHelperLink text={actionError} source="Rates" /></div>}

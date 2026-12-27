@@ -740,7 +740,7 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 
 ### 3.6 Rates
 
-**Purpose.** Shows whether the interest-rate data is current. "One value a day, loaded automatically. Conditions and the Indicators Chart use the US 2Y yield." The other three series are stored and shown in this block; the chart does not draw them yet. You normally do nothing here; look at it when a rate is missing or old.
+**Purpose.** Shows whether the interest-rate data is current. "One value a day, loaded automatically. Used by conditions and the Indicators Chart." You normally do nothing here; look at it when a rate is missing or old.
 
 | Series | What it is |
 |---|---|
@@ -750,7 +750,7 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 | **Bank of Russia key rate** | The main rate of the Russian central bank |
 
 **Columns**
-- **Used in**: where the series can be used. "conditions, chart": in the conditions of strategies and filters, and on the [Indicators Chart](indicators-chart.md#us-2y-yield). "shown here only": for information; a problem with it never affects a run.
+- **Used in**: where the series can be used. "conditions, chart": in the conditions of strategies and filters, and on the [Indicators Chart](indicators-chart.md#us-2y-yield). "chart": only drawn on that chart, [for information](indicators-chart.md#rates-information-only); a problem with it never affects a run.
 - **Last value**: the value in % a year and its date. For the two central-bank rates the date is the day the rate took effect, so an old date is normal while the rate does not change.
 - **Last check**: when the app last asked the source, **ET** for the US series and **MSK** for the Russian ones.
 - **Status**: see below.
@@ -770,7 +770,7 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 
 **How to**
 - **Load now** asks the sources of all series for new values, except the Russian ones while they are switched off. **Try again** on a failed or refused row asks for that series only.
-- **Load Russian rates**: "Off: both Russian series are not loaded. Stored values are kept." Tick it again to go on.
+- **Load Russian rates**: "Off: both Russian series are neither loaded nor offered on the chart. Stored values are kept." Tick it again to go on.
 
 **History of the Russia 2Y yield.** It is loaded day by day, the newest days first, so the first load takes long. It starts by itself, runs in the background and goes on after a restart of the app. The bar shows "1,240 of about 3,270 days, back to <date>"; the time left appears once the speed is known. "3 days skipped" means that the source repeatedly gave no answer for those days; the app goes on with the others and asks for the skipped ones again later. **Pause** stops it, **Continue** goes on from the same day. It does not block price downloads and is not shown under **Download job**.
 

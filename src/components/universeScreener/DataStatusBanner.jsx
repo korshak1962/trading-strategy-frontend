@@ -6,6 +6,7 @@
 // the default export binds it to the result on screen (useFilterData.js).
 import useFilterData, { missingCount, shortDay } from './useFilterData';
 import { reasonText } from './conditionFormat';
+import { RATE_MISSING } from '../common/rateLoad';
 
 /** From this share of the tickers on the notice is a block, below it one line. */
 const LARGE_SHARE = 0.1;
@@ -40,10 +41,11 @@ function Bar({ progress }) {
  * @param {Object} props.state the flow state of useFilterData.js
  * @param {number} props.members tickers of the result (the M of "not checked: N of M")
  * @param {'run'|'preview'} props.kind
+ * @param {boolean} [props.ratesTold] a line above already names the missing yield: it is not told again here
  * @param {() => void} props.onDownload
  * @param {() => void} props.onRerun
  */
-export function DataStatusView({ state, members, kind, onDownload, onRerun }) {
+export function DataStatusView({ state, members, kind, ratesTold = false, onDownload, onRerun }) {
   const { phase, status: s, progress, finished, error, auto } = state;
   if (phase === 'CHECKING') return null;
   const what = kind === 'preview' ? 'preview' : 'filter';
@@ -75,7 +77,8 @@ export function DataStatusView({ state, members, kind, onDownload, onRerun }) {
   const missing = missingCount(s);
   const unchecked = s && s.notEvaluated > 0 ? `${nOfM(s.notEvaluated, Math.max(members || 0, s.notEvaluated))}` : null;
   const large = missing > 0 && missing >= LARGE_SHARE * s.checked;
-  const otherCount = (s?.other || []).reduce((n, o) => n + o.count, 0);
+  const other = (s?.other || []).filter((o) => !(ratesTold && o.reason === RATE_MISSING));
+  const otherCount = other.reduce((n, o) => n + o.count, 0);
   const otherShown = otherCount > 0 && otherCount >= LARGE_SHARE * (members || s.checked);
   const loaded = !!finished || (missing === 0 && s?.rerun === true);
   const rerunButton = loaded && (
@@ -149,7 +152,7 @@ export function DataStatusView({ state, members, kind, onDownload, onRerun }) {
       )}
       {otherShown && (
         <div className="text-sm text-gray-600" data-testid="data-status-other">
-          {nOfM(otherCount, Math.max(members || s.checked, otherCount))} were not checked: {s.other.map((o) => `${shortReason(o.reason)} (${o.count})`).join(', ')}.
+          {nOfM(otherCount, Math.max(members || s.checked, otherCount))} were not checked: {other.map((o) => `${shortReason(o.reason)} (${o.count})`).join(', ')}.
           {' '}They did not fail the filter. A download does not fix this; see the reason in the table.
         </div>
       )}
@@ -162,10 +165,11 @@ export function DataStatusView({ state, members, kind, onDownload, onRerun }) {
  * @param {'run'|'preview'} props.kind
  * @param {number|string} props.id run / preview id
  * @param {number} props.members
+ * @param {boolean} [props.ratesTold] see DataStatusView
  * @param {() => (void|Promise)} props.onRerun runs the same filter / previews the draft again
  * @param {() => boolean} props.canRerun may the rerun start by itself now
  */
-export default function DataStatusBanner({ kind, id, members, onRerun, canRerun }) {
+export default function DataStatusBanner({ kind, id, members, ratesTold = false, onRerun, canRerun }) {
   const { state, download, rerun } = useFilterData({ kind, id, onRerun, canRerun });
-  return <DataStatusView state={state} members={members} kind={kind} onDownload={download} onRerun={rerun} />;
+  return <DataStatusView state={state} members={members} kind={kind} ratesTold={ratesTold} onDownload={download} onRerun={rerun} />;
 }

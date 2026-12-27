@@ -10,6 +10,8 @@
 //   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
+// An information-only rate (rateSeries.js) also has `info: true` and its `name`: its chip stays, inactive, while the
+// server does not offer the series (Russian rates switched off).
 // `color` is a theme token reference ('var(--chart-series-N)', follows a theme switch) or a hex
 // the user picked. The set is remembered per viewer in localStorage (try/catch: the tab works the
 // same without storage); a kind that is no longer in the registry is dropped on restore with a
@@ -153,7 +155,7 @@ export const itemLabel = (item, descriptor) => {
   if (item.kind === CHANNELS) return 'Channels';
   if (item.kind === LEVELS) return 'Levels';
   if (item.kind === VOLUME_PROFILE) return 'Volume profile';
-  const name = descriptor?.displayName || item.kind;
+  const name = descriptor?.displayName || item.name || item.kind;
   const { n, benchmark, mode } = specOf(item, descriptor);
   const args = [n, benchmark, mode].filter((a) => a !== null && a !== undefined);
   return args.length ? `${name}(${args.join(', ')})` : name;
@@ -262,6 +264,9 @@ export const saveStoredItems = (items) => {
   }
 };
 
+/** What an information-only item keeps besides the common fields. */
+const infoFields = (raw) => (raw.info === true ? { info: true, name: typeof raw.name === 'string' && raw.name ? raw.name : raw.kind } : {});
+
 /**
  * Drops broken entries of a restored set against the registry descriptors (B4): an unknown kind,
  * a malformed entry, or a second Channels / Levels / Volume profile item. Registry params outside the
@@ -308,10 +313,14 @@ export const sanitizeItems = (rawItems, descriptors) => {
         if (Number.isFinite(n)) params[k] = n;
       });
       const color = typeof raw.color === 'string' && raw.color ? raw.color : nextColor(items);
-      items.push({ id, kind: raw.kind, params, color, hidden });
+      items.push({ id, kind: raw.kind, params, color, hidden, ...infoFields(raw) });
       continue;
     }
     const d = byName.get(raw.kind);
+    if (!d && raw.info === true) {
+      items.push({ id, kind: raw.kind, params: {}, color: raw.color || nextColor(items), hidden, ...infoFields(raw) });
+      continue;
+    }
     if (!d) { dropped.push(`${raw.kind}${raw.params?.n != null ? `(${raw.params.n})` : ''} (no longer in the indicator registry)`); continue; }
     const params = {};
     for (const p of d.params || []) {
@@ -320,7 +329,7 @@ export const sanitizeItems = (rawItems, descriptors) => {
     }
     for (const p of normalizeChoiceParams(d.choiceParams)) params[p.name] = choiceValueOf(p, raw.params?.[p.name]);
     const color = typeof raw.color === 'string' && raw.color ? raw.color : nextColor(items);
-    items.push({ id, kind: d.name, params, color, hidden });
+    items.push({ id, kind: d.name, params, color, hidden, ...(d.infoOnly ? { info: true, name: d.displayName } : {}) });
   }
   return { items, dropped };
 };

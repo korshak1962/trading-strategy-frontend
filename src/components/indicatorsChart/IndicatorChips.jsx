@@ -5,27 +5,30 @@
 // timeframe (with the reason). Channels carry the A / B view toggle and "full-history view (A)";
 // Levels the date of their zone map ("map as of <bar>"); the volume profile what it covers.
 import { CHANNEL_VIEW } from '../../api/channelApi';
-import { CHANNELS, LEVELS, VOLUME_PROFILE } from './indicatorSet';
+import { CHANNELS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
 
 /**
  * @param {Object} props
  * @param {Array<{item: Object, label: string, color: ?string, state: string, message: ?string,
- *   topUpLength: ?number, sub?: string, title?: string}>} props.chips - state: ok | loading | error |
+ *   topUpLength: ?number, sub?: string, title?: string, load?: Object}>} props.chips - state: ok | loading | error |
  *   stale | inactive; Levels: `sub` is the date of the zone map (or what is being computed) and
  *   replaces "loading…"; Volume profile: `sub` says what it covers; `title` is the hover text
- *   (default: the message)
+ *   (default: the message); an interest rate: `sub` is a muted remark ("info only", "from <date>"), `load`
+ *   (what to load) shows "Load rates"
  * @param {(id: string) => void} props.onEdit
  * @param {(id: string) => void} props.onToggleHidden
  * @param {(id: string) => void} props.onRemove
  * @param {(length: number) => void} props.onTopUp
  * @param {boolean} props.topUpBusy
+ * @param {(load: Object) => void} [props.onLoadRates]
+ * @param {boolean} [props.ratesBusy]
  * @param {(view: string) => void} props.onChannelView
  */
-export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove, onTopUp, topUpBusy, onChannelView }) {
+export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove, onTopUp, topUpBusy, onLoadRates, ratesBusy = false, onChannelView }) {
   if (chips.length === 0) return null;
   return (
     <div className="ic-chips" data-testid="ic-chips">
-      {chips.map(({ item, label, color, state, message, topUpLength, sub, title }) => (
+      {chips.map(({ item, label, color, state, message, topUpLength, sub, title, load }) => (
         <div
           key={item.id}
           className={`ic-chip ic-chip--${state}${item.hidden ? ' ic-chip--hidden' : ''}`}
@@ -60,6 +63,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           )}
           {item.kind === LEVELS && sub && <span className="ic-chip__sub" data-testid="ic-levels-asof">{sub}</span>}
           {item.kind === VOLUME_PROFILE && sub && <span className="ic-chip__sub" data-testid="ic-vp-sub">{sub}</span>}
+          {!isBuiltIn(item.kind) && sub && <span className="ic-chip__sub" data-testid="ic-chip-sub">{sub}</span>}
           {state === 'loading' && !(item.kind === LEVELS && sub) && <span className="ic-chip__sub">loading…</span>}
           {(state === 'error' || state === 'stale' || state === 'inactive') && message && (
             <span className={`ic-chip__msg ic-chip__msg--${state}`} data-testid="ic-chip-msg">
@@ -76,6 +80,12 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
               title="Calculate the missing SMA rows of this length (written to the database)"
             >
               Calculate tail
+            </button>
+          )}
+          {load && (
+            <button type="button" className="ic-chip__btn ic-chip__btn--text" onClick={() => onLoadRates(load)} disabled={ratesBusy}
+              data-testid="ic-chip-load-rates">
+              Load rates
             </button>
           )}
           <button type="button" className="ic-chip__btn" onClick={() => onEdit(item.id)} title="Edit parameters" aria-label={`Edit ${label}`} data-testid="ic-chip-edit">✎</button>

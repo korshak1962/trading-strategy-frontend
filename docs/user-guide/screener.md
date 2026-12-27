@@ -247,7 +247,7 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 
 **US 2Y yield**, **US 2Y yield SMA** and **US 2Y yield slope** (group **Rates**) are described in [constructor.md](constructor.md#us-2y-yield). They have **Daily** in place of a timeframe, **Days back** in place of **Bars back**, and no **Tolerance %**. In a filter:
 - *Same value for all tickers.* A condition that compares only yields and numbers holds for every ticker or for none: on a day when it fails, the filter finds nothing. A blue line says so after **Save** and above a preview.
-- *Missing value.* When the yield is missing, no ticker can pass. Tickers that fail another condition are shown as FAIL, all others as not evaluated. Load the value in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).
+- *Missing value.* When the yield is missing, no ticker can pass. Tickers that fail another condition are shown as FAIL, all others as not evaluated. Click **Load rates** in the [market condition](#market-condition) line above the results.
 - A filter with yields alone is evaluated on **Day** closes.
 - It says nothing about a single stock. Combine it with conditions on price.
 
@@ -442,6 +442,23 @@ Good to know:
 - Today's session counts only after it has closed and settled (about half an hour after the close).
 - For a filter only its latest run shows the notice. For a preview as of a past moment, the last closed session *at that moment* counts.
 
+<a id="market-condition"></a>
+### Market condition
+A condition that is the same for every ticker (it compares only [US 2Y yields](#us-2y-yield) and numbers) has its own line above the table, in results and in a preview. Several such conditions have a line each, in the order of the filter.
+
+| Line | Meaning |
+|---|---|
+| ✓ "Market condition: US 2Y yield slope (20) −0.0069 pp per day, yield of 2026-12-16. Below 0: every ticker passes this condition." | The other conditions decide. |
+| ✗ "… Not below 0: no ticker can pass." | A normal answer, not an error: on this day the filter finds nothing. The empty table says "No ticker passed: the market condition fails for all of them." |
+| amber "**Market condition not evaluated.** The US 2Y yield of 2026-12-23 is not loaded; the last value is 4.86 % of 2026-12-22. No ticker can pass until it is loaded." | A daily value is missing. Tickers that fail another condition are FAIL, all others not evaluated. |
+
+**How to load a missing yield**
+1. Click **Load rates** in the amber line. You stay on the page: "Loading rates…".
+2. "Rates are loaded up to <date>. These results are from before.": click **Run again** (in a preview **Preview again**). Nothing runs again without your click.
+3. If the load fails, the line gives the reason and **Try again**. "The yield of <date> is not published yet": wait, the usual time is shown.
+
+The date is the day of the newest yield the condition used: a bar sees the value of the day before. For a filter only its latest run offers **Load rates**. Runs made before this line existed do not have it. **Download prices** does not load rates.
+
 ### Comparison with the previous run
 "Compared with run #N" — the latest earlier run of the same filter with a *different* basis (re-running on the same day does not reset the comparison). "No previous run with another basis — nothing to compare" for the first run. "filter changed vA → vB" when the versions differ. Duplicates are counted once, by their primary member.
 
@@ -470,7 +487,7 @@ Click a ticker chip to open it in the Indicators Chart.
 | **Status** | PASS / FAIL / not evaluated, with the reason under it. |
 | **Prov.** | **prov.** when a week or month that was not over took part: a Week or Month value with Bars back 0, or a strategy run on it. |
 | **Close** | Close on the basis bar. |
-| one column per condition | ✓ pass, ✗ fail, — not evaluated, plus the value (see below). The header is the short form (`Day L0 Slope %/year`, `W high[0] > W high[−1]`, `S1 bought today`); hover it for the full plain-English text. |
+| one column per condition | ✓ pass, ✗ fail, — not evaluated, plus the value (see below). The header is the short form (`Day L0 Slope %/year`, `W high[0] > W high[−1]`, `S1 bought today`); hover it for the full plain-English text; a market condition adds "Same value for all tickers." |
 | **Last entry**, **Trades**, **Won**, **Open P&L** | Strategy context (per strategy run). |
 | **Flags** | Data and member flags, "case ticker", "dup of X". |
 | **Backtest** (button under the row's last cell, no column header) | Opens the ticker in the Strategy Backtester (see below). |
@@ -531,7 +548,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | indicator value missing (not computed yet or no stored row) | not evaluated | The indicator has no value on that bar. A simple SMA comparison does not need a stored SMA: the average is calculated during the run. |
 | stored WEEK differs from the DAY aggregate | not evaluated | Week data inconsistent with the days. |
 | zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
-| US 2Y yield not loaded for a day it needs | not evaluated | A daily value the condition needs is not stored; it is often the value of an earlier day. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
+| US 2Y yield not loaded for <date> | not evaluated | A daily value the condition needs is not stored; it is often the value of an earlier day. Older runs say "for a day it needs". Click **Load rates** above the table, or see [Rates](watchlist-and-data.md#36-rates). |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
 | not enough history | FAIL | Too few bars for the channel (fewer than Min Bars) or for the strategy to start trading. |
 | no current (confirmed, visible) channel / no visible parent (level 1) / no visible grandparent (level 2) | FAIL | The channel asked for does not exist on the basis bar (or is hidden by the yield limits). On Month a missing parent or grandparent is **not evaluated**, with "too few bars in the history to expect one": a price history has only some hundreds of months, so a missing one says nothing. |

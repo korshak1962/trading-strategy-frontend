@@ -4,12 +4,28 @@
 // kinds in the frontend) plus the built-in Channels, Levels and Volume profile overlays. A kind that does not run
 // on the chart's timeframe is listed disabled with the reason; so is a kind that needs a benchmark
 // when the ticker's market has none (CORR on a MOEX ticker: the benchmarks come from the meta).
-import { useEffect, useRef, useState } from 'react';
+// Descriptors with a `group` (interest rates) follow the others under its heading; the series that
+// are for information only have a heading of their own.
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { CHANNELS, LEVELS, VOLUME_PROFILE } from './indicatorSet';
 import { RATE_UNITS, benchmarkMarketIssue, unitLabel } from '../../api/indicatorCatalog';
 import { timeframeLabel } from '../../api/timeframes';
+import { INFO_ONLY_TEXT } from './rateSeries';
 
 const unitText = (unit) => (RATE_UNITS.includes(unit) ? unitLabel(unit) : String(unit || '').toLowerCase().replace('_', ' '));
+
+const INFO_GROUP = 'Rates (information only)';
+
+/** `[{heading, title, items}]`: the plain indicators first (no heading), then each group in the registry's order. */
+const menuGroups = (descriptors) => {
+  const groups = new Map([[null, []]]);
+  (descriptors || []).forEach((d) => {
+    const heading = d.group || (d.infoOnly ? INFO_GROUP : null);
+    if (!groups.has(heading)) groups.set(heading, []);
+    groups.get(heading).push(d);
+  });
+  return [...groups].map(([heading, items]) => ({ heading, title: items[0]?.infoOnly ? INFO_ONLY_TEXT : undefined, items }));
+};
 
 /**
  * @param {Object} props
@@ -57,29 +73,35 @@ export default function AddIndicatorMenu({
       </button>
       {open && (
         <div className="ic-add__menu" role="menu" data-testid="ic-add-menu">
-          {(descriptors || []).map(d => {
-            const supported = !timeframe || (d.runTimeframes || []).includes(timeframe);
-            const marketIssue = supported ? benchmarkMarketIssue(d, ticker) : null;
-            const ok = supported && !marketIssue;
-            let why = null;
-            if (!supported) why = `not supported on ${timeframeLabel(timeframe)} yet`;
-            else if (marketIssue) why = 'no benchmark for this market';
-            return (
-              <button
-                key={d.name}
-                type="button"
-                role="menuitem"
-                className="ic-add__item"
-                disabled={!ok}
-                onClick={() => pick(d.name)}
-                title={ok ? d.description : (marketIssue || `${d.displayName} is not supported on ${timeframeLabel(timeframe)} yet`)}
-                data-testid={`ic-add-${d.name}`}
-              >
-                <span>{d.displayName}</span>
-                <span className="ic-add__unit">{ok ? unitText(d.unit) : why}</span>
-              </button>
-            );
-          })}
+          {menuGroups(descriptors).map(({ heading, title, items }, g) => (
+            <Fragment key={heading ?? ''}>
+              {heading && g === 1 && <div className="ic-add__sep" />}
+              {heading && <div className="ic-add__heading" title={title} data-testid="ic-add-heading">{heading}</div>}
+              {items.map(d => {
+                const supported = !timeframe || (d.runTimeframes || []).includes(timeframe);
+                const marketIssue = supported ? benchmarkMarketIssue(d, ticker) : null;
+                const ok = supported && !marketIssue;
+                let why = null;
+                if (!supported) why = `not supported on ${timeframeLabel(timeframe)} yet`;
+                else if (marketIssue) why = 'no benchmark for this market';
+                return (
+                  <button
+                    key={d.name}
+                    type="button"
+                    role="menuitem"
+                    className="ic-add__item"
+                    disabled={!ok}
+                    onClick={() => pick(d.name)}
+                    title={ok ? d.description : (marketIssue || `${d.displayName} is not supported on ${timeframeLabel(timeframe)} yet`)}
+                    data-testid={`ic-add-${d.name}`}
+                  >
+                    <span>{(d.group && d.menuLabel) || d.displayName}</span>
+                    <span className="ic-add__unit">{ok ? unitText(d.unit) : why}</span>
+                  </button>
+                );
+              })}
+            </Fragment>
+          ))}
           <div className="ic-add__sep" />
           <button
             type="button" role="menuitem" className="ic-add__item" disabled={hasChannels}

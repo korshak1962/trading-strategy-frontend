@@ -97,6 +97,8 @@
   left: 0;
   z-index: 20;
   min-width: 260px;
+  max-height: 70vh;
+  overflow-y: auto;
   background: var(--tv-panel);
   border: 1px solid var(--tv-border);
   border-radius: 6px;
@@ -132,6 +134,13 @@
 .ic-add__unit {
   color: var(--tv-text-muted);
   font-size: 11px;
+}
+
+.ic-add__heading {
+  color: var(--tv-text-muted);
+  cursor: default;
+  font-size: 11px;
+  padding: 6px 10px 2px;
 }
 
 .ic-add__sep {
@@ -242,6 +251,10 @@
   font-size: 13px;
   margin: 8px 0;
   padding: 8px 12px;
+}
+
+.ic-notice__action {
+  margin-left: 10px;
 }
 
 .ic-stale {

@@ -511,7 +511,8 @@ export const normalizeResult = (r) => ({
     threshold: isNum(c.threshold) ? c.threshold : null,
     provisional: !!c.provisional,
     channel: c.channel ?? null,
-    missingDates: c.missingDates ?? null,
+    missingDates: c.missingDates ?? null, // CORR: a number of days
+    missingDate: dayOf(c.missingDate), // RATE_MISSING: the day whose yield is not loaded
     lastBar: c.lastBar ?? null,
     strategy: normalizeStrategyCell(c.strategy), // stage 4d: a STRATEGY condition's cell
   })),
@@ -532,13 +533,45 @@ export const normalizeDiff = (d) => {
 };
 
 /**
+ * `marketConditions[]` of a run / preview: the conditions that are the same for every ticker, in the filter's order:
+ * `{index, status, label, series, seriesName, value, unit, op, threshold, thresholdLabel, valueDate, missingDate,
+ * lastValue, lastValueDate, reason}`; `thresholdLabel` when the right side is a rate too;
+ * [] when absent (no such condition, an old run or an older backend).
+ */
+export const normalizeMarketConditions = (list) => (Array.isArray(list) ? list : [])
+  .filter((c) => c && RESULT_STATUSES.has(c.status))
+  .map((c) => ({
+    index: intOrNull(c.index),
+    status: c.status,
+    label: strOrNull(c.label),
+    series: strOrNull(c.series),
+    seriesName: strOrNull(c.seriesName),
+    value: isNum(c.value) ? c.value : null,
+    unit: strOrNull(c.unit),
+    op: strOrNull(c.op),
+    threshold: isNum(c.threshold) ? c.threshold : null,
+    thresholdLabel: strOrNull(c.thresholdLabel),
+    valueDate: dayOf(c.valueDate),
+    missingDate: dayOf(c.missingDate),
+    lastValue: isNum(c.lastValue) ? c.lastValue : null,
+    lastValueDate: dayOf(c.lastValueDate),
+    reason: strOrNull(c.reason),
+  }));
+
+/**
  * RunDTO / PreviewDTO → `{..., id, results: row[], diff: normalized | null}`. `results` is null on
  * the wire until DONE / PARTIAL → []. A preview's id is `previewId`.
  */
 export const normalizeRun = (run) => {
   if (!run) return null;
   const results = Array.isArray(run.results) ? run.results.map(normalizeResult) : [];
-  return { ...run, id: run.id ?? run.previewId ?? null, results, diff: run.diff ? normalizeDiff(run.diff) : null };
+  return {
+    ...run,
+    id: run.id ?? run.previewId ?? null,
+    results,
+    marketConditions: normalizeMarketConditions(run.marketConditions),
+    diff: run.diff ? normalizeDiff(run.diff) : null,
+  };
 };
 
 // ---- endpoints ----

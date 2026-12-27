@@ -36,6 +36,9 @@ const failed = (cause, lastValueDate) => ({
   text: `Could not load the rates: ${trimmed(cause)}.${lastValueDate ? ` The last value is of ${lastValueDate}.` : ''}`,
 });
 
+// older values of a series may still be loading: its newest one is there
+const LOADED_STATUSES = ['UP_TO_DATE', 'LOADING_HISTORY', 'PAUSED'];
+
 /** How a finished load of one series is told: LOADED, NOT_PUBLISHED or FAILED. */
 export const rateLoadOutcome = (s, lastMissing) => {
   if (s.status === 'FAILED' || s.status === 'REFUSED') {
@@ -46,7 +49,7 @@ export const rateLoadOutcome = (s, lastMissing) => {
     const day = s.expectedDate || lastMissing;
     return failed(day ? `the source has no value of ${day}` : 'no newer value was found', s.lastValueDate);
   }
-  const covered = lastMissing ? !!s.lastValueDate && s.lastValueDate >= lastMissing : s.status === 'UP_TO_DATE';
+  const covered = lastMissing ? !!s.lastValueDate && s.lastValueDate >= lastMissing : LOADED_STATUSES.includes(s.status);
   if (covered) return { phase: 'LOADED', text: `Rates are loaded up to ${s.lastValueDate}. These results are from before.` };
   if (s.status === 'NOT_PUBLISHED') {
     const day = s.expectedDate || lastMissing;

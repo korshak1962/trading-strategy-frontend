@@ -474,8 +474,9 @@ export default function FilterEditor({
               detectorParams={(previewDraft || draft).detectorParams}
               smaPrep={smaPrep}
               smaPrepFinished={smaPrepFinished}
-              renderDataStatus={(members) => (
-                <DataStatusBanner kind="preview" id={preview.id ?? preview.previewId} members={members}
+              again={{ label: 'Preview again', run: handlePreview, disabled: previewBusy }}
+              renderDataStatus={(members, ratesTold) => (
+                <DataStatusBanner kind="preview" id={preview.id ?? preview.previewId} members={members} ratesTold={ratesTold}
                   onRerun={handlePreview}
                   canRerun={() => visible && !saving && previewKey === previewInputKey(draft, asOf, previewTickers)} />
               )}

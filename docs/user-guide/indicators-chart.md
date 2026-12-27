@@ -111,9 +111,12 @@ Each indicator goes to a pane that fits its scale:
 | 0 to 1 | IBS, Efficiency ratio (shared pane) |
 | 0 to 100 | RSI |
 | −1 to 1 | Corr |
-| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form), US 2Y yield, US 2Y yield SMA, US 2Y yield slope |
+| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form) |
+| US rates, % | US 2Y yield, US 2Y yield SMA, US Fed rate (shared pane) |
+| Russia rates, % | Russia 2Y yield, Bank of Russia key rate (shared pane) |
+| US 2Y yield slope, pp per day | US 2Y yield slope |
 
-Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA); so does the US 2Y yield slope (0).
+Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA); so does the US 2Y yield slope (0). The panes of interest rates are always the lowest ones, in the order of the table, and have their name in the corner. US and Russian rates have a pane each: on one scale the small moves of the US yield could not be seen.
 
 ---
 
@@ -122,9 +125,9 @@ Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, �
 ### 3.1 Adding an indicator
 
 **How to**
-1. Click **+ Add indicator**. The menu lists every indicator, then a separator and three overlays: **Channels**, **Levels**, **Volume profile**.
+1. Click **+ Add indicator**. The menu lists every indicator, then the interest rates under the headings **Rates** and **Rates (information only)**, then three overlays: **Channels**, **Levels**, **Volume profile**.
 2. Each indicator row shows its unit on the right (price, percent, ratio, price range, % a year…). A greyed-out row shows why it cannot be added: "not supported on Hour yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
-3. Pick one. The **Add <name>** dialog opens with the default parameters.
+3. Pick one. The **Add <name>** dialog opens with the default parameters. An interest rate without parameters is added at once; change its colour with **✎** on its chip.
 4. Change the parameters and the **Colour**, click **OK** (or **Cancel** / **Esc** / a click outside the dialog to cancel).
 
 You can add the same indicator several times with different parameters (e.g. SMA(20), SMA(50), SMA(200)). **Channels**, **Levels** and **Volume profile** can be added once each; when already on the chart their row says **added** and is disabled ("… already on the chart: edit their chip").
@@ -164,7 +167,7 @@ Notes:
 - A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**, **Highest(20, CLOSE)** (the default price is not written: **Lowest(10)**).
 
 <a id="us-2y-yield"></a>
-**US 2Y yield on the chart.** Three more menu items draw the yield of 2-year US Treasury notes, on every timeframe:
+**US 2Y yield on the chart.** The menu group **Rates** draws the yield of 2-year US Treasury notes, on every timeframe:
 
 | Menu name | What it shows | Parameter (default, range) | Unit | Warm-up |
 |---|---|---|---|---|
@@ -173,9 +176,24 @@ Notes:
 | **US 2Y yield slope** | How fast that average rises or falls over its last 5 values, with its sign and four decimals: **+0.0096**. Above 0: yields are rising; below 0: falling. | Number of daily values (20; 5–250, step 5) | pp per day | n + 4 days |
 
 - *Days, not bars.* The yield has one value a day. The length counts daily values on every timeframe, and all bars of one day show the same value.
-- *The value a strategy sees.* The yield of a day is published after the close, so a bar shows the value of the day before (a week or month bar: of the day before its last session). To see the newest stored value and its date, open [Rates](watchlist-and-data.md#36-rates) in the **Downloader**.
-- *The same for every ticker.* The line does not depend on the ticker. It can also be drawn on a MOEX ticker, but strategies use it on US tickers only.
+- *The value a strategy sees.* The yield of a day is published after the close, so a bar shows the value of the day before (a week or month bar: of the day before its last session). The tooltip names the day: "4.86 % (of 2026-12-23)".
+- *The same for every ticker.* The line does not depend on the ticker. It can also be drawn on a MOEX ticker, for information: its chip then says "chart only", because strategies and filters use it on US tickers only.
+- *Missing value.* On a bar that needs a day which is not loaded the line has a gap, the tooltip says "US 2Y yield not loaded for 2026-12-23", and the chip shows the day with the button **Load rates** (section 3.5).
 - How to use it in a rule: [US 2Y yield](constructor.md#us-2y-yield) in the Constructor.
+
+<a id="rates-information-only"></a>
+**Rates for information only.** The menu group **Rates (information only)** draws three more series, on every timeframe and for every ticker, US or MOEX. They have no parameters. "For information. Cannot be used in strategies or filters." Their chips say "info only".
+
+| Menu name | What it shows | Line |
+|---|---|---|
+| **US Fed rate (upper bound)** | The upper end of the range the US central bank sets for overnight money, % a year | steps: it changes on the day the new rate takes effect |
+| **Russia 2Y yield (OFZ)** | The yield of 2-year Russian government bonds, % a year | plain |
+| **Bank of Russia key rate** | The main rate of the Russian central bank, % a year | steps |
+
+- The tooltip of a central-bank rate says since when it holds: "4.25 % (since 2026-12-10)". An old date is normal: the rate has not changed since.
+- Before the first stored value nothing is drawn; the tooltip says "the first value is of <date>".
+- While the history of the Russia 2Y yield is still being loaded its chip says "history loads: back to <date> so far", and the line is drawn for what is there.
+- The two Russian series are not in the menu while **Load Russian rates** is off, see [Rates](watchlist-and-data.md#36-rates). A chip you saved before stays, greyed: "Russian rates are switched off in the Downloader".
 
 ### 3.4 Warm-up and the From date
 
@@ -196,6 +214,8 @@ Chip states:
 | error | red "✕ <message>" | The values could not be computed, e.g. the SMA length is not stored for this ticker / timeframe, or the backend refused the request. Pick a stored length, or download / calculate the data. Hover for the full text. |
 | stale | "⚠ stale: stored to <date>, prices to <date>" | The stored SMA ends before the prices. The line stops at the last stored value. A **Calculate tail** button may appear on the chip (section 3.7). If the tail cannot be calculated here the reason follows the dash. |
 | inactive | grey message | The indicator does not run on this chart: "not supported on Hour yet", a benchmark of another market ("QQQ is a US benchmark; SBER_MOEX trades on MOEX"), etc. Change the timeframe or remove it. |
+| rate not loaded | "✕ not loaded yet", "⚠ last value <date>" or "⚠ not loaded for <date> and 1 more day", with **Load rates** | A daily value of an interest rate is missing. **Load rates** loads it and draws the line again; if that fails, the reason appears under the chips with **Try again**. |
+| remark | grey "info only", "chart only", "from <date>" | Not a problem: the series is for information, is drawn on a ticker of another market, or starts later than the chart. |
 
 ### 3.6 Why a bar has no value (tooltip)
 
@@ -208,7 +228,8 @@ Chip states:
 | **benchmark has no bar on this date** | Corr: the benchmark has no bar on that date. |
 | **not computed** | The value is missing in the stored data. |
 | **week bars inconsistent** | The stored week bars do not match the day bars for that week; the week data needs to be downloaded again. |
-| **US 2Y yield not loaded for a day it needs** | A daily value of the yield is not stored. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
+| **US 2Y yield not loaded for <date>** | The yield of that day is not stored. Click **Load rates** on the chip, or see [Rates](watchlist-and-data.md#36-rates). |
+| **the first value is of <date>** | An interest rate for information: its stored values start on that day. |
 | **data gap** | Missing bars in the stored prices. |
 | **stale: stored to <date>** | The stored SMA ends before this bar (section 3.7). |
 
