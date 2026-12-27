@@ -24,6 +24,20 @@ export const chartDescriptors = (indicators, displaySeries) => {
   ];
 };
 
+/**
+ * The information-only series after a newer meta: `{series, changed}`. `changed` = the names that came or went (the
+ * Russian ones are switched in the Downloader), whose loaded lines are no longer right; `series` is the list shown
+ * when nothing changed, or when the answer has none (an older server).
+ */
+export const nextDisplaySeries = (shown, next) => {
+  if (!Array.isArray(next)) return { series: shown, changed: [] };
+  const names = (list) => new Set((list || []).map((d) => d.name));
+  const before = names(shown);
+  const after = names(next);
+  const changed = [...new Set([...before, ...after])].filter((n) => before.has(n) !== after.has(n));
+  return { series: shown && changed.length === 0 ? shown : next, changed };
+};
+
 /** Is it an interest-rate series (one value a day, drawn with the day of its value)? */
 export const isRateSeries = (d) => d?.infoOnly === true || d?.daily === true;
 

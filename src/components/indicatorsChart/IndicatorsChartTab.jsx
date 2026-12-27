@@ -43,8 +43,9 @@ import {
   effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
 import {
-  INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, otherMarketNote, rateChipState,
+  INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, nextDisplaySeries, otherMarketNote, rateChipState,
 } from './rateSeries';
+import { useTabActive } from '../tabActive';
 import { createRateLoad, INITIAL_RATE_LOAD } from '../common/rateLoad';
 import { fetchRates, loadRates } from '../../api/ratesApi';
 import '../channelExplorer/ChannelExplorer.css';
@@ -172,6 +173,33 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const [refreshNonce, setRefreshNonce] = useState(0);
   const bump = useCallback(() => setSeriesVersion(v => v + 1), []);
 
+  // ---- the series for information, as of the newest meta ----
+  const displaySeriesRef = useRef(null);
+  const takeDisplaySeries = useCallback((m) => {
+    const { series, changed } = nextDisplaySeries(displaySeriesRef.current, m?.displaySeries);
+    if (series === displaySeriesRef.current) return;
+    displaySeriesRef.current = series;
+    setDisplaySeries(series);
+    // Lines loaded before the switch are asked for again
+    const st = storeRef.current;
+    for (const cache of [st.bySpec, st.errors]) {
+      for (const k of [...cache.keys()]) if (changed.includes(k.split(':')[0])) cache.delete(k);
+    }
+    setRefreshNonce(x => x + 1);
+    bump();
+  }, [bump]);
+  // The Russian series are switched in the Downloader while this tab stays open: asked again when it is shown again
+  // and when the menu opens. A failure leaves the list as it is.
+  const refreshDisplaySeries = useCallback(() => {
+    fetchIndicatorMeta().then(takeDisplaySeries).catch(() => {});
+  }, [takeDisplaySeries]);
+  const tabActive = useTabActive();
+  const wasActive = useRef(tabActive);
+  useEffect(() => {
+    if (tabActive && !wasActive.current) refreshDisplaySeries();
+    wasActive.current = tabActive;
+  }, [tabActive, refreshDisplaySeries]);
+
   // ---- levels ----
   // The zone map as of `to` (GET /api/levels/{ticker}/as-of, LevelMapAsOfDTO); keyed on ticker | tf | to.
   const [levels, setLevels] = useState(EMPTY_LEVELS);
@@ -205,9 +233,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   useEffect(() => {
     getAvailableTickers().then(ts => setTickers([...ts].sort())).catch(() => {});
     fetchIndicatorMeta()
-      .then(m => { setRegistry(m); setDisplaySeries(prev => prev ?? m?.displaySeries ?? null); })
+      .then(m => { setRegistry(m); if (!displaySeriesRef.current) takeDisplaySeries(m); })
       .catch(err => setRegistryError(`Indicator registry unavailable: ${describeApiError(err)}`));
-  }, []);
+  }, [takeDisplaySeries]);
 
   // ---- route (deep link, Back / Forward, reload) ----
   const startedKey = useRef(null);
@@ -293,7 +321,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       .then((m) => {
         if (ctrl.signal.aborted) return;
         setMeta(m);
-        if (Array.isArray(m?.displaySeries)) setDisplaySeries(m.displaySeries);
+        takeDisplaySeries(m);
       })
       .catch(() => { /* the chips show the series' own errors; the dialog falls back to number inputs */ });
     return () => ctrl.abort();
@@ -871,6 +899,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           hasVolumeProfile={Boolean(vpItem)}
           hasYieldIntervals={Boolean(intervalsItem)}
           onPick={openAdd}
+          onOpen={refreshDisplaySeries}
         />
         <IndicatorChips
           chips={chips}

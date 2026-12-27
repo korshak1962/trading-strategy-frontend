@@ -413,7 +413,7 @@ The row **Yield intervals** under the toolbar shades the time in which US 2Y yie
 - *A reversal is seen late.* The shade shows the side as it was known on that bar. An interval starts some days after the true top or bottom of the yield; nobody could have known earlier.
 - The tooltip of a bar names the side, since when it holds, and the slope with the day of its yield: "slope +0.0096 pp per day (yield of 2026-12-23)". If the slope of the bar could not be loaded, it names the slope at the start of the interval: "at the change: slope …".
 - A bar without a known side stays plain. The tooltip says why: "Yield side not known", with "US 2Y yield not loaded for <date>" "too few values for the average" or "no value for this bar".
-- "No yield data for this period": no bar has a known side. If yields are missing, press **Load rates**, then **Run again** (in the Preview **Preview again**).
+- "No yield data for this period": no bar has a known side. If yields are missing, press **Load rates**, then **Run again** (in the Preview **Preview again**; after Optimize see [Load rates after Optimize](#intervals-load-rates)).
 - The shading changes no trades. The results for each side are on the tab [Intervals](#intervals-tab).
 
 #### Where the tooltip goes
@@ -531,10 +531,16 @@ The table **Results by US 2Y yield** has the columns **Yields rising**, **Yields
 
 | Message | Meaning / what to do |
 |---|---|
-| "N of M bars have no known side (…)" | The reason is in brackets. If yields are missing, press **Load rates**, then **Run again**. |
+| "N of M bars have no known side (…)" | The reason is in brackets. If yields are missing, press **Load rates**, then **Run again**; after Optimize see below. |
 | "Yields were rising during the whole run." | The run has bars of one side only; the other column shows "—". |
 | "The strategy made no trades." | The trade rows show "—"; the time rows still show Buy & Hold. |
 | "Run the backtest again to see the results by side." | The result was calculated without this division. |
+
+<a id="intervals-load-rates"></a>
+**Load rates after Optimize**
+- When no rule of the strategies reads the US 2Y yield, the button after the load is **Update results**. It only divides the finished result again: no combination is tested again, and the best parameters and trades stay the same.
+- When a rule reads the yield, the new values can change the trades, so the button is **Run again**: it starts the whole search anew. The same button is shown when the app cannot tell, e.g. after a page reload during the run.
+- "The server no longer has this optimization, so its results cannot be updated": the server was restarted, or a newer optimization has run. **Run again** starts the whole search anew.
 
 ### 4.5 Saving a case
 

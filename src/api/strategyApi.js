@@ -45,9 +45,10 @@ export const getAvailableStrategies = async () => {
   }
 };
 
-export const submitStrategies = async (config) => {
+/** `intervals` false: the caller shows nothing of the yield intervals, so they are not asked for. */
+export const submitStrategies = async (config, { intervals = true } = {}) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/submitStrategies${COMPACT_CHART_QUERY}${intervalsQuery(config?.ticker)}`, {
+    const response = await fetch(`${API_BASE_URL}/submitStrategies${COMPACT_CHART_QUERY}${intervals ? intervalsQuery(config?.ticker) : ''}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),

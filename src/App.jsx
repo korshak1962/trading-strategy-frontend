@@ -59,6 +59,7 @@ import ChannelLayerControl from './components/charts/ChannelLayerControl';
 import IntervalLayerControl from './components/intervals/IntervalLayerControl';
 import { ruleChecklistMissing } from './utils/ruleChecklist';
 import { useStrategyChannelLayer } from './hooks/useStrategyChannelLayer';
+import { useOptimizeRerun } from './hooks/useOptimizeRerun';
 import { useYieldIntervals } from './hooks/useYieldIntervals';
 import {
   resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
@@ -1594,10 +1595,11 @@ const App = () => {
   // Stage B (F-B3b): `{text, message, code}` entries: the plain `warningItems` message, the code in an ⓘ
   const resultWarnings = useMemo(() => warningEntries(results?.warnings, results?.warningItems), [results]);
   // What "Load rates" of the result offers after a load (a new key per result: it starts anew)
-  const resultRerun = {
-    key: mode === 'optimize' ? `job-${optJobId}` : `bt-${backtestRunSeq.current}`,
-    againLabel: 'Run again', onAgain: () => handleSubmit(), disabled: loading || !!runBlocked,
-  };
+  const runAgain = { againLabel: 'Run again', onAgain: () => handleSubmit(), disabled: loading || !!runBlocked };
+  const optimizeAgain = useOptimizeRerun({
+    jobId: mode === 'optimize' ? optJobId : null, results, config: optConfigRef.current, runAgain, setResults,
+  });
+  const resultRerun = mode === 'optimize' ? optimizeAgain : { key: `bt-${backtestRunSeq.current}`, ...runAgain };
   // The Helper is told the warnings of the result on screen
   useEffect(() => {
     recordWarnings(resultWarnings.map((w) => ({ code: w.code, message: w.message ?? w.text })), 'backtest');
@@ -2198,8 +2200,8 @@ const App = () => {
                     data-testid="result-warnings"
                   >
                     {resultWarnings.map((w, i) => <WarningLine key={i} entry={w} testId="result-warning" />)}
-                    <LoadRates key={resultRerun.key} warnings={resultWarnings} againLabel={resultRerun.againLabel}
-                      onAgain={resultRerun.onAgain} disabled={resultRerun.disabled} />
+                    {/* A rule lacked the yield: only a new run tells */}
+                    <LoadRates key={resultRerun.key} warnings={resultWarnings} {...runAgain} />
                   </div>
                 )}
 

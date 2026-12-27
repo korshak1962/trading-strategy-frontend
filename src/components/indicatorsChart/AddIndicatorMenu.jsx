@@ -38,9 +38,10 @@ const menuGroups = (descriptors) => {
  * @param {boolean} [props.hasVolumeProfile]
  * @param {boolean} [props.hasYieldIntervals]
  * @param {(kind: string) => void} props.onPick
+ * @param {() => void} [props.onOpen] the menu is being opened
  */
 export default function AddIndicatorMenu({
-  descriptors, timeframe, ticker = null, hasChannels, hasLevels, hasVolumeProfile = false, hasYieldIntervals = false, onPick,
+  descriptors, timeframe, ticker = null, hasChannels, hasLevels, hasVolumeProfile = false, hasYieldIntervals = false, onPick, onOpen,
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
@@ -66,7 +67,7 @@ export default function AddIndicatorMenu({
       <button
         type="button"
         className="ic-btn ic-btn--primary"
-        onClick={() => setOpen(v => !v)}
+        onClick={() => { if (!open) onOpen?.(); setOpen(!open); }}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={!descriptors}

@@ -192,9 +192,11 @@ Notes:
 | **Bank of Russia key rate** | The main rate of the Russian central bank, % a year | steps |
 
 - The tooltip of a central-bank rate says since when it holds: "4.25 % (since 2026-12-10)". An old date is normal: the rate has not changed since.
+- *The day of a value.* The two central-bank rates count from the day they take effect. The Russia 2Y yield is published in the evening, so a bar shows the value known before that day, usually of the day before (a week or month bar: before its last session). The tooltip names the day of the value.
+- *A series that is behind has no gap.* When newer values are not loaded yet, the line goes on with the last value it has, and nothing on the chart warns you: look at the date in the tooltip, or at **Status** in [Rates](watchlist-and-data.md#36-rates). The US 2Y yield is different: it has a gap (see above).
 - Before the first stored value nothing is drawn; the tooltip says "the first value is of <date>".
 - While the history of the Russia 2Y yield is still being loaded its chip says "history loads: back to <date> so far", and the line is drawn for what is there.
-- The two Russian series are not in the menu while **Load Russian rates** is off, see [Rates](watchlist-and-data.md#36-rates). A chip you saved before stays, greyed: "Russian rates are switched off in the Downloader".
+- The two Russian series are not in the menu while **Load Russian rates** is off, see [Rates](watchlist-and-data.md#36-rates). A chip you saved before stays, greyed: "Russian rates are switched off in the Downloader". After you change the switch, the menu and the chart follow the next time you open this tab or the menu; no page reload is needed.
 
 ### 3.4 Warm-up and the From date
 

@@ -102,7 +102,7 @@ const ChannelStabilityView = ({
     if (requested.current.has(level)) return;
     requested.current.add(level);
     setLevelRuns((prev) => ({ ...prev, [level]: { status: 'loading' } }));
-    submitStrategies(levelBacktestConfig(baseConfig, node.fitBest.params))
+    submitStrategies(levelBacktestConfig(baseConfig, node.fitBest.params), { intervals: false })
       .then((result) => {
         if (mounted.current) setLevelRuns((prev) => ({ ...prev, [level]: { status: 'done', result } }));
       })
