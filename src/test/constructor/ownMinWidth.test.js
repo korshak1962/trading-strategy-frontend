@@ -13,7 +13,7 @@ import {
   newMinWidthAxis, removeOwnMinWidth, setMinWidthLink, strategyMinWidthText, takeAsMinWidth, wireSettingText,
 } from '../../components/strategyConstructor/channelMinWidth';
 import {
-  addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitRange, fieldProblem, isEmptyField, noteHolds, paramsToRun,
+  addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, commitRange, fieldProblem, isEmptyField, noteHolds, paramsToRun,
   paramsWithFields, placeholderOf, removeOwn, runWidthModel, scopeText, searchWidthInstead, undo, unusedText, useAsMinWidth as takeAsInRun,
   widthLine, withoutEmptyWidths,
 } from '../../components/strategyConstructor/runMinWidth';
@@ -157,6 +157,66 @@ describe('run: common and own numbers', () => {
     expect(removeOwn(model, params, H)).toBe(params);
     const ranged = { ...params, [M]: p(5, 4, 8, 2) };
     expect(commitRange(run(ranged, { setting }), ranged, H, 'min', null)[H]).toMatchObject({ min: 4, max: 8, step: 2 });
+  });
+
+  it('Optimize: a full own range takes only the conditions of its timeframe along, the common one the others', () => {
+    const rules = [...THREE, rule(2, 'LongOpen', [width(1, 'DAY', 5)])];
+    const before = paramsOf({ 'R2.C1.min': p(5) });
+    const params = addOwn(run(before, { rules }), before, 'HOUR');
+    const half = commitMinWidthRange(run(params, { rules }), params, H, 'min', 2);
+    expect(half.note).toBeNull();
+    expect(values(half.params, X, 'R2.C1.min')).toEqual([5, 5]);
+    // the common range is edited while the own one is half typed: both keep their previous numbers
+    const common = commitMinWidthRange(run(half.params, { rules }), half.params, M, 'min', 4, half.memory);
+    expect(values(common.params, X, 'R2.C1.min')).toEqual([5, 4]);
+    const own = commitMinWidthRange(run(common.params, { rules }), common.params, H, 'max', 6, common.memory);
+    expect(own.params[H]).toMatchObject({ min: 2, max: 6 });
+    expect(values(own.params, X, 'R2.C1.min')).toEqual([2, 4]);
+    expect(plain(own.note.text)).toBe('The width condition in R1 is now 2 % (was 5 %), so only Min channel width for Hour channels is searched.');
+    expect(own.note.at).toBe(H);
+  });
+
+  describe('Optimize: clearing a box never moves a condition', () => {
+    /** Commits `[name, key, number]` one after another, with a fresh model each time as the form has. */
+    const type = (start, edits, opts) => edits.reduce((r, [name, key, x]) => commitMinWidthRange(
+      run(r.params, opts), r.params, name, key, x, r.memory, r.note), { params: start, note: null, memory: null });
+    const stored = { setting: { unit: 'PCT', value: 5, hour: 10 } };
+
+    it('stored: the common range is written, the condition stays; a new Min starts from the common number', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      ['min', 'max', 'step'].forEach((key) => {
+        const r = type(params, [[H, key, null]], stored);
+        expect(r.params[H]).toMatchObject({ value: 5, min: 5, max: 5 });
+        expect(r.params[X]).toBe(params[X]);
+        expect(r.note).toBeNull();
+        // as in Backtest: 10 is above the common 5 now, a filter of its own
+        const again = type(params, [[H, key, null], [H, 'min', 3]], stored);
+        expect(again.params[H]).toMatchObject({ min: 3, max: 5 });
+        expect(again.params[X]).toBe(params[X]);
+      });
+      const backtest = commitMinWidth(run(params, stored), params, H, null);
+      expect(values(commitMinWidth(run(backtest.params, stored), backtest.params, H, 3, backtest.memory).params, H, X)).toEqual([3, 10]);
+    });
+
+    it('stored: the note of an earlier move ends when clearing puts another Min there', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      const r = type(params, [[H, 'min', 3], [H, 'max', null]], stored);
+      expect(values(r.params, H, X)).toEqual([5, 3]);
+      expect(r.note).toBeNull();
+    });
+
+    it('added: half cleared keeps the last right range, both cleared means the common number', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      const half = type(params, [[H, 'min', null]]);
+      expect(half.params[X]).toBe(params[X]);
+      const again = type(params, [[H, 'min', null], [H, 'min', 8]]);
+      expect(values(again.params, H, X)).toEqual([8, 8]);
+      expect(again.note.id).toBe('N4');
+      const both = type(params, [[H, 'min', null], [H, 'max', null]]);
+      expect(both.params[H]).toMatchObject({ value: null, min: null, max: null });
+      expect(both.params[X]).toBe(params[X]);
+      expect(type(both.params, [[H, 'min', 3], [H, 'max', 6]]).params[X]).toBe(params[X]);
+    });
   });
 
   it('errors name the timeframe', () => {

@@ -9,7 +9,8 @@
 // One common M serves every timeframe without an own number (architect_any_timeframe_v1.md §17.1): a condition moves the
 // number its timeframe uses. An own number may be added in a run (`addOwn`, "Change only Hour"); its parameter is
 // `channelMinWidth.<timeframe>.pct|atr`. Added and still empty = it stands in the form without a number and is not sent.
-// Optimize: nothing moves by itself, the lines offer buttons. Exit and block rules, "at most", numbers linked to an
+// Optimize: M typed with a Min below a fixed X that added nothing takes X along too (commitMinWidthRange); the other
+// direction only has lines with buttons. Exit and block rules, "at most", numbers linked to an
 // axis and linked filter conditions never move. Loading numbers from elsewhere moves nothing: only these functions
 // move, and their `memory` / `note` hold only while the form still has the numbers they left (`expected`).
 //
@@ -340,39 +341,67 @@ export const commitMinWidth = (model, params, name, m, memory = null) => {
   const field = widthFieldOf(model, name);
   if (!field) return { params, note: null, memory };
   if (m == null) return { params: clearField(model, params, field, 'backtest'), note: null, memory: null };
-  const own = minWidthOf(model, params, field, 'backtest');
-  // an own field without a number: its timeframe has used the common one so far
-  const now = own.empty && field.tf ? minWidthOf(model, params, commonField(model), 'backtest') : own;
-  const reads = (c) => (field.tf ? c.tf === field.tf : c.field === field);
   const next = setNumber(model, params, name, m, 'backtest');
   // after a wrong number the last right one counts: 10 → 100 → 5 is 10 → 5
-  const recall = memory?.kind === 'invalid' && memory.field === name && holds(params, memory.expected) ? memory.last : null;
-  const last = now.invalid ? recall : now;
-  if (!inUnitRange(m, cmwUnitOf(null, model.unit))) {
-    return { params: next, note: null, memory: last ? { kind: 'invalid', field: name, last, expected: snapshot(next, [name]) } : null };
-  }
-  if (!last) return { params: next, note: null, memory: null };
-  const top = (c) => (last.empty ? c.own : last.lo);
-  const moved = conditionsOf(model, params, 'backtest')
-    .filter((c) => c.eligible && reads(c) && lt(m, c.x.lo) && le(c.x.lo, top(c)))
+  const last = lastRight(model, params, field, 'backtest', memory);
+  if (!inUnitRange(m, cmwUnitOf(null, model.unit))) return { params: next, note: null, memory: invalidMemory(next, name, last) };
+  return { ...takeCoveredAlong(model, params, next, field, { lo: m, hi: m }, last, 'backtest'), memory: null };
+};
+
+/** M of a field as typed; a range with Min above Max (half of an edit) counts as wrong too. */
+const typedWidthOf = (model, params, field, mode) => {
+  const p = params?.[rowOf(field)];
+  const reversed = mode === OPTIMIZE && numOf(p?.min) != null && numOf(p?.max) != null && lt(numOf(p.max), numOf(p.min));
+  return reversed ? { invalid: true } : minWidthOf(model, params, field, mode);
+};
+
+/** The M that applied before an edit of the field: the numbers of the form, or the last right ones; null = not known. */
+const lastRight = (model, params, field, mode, memory) => {
+  const own = typedWidthOf(model, params, field, mode);
+  // an own field without a number: its timeframe has used the common one so far
+  const now = own.empty && field.tf ? typedWidthOf(model, params, commonField(model), mode) : own;
+  if (!now.invalid) return now;
+  return memory?.kind === 'invalid' && memory.field === field.name && holds(params, memory.expected) ? memory.last : null;
+};
+const invalidMemory = (params, name, last) => (last ? { kind: 'invalid', field: name, last, expected: snapshot(params, [name]) } : null);
+
+/** The conditions above the lower number of `m` that added nothing at `last` go down to it (C3): `{params, note}`. */
+const takeCoveredAlong = (model, before, next, field, m, last, mode) => {
+  if (!last) return { params: next, note: null };
+  const reads = (c) => (field.tf ? c.tf === field.tf : c.field === field);
+  const moved = conditionsOf(model, before, mode)
+    .filter((c) => c.eligible && reads(c) && !isRanged(c.x) && lt(m.lo, c.x.lo) && le(c.x.lo, last.empty ? c.own : last.lo))
     .map((c) => ({ name: c.name, rule: c.rule, was: c.x.lo }));
-  if (!moved.length) return { params: next, note: null, memory: null };
+  return moved.length ? conditionsDown(model, next, field, m, moved, mode) : { params: next, note: null };
+};
+
+/** The conditions `moved` (`[{name, rule, was}]`) set to the lower number of M, with the note at M. */
+const conditionsDown = (model, params, field, m, moved, mode) => {
+  const next = moved.reduce((acc, c) => setNumber(model, acc, c.name, m.lo, mode), params);
+  return { params: next, note: conditionsDownNote(model, next, field, m, moved, snapshot(params, moved.map((c) => c.name))) };
+};
+
+/** N4 while M is searched, else N2 / N2a. */
+const conditionsDownNote = (model, params, field, m, moved, before) => {
   const names = moved.map((c) => c.name);
-  const out = names.reduce((acc, n) => setNumber(model, acc, n, m, 'backtest'), next);
-  const M = valueText(m, model.unit);
-  const one = moved[0];
-  const text = moved.length === 1
-    ? `The width condition in ${one.rule} is now ${M} too (was ${valueText(one.was, model.unit)}). Otherwise ${one.rule} would give no signal `
-      + `while the channel is ${bareNum(m)} to ${valueText(one.was, model.unit)} wide.`
-    : `The width conditions in ${listText(wasText(moved, model.unit))} are now ${M} too. Otherwise these rules would give no signal in narrower channels.`;
-  return {
-    params: out,
-    note: makeNote(out, {
-      id: moved.length === 1 ? 'N2' : 'N2a', at: name, field: name, moved: names, text, undo: snapshot(params, names),
-      undoLabel: `Undo the change of the width condition${moved.length === 1 ? '' : 's'}`, undone: conditionsUndone(moved, model.unit),
-    }, [name, ...names]),
-    memory: null,
-  };
+  const M = valueText(m.lo, model.unit);
+  const [one] = moved;
+  const single = moved.length === 1;
+  const was = valueText(one.was, model.unit);
+  const searched = isRanged(m);
+  let text;
+  if (searched) {
+    text = `${single ? `The width condition in ${one.rule} is now ${M} (was ${was})` : `The width conditions in ${listText(wasText(moved, model.unit))} are now ${M}`}`
+      + `, so only ${fieldLabel(field)} is searched.`;
+  } else {
+    text = single
+      ? `The width condition in ${one.rule} is now ${M} too (was ${was}). Otherwise ${one.rule} would give no signal while the channel is ${bareNum(m.lo)} to ${was} wide.`
+      : `The width conditions in ${listText(wasText(moved, model.unit))} are now ${M} too. Otherwise these rules would give no signal in narrower channels.`;
+  }
+  return makeNote(params, {
+    id: searched ? 'N4' : single ? 'N2' : 'N2a', at: field.name, field: field.name, moved: names, text, undo: before, down: moved,
+    undoLabel: `Undo the change of the width condition${single ? '' : 's'}`, undone: conditionsUndone(moved, model.unit),
+  }, [field.name, ...names]);
 };
 
 // ---- own numbers: add, clear, remove (nothing moves, the grey lines follow) ----
@@ -455,20 +484,7 @@ export const useHere = (model, params, name) => {
   if (!m || !isRanged(m)) return { params, note: null, memory: null };
   const list = blockingConditions(model, params, field, m).map((c) => ({ name: c.name, rule: c.rule, was: c.x.lo }));
   if (!list.length) return { params, note: null, memory: null };
-  const names = list.map((c) => c.name);
-  const next = names.reduce((acc, n) => setNumber(model, acc, n, m.lo, OPTIMIZE), params);
-  const X = valueText(m.lo, model.unit);
-  const text = list.length === 1
-    ? `The width condition in ${list[0].rule} is now ${X} (was ${valueText(list[0].was, model.unit)}), so only ${fieldLabel(field)} is searched.`
-    : `The width conditions in ${listText(wasText(list, model.unit))} are now ${X}, so only ${fieldLabel(field)} is searched.`;
-  return {
-    params: next,
-    note: makeNote(next, {
-      id: 'N4', at: name, field: name, moved: names, text, undo: snapshot(params, names),
-      undoLabel: `Undo the change of the width condition${list.length === 1 ? '' : 's'}`, undone: conditionsUndone(list, model.unit),
-    }, [name, ...names]),
-    memory: null,
-  };
+  return { ...conditionsDown(model, params, field, m, list, OPTIMIZE), memory: null };
 };
 
 // ---- Optimize: typing a range ----
@@ -484,6 +500,35 @@ export const commitRange = (model, params, name, key, x) => {
   const hi = numOf(next[name].max);
   if (lo == null && hi == null) return clearField(model, next, field, OPTIMIZE);
   return setParam(model, next, name, { value: lo != null && hi != null ? lo : null });
+};
+
+/**
+ * One of Min / Max / Step of a Min channel width typed in Optimize: `commitRange`, and the fixed conditions that added
+ * nothing before go down with the Min (C3) as soon as the range is right (both ends, in the limits, Min not above Max).
+ * Until then `memory` keeps the last right range. A cleared box moves nothing, also where another right range takes its
+ * place (a stored own number gets the common one).
+ * @param {Object|null} shown the note in the form. An edit of Max / Step moves nothing back, so the note of a move stays
+ *   with its Undo (`kept`): Min first, then Max is the usual order of typing.
+ * @returns {{params, note, memory, kept?}}
+ */
+export const commitMinWidthRange = (model, params, name, key, x, memory = null, shown = null) => {
+  const next = commitRange(model, params, name, key, x);
+  const field = widthFieldOf(model, name);
+  if (!field) return { params: next, note: null, memory };
+  const last = lastRight(model, params, field, OPTIMIZE, memory);
+  const m = typedWidthOf(model, next, field, OPTIMIZE);
+  const right = !m.empty && !m.invalid;
+  const res = right && x != null ? takeCoveredAlong(model, params, next, field, m, last, OPTIMIZE) : { params: next, note: null };
+  const later = m.invalid ? invalidMemory(next, name, last)
+    : memory?.kind === 'invalid' && memory.field !== name ? memory : null; // another field is still half typed
+  // the Min of the note was replaced: typed, or a stored own number was cleared
+  const newMin = key === 'min' || (right && !same(numOf(next[name].min), numOf(params[name]?.min)));
+  if (!res.note && !newMin && shown?.down && shown.at === name && noteHolds(shown, params)) {
+    const note = right ? conditionsDownNote(model, next, field, m, shown.down, shown.undo)
+      : { ...shown, expected: snapshot(next, Object.keys(shown.expected)) };
+    return { params: next, note, memory: later, kept: true };
+  }
+  return { ...res, memory: later };
 };
 
 export const PARTIAL_RANGE_TEXT = 'Enter both Min and Max, or clear both.';
