@@ -8,6 +8,7 @@ import {
   drawIndicatorAxis,
   drawIndicatorLine,
   drawPreWindowShading,
+  drawIntervalShading,
   drawSeriesPath,
   drawReferenceLines,
   pointTimes,
@@ -40,7 +41,7 @@ import { useTheme } from '../../theme/useTheme';
  * @returns {JSX.Element}
  */
 const IndicatorChart = ({
-  data, width, height, dateRange, subSeries = [], preWindowSpan = null, paneKey = null,
+  data, width, height, dateRange, subSeries = [], preWindowSpan = null, intervalSpans = null, paneKey = null,
   showAxisTitle = true, showDateAxis = true,
 }) => {
   const canvasRef = useRef(null);
@@ -112,6 +113,7 @@ const IndicatorChart = ({
       }
     }
     
+    drawIntervalShading(ctx, intervalSpans, chartDateRange, width, height);
     // Warm-up before the trading window (indicators are computed over the whole range)
     drawPreWindowShading(ctx, preWindowSpan, chartDateRange, width, height);
 
@@ -186,7 +188,7 @@ const IndicatorChart = ({
         ctx.clearRect(0, 0, width, height);
       }
     };
-  }, [data, width, height, dateRange, subSeries, preWindowSpan, theme, showAxisTitle, showDateAxis]);
+  }, [data, width, height, dateRange, subSeries, preWindowSpan, intervalSpans, theme, showAxisTitle, showDateAxis]);
 
   return (
     <div className="chart-wrapper">

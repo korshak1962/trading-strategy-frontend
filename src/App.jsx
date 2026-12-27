@@ -56,8 +56,10 @@ import {
 } from './utils/dates';
 import { DEFAULT_OBJECTIVE, OBJECTIVES, normalizeObjective } from './utils/objectives';
 import ChannelLayerControl from './components/charts/ChannelLayerControl';
+import IntervalLayerControl from './components/intervals/IntervalLayerControl';
 import { ruleChecklistMissing } from './utils/ruleChecklist';
 import { useStrategyChannelLayer } from './hooks/useStrategyChannelLayer';
+import { useYieldIntervals } from './hooks/useYieldIntervals';
 import {
   resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
   tradeChannelsMissing,
@@ -435,6 +437,8 @@ const App = () => {
     // The refs are set together with `results` (they are not render state)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [results, mode]);
+  // Yield intervals of the result: the toolbar row, the shading and what the Intervals tab shows
+  const yieldIntervals = useYieldIntervals(results, results?.ticker ?? ticker, resultTimeFrame ?? timeFrame);
   const tradeChannelsAbsent = useMemo(
     () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
   // Constructed chart layers Part 2: a stored result without the rule values (computed before they
@@ -601,7 +605,7 @@ const App = () => {
       }
       try {
         if (job.status === 'DONE' || (job.status === 'CANCELLED' && job.hasResult)) {
-          const result = await fetchOptimizationResult(job.jobId);
+          const result = await fetchOptimizationResult(job.jobId, job.ticker);
           if (cancelled) return;
           setResults(result);
           setError(null);
@@ -1589,6 +1593,11 @@ const App = () => {
   const resultPrices = results?.chartDataDTO?.prices || [];
   // Stage B (F-B3b): `{text, message, code}` entries: the plain `warningItems` message, the code in an ⓘ
   const resultWarnings = useMemo(() => warningEntries(results?.warnings, results?.warningItems), [results]);
+  // What "Load rates" of the result offers after a load (a new key per result: it starts anew)
+  const resultRerun = {
+    key: mode === 'optimize' ? `job-${optJobId}` : `bt-${backtestRunSeq.current}`,
+    againLabel: 'Run again', onAgain: () => handleSubmit(), disabled: loading || !!runBlocked,
+  };
   // The Helper is told the warnings of the result on screen
   useEffect(() => {
     recordWarnings(resultWarnings.map((w) => ({ code: w.code, message: w.message ?? w.text })), 'backtest');
@@ -2189,8 +2198,8 @@ const App = () => {
                     data-testid="result-warnings"
                   >
                     {resultWarnings.map((w, i) => <WarningLine key={i} entry={w} testId="result-warning" />)}
-                    <LoadRates key={mode === 'optimize' ? `job-${optJobId}` : `bt-${backtestRunSeq.current}`}
-                      warnings={resultWarnings} againLabel="Run again" onAgain={() => handleSubmit()} disabled={loading || !!runBlocked} />
+                    <LoadRates key={resultRerun.key} warnings={resultWarnings} againLabel={resultRerun.againLabel}
+                      onAgain={resultRerun.onAgain} disabled={resultRerun.disabled} />
                   </div>
                 )}
 
@@ -2198,7 +2207,7 @@ const App = () => {
                     fill the first screen and StrategyResults follows below at full width. */}
                 <div ref={setChartAreaNode} className={isFullscreen ? 'chart-fullscreen-active' : ''}>
                   {/* Toolbar: indicator picker + fullscreen toggle (also inside fullscreen) */}
-                  <div ref={setChartToolbarNode} className={`chart-toolbar${channelSource ? ' chart-toolbar--wrap' : ''}`}>
+                  <div ref={setChartToolbarNode} className={`chart-toolbar${channelSource || yieldIntervals.intervals ? ' chart-toolbar--wrap' : ''}`}>
                     <IndicatorPicker
                       seriesList={indicatorSeriesList}
                       showIndicators={showIndicators}
@@ -2223,6 +2232,8 @@ const App = () => {
                         layer={channelLayer}
                       />
                     )}
+                    <IntervalLayerControl intervals={yieldIntervals.intervals} on={yieldIntervals.on}
+                      onToggle={yieldIntervals.setOn} rerun={resultRerun} />
                     <button
                       type="button"
                       className="fullscreen-toggle-btn"
@@ -2258,6 +2269,7 @@ const App = () => {
                       tradeChannels={tradeChannelsOn && tradeChannels.length > 0 ? tradeChannels : null}
                       barChannelSources={barSources}
                       timeFrame={resultTimeFrame}
+                      intervalShading={yieldIntervals.shading}
                     />
                   </div>
 
@@ -2272,6 +2284,7 @@ const App = () => {
                       refreshKey: attemptsRefresh,
                     }}
                     fileContext={{ ticker, timeFrame, selectedStrategies, startDate, endDate }}
+                    rerun={resultRerun}
                     stability={results.channelStability ? {
                       baseConfig: stabilityBaseConfig,
                       onApplyParams: (params) => applyStabilityParams(stabilityBaseConfig, params),

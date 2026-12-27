@@ -5,7 +5,7 @@
 // timeframe (with the reason). Channels carry the A / B view toggle and "full-history view (A)";
 // Levels the date of their zone map ("map as of <bar>"); the volume profile what it covers.
 import { CHANNEL_VIEW } from '../../api/channelApi';
-import { CHANNELS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
+import { CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
 
 /**
  * @param {Object} props
@@ -14,7 +14,8 @@ import { CHANNELS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
  *   stale | inactive; Levels: `sub` is the date of the zone map (or what is being computed) and
  *   replaces "loading…"; Volume profile: `sub` says what it covers; `title` is the hover text
  *   (default: the message); an interest rate: `sub` is a muted remark ("info only", "from <date>"), `load`
- *   (what to load) shows "Load rates"
+ *   (what to load) shows "Load rates"; Yield intervals: `swatches` = the colours of both sides, `sub` = the
+ *   settings, `onRetry` after a failed request; they have nothing to edit
  * @param {(id: string) => void} props.onEdit
  * @param {(id: string) => void} props.onToggleHidden
  * @param {(id: string) => void} props.onRemove
@@ -28,7 +29,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
   if (chips.length === 0) return null;
   return (
     <div className="ic-chips" data-testid="ic-chips">
-      {chips.map(({ item, label, color, state, message, topUpLength, sub, title, load }) => (
+      {chips.map(({ item, label, color, state, message, topUpLength, sub, title, load, swatches, onRetry }) => (
         <div
           key={item.id}
           className={`ic-chip ic-chip--${state}${item.hidden ? ' ic-chip--hidden' : ''}`}
@@ -38,6 +39,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           title={title || message || undefined}
         >
           {color && <span className="ic-chip__swatch" style={{ background: color }} />}
+          {swatches?.map((c) => <span key={c} className="ic-chip__swatch ic-chip__swatch--side" style={{ background: c }} />)}
           <span className="ic-chip__label">{label}</span>
           {item.kind === CHANNELS && (
             <span className="ic-chip__sub">
@@ -63,6 +65,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           )}
           {item.kind === LEVELS && sub && <span className="ic-chip__sub" data-testid="ic-levels-asof">{sub}</span>}
           {item.kind === VOLUME_PROFILE && sub && <span className="ic-chip__sub" data-testid="ic-vp-sub">{sub}</span>}
+          {item.kind === INTERVALS && sub && <span className="ic-chip__sub" data-testid="ic-intervals-sub">{sub}</span>}
           {!isBuiltIn(item.kind) && sub && <span className="ic-chip__sub" data-testid="ic-chip-sub">{sub}</span>}
           {state === 'loading' && !(item.kind === LEVELS && sub) && <span className="ic-chip__sub">loading…</span>}
           {(state === 'error' || state === 'stale' || state === 'inactive') && message && (
@@ -88,7 +91,10 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
               Load rates
             </button>
           )}
-          <button type="button" className="ic-chip__btn" onClick={() => onEdit(item.id)} title="Edit parameters" aria-label={`Edit ${label}`} data-testid="ic-chip-edit">✎</button>
+          {onRetry && <button type="button" className="ic-chip__btn ic-chip__btn--text" onClick={onRetry} data-testid="ic-chip-retry">Retry</button>}
+          {item.kind !== INTERVALS && (
+            <button type="button" className="ic-chip__btn" onClick={() => onEdit(item.id)} title="Edit parameters" aria-label={`Edit ${label}`} data-testid="ic-chip-edit">✎</button>
+          )}
           <button
             type="button"
             className="ic-chip__btn"

@@ -186,6 +186,9 @@
   flex: none;
 }
 
+.ic-chip__swatch--side { border-radius: 2px; }
+.ic-chip__swatch--side + .ic-chip__swatch--side { margin-left: -4px; }
+
 .ic-chip__label {
   font-weight: 600;
 }

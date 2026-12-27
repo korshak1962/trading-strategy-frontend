@@ -1,6 +1,7 @@
 // src/api/strategyApi.js
 
 import { COMPACT_CHART_QUERY, decodeResult } from './compactChart';
+import { intervalsQuery } from '../utils/intervals';
 import { problemOf } from './httpClient';
 import { recordProblem } from '../helper/helperContextStore';
 import { withoutEmptyWidths } from '../components/strategyConstructor/runMinWidth';
@@ -46,7 +47,7 @@ export const getAvailableStrategies = async () => {
 
 export const submitStrategies = async (config) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/submitStrategies${COMPACT_CHART_QUERY}`, {
+    const response = await fetch(`${API_BASE_URL}/submitStrategies${COMPACT_CHART_QUERY}${intervalsQuery(config?.ticker)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
@@ -90,7 +91,7 @@ export const fetchSignalCharts = async (config) => {
 
 export const optimizeStrategies = async (config) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/optimize-strategies${COMPACT_CHART_QUERY}`, {
+    const response = await fetch(`${API_BASE_URL}/optimize-strategies${COMPACT_CHART_QUERY}${intervalsQuery(config?.ticker)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(config),
@@ -171,9 +172,9 @@ export const fetchCurrentOptimizationJob = async (logSince) => {
   return res.json();
 };
 
-/** GET /optimize-jobs/{jobId}/result → StrategyResultDTO (same shape as /optimize-strategies). */
-export const fetchOptimizationResult = async (jobId) => {
-  const res = await fetch(`${API_BASE_URL}/optimize-jobs/${encodeURIComponent(jobId)}/result${COMPACT_CHART_QUERY}`);
+/** GET /optimize-jobs/{jobId}/result → StrategyResultDTO (same shape as /optimize-strategies). `ticker`: the job's. */
+export const fetchOptimizationResult = async (jobId, ticker = null) => {
+  const res = await fetch(`${API_BASE_URL}/optimize-jobs/${encodeURIComponent(jobId)}/result${COMPACT_CHART_QUERY}${intervalsQuery(ticker)}`);
   if (!res.ok) throw await jobHttpError(res, 'Optimization result fetch failed');
   return decodeResult(await res.json());
 };

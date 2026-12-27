@@ -8,6 +8,7 @@ import { readsPeriodBefore, tradeChannelTitle } from '../../utils/channelLayer';
 import { panelDate } from '../../utils/barChannels';
 import { periodSoFar } from '../../api/timeframes';
 import { conditionLine, ruleHead, ruleSummary } from '../../utils/ruleChecklist';
+import { toneColor } from '../../utils/intervals';
 import { placeTooltip, TOOLTIP_MARGIN_PX } from '../../utils/tooltipPlacement';
 
 // m7: a signal comment (a constructed rule's text) is cut to this many characters in the tooltip.
@@ -445,6 +446,18 @@ const ChartTooltip = ({ tooltipData, priceOnly = false }) => {
         <div>Close: <span style={{ float: 'right' }}>{price.close.toFixed(2)}</span></div>
         <div>Volume: <span style={{ float: 'right' }}>{price.volume.toLocaleString()}</span></div>
       </div>
+
+      {/* Yield interval of the bar, while the shading is on */}
+      {tooltipData.interval && (
+        <div className="chart-tooltip-section" data-testid="tooltip-interval">
+          <div>
+            {tooltipData.interval.tone && <span className="vote-swatch" style={{ backgroundColor: toneColor(tooltipData.interval.tone) }} />}
+            {tooltipData.interval.label}
+            {tooltipData.interval.value && <span style={{ float: 'right', marginLeft: 12 }}>{tooltipData.interval.value}</span>}
+          </div>
+          {tooltipData.interval.note && <div className="chart-tooltip-muted">{tooltipData.interval.note}</div>}
+        </div>
+      )}
 
       {/* Hovered level zones (before the indicators) */}
       <ZoneSections zones={zones} />

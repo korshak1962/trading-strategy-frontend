@@ -35,6 +35,7 @@ import {
   describeZone, levelZoneSettingsFromStored, levelZoneSettingsToStore
 } from '../utils/levelZones';
 import InfoTooltip from './common/InfoTooltip';
+import { intervalAtBar, toneColor, toneFill } from '../utils/intervals';
 import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
 import { recordedChannels, recordedLines, fetchedLines, channelStatusText } from '../utils/barChannels';
 import { isClick, signalHitRadius, toggleBar, stepBar, viewWithBar, keyIsForeign, clickHelpText } from '../utils/barSelection';
@@ -242,6 +243,8 @@ const FOCUS_BARS_AFTER = 5;
  *   pane key (at most MAX_SUB_PANES, then a "+N panes hidden" note); the bar tooltip lists their values
  *   and the rule checklist (data.ruleChecklist).
  * @param {string|null} [props.timeFrame] - the timeframe of the run shown: how the dates of its bars are written
+ * @param {{intervals: Object, slopeAt: Function|null}|null} [props.intervalShading] - yield intervals to shade in every pane,
+ *   with a ribbon in the price pane and a line in the bar tooltip (hooks/useYieldIntervals.js); null = none
  * @returns {JSX.Element}
  */
 const ReporterStyleChart = ({
@@ -250,7 +253,8 @@ const ReporterStyleChart = ({
   showRangeSlider = true, votes = null, positionSpans = null, longOnly = false,
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
-  channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null, timeFrame = null
+  channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null, timeFrame = null,
+  intervalShading = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -258,6 +262,16 @@ const ReporterStyleChart = ({
 
   // Warm-up before the trading window, shaded on every pane (null = none).
   const warmupSpan = useMemo(() => preWindowSpan(data?.prices, windowStart), [data, windowStart]);
+
+  // Yield intervals, by the times of their first and last bars
+  const intervalSpans = useMemo(() => {
+    if (!intervalShading) return null;
+    const times = barTimesMs(data?.prices);
+    return intervalShading.intervals.runs.filter((r) => r.fromBar < times.length).map((r) => ({
+      startMs: times[r.fromBar], endMs: times[Math.min(r.toBar, times.length - 1)],
+      fill: toneFill(r.tone), ribbon: toneColor(r.tone),
+    }));
+  }, [intervalShading, data]);
 
   // Stability band of the selected chain node (null = none). Keyed by its dates, so a parent that
   // rebuilds the band object each render does not re-zoom the chart.
@@ -1068,6 +1082,8 @@ const ReporterStyleChart = ({
         indicators: indicatorValues,
         checklist,
         zones,
+        interval: intervalShading ? intervalAtBar(intervalShading.intervals, closestIndex,
+          { timeframe: runTimeFrame, slope: intervalShading.slopeAt?.(closestMs / 1000) }) : null,
         tradeChannels: barTradeChannels,
         tradeChannelStrategyNames: tradeChannelStrategies > 1,
         dock: pane === 'price' ? tooltipDock(clientX, clientY, closestMs) : null,
@@ -1080,7 +1096,7 @@ const ReporterStyleChart = ({
   }, [
     data, plotRange, visibleSeries, getPlotRect, trades, cumulativePoints, legSuffix, barIndexAtX, tooltipDock,
     findZonesAt, describeZones, votes, longOnly, tradeChannels, tradeChannelStrategies,
-    checklistModel, runTimeFrame
+    checklistModel, runTimeFrame, intervalShading
   ]);
 
   // The signal under the pointer (a bar of a trade), or null.
@@ -1780,6 +1796,7 @@ const ReporterStyleChart = ({
           priceRange={priceYRange}
           positionSpans={positionSpans}
           preWindowSpan={warmupSpan}
+          intervalSpans={intervalSpans}
           nextBarTriggers={nextBarTriggers}
           extraSlots={triggerSlots}
           stabilityBand={stabilitySpan}
@@ -1867,6 +1884,7 @@ const ReporterStyleChart = ({
           dateRange={plotRange}
           trades={trades}
           preWindowSpan={warmupSpan}
+          intervalSpans={intervalSpans}
         />
         <Crosshair
           show={showCrosshair}
@@ -1887,6 +1905,7 @@ const ReporterStyleChart = ({
           height={cumulativeChartHeight}
           dateRange={plotRange}
           preWindowSpan={warmupSpan}
+          intervalSpans={intervalSpans}
         />
         <Crosshair
           show={showCrosshair}
@@ -1910,6 +1929,7 @@ const ReporterStyleChart = ({
               dateRange={plotRange}
               subSeries={pane.series}
               preWindowSpan={warmupSpan}
+          intervalSpans={intervalSpans}
               paneKey={pane.key}
               showAxisTitle={!smallSubPanes}
               showDateAxis={!smallSubPanes || paneIndex === subPanes.shown.length - 1}

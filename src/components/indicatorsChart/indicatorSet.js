@@ -10,6 +10,7 @@
 //   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
+//   yield intervals:    { id, kind: 'YIELD_INTERVALS', params: {}, hidden } - nothing to set, at most one per set
 // An information-only rate (rateSeries.js) also has `info: true` and its `name`: its chip stays, inactive, while the
 // server does not offer the series (Russian rates switched off).
 // `color` is a theme token reference ('var(--chart-series-N)', follows a theme switch) or a hex
@@ -32,7 +33,8 @@ export const STORAGE_KEY = 'tsf.indicatorsChart.v1';
 export const CHANNELS = 'CHANNELS';
 export const LEVELS = 'LEVELS';
 export const VOLUME_PROFILE = 'VOLUME_PROFILE';
-export const BUILT_IN_KINDS = Object.freeze([CHANNELS, LEVELS, VOLUME_PROFILE]);
+export const INTERVALS = 'YIELD_INTERVALS';
+export const BUILT_IN_KINDS = Object.freeze([CHANNELS, LEVELS, VOLUME_PROFILE, INTERVALS]);
 /** Above this many visible lines the hover tooltip gets heavy: a warning, not a limit. */
 export const PRACTICAL_LINE_LIMIT = 40;
 
@@ -155,6 +157,7 @@ export const itemLabel = (item, descriptor) => {
   if (item.kind === CHANNELS) return 'Channels';
   if (item.kind === LEVELS) return 'Levels';
   if (item.kind === VOLUME_PROFILE) return 'Volume profile';
+  if (item.kind === INTERVALS) return 'Yield intervals';
   const name = descriptor?.displayName || item.name || item.kind;
   const { n, benchmark, mode } = specOf(item, descriptor);
   const args = [n, benchmark, mode].filter((a) => a !== null && a !== undefined);
@@ -269,7 +272,7 @@ const infoFields = (raw) => (raw.info === true ? { info: true, name: typeof raw.
 
 /**
  * Drops broken entries of a restored set against the registry descriptors (B4): an unknown kind,
- * a malformed entry, or a second Channels / Levels / Volume profile item. Registry params outside the
+ * a malformed entry, or a second item of a built-in overlay. Registry params outside the
  * descriptor's range fall back to the default. Returns {items, dropped: [text]}.
  * `descriptors` null: the registry is not known yet - registry entries are kept unchecked.
  */
@@ -281,6 +284,7 @@ export const sanitizeItems = (rawItems, descriptors) => {
   let hasChannels = false;
   let hasLevels = false;
   let hasVolumeProfile = false;
+  let hasIntervals = false;
   for (const raw of rawItems || []) {
     if (!raw || typeof raw !== 'object' || typeof raw.kind !== 'string') { dropped.push('an unreadable entry'); continue; }
     const id = typeof raw.id === 'string' && raw.id && !ids.has(raw.id) ? raw.id : newItemId();
@@ -302,6 +306,12 @@ export const sanitizeItems = (rawItems, descriptors) => {
       if (hasVolumeProfile) continue;
       hasVolumeProfile = true;
       items.push({ id, kind: VOLUME_PROFILE, params: sanitizeVolumeProfileParams(raw.params), hidden });
+      continue;
+    }
+    if (raw.kind === INTERVALS) {
+      if (hasIntervals) continue;
+      hasIntervals = true;
+      items.push({ id, kind: INTERVALS, params: {}, hidden });
       continue;
     }
     if (descriptors === null) {

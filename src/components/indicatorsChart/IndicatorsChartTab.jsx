@@ -3,7 +3,7 @@
 // The "Indicators Chart" tab (TASK stage B, architect §6.2): the former Channel Explorer turned
 // into a workspace. Candles of one ticker / timeframe / period on the shared PriceWorkspaceChart,
 // any number of registry indicators from "Add indicator" (GET /api/indicators/*), plus the
-// Channels, Levels and Volume profile overlays. Bars outside the strategy run session are shaded (Q1 = A), the
+// Channels, Levels, Volume profile and Yield intervals overlays. Bars outside the strategy run session are shaded (Q1 = A), the
 // open bar and provisional values are drawn hollow / dashed (Q8), a stale SMA tail is offered for
 // calculation in an inline panel (Q3). The route key stays `channels` (D7): the Screener's deep
 // links and old URLs keep working, and a deep link adds the channels overlay by itself.
@@ -20,6 +20,7 @@ import { createChannelLayer } from '../charts/workspace/layers/channelLayer';
 import { createIndicatorLayer } from '../charts/workspace/layers/indicatorLayer';
 import { createSessionShadeLayer } from '../charts/workspace/layers/sessionShadeLayer';
 import { createLevelLayer } from '../charts/workspace/layers/levelLayer';
+import { createIntervalLayer } from '../charts/workspace/layers/intervalLayer';
 import { createVolumeProfileLayer } from '../charts/workspace/layers/volumeProfileLayer';
 import { paneKeyOf, paneRangeOf, PRICE_PANE_KEY } from '../charts/workspace/panes';
 import { toBarTime, formatBarKey } from '../charts/workspace/bars';
@@ -36,8 +37,9 @@ import ChannelsPanel from './ChannelsPanel';
 import LevelZoneCard from './LevelZoneCard';
 import { useIndicatorSet } from './useIndicatorSet';
 import { useChannelsOverlay } from './useChannelsOverlay';
+import { intervalsChipState, useIntervalsOverlay } from './useIntervalsOverlay';
 import {
-  CHANNELS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, detectorApiParams,
+  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, detectorApiParams,
   effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
 import {
@@ -144,6 +146,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const channelsItem = items.find(it => it.kind === CHANNELS) || null;
   const levelsItem = items.find(it => it.kind === LEVELS) || null;
   const vpItem = items.find(it => it.kind === VOLUME_PROFILE) || null;
+  const intervalsItem = items.find(it => it.kind === INTERVALS) || null;
   // What the Helper is told about this tab (fields visible on screen only)
   useHelperScreenContext('channels', () => ({
     ticker,
@@ -415,6 +418,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   }, [overlay.setSelectedKey]);
   const onSelectedChannel = useCallback((ch) => setSelectedChannel(ch), []);
 
+  // ---- yield intervals ----
+  const yields = useIntervalsOverlay(pricesKey === activeKey && prices.length > 0 ? active : null, Boolean(intervalsItem), prices.length);
+
   // ---- derived: series per item, chips, layers ----
   const st = storeRef.current;
   const columns = st.key === activeKey ? st.columns : null;
@@ -522,6 +528,10 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const sessionRule = meta?.runSession?.rule || null;
   const layers = useMemo(() => {
     const list = [];
+    // first = under the other shadings
+    if (intervalsItem && !intervalsItem.hidden && yields.layerData) {
+      list.push({ id: intervalsItem.id, factory: createIntervalLayer, data: yields.layerData });
+    }
     if (barMarks && barMarks.offSession.size > 0) {
       list.push({
         id: '__session__',
@@ -582,7 +592,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     return list;
   }, [barMarks, sessionRule, levelsItem, levels.map, levelZonesShown, selectedZoneId, onSelectZone, vpItem, vpData, itemViews, columnTimes, channelsItem, overlay.result,
     overlay.channels, overlay.zoomChannels, overlay.runId, overlay.exits, overlay.selectedKey, hierarchyMode,
-    handleChartSelect, onSelectedChannel, activeTf]);
+    handleChartSelect, onSelectedChannel, activeTf, intervalsItem, yields.layerData]);
 
   // The channel layer keeps its instance only while its data object is stable: memoise it apart.
   const stableLayers = useStableChannelData(layers, channelsItem?.id);
@@ -623,13 +633,15 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           sub: 'visible range · bars spread evenly',
           title: message ? undefined : 'Volume by price over the visible bars; each bar’s volume is spread evenly over its low–high range',
         });
+      } else if (item.kind === INTERVALS) {
+        out.push({ item, label: 'Yield intervals', color: null, ...intervalsChipState(yields, active?.ticker) });
       } else {
         const v = itemViews.find(x => x.item.id === item.id);
         if (v) out.push({ item, label: v.label, color: item.color, state: v.state, message: v.message, topUpLength: v.topUpLength, sub: v.sub, title: v.title, load: v.load });
       }
     }
     return out;
-  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, active, activeKey, pricesKey, prices, volumeState]);
+  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, active, activeKey, pricesKey, prices, volumeState, yields]);
 
   // ---- stale SMA tail (Q3) ----
   const staleKey = (n) => `${active?.ticker}|${active?.tf}|${n}`;
@@ -682,6 +694,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const [rateLoad, setRateLoad] = useState(INITIAL_RATE_LOAD);
   const rateFlow = useRef(null);
   const rateRequest = useRef(null);
+  const reloadIntervals = yields.reload;
   useEffect(() => {
     rateFlow.current = createRateLoad({ fetchRates, loadRates }, setRateLoad);
     return () => rateFlow.current.stop();
@@ -698,8 +711,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       for (const k of [...cache.keys()]) if (isRateSeries(descriptorByName.get(k.split(':')[0]))) cache.delete(k);
     }
     setRefreshNonce(x => x + 1);
+    reloadIntervals();
     bump();
-  }, [rateLoad, descriptorByName, bump]);
+  }, [rateLoad, descriptorByName, bump, reloadIntervals]);
 
   const dismissStale = () => {
     if (staleOffers.length === 0) { setTopUp({ busy: false, error: null, done: null }); return; }
@@ -717,6 +731,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     return d?.infoOnly ? { info: true, name: d.displayName } : {};
   };
   const openAdd = (kind) => {
+    if (kind === INTERVALS) { set.add({ kind, params: {}, hidden: false }); return; } // nothing to set
     const d = descriptorByName.get(kind);
     // a rate without parameters needs no dialog; its colour is changed with the chip's Edit
     if (isRateSeries(d) && !(d.params || []).length) set.add({ kind, params: {}, color: nextColor(items), hidden: false, ...addFields(kind) });
@@ -854,6 +869,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           hasChannels={Boolean(channelsItem)}
           hasLevels={Boolean(levelsItem)}
           hasVolumeProfile={Boolean(vpItem)}
+          hasYieldIntervals={Boolean(intervalsItem)}
           onPick={openAdd}
         />
         <IndicatorChips

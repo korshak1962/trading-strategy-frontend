@@ -77,6 +77,7 @@ Hovering over a bar shows a tooltip with:
 - when channels are drawn, a **Channel <TF> (selected / drawn)** block with the **Upper** and **Lower** line values and the close's **Position** in the channel (0 = lower line, 1 = upper line) on that bar;
 - **Level zone** rows for the zones under the cursor's price (section 6.3);
 - a **Volume profile** row when the cursor is over the profile (section 7);
+- the side of the yield while **Yield intervals** is on (section 8);
 - **Off session** on bars outside the strategy run session (section 2.4).
 
 With more than 40 visible indicator lines a notice says "N lines are drawn: the hover tooltip gets heavy above about 40. Hide the ones you do not need." It is a warning, not a limit.
@@ -125,12 +126,12 @@ Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, �
 ### 3.1 Adding an indicator
 
 **How to**
-1. Click **+ Add indicator**. The menu lists every indicator, then the interest rates under the headings **Rates** and **Rates (information only)**, then three overlays: **Channels**, **Levels**, **Volume profile**.
+1. Click **+ Add indicator**. The menu lists every indicator, then the interest rates under the headings **Rates** and **Rates (information only)**, then four overlays: **Channels**, **Levels**, **Volume profile**, **Yield intervals**.
 2. Each indicator row shows its unit on the right (price, percent, ratio, price range, % a year…). A greyed-out row shows why it cannot be added: "not supported on Hour yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
 3. Pick one. The **Add <name>** dialog opens with the default parameters. An interest rate without parameters is added at once; change its colour with **✎** on its chip.
 4. Change the parameters and the **Colour**, click **OK** (or **Cancel** / **Esc** / a click outside the dialog to cancel).
 
-You can add the same indicator several times with different parameters (e.g. SMA(20), SMA(50), SMA(200)). **Channels**, **Levels** and **Volume profile** can be added once each; when already on the chart their row says **added** and is disabled ("… already on the chart: edit their chip").
+You can add the same indicator several times with different parameters (e.g. SMA(20), SMA(50), SMA(200)). **Channels**, **Levels**, **Volume profile** and **Yield intervals** can be added once each; when already on the chart their row says **added** and is disabled. **Yield intervals** has nothing to set, so it is added at once, without a dialog.
 
 ### 3.2 The parameter dialog
 
@@ -202,7 +203,7 @@ An indicator needs some bars before it can give its first value. The history bef
 ### 3.5 Indicator chips
 
 Every item on the chart has a chip in the toolbar next to **+ Add indicator**: colour swatch, label, and buttons:
-- **✎** — edit the parameters (same dialog, titled **Edit <name>**);
+- **✎** — edit the parameters (same dialog, titled **Edit <name>**); not on **Yield intervals**, which has none;
 - **●** / **◌** — hide / show (a hidden item stays in the set, greyed);
 - **×** — remove.
 
@@ -254,7 +255,7 @@ This is the only action on this tab that writes data.
 **Purpose.** You do not have to rebuild your indicator set every time.
 
 **Behavior**
-- The list of chips (indicators with their parameters, colours and hidden state, plus the Channels, Levels and Volume profile overlays with their settings) is saved automatically in this browser after every change. It comes back after a reload and applies to whatever ticker you load next.
+- The list of chips (indicators with their parameters, colours and hidden state, plus the Channels, Levels, Volume profile and Yield intervals overlays with their settings) is saved automatically in this browser after every change. It comes back after a reload and applies to whatever ticker you load next.
 - There is one set per browser; it is not shared with other users or devices and is not stored on the server. A private window or blocked site storage keeps it only for the current page.
 - When a saved indicator no longer exists in the app, it is dropped on restore with a notice: "Removed from the saved indicator set: <name> (no longer in the indicator registry)." Close it with **×**. A saved parameter that is out of the allowed range is reset to the default.
 - The **Log** / linear choice is also remembered in this browser.
@@ -411,7 +412,33 @@ These grey messages are not errors. A red message is a request error (try again)
 
 ---
 
-## 8. Opening this tab from other tabs, links, Back / Forward
+<a id="yield-intervals"></a>
+## 8. Yield intervals
+
+**Purpose.** Shades the time in which US 2Y yields were rising or falling, *as known on each bar*. US tickers only.
+
+**How to:** **+ Add indicator** → **Yield intervals**. The chip shows both colours and the settings, "SMA 20 · band 0.005". **●** hides and shows the shading, **×** removes it.
+
+**Behavior**
+- Amber = **Yields rising**, violet = **Yields falling**: a faint shade in every pane and a solid strip at the bottom of the price pane.
+- The side comes from the slope of the 20-day average of the US 2Y yield. It changes to rising above +0.005 and to falling below −0.005 percentage points per day; in between the old side stays (the *dead band*), so small moves do not change it. The settings are fixed.
+- *A reversal is seen late.* An interval begins some days after the true top or bottom of the yield; nobody could have known earlier. The colour changes at the left edge of the first bar on which the new side was known.
+- The side does not depend on the ticker or on the **From** date.
+- The tooltip names the side, since when it holds, and the slope: "slope +0.0096 pp per day (yield of 2026-12-23)". If the slope of the bar could not be loaded, it names the slope at the start of the interval: "at the change: slope …".
+- A bar without a known side stays plain; the tooltip says "Yield side not known" and the reason: "US 2Y yield not loaded for <date>" "too few values for the average" or "no value for this bar".
+- *No forecast.* Falling yields are not a sign to buy: in the recessions of 2001, 2008 and in March 2020 yields fell together with stocks.
+- To see how a strategy did on each side, run it and open the tab [Intervals](backtest.md#intervals-tab).
+
+| Chip message | Meaning / what to do |
+|---|---|
+| "US tickers only" | The ticker is not a US one: nothing is drawn. In the menu the row is greyed out with the same text. |
+| "US 2Y yield not loaded for <date>" | Press **Load rates**; the shading is then drawn again. |
+| "No yield data for this period" | No bar of the chart has a known side. |
+| red "✕ <message>" with **Retry** | The intervals could not be read. |
+
+---
+
+## 9. Opening this tab from other tabs, links, Back / Forward
 
 - **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (so a filter with no yield limit opens with **Max Annual Yield (%)** at 10000, not the 200 default), view A, and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59&view=FULL`. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
 - **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.

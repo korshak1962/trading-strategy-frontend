@@ -53,6 +53,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 ## D
 
 - **Data window** — The **Start Date** .. **End Date** range: all bars the strategies walk and learn from. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
+- **Dead band** — A zone around zero in which the side of the yield does not change: 0.005 percentage points per day up or down. Without it every small move would start a new interval. → [indicators-chart.md](indicators-chart.md#yield-intervals)
 - **Detection variant (levels)** — An alternative, experimental way of building the level zone map, for comparison on the chart only; strategies use the one marked "used by strategies". → [indicators-chart.md](indicators-chart.md#62-adding-levels-and-the-options)
 - **Download job** — One run of the downloader over a list of tickers; only one runs at a time. → [watchlist-and-data.md](watchlist-and-data.md#33-download-job-panel)
 - **Draft channel** — A channel not yet long and wide enough to be confirmed; drawn dashed and faded, it may still change. → [indicators-chart.md](indicators-chart.md#53-channel-options-and-parameters)
@@ -265,6 +266,10 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **WFE (walk-forward efficiency)** — Annual return on the Check half divided by annual return on the Fit half, for the Fit-best parameters. → [backtest.md](backtest.md#36-parameter-stability-by-channel-optimize-only)
 - **Win rate (closed)** — Share of closed trades with a profit; an open position is not counted. → [backtest.md](backtest.md#43-performance-tab)
 - **Within (the last k bars)** — True when a market event happened on this bar or on any of the k − 1 bars before, counted in bars of the run. → [constructor.md](constructor.md#within-and-from-the-last-event)
+
+## Y
+
+- **Yield interval** — A stretch of time in which US 2Y yields are counted as rising or as falling, as known on each bar. It begins some days after the true top or bottom. A trade belongs to the interval of its entry. → [indicators-chart.md](indicators-chart.md#yield-intervals), [backtest.md](backtest.md#intervals-tab)
 
 ## Z
 

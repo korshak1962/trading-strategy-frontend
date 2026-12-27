@@ -7,7 +7,8 @@ import {
   drawDateAxis,
   drawPnLAxis,
   drawIndividualTradeBars,
-  drawPreWindowShading
+  drawPreWindowShading,
+  drawIntervalShading
 } from '../../utils/ChartDrawingUtils';
 import { extractTradesFromSignals } from '../../utils/ChartDataUtils';
 import { parseExchangeTs, exchangeToday } from '../../utils/dates';
@@ -26,7 +27,7 @@ import { useTheme } from '../../theme/useTheme';
  * @param {{endMs: number}|null} [props.preWindowSpan] - warm-up before tradeStart to shade
  * @returns {JSX.Element}
  */
-const PnLChart = ({ data, width, height, dateRange, trades, axisTitle, preWindowSpan = null }) => {
+const PnLChart = ({ data, width, height, dateRange, trades, axisTitle, preWindowSpan = null, intervalSpans = null }) => {
   const canvasRef = useRef(null);
   // Colours are read from the theme tokens at draw time: redraw on a theme switch
   const { theme } = useTheme();
@@ -96,6 +97,7 @@ const PnLChart = ({ data, width, height, dateRange, trades, axisTitle, preWindow
       }
     }
     
+    drawIntervalShading(ctx, intervalSpans, chartDateRange, width, height);
     // Warm-up before the trading window (drawn whatever the pane shows; no trades there anyway)
     drawPreWindowShading(ctx, preWindowSpan, chartDateRange, width, height);
 
@@ -144,7 +146,7 @@ const PnLChart = ({ data, width, height, dateRange, trades, axisTitle, preWindow
         ctx.clearRect(0, 0, width, height);
       }
     };
-  }, [data, width, height, dateRange, trades, axisTitle, preWindowSpan, theme]);
+  }, [data, width, height, dateRange, trades, axisTitle, preWindowSpan, intervalSpans, theme]);
 
   return (
     <div className="chart-wrapper">

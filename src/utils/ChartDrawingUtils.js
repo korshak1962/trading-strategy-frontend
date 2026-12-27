@@ -1503,6 +1503,33 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.restore();
   };
 
+  /** Height of the interval ribbon, px. */
+  export const INTERVAL_RIBBON_PX = 5;
+
+  /**
+   * Yield intervals: each span filled from the left edge of its first bar to the right edge of its last one; with
+   * `ribbon` also a solid strip right above the date labels (price pane). x only, so every pane can call it.
+   * @param {Array<{startMs, endMs, fill, ribbon}>|null} spans - first / last bar of each interval (ribbon: its solid colour)
+   * @param {[Date, Date]} dateRange - the pane's plot range
+   */
+  export const drawIntervalShading = (ctx, spans, dateRange, width, height, { ribbon = false } = {}) => {
+    if (!spans?.length || !(dateRange?.[0] instanceof Date) || !(dateRange[1] instanceof Date)) return;
+    if (!(dateRange[1].getTime() > dateRange[0].getTime())) return;
+    ctx.save();
+    spans.forEach((s) => {
+      const x0 = Math.max(0, timeToX(barSlotMs(s.startMs, dateRange, 0, 0)[0], dateRange, width));
+      const x1 = Math.min(width, timeToX(barSlotMs(s.endMs, dateRange, 0, 0)[1], dateRange, width));
+      if (!(x1 > x0)) return;
+      ctx.fillStyle = resolveColor(s.fill);
+      ctx.fillRect(x0, 0, x1 - x0, height);
+      if (ribbon) {
+        ctx.fillStyle = resolveColor(s.ribbon);
+        ctx.fillRect(x0, height - DATE_AXIS_BAND - INTERVAL_RIBBON_PX, x1 - x0, INTERVAL_RIBBON_PX);
+      }
+    });
+    ctx.restore();
+  };
+
   // Parameter stability by channel: the selected chain node's Fit half (light tint) and Check half
   // (stronger tint, the recent stretch the fit-best params are checked on), a solid node-start
   // line, a dashed midpoint line and the labels "Fit" / "Check".

@@ -54,6 +54,7 @@
 
 import { timeframeCodes } from './timeframes';
 import { COMPACT_CHART_QUERY, decodePreview } from './compactChart';
+import { intervalsQuery } from '../utils/intervals';
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
@@ -1474,7 +1475,7 @@ export const previewRequest = ({ definition = null, key = null, ticker, timeFram
 
 /** POST /preview with a previewRequest() body → normalized PreviewDTO; 400 (validation / no SMA / wrong TF). */
 export const previewConstructed = async (body) => {
-  const res = await apiRequest(`${API_BASE_URL}/preview${COMPACT_CHART_QUERY}`, { method: 'POST', ...jsonBody(body) }, 'Preview failed');
+  const res = await apiRequest(`${API_BASE_URL}/preview${COMPACT_CHART_QUERY}${intervalsQuery(body?.ticker)}`, { method: 'POST', ...jsonBody(body) }, 'Preview failed');
   return normalizePreview(decodePreview(await readJson(res)));
 };
 
