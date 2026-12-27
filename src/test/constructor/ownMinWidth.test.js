@@ -176,6 +176,49 @@ describe('run: common and own numbers', () => {
     expect(own.note.at).toBe(H);
   });
 
+  describe('Optimize: clearing a box never moves a condition', () => {
+    /** Commits `[name, key, number]` one after another, with a fresh model each time as the form has. */
+    const type = (start, edits, opts) => edits.reduce((r, [name, key, x]) => commitMinWidthRange(
+      run(r.params, opts), r.params, name, key, x, r.memory, r.note), { params: start, note: null, memory: null });
+    const stored = { setting: { unit: 'PCT', value: 5, hour: 10 } };
+
+    it('stored: the common range is written, the condition stays; a new Min starts from the common number', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      ['min', 'max', 'step'].forEach((key) => {
+        const r = type(params, [[H, key, null]], stored);
+        expect(r.params[H]).toMatchObject({ value: 5, min: 5, max: 5 });
+        expect(r.params[X]).toBe(params[X]);
+        expect(r.note).toBeNull();
+        // as in Backtest: 10 is above the common 5 now, a filter of its own
+        const again = type(params, [[H, key, null], [H, 'min', 3]], stored);
+        expect(again.params[H]).toMatchObject({ min: 3, max: 5 });
+        expect(again.params[X]).toBe(params[X]);
+      });
+      const backtest = commitMinWidth(run(params, stored), params, H, null);
+      expect(values(commitMinWidth(run(backtest.params, stored), backtest.params, H, 3, backtest.memory).params, H, X)).toEqual([3, 10]);
+    });
+
+    it('stored: the note of an earlier move ends when clearing puts another Min there', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      const r = type(params, [[H, 'min', 3], [H, 'max', null]], stored);
+      expect(values(r.params, H, X)).toEqual([5, 3]);
+      expect(r.note).toBeNull();
+    });
+
+    it('added: half cleared keeps the last right range, both cleared means the common number', () => {
+      const params = paramsOf({ [H]: p(10), [X]: p(10) });
+      const half = type(params, [[H, 'min', null]]);
+      expect(half.params[X]).toBe(params[X]);
+      const again = type(params, [[H, 'min', null], [H, 'min', 8]]);
+      expect(values(again.params, H, X)).toEqual([8, 8]);
+      expect(again.note.id).toBe('N4');
+      const both = type(params, [[H, 'min', null], [H, 'max', null]]);
+      expect(both.params[H]).toMatchObject({ value: null, min: null, max: null });
+      expect(both.params[X]).toBe(params[X]);
+      expect(type(both.params, [[H, 'min', 3], [H, 'max', 6]]).params[X]).toBe(params[X]);
+    });
+  });
+
   it('errors name the timeframe', () => {
     const params = paramsOf({ [H]: p(100) });
     expect(plain(fieldProblem(run(params), params, H, 'backtest'))).toBe('Min channel width, Hour, must be from 0 to below 100 %.');

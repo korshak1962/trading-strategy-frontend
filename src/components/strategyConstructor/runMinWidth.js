@@ -505,7 +505,8 @@ export const commitRange = (model, params, name, key, x) => {
 /**
  * One of Min / Max / Step of a Min channel width typed in Optimize: `commitRange`, and the fixed conditions that added
  * nothing before go down with the Min (C3) as soon as the range is right (both ends, in the limits, Min not above Max).
- * Until then `memory` keeps the last right range.
+ * Until then `memory` keeps the last right range. A cleared box moves nothing, also where another right range takes its
+ * place (a stored own number gets the common one).
  * @param {Object|null} shown the note in the form. An edit of Max / Step moves nothing back, so the note of a move stays
  *   with its Undo (`kept`): Min first, then Max is the usual order of typing.
  * @returns {{params, note, memory, kept?}}
@@ -517,10 +518,12 @@ export const commitMinWidthRange = (model, params, name, key, x, memory = null, 
   const last = lastRight(model, params, field, OPTIMIZE, memory);
   const m = typedWidthOf(model, next, field, OPTIMIZE);
   const right = !m.empty && !m.invalid;
-  const res = right ? takeCoveredAlong(model, params, next, field, m, last, OPTIMIZE) : { params: next, note: null };
+  const res = right && x != null ? takeCoveredAlong(model, params, next, field, m, last, OPTIMIZE) : { params: next, note: null };
   const later = m.invalid ? invalidMemory(next, name, last)
     : memory?.kind === 'invalid' && memory.field !== name ? memory : null; // another field is still half typed
-  if (!res.note && key !== 'min' && shown?.down && shown.at === name && noteHolds(shown, params)) {
+  // the Min of the note was replaced: typed, or a stored own number was cleared
+  const newMin = key === 'min' || (right && !same(numOf(next[name].min), numOf(params[name]?.min)));
+  if (!res.note && !newMin && shown?.down && shown.at === name && noteHolds(shown, params)) {
     const note = right ? conditionsDownNote(model, next, field, m, shown.down, shown.undo)
       : { ...shown, expected: snapshot(next, Object.keys(shown.expected)) };
     return { params: next, note, memory: later, kept: true };

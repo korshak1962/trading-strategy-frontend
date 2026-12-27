@@ -278,6 +278,23 @@ describe('units and Channel width comparisons', () => {
     expect(widthLine(model, low.params, K)).toMatchObject({ id: 'L1', action: null });
   });
 
+  it('Optimize in × ATR: a Min below takes "at least k × ATR 14" along, the condition in % stays', () => {
+    const { model, params } = atr(7);
+    const type = (...edits) => edits.reduce((r, [key, x]) => commitMinWidthRange(model, r.params, A, key, x, r.memory, r.note), { params, note: null, memory: null });
+    const r = type(['min', 5]);
+    expect(r.params[A]).toMatchObject({ min: 5, max: 7 });
+    expect(r.params[K]).toMatchObject({ value: 5, min: 5, max: 5 });
+    expect(r.params[X]).toBe(params[X]);
+    expect(plain(r.note.text)).toBe('The width condition in R1 is now 5 × ATR (was 7 × ATR), so only Min channel width is searched.');
+    expect(undo(r.params, r.note)[K]).toEqual(params[K]);
+    // 4 is outside the limits of × ATR (5 to 20): nothing moves until the number is right
+    const wrong = type(['min', 4]);
+    expect(wrong.note).toBeNull();
+    expect(wrong.params[K]).toBe(params[K]);
+    const right = type(['min', 4], ['min', 6]).params;
+    expect([right[A].min, right[K].min, right[K].max]).toEqual([6, 6, 6]);
+  });
+
   it('Channel width in % against a number is the same as Width, % of price', () => {
     const c = { id: 1, condition: { type: 'COMPARE', op: 'GT', tolerancePct: 0, left: { kind: 'CH_WIDTH', mode: 'PCT', tf: 'RUN', offset: 0, level: 0, channel: channel() }, right: { kind: 'CONST', value: 10 } } };
     const N = 'R1.C1.right.const';
@@ -536,6 +553,25 @@ describe('Optimize: Min channel width takes the fixed condition along (C3)', () 
       expect(r.note.id).toBe('N4');
       expect(undo(r.params, r.note)[X]).toEqual(params[X]);
     });
+  });
+
+  it('different widths: clearing moves nothing; one end retyped starts from the last range, both ends from nothing', () => {
+    const rules = [rule(1, 'LongOpen', [metric(1, 'EXISTS', { min: 1 }, { own: 0.05 }), width(2, 10, { own: 0.1 })])];
+    const { model, params } = setup(rules, { 'R1.C1.min': p(1), [X]: p(10), [M]: p(10) }, { savedMinWidth: saved(null, [5, 10]) });
+    [[['min', null]], [['max', null]], [['min', null], ['max', null]]].forEach((edits) => {
+      const r = type(model, params, edits);
+      expect(r.params[X]).toBe(params[X]);
+      expect(r.note).toBeNull();
+    });
+    expect(range(type(model, params, [['min', null], ['min', 8]]).params, X)).toEqual([8, 8]);
+    expect(range(type(model, params, [['min', null], ['max', null], ['min', 8], ['max', 12]]).params, X)).toEqual([8, 8]);
+  });
+
+  it('a common number that must not be empty: clearing changes nothing and keeps the note', () => {
+    const { model, params } = v4();
+    const r = type(model, params, [['min', 8], ['max', null]]);
+    expect([range(r.params, M), range(r.params, X)]).toEqual([[8, 10], [8, 8]]);
+    expect(r.note.id).toBe('N4');
   });
 });
 
