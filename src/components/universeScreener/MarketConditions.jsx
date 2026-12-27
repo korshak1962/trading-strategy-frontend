@@ -33,6 +33,7 @@ export default function MarketConditions({ market, resultId, again = null }) {
               </span>
             )}
             <span className={open ? 'font-semibold' : ''}>{line.title}</span> {line.text}
+            {c.earlierText && <div className="mt-1" data-testid="market-condition-earlier">{c.earlierText}</div>}
             {load && i === loadAt && (
               <LoadRates key={resultId} warnings={missingRateEntries(market)}
                 againLabel={again.label} onAgain={again.run} disabled={again.disabled} />

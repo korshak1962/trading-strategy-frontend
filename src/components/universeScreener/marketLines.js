@@ -34,6 +34,17 @@ export const missingRateEntries = (market) => market.filter((c) => c.reason === 
 /** Does the result miss a rate that "Load rates" can load? */
 export const missesRate = (market) => (market || []).some((c) => c.status === 'NOT_EVALUATED' && c.reason === RATE_MISSING);
 
+/** Were some tickers judged by an earlier value than the line's? Then its answer is not the answer of every ticker. */
+export const judgedEarlier = (c) => !!c.earlierText || c.earlierTickers > 0;
+
+/** Can no ticker pass because of a failed market condition? */
+export const failsForAll = (market) => (market || []).some((c) => c.status === 'FAIL' && !judgedEarlier(c));
+
+const openResult = (c, loadable) => {
+  if (judgedEarlier(c)) return loadable ? 'A ticker that needs it cannot pass until it is loaded.' : 'A ticker that needs it could not pass.';
+  return loadable ? 'No ticker can pass until it is loaded.' : 'No ticker could pass.';
+};
+
 /**
  * One market condition in words: `{status, title, text}`.
  * `canLoad`: the box offers "Load rates" (the latest result); an older result only says what happened.
@@ -41,23 +52,26 @@ export const missesRate = (market) => (market || []).some((c) => c.status === 'N
 export const marketLine = (c, canLoad = false) => {
   if (c.status === 'NOT_EVALUATED') {
     const missing = c.reason === RATE_MISSING;
-    const last = isNum(c.lastValue) ? ` the last value is ${yieldText(c.lastValue)}${c.lastValueDate ? ` of ${c.lastValueDate}` : ''}.` : null;
+    // a value newer than the missing day is not the last one before the hole
+    const beforeHole = !(c.missingDate && c.lastValueDate > c.missingDate);
+    const last = isNum(c.lastValue) && beforeHole ? ` the last value is ${yieldText(c.lastValue)}${c.lastValueDate ? ` of ${c.lastValueDate}` : ''}.` : null;
     const why = missing
       ? `The ${c.seriesName || 'US 2Y yield'} of ${c.missingDate || 'a day it needs'} is not loaded${last ? `;${last}` : '.'}`
       : sentence(`${c.label ? `${c.label}: ` : ''}${reasonText(c.reason) || 'no value'}`);
     return {
       status: c.status,
       title: 'Market condition not evaluated.',
-      text: `${why} ${missing && canLoad ? 'No ticker can pass until it is loaded.' : 'No ticker could pass.'}`,
+      text: `${why} ${openResult(c, missing && canLoad)}`,
     };
   }
   const pass = c.status === 'PASS';
   const what = [c.label, isNum(c.value) ? valueText(c.value, c.unit) : null].filter(Boolean).join(' ');
   const comparison = comparisonText(c);
   const day = c.valueDate ? `${what ? ', ' : ''}yield of ${c.valueDate}` : '';
+  const earlier = judgedEarlier(c);
   const result = pass
-    ? `${comparison ? capital(comparison) : 'It holds'}: every ticker passes this condition.`
-    : `${comparison ? `Not ${comparison}` : 'It does not hold'}: no ticker can pass.`;
+    ? `${comparison ? capital(comparison) : 'It holds'}: every ticker ${earlier ? 'judged by this yield ' : ''}passes this condition.`
+    : `${comparison ? `Not ${comparison}` : 'It does not hold'}: no ticker ${earlier ? 'judged by this yield ' : ''}can pass.`;
   return { status: c.status, title: 'Market condition:', text: `${what || day ? `${sentence(what + day)} ` : ''}${result}` };
 };
 

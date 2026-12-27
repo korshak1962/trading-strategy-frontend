@@ -8,6 +8,7 @@ import RunResults from '../../components/universeScreener/RunResults';
 import { DataStatusView } from '../../components/universeScreener/DataStatusBanner';
 import { INITIAL_FLOW_STATE } from '../../components/universeScreener/useFilterData';
 import { cellReason, marketLine, missingRateEntries, tickerReason } from '../../components/universeScreener/marketLines';
+import { runMessage, withPolledRun } from '../../components/universeScreener/runList';
 import { missingRatesOf } from '../../components/common/rateLoad';
 import FIXTURE from '../fixtures/rates/b3_contract.json';
 
@@ -22,6 +23,7 @@ const run = (status, marketConditions, extra = {}) => normalizeRun({
 const html = (r, props = {}) => renderToStaticMarkup(createElement(RunResults, {
   run: r, conditions: [COND], labels: ['US2Y_SLP(20) < 0'], onOpenTicker: () => {}, ...props,
 })).replace(/<!-- -->/g, '');
+const EARLIER = '2 tickers without a price for 2026-12-24 were judged by an earlier yield.';
 const AGAIN = { label: 'Run again', run: () => {} };
 const lineOf = (raw, canLoad) => marketLine(normalizeRun({ marketConditions: raw }).marketConditions[0], canLoad).text;
 
@@ -38,6 +40,24 @@ describe('market line', () => {
     expect(lineOf([never], true)).toBe('The US 2Y yield of 2026-12-23 is not loaded. No ticker can pass until it is loaded.');
     expect(lineOf([{ ...never, missingDate: undefined, reason: 'INSUFFICIENT_HISTORY' }], true))
       .toBe('US 2Y yield slope (20): not enough history. No ticker could pass.');
+  });
+
+  it('a value newer than the missing day is not told as the last one', () => {
+    expect(lineOf([{ ...notEvaluated[0], lastValueDate: '2026-12-24' }], true))
+      .toBe('The US 2Y yield of 2026-12-23 is not loaded. No ticker can pass until it is loaded.');
+  });
+
+  it('tickers judged by an earlier yield: no line speaks for every ticker', () => {
+    const earlier = (raw) => [{ ...raw[0], earlierTickers: 2, earlierText: EARLIER }];
+    expect(lineOf(earlier(fails))).toMatch(/Not below 0: no ticker judged by this yield can pass\.$/);
+    expect(lineOf(earlier(passes))).toMatch(/Below 0: every ticker judged by this yield passes this condition\.$/);
+    expect(lineOf(earlier(notEvaluated), true)).toMatch(/A ticker that needs it cannot pass until it is loaded\.$/);
+    expect(lineOf(earlier(notEvaluated))).toMatch(/A ticker that needs it could not pass\.$/);
+    const t = html(run('FAIL', earlier(fails)));
+    expect(t).toContain(`data-testid="market-condition-earlier">${EARLIER}<`);
+    expect(t).not.toContain('fails for all of them');
+    expect(t).not.toContain('Same value for all tickers.');
+    expect(html(run('FAIL', fails))).not.toContain('market-condition-earlier');
   });
 
   it('what Load rates loads', () => {
@@ -82,6 +102,26 @@ describe('RunResults with a market condition', () => {
     }));
     expect(view(true)).toBe('');
     expect(view(false)).toContain('US 2Y yield not loaded');
+  });
+});
+
+describe('the run and the list of runs', () => {
+  it('"basis unchanged" is told once, the rest of the message stays', () => {
+    const t = html({ ...run('FAIL', null), basisUnchanged: true, message: 'basis unchanged' });
+    expect(t.match(/>basis unchanged</g)).toHaveLength(1);
+    expect(t).not.toContain('run-message');
+    expect(runMessage({ basisUnchanged: true, message: 'basis unchanged; SMA 100 was being computed' })).toBe('SMA 100 was being computed');
+    expect(runMessage({ basisUnchanged: false, message: 'other' })).toBe('other');
+    expect(runMessage({ basisUnchanged: true, message: null })).toBeNull();
+  });
+
+  it('a new run gets its basis day in the list as soon as it is known', () => {
+    const list = [{ id: 30, status: 'QUEUED', basisDay: null, passCount: null }, { id: 29, status: 'DONE', basisDay: '2026-12-23' }];
+    const next = withPolledRun(list, { id: 30, status: 'DONE', basisDay: '2026-12-24', passCount: 16 });
+    expect(next[0]).toEqual({ id: 30, status: 'DONE', basisDay: '2026-12-24', passCount: 16 });
+    expect(next[1]).toBe(list[1]);
+    expect(withPolledRun(next, { id: 30, status: 'DONE', basisDay: '2026-12-24', passCount: 16 })).toBe(next);
+    expect(withPolledRun(next, { id: 7, status: 'DONE' })).toBe(next);
   });
 });
 

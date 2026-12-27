@@ -535,7 +535,8 @@ export const normalizeDiff = (d) => {
 /**
  * `marketConditions[]` of a run / preview: the conditions that are the same for every ticker, in the filter's order:
  * `{index, status, label, series, seriesName, value, unit, op, threshold, thresholdLabel, valueDate, missingDate,
- * lastValue, lastValueDate, reason}`; `thresholdLabel` when the right side is a rate too;
+ * lastValue, lastValueDate, reason, earlierTickers, earlierText}`; `thresholdLabel` when the right side is a rate too;
+ * `earlierTickers` / `earlierText`: tickers without a price for the last session, judged by an earlier value;
  * [] when absent (no such condition, an old run or an older backend).
  */
 export const normalizeMarketConditions = (list) => (Array.isArray(list) ? list : [])
@@ -556,6 +557,8 @@ export const normalizeMarketConditions = (list) => (Array.isArray(list) ? list :
     lastValue: isNum(c.lastValue) ? c.lastValue : null,
     lastValueDate: dayOf(c.lastValueDate),
     reason: strOrNull(c.reason),
+    earlierTickers: intOrNull(c.earlierTickers),
+    earlierText: strOrNull(c.earlierText),
   }));
 
 /**

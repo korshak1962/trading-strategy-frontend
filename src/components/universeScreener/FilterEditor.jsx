@@ -243,7 +243,7 @@ export default function FilterEditor({
     }
   };
 
-  const previewNote = marketWideNote((previewDraft || draft).conditions);
+  const previewNote = marketWideNote((previewDraft || draft).conditions, preview?.marketConditions);
   const err = (cond) => (showErrors ? cond : []);
   const problemPath = saveProblem?.path || previewProblem?.path || null;
   // a server 400 naming the Min Width: the panel opens and the field gets focus

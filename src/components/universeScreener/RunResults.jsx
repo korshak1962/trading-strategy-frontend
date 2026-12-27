@@ -17,7 +17,8 @@ import { operandUnitOf } from '../../api/indicatorCatalog';
 import { isMultiple } from '../../utils/margin';
 import InfoTooltip from '../common/InfoTooltip';
 import MarketConditions from './MarketConditions';
-import { cellReason, missesRate, tickerReason as reasonOfTicker } from './marketLines';
+import { runMessage } from './runList';
+import { cellReason, failsForAll, judgedEarlier, missesRate, tickerReason as reasonOfTicker } from './marketLines';
 import { RATE_TEXTS } from '../../api/editorTexts';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
@@ -233,7 +234,7 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
 /** The empty table: "No ticker passed" must not read as "all failed" when tickers were not checked. */
 const emptyTableText = (rowCount, statusFilter, counts, market) => {
   if (rowCount === 0) return 'No results yet.';
-  if (statusFilter === 'PASS' && counts.PASS === 0 && market.some((c) => c.status === 'FAIL')) {
+  if (statusFilter === 'PASS' && counts.PASS === 0 && failsForAll(market)) {
     return 'No ticker passed: the market condition fails for all of them.';
   }
   if (statusFilter === 'PASS' && counts.PASS === 0 && counts.NOT_EVALUATED > 0) {
@@ -408,6 +409,7 @@ export default function RunResults({
   };
 
   if (!run) return null;
+  const message = runMessage(run);
   return (
     <div className="flex flex-col gap-4" data-testid="screener-run-results">
       {/* Basis + counts */}
@@ -441,7 +443,7 @@ export default function RunResults({
       </div>
       <MarketConditions market={market} resultId={run.id} again={again} />
       {renderDataStatus?.(counts.total, missesRate(market))}
-      {run.message && <div className="text-sm text-amber-700">{run.message}</div>}
+      {message && <div className="text-sm text-amber-700" data-testid="run-message">{message}</div>}
       {run.status === 'CANCELLED' && (
         <div className="text-sm text-amber-700" data-testid="run-cancelled">
           Cancelled: {rows.length}{Number.isFinite(run.total) ? ` of ${run.total}` : ''} tickers were evaluated before the stop.
@@ -513,7 +515,7 @@ export default function RunResults({
                   Array.isArray(displayLabels) ? displayLabels[i] : null,
                   (Array.isArray(labels) && labels[i]) || conditionCaption(c, evalTf, { filter: true }),
                 );
-                const title = market.some((m) => m.index === i) ? `${caption}\n\n${RATE_TEXTS.sameForAll}` : caption;
+                const title = market.some((m) => m.index === i && !judgedEarlier(m)) ? `${caption}\n\n${RATE_TEXTS.sameForAll}` : caption;
                 if (!isStrategyCondition(c)) return th(`cond:${i}`, conditionShort(c, i, conditions), title);
                 const src = c.strategy?.source;
                 return (
