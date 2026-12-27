@@ -499,6 +499,7 @@ The same card appears under a Backtest result (see [backtest.md](backtest.md#42-
 | The ticker's data is outdated; the WATCH download will update it | Latest bars missing | Wait for the daily run or click **Download … now** |
 | The ticker has no hourly history: the forward-only WATCH download will skip it. Download the history once. | The daily update only adds new bars to existing history | Click **Download <ticker> hourly history** |
 | No bars in the trading window yet — waiting for data. | — | Wait for the next download |
+| US 2Y yield not loaded for <days>: the conditions that read it were not evaluated on N bars (<from> to <to>). | The yield of a day these bars need is not loaded. On these bars no rule with such a condition can fire, neither Buy nor Sell: a Sell rule that uses the yield does not close the position. Other rules work as usual. A silent watch does not mean "no signal" here | Load the yield: **Load now** in the **Rates** block of the **Downloader** ([Rates](#36-rates)), then **Check now** on the watch. The warning stays under the row until a check finds the values |
 
 Errors that stop creation: the case no longer exists; an hourly or 5-minute case; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
 
@@ -506,7 +507,7 @@ Errors that stop creation: the case no longer exists; an hourly or 5-minute case
 
 **Inbox (Notifications panel).** One entry per evaluation that has something to say, newest first (the last 50). The title reads like "SPY DAY · BUY 2026-12-04 @ 581.20 (+1 more)". The body lists every newly confirmed signal (action, bar, fill and close, bar change in %, next open, reason, flags), every retracted signal ("Signal retracted: … - the strategy no longer produces it"), the reminder "Signals are on the bar's close: act at the next session." and the model position afterwards. The grey line shows the kind, ticker, timeframe, watch name and time.
 
-Kinds: **New signal**, **Signal withdrawn**, **Watch broken**, **Info** (an informational notice without a new signal, for example after a change of how channel strategies work, when the history was re-baselined without notifications).
+Kinds: **New signal**, **Signal withdrawn**, **Watch broken**, **Info** (an informational notice without a new signal, for example after a change of how channel strategies work, when the history was re-baselined without notifications). An **Info** entry titled "SPY DAY · Conditions not evaluated: interest rate missing" means that the US 2Y yield of a needed day is not loaded, so a signal of the conditions that read it may have been missed: load the rates and check the watch again (section 2.9). It is sent once, when the values start to be missing: not when the watch is created (the warning is shown there) and not again while the warning stays. If the same check also reports a signal, there is no separate entry: the text about the missing yield is in the signal's notification.
 
 - Click an entry to open the watch run in Backtest, focused on the newest signal of that entry; this also marks it read.
 - **Mark read** (per entry) and **Mark all read**. The header badge counts unread entries.
