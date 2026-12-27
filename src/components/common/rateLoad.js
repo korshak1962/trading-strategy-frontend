@@ -41,6 +41,11 @@ export const rateLoadOutcome = (s, lastMissing) => {
   if (s.status === 'FAILED' || s.status === 'REFUSED') {
     return failed(s.error || (s.status === 'REFUSED' ? 'the source sent a value that cannot be right' : 'the source did not answer'), s.lastValueDate);
   }
+  // a day before the newest value can still be missing: the server then says BEHIND and names the day
+  if (s.status === 'BEHIND') {
+    const day = s.expectedDate || lastMissing;
+    return failed(day ? `the source has no value of ${day}` : 'no newer value was found', s.lastValueDate);
+  }
   const covered = lastMissing ? !!s.lastValueDate && s.lastValueDate >= lastMissing : s.status === 'UP_TO_DATE';
   if (covered) return { phase: 'LOADED', text: `Rates are loaded up to ${s.lastValueDate}. These results are from before.` };
   if (s.status === 'NOT_PUBLISHED') {

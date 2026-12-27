@@ -24,7 +24,7 @@ describe('RatesView', () => {
   it('up to date and history in progress, sources and their notice', () => {
     const t = text({ rates: RATES });
     expect(t).toContain('|US 2Y yield|conditions, chart|4.85 % |2026-12-24|2026-12-27 10:02 ET|up to date|');
-    expect(t).toContain('|Russia 2Y yield (OFZ)|chart|14.12 % |2026-12-26|2026-12-27 10:02 MSK|loading history|');
+    expect(t).toContain('|Russia 2Y yield (OFZ)|shown here only|14.12 % |2026-12-26|2026-12-27 10:02 MSK|loading history|');
     expect(t).toContain('|1,240 of about 3,270 days, back to 2022-01-14 · runs in the background · about 2 h left|Pause|');
     expect(t).toContain('Sources: US Department of the Treasury · Federal Reserve Bank of New York · Moscow Exchange · Bank of Russia|TEST NOTICE');
     expect(t).not.toContain('Try again');

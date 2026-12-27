@@ -307,7 +307,7 @@ The group **Rates** of the **Source** menu holds interest rates: the yield of 2-
 - *Bond holidays.* On Columbus Day and Veterans Day stocks trade and bonds do not: the last value stays valid.
 - *Missing value.* If a value that should exist is not loaded, the condition is not evaluated and the rule is silent; a Sell rule does not exit. The amber box above the results of a Preview or Backtest names the days. Press **Load rates** there; when the values have arrived, press **Preview again** or **Run again**. Nothing runs again by itself. If the source has not published the day yet, the box says so: wait. All rates are listed in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).
 - *US tickers only.* With a Moscow ticker the Preview button is disabled and the reason stands under **Ticker**; a Backtest is refused with the same text: "US 2Y yield works on US tickers only. Remove the condition or choose a US ticker."
-- *Optimize.* Length and threshold stay fixed unless you **link** them to an axis or set a range. A new axis made with **link** from the number starts with step 0.05 for a yield and 0.001 for a slope.
+- *Optimize.* Length (where there is one) and threshold stay fixed unless you **link** them to an axis or set a range. A new axis made with **link** from the number starts with step 0.05 for a yield and 0.001 for a slope.
 - *What to expect.* Historically US stocks rose more while the slope was below 0. This is a tendency, not a rule. In recessions yields fall *together* with stocks: in 2001, 2008 and March 2020 this condition did not keep you out of the market. Combine it with a condition on price.
 - *Do not search for the best length.* Keep 20 unless you have a reason; every value you try makes a lucky result more likely.
 

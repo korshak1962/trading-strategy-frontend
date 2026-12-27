@@ -111,9 +111,9 @@ Each indicator goes to a pane that fits its scale:
 | 0 to 1 | IBS, Efficiency ratio (shared pane) |
 | 0 to 100 | RSI |
 | −1 to 1 | Corr |
-| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form) |
+| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form), US 2Y yield, US 2Y yield SMA, US 2Y yield slope |
 
-Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA).
+Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA); so does the US 2Y yield slope (0).
 
 ---
 
@@ -123,7 +123,7 @@ Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, �
 
 **How to**
 1. Click **+ Add indicator**. The menu lists every indicator, then a separator and three overlays: **Channels**, **Levels**, **Volume profile**.
-2. Each indicator row shows its unit on the right (price, percent, ratio, price range…). A greyed-out row shows why it cannot be added: "not supported on Hour yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
+2. Each indicator row shows its unit on the right (price, percent, ratio, price range, % a year…). A greyed-out row shows why it cannot be added: "not supported on Hour yet" (the timeframe of the chart) or "no benchmark for this market". Hover a row for its description.
 3. Pick one. The **Add <name>** dialog opens with the default parameters.
 4. Change the parameters and the **Colour**, click **OK** (or **Cancel** / **Esc** / a click outside the dialog to cancel).
 
@@ -163,6 +163,20 @@ Notes:
 - RSI and ATR start their smoothing at the first bar of the ticker's whole history, so their values on your chart do not depend on **From**.
 - A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**, **Highest(20, CLOSE)** (the default price is not written: **Lowest(10)**).
 
+<a id="us-2y-yield"></a>
+**US 2Y yield on the chart.** Three more menu items draw the yield of 2-year US Treasury notes, on every timeframe:
+
+| Menu name | What it shows | Parameter (default, range) | Unit | Warm-up |
+|---|---|---|---|---|
+| **US 2Y yield** | The yield itself, two decimals. | none | % a year | 1 day |
+| **US 2Y yield SMA** | The average of the last n daily values, two decimals. | Number of daily values (20; 5–250, step 5) | % a year | n days |
+| **US 2Y yield slope** | How fast that average rises or falls over its last 5 values, with its sign and four decimals: **+0.0096**. Above 0: yields are rising; below 0: falling. | Number of daily values (20; 5–250, step 5) | pp per day | n + 4 days |
+
+- *Days, not bars.* The yield has one value a day. The length counts daily values on every timeframe, and all bars of one day show the same value.
+- *The value a strategy sees.* The yield of a day is published after the close, so a bar shows the value of the day before (a week or month bar: of the day before its last session). To see the newest stored value and its date, open [Rates](watchlist-and-data.md#36-rates) in the **Downloader**.
+- *The same for every ticker.* The line does not depend on the ticker. It can also be drawn on a MOEX ticker, but strategies use it on US tickers only.
+- How to use it in a rule: [US 2Y yield](constructor.md#us-2y-yield) in the Constructor.
+
 ### 3.4 Warm-up and the From date
 
 An indicator needs some bars before it can give its first value. The history before **From** is used for that, so normally the lines start at the first bar of the chart. Only when the ticker's history itself is too short (a recent listing, or a long length on Week / Month) do the first bars have no value; the tooltip then says e.g. **warm-up, needs 49 bars of its timeframe**.
@@ -194,6 +208,7 @@ Chip states:
 | **benchmark has no bar on this date** | Corr: the benchmark has no bar on that date. |
 | **not computed** | The value is missing in the stored data. |
 | **week bars inconsistent** | The stored week bars do not match the day bars for that week; the week data needs to be downloaded again. |
+| **US 2Y yield not loaded for a day it needs** | A daily value of the yield is not stored. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
 | **data gap** | Missing bars in the stored prices. |
 | **stale: stored to <date>** | The stored SMA ends before this bar (section 3.7). |
 

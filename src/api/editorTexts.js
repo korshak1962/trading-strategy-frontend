@@ -82,6 +82,9 @@ export const RATE_TEXTS = Object.freeze({
   sameForAll: 'Same value for all tickers.',
   fixed: 'Length and threshold stay fixed in Optimize unless you link them.',
   fixedInfo: 'Keep 20 and 0 unless you have a reason. Every value you try makes a lucky result more likely.',
+  // the yield itself: no Length
+  fixedNoLength: 'The threshold stays fixed in Optimize unless you link it.',
+  fixedInfoNoLength: 'Every value you try makes a lucky result more likely.',
   fixedInfoLink: 'To search anyway, press link next to the field.',
   recession: 'In recessions yields fall together with stocks.',
   recessionInfo: 'In 2001, 2008 and March 2020 yields fell while stocks fell, so "slope below 0" did not keep you out of the market. Add a condition on price.',

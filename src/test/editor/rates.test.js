@@ -20,6 +20,9 @@ import { warningEntries } from '../../utils/warningItems';
 import { buildChecklistModel, checklistAt, conditionLine, ruleHead, sideValue, valuesText } from '../../utils/ruleChecklist';
 import { IN_EVENT, runTimeframesOf } from '../../utils/whereCanRun';
 import { timeframeCodes } from '../../api/timeframes';
+import { formatIndicatorValue, reasonText as chartReasonText } from '../../components/charts/workspace/layers/indicatorLayer';
+import RunResults from '../../components/universeScreener/RunResults';
+import { normalizeRun } from '../../api/screenerApi';
 import { createRateLoad, missingRatesOf, rateLoadOutcome } from '../../components/common/rateLoad';
 import { LoadRatesView } from '../../components/common/LoadRates';
 
@@ -151,6 +154,10 @@ describe('the comparison', () => {
     const strategy = row(compare(slope(), num(0)), { allowRun: true });
     expect(strategy).toContain('Length and threshold stay fixed in Optimize unless you link them.');
     expect(strategy).not.toContain('Same value for all tickers.');
+    const noLength = row(compare(us2y(), num(4)), { allowRun: true });
+    expect(noLength).toContain('The threshold stays fixed in Optimize unless you link it.');
+    expect(noLength).not.toMatch(/Length and threshold|Keep 20/);
+    expect(row(compare(us2y(), us2y({ kind: 'US2Y_SMA', n: 20 })), { allowRun: true })).toContain('Length and threshold stay fixed');
     expect(row(compare(slope(), num(0), { tolerancePct: 1 }))).toContain('Tolerance %');
     const plain = row(compare(close(), num(1)));
     expect(plain).toContain('Tolerance %');
@@ -205,6 +212,28 @@ describe('values on the result chart', () => {
     expect(valuesText(sideValue({ series: 's' }, 0, model), sideValue({ const: 0 }, 0, model))).toBe('+0.0096 vs 0');
     expect(sideValue({ series: 'p' }, 0, model)).toEqual({ value: 0.5 });
     expect(unitLabel('YIELD_PCT')).toBe('% a year');
+  });
+});
+
+describe('values on the Indicators Chart and in the screener', () => {
+  it('chart: a yield has two decimals, a slope four and a sign', () => {
+    expect(formatIndicatorValue(4.256, 'YIELD_PCT')).toBe('4.26');
+    expect(formatIndicatorValue(0.00957, 'PP_PER_DAY')).toBe('+0.0096');
+    expect(formatIndicatorValue(-0.0021, 'PP_PER_DAY')).toBe('−0.0021');
+    expect(chartReasonText('RATE_MISSING')).toBe('US 2Y yield not loaded for a day it needs');
+  });
+
+  it('the result cell and its hover show the sign of a slope, other values as before', () => {
+    const html = (left, l, r) => renderToStaticMarkup(createElement(RunResults, {
+      run: normalizeRun({ id: 1, status: 'DONE', basisDay: '2026-12-23', results: [{ ticker: 'SPY', status: 'PASS', flags: [],
+        conditions: [{ index: 0, status: 'PASS', left: { v: l, date: '2026-12-23' }, right: { v: r } }] }] }),
+      conditions: [compare(left, num(r))], evalTf: 'DAY', onOpenTicker: () => {},
+    }));
+    const up = html(slope(), 0.0095, 0);
+    expect(up).toContain('+0.0095<span class="text-gray-400"> vs </span>0.0000');
+    expect(up).toContain('left +0.0095 @');
+    expect(html(slope(), -0.0021, 0)).toContain('left −0.0021 @');
+    expect(html(close(), 0.5, 0)).toContain('left 0.5000 @');
   });
 });
 
@@ -274,6 +303,10 @@ describe('Load rates', () => {
     expect(rateLoadOutcome({ ...US, status: 'FAILED', error: 'the US Treasury site did not answer.', lastValueDate: '2026-12-22' }, '2026-12-23').text)
       .toBe('Could not load the rates: the US Treasury site did not answer. The last value is of 2026-12-22.');
     expect(rateLoadOutcome({ ...US, status: 'BEHIND', lastValueDate: '2026-12-22' }, '2026-12-23').phase).toBe('FAILED');
+    // a hole before the newest value
+    const hole = { phase: 'FAILED', text: 'Could not load the rates: the source has no value of 2026-12-18. The last value is of 2026-12-24.' };
+    expect(rateLoadOutcome({ ...US, status: 'BEHIND', expectedDate: '2026-12-18' }, '2026-12-18')).toEqual(hole);
+    expect(rateLoadOutcome({ ...US, status: 'BEHIND', expectedDate: '2026-12-18' }, null)).toEqual(hole);
   });
 
   const drive = async (answers, loadRates = vi.fn(async () => {})) => {
