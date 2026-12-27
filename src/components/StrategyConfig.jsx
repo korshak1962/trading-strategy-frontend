@@ -17,7 +17,7 @@ import {
 } from './strategyConstructor/channelMinWidth';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
-  EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem,
+  EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, fieldLine, fieldProblem,
   fieldRows, fieldTooltipPrefix, hasOwnNumbers, isEmptyField, isWidthConditionParam, isWidthLowerLimit, mayBeEmpty, noteHolds, noteTouchedBy, paramsWithFields,
   placeholderOf, removeOwn, runWidthModel, scopeText, searchWidthInstead, undo, unusedText, useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthFieldOf, widthLine,
 } from './strategyConstructor/runMinWidth';
@@ -287,7 +287,7 @@ const StrategyConfig = ({
       setNotes((prev) => ({ ...prev, [strategyName]: res.note || null }));
       setStatusTexts((prev) => ({ ...prev, [strategyName]: res.note?.text || '' }));
     }
-    if (res.note) setFlash({ strategyName, names: res.note.moved });
+    if (res.note && !res.kept) setFlash({ strategyName, names: res.note.moved });
   };
   /** A committed box of a Min channel width or of a width condition. */
   const commitWidthBox = (strategyName, model, paramName, field, x) => {
@@ -297,7 +297,8 @@ const StrategyConfig = ({
       return;
     }
     if (field !== 'value') {
-      applyMove(strategyName, { params: commitRange(model, params, paramName, field, x), note: null, memory: null }, paramName);
+      applyMove(strategyName, commitMinWidthRange(
+        model, params, paramName, field, x, memories.current[strategyName] || null, notes[strategyName] || null), paramName);
       return;
     }
     const memory = memories.current[strategyName] || null;
@@ -408,8 +409,10 @@ const StrategyConfig = ({
   };
 
   /** Optimize: the parameters that stand in the closed "fixed thresholds" row of a strategy (#37). */
-  const fixedNamesOf = (model, seen, shown) => Object.entries(shown)
-    .filter(([n, p]) => isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n)).map(([n]) => n);
+  const fixedNamesOf = (model, seen, shown, note = null) => Object.entries(shown)
+    .filter(([n, p]) => (isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n))
+      // a Min channel width that has just become fixed stays in sight while its note tells what moved
+      && !(note?.at === n && widthFieldOf(model, n) && noteHolds(note, seen))).map(([n]) => n);
 
   // A refused number is marked in its row, so the row must be visible: a new refusal opens the strategy and, when the
   // number is a fixed threshold, that list. It stays open while the number is corrected; the user can close both.
@@ -615,7 +618,7 @@ const StrategyConfig = ({
                 const frozen = openFixed[strategyName];
                 const fixedSet = new Set(frozen
                   ? frozen.filter((n) => n in shownParams)
-                  : fixedNamesOf(model, seen, shownParams));
+                  : fixedNamesOf(model, seen, shownParams, view.notes[strategyName]));
                 lastWidthRow = widthRows.filter((n) => !fixedSet.has(n)).pop() ?? lastWidthRow;
                 const swept = groups
                   .map((g) => ({ ...g, entries: g.entries.filter(([n]) => !fixedSet.has(n)) }))

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { fromConstructedDTO } from '../../api/constructedApi';
 import {
-  commitCondition, commitMinWidth, commitRange, fieldLine, fieldProblem, fieldTooltipPrefix, hasPartialWidthRange, isEmptyField,
+  commitCondition, commitMinWidth, commitMinWidthRange, commitRange, fieldLine, fieldProblem, fieldTooltipPrefix, hasPartialWidthRange, isEmptyField,
   isWidthConditionParam, isWidthLowerLimit, noteHolds, noteTouchedBy, paramsWithFields, refusedParam, runWidthModel, searchWidthInstead, undo,
   useAsMinWidth as takeAsMinWidth, useHere as lowerConditions, widthLine, withoutEmptyWidths,
 } from '../../components/strategyConstructor/runMinWidth';
@@ -354,7 +354,7 @@ describe('older strategies: which fields', () => {
   });
 });
 
-describe('Optimize: only the buttons move', () => {
+describe('Optimize: lines and buttons', () => {
   it('example 10: the condition 4 to 12 step 2 gives L5; the click moves the range (N3), Undo takes all back', () => {
     const { model, params: q } = v4();
     const params = commitRange(model, commitRange(model, commitRange(model, q, X, 'min', 4), X, 'max', 12), X, 'step', 2);
@@ -420,6 +420,122 @@ describe('Optimize: only the buttons move', () => {
     expect(full[M]).toMatchObject({ value: 4, min: 4, max: 12, step: 1 });
     expect(withoutEmptyWidths({ k: full }).k[M]).toBe(full[M]);
     expect(commitRange(model, commitRange(model, full, M, 'min', null), M, 'max', null)).toEqual(params);
+  });
+});
+
+describe('Optimize: Min channel width takes the fixed condition along (C3)', () => {
+  /** Types `[key, number]` one after another, keeping memory and note as the form does. */
+  const type = (model, params, edits, name = M) => edits.reduce(
+    (r, [key, x]) => commitMinWidthRange(model, r.params, name, key, x, r.memory, r.note), { params, note: null, memory: null });
+  const range = (params, name) => [params[name].min, params[name].max];
+
+  it('10 / 10, Min 8: the condition is 8 / 8 with N4; Undo gives 10 / 10 and L6, the typed 8 stays', () => {
+    const { model, params } = v4();
+    const r = type(model, params, [['min', 8]]);
+    expect([range(r.params, M), range(r.params, X)]).toEqual([[8, 10], [8, 8]]);
+    expect(r.note).toMatchObject({ id: 'N4', at: M, moved: [X] });
+    expect(plain(r.note.text)).toBe('The width condition in R1 is now 8 % (was 10 %), so only Min channel width is searched.');
+    expect(noteHolds(r.note, r.params)).toBe(true);
+    const back = undo(r.params, r.note);
+    expect(back[X]).toEqual(params[X]);
+    expect(range(back, M)).toEqual([8, 10]);
+    expect(plain(fieldLine(model, back, M, 'optimize').action.label)).toBe('Use 8 % in R1');
+  });
+
+  it('Min first, then Max and Step: the note and its Undo stay', () => {
+    const { model, params } = v4();
+    const r = type(model, params, [['min', 4], ['max', 12], ['step', 2]]);
+    expect(r.params[M]).toMatchObject({ min: 4, max: 12, step: 2 });
+    expect(r).toMatchObject({ kept: true, note: { id: 'N4' } });
+    expect(noteHolds(r.note, r.params)).toBe(true);
+    expect(undo(r.params, r.note)[X]).toEqual(params[X]);
+    // a wrong Max in between, and a Max that ends the search
+    expect(noteHolds(type(model, params, [['min', 4], ['max', 150], ['max', 12]]).note, { ...r.params, [M]: { ...r.params[M], step: 1 } })).toBe(true);
+    const fixed = type(model, params, [['min', 8], ['max', 8]]);
+    expect(plain(fixed.note.text)).toBe('The width condition in R1 is now 8 % too (was 10 %). Otherwise R1 would give no signal while the channel is 8 to 10 % wide.');
+    // the next Min ends it
+    expect(type(model, params, [['min', 8], ['min', 9]]).note).toBeNull();
+  });
+
+  it('Max first, also below Min: the condition moves once the range is right', () => {
+    const { model, params } = v4();
+    const up = type(model, params, [['max', 12]]);
+    expect(up.note).toBeNull();
+    expect(range(type(model, up.params, [['min', 4]]).params, X)).toEqual([4, 4]);
+    const half = type(model, params, [['max', 8]]);
+    expect(half.note).toBeNull();
+    expect(half.params[X]).toBe(params[X]);
+    const r = commitMinWidthRange(model, half.params, M, 'min', 4, half.memory);
+    expect([range(r.params, M), range(r.params, X)]).toEqual([[4, 8], [4, 4]]);
+    expect(r.note.id).toBe('N4');
+  });
+
+  it('a Min above Max or outside the limits in between does not count as the previous number', () => {
+    [12, 150, -1].forEach((wrong) => {
+      const filter = v4(10, 11);
+      const f = type(filter.model, filter.params, [['min', wrong], ['min', 8]]);
+      expect(f.params[X]).toBe(filter.params[X]);
+      const covered = v4();
+      const bad = type(covered.model, covered.params, [['min', wrong]]);
+      expect(bad.params[X]).toBe(covered.params[X]);
+      expect(range(commitMinWidthRange(covered.model, bad.params, M, 'min', 8, bad.memory).params, X)).toEqual([8, 8]);
+      // other numbers were loaded meanwhile: nothing is remembered
+      const loaded = { ...bad.params, [M]: p(10, 20, 15) };
+      expect(range(commitMinWidthRange(covered.model, loaded, M, 'min', 8, bad.memory).params, X)).toEqual([10, 10]);
+    });
+  });
+
+  it('a condition above M is a filter: it stays, also raised after a move and M edited again', () => {
+    const s = v4(5, 10);
+    expect(type(s.model, s.params, [['min', 4]]).params[X]).toBe(s.params[X]);
+    const { model, params } = v4();
+    const r = type(model, params, [['min', 8]]);
+    const raised = ['max', 'min'].reduce((acc, key) => commitMinWidthRange(model, acc, X, key, 10).params, r.params);
+    const again = type(model, raised, [['min', 6]]);
+    expect(range(again.params, X)).toEqual([10, 10]);
+    expect(again.note).toBeNull();
+    expect(fieldLine(model, again.params, M, 'optimize').id).toBe('L6');
+  });
+
+  it('a condition with its own range, and raising M, move nothing', () => {
+    const { model, params: q } = v4();
+    const params = { ...q, [X]: p(6, 6, 10) };
+    expect(type(model, params, [['min', 4]]).params[X]).toBe(params[X]);
+    expect(type(model, q, [['max', 14], ['min', 12]]).params[X]).toBe(q[X]);
+  });
+
+  it('several conditions: both named; exit, "at most", parent, filter and linked ones stay', () => {
+    const rules = [
+      rule(1, 'LongOpen', [metric(1, 'EXISTS', { min: 1 }), width(2, 10), width(3, 10, { level: 1 }), width(4, 10, { fromFilter: 7 })]),
+      rule(2, 'LongClose', [width(1, 10)]), rule(3, 'LongOpen', [metric(1, 'WIDTH_PCT', { max: 10 })]),
+      rule(4, 'LongOpen', [width(1, 9, { links: { min: { terms: [{ sign: 1, axis: '$Gap' }] } } })]), rule(5, 'ShortOpen', [width(1, 9)]),
+    ];
+    const params = { [M]: p(10), [X]: p(10), 'R1.C3.min': p(10), 'R2.C1.min': p(10), 'R3.C1.max': p(10), $Gap: p(9), 'R5.C1.min': p(9) };
+    const { model } = setup(rules, params, { savedMinWidth: saved(10), axes: [{ name: '$Gap', kind: 'CONST', value: 9, min: 9, max: 9, step: 1 }] });
+    const r = type(model, params, [['min', 8]]);
+    expect(values(r.params, X, 'R1.C3.min', 'R2.C1.min', 'R3.C1.max', '$Gap', 'R5.C1.min')).toEqual([8, 10, 10, 10, 9, 8]);
+    expect(plain(r.note.text)).toBe('The width conditions in R1 (was 10 %) and R5 (was 9 %) are now 8 %, so only Min channel width is searched.');
+  });
+
+  it('typing the condition below M moves nothing (L5)', () => {
+    const { model, params } = v4();
+    const r = commitMinWidthRange(model, params, X, 'min', 4);
+    expect(r.note).toBeNull();
+    expect(r.params[M]).toBe(params[M]);
+    expect(widthLine(model, r.params, X, 'optimize').id).toBe('L5');
+  });
+
+  it('different widths: nothing with half a range; the full one takes what each condition had covered', () => {
+    const rules = [rule(1, 'LongOpen', [metric(1, 'EXISTS', { min: 1 }, { own: 0.05 }), width(2, 10, { own: 0.1 })]), rule(2, 'LongOpen', [width(1, 7, { own: 0.05 })])];
+    const { model, params } = setup(rules, { 'R1.C1.min': p(1), [X]: p(10), 'R2.C1.min': p(7) }, { savedMinWidth: saved(null, [5, 10]) });
+    [[['min', 4], ['max', 12]], [['max', 12], ['min', 4]]].forEach((edits) => {
+      const half = type(model, params, edits.slice(0, 1));
+      expect(half.params[X]).toBe(params[X]);
+      const r = type(model, params, edits);
+      expect(values(r.params, M, X, 'R2.C1.min')).toEqual([4, 4, 7]);
+      expect(r.note.id).toBe('N4');
+      expect(undo(r.params, r.note)[X]).toEqual(params[X]);
+    });
   });
 });
 
