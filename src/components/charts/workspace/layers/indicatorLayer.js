@@ -29,19 +29,22 @@ import { LineSeries } from 'lightweight-charts';
 import { resolveColor } from '../../../../theme/theme';
 import { PRICE_PANE_KEY } from '../panes';
 import { formatBarKey } from '../bars';
+import { formatSlope } from '../../../../utils/ruleChecklist';
+import { RATE_TEXTS } from '../../../../api/editorTexts';
 
 const LINE_DASHED = 2;
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
 
-const PRECISION = { PRICE: 2, PRICE_RANGE: 2, PERCENT: 2, RATIO: 3, ATR_MULTIPLE: 2 };
+const PRECISION = { PRICE: 2, PRICE_RANGE: 2, PERCENT: 2, RATIO: 3, ATR_MULTIPLE: 2, YIELD_PCT: 2, PP_PER_DAY: 4 };
 
 /** The neutral line's colour: the theme's muted direction-flat grey (follows a theme switch). */
 const NEUTRAL_COLOR = 'var(--tv-direction-flat)';
 const NEUTRAL_FALLBACK = '#787b86';
 
-/** A value in its unit: 728.14, 0.009, 1.23%. */
+/** A value in its unit: 728.14, 0.009, 1.23%; a yield slope with its sign: +0.0096. */
 export const formatIndicatorValue = (v, unit) => {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '–';
+  if (unit === 'PP_PER_DAY') return formatSlope(v);
   const digits = PRECISION[unit] ?? 4;
   // The typographic minus, as the tooltip's Change line (m6).
   const text = Math.abs(v).toFixed(digits);
@@ -59,6 +62,7 @@ export const reasonText = (reason, { warmup = null, stale = null, timeframe = nu
       if (kind === 'KAIRI') return 'SMA or ATR is zero';
       return 'zero range (high = low)';
     case 'BENCHMARK_MISSING': return 'benchmark has no bar on this date';
+    case 'RATE_MISSING': return RATE_TEXTS.missing();
     case 'INDICATOR_MISSING': return 'not computed';
     case 'WEEK_INCONSISTENT': return 'week bars inconsistent';
     case 'DATA_GAP': return 'data gap';
@@ -181,7 +185,9 @@ export function createIndicatorLayer() {
       pointMarkersVisible: provisional,
       pointMarkersRadius: provisional ? 3 : undefined,
       title: '',
-      priceFormat: { type: 'price', precision: PRECISION[data.unit] ?? 4, minMove: 10 ** -(PRECISION[data.unit] ?? 4) },
+      priceFormat: data.unit === 'PP_PER_DAY'
+        ? { type: 'custom', formatter: formatSlope, minMove: 0.0001 }
+        : { type: 'price', precision: PRECISION[data.unit] ?? 4, minMove: 10 ** -(PRECISION[data.unit] ?? 4) },
       // A3: overlays never move the price axis; a bounded pane shows exactly lo..hi.
       autoscaleInfoProvider: inPrice
         ? ctx.overlayAutoscale

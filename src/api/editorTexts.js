@@ -63,6 +63,33 @@ export const INDICATOR_TEXTS = Object.freeze({
   HIGHEST: { menuLabel: 'Highest of N bars', tooltip: 'The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' },
 });
 
+/** The tooltips of the menu groups the indicator descriptors name (`group`). */
+export const INDICATOR_GROUP_TEXTS = Object.freeze({
+  Rates: 'Interest rates: one value a day, the same for every ticker. US tickers only.',
+});
+
+/** The series an interest-rate value is made of: the yield, its SMA and its slope are refused under one name. */
+export const RATE_SERIES_NAMES = Object.freeze({ US2Y: 'US 2Y yield', US2Y_SMA: 'US 2Y yield', US2Y_SLP: 'US 2Y yield' });
+
+/** Texts of the values with one number a day (interest rates). */
+export const RATE_TEXTS = Object.freeze({
+  timeframe: 'Always daily: the yield has one value a day, on every timeframe of the run.',
+  length: (p) => `Number of daily values in the average${p ? ` (${p.min}..${p.max}, step ${p.step}; default ${p.defaultValue})` : ''}. Days, not bars.`,
+  daysBack: '0 = the newest value known at the bar. −1 = the daily value before it.',
+  /** Why a condition was not evaluated; the missing day is often not the bar's own day. */
+  missing: (date = null) => `US 2Y yield not loaded for ${date || 'a day it needs'}`,
+  tolerance: 'A tolerance in % does not fit a yield: set it to 0.',
+  sameForAll: 'Same value for all tickers.',
+  fixed: 'Length and threshold stay fixed in Optimize unless you link them.',
+  fixedInfo: 'Keep 20 and 0 unless you have a reason. Every value you try makes a lucky result more likely.',
+  // the yield itself: no Length
+  fixedNoLength: 'The threshold stays fixed in Optimize unless you link it.',
+  fixedInfoNoLength: 'Every value you try makes a lucky result more likely.',
+  fixedInfoLink: 'To search anyway, press link next to the field.',
+  recession: 'In recessions yields fall together with stocks.',
+  recessionInfo: 'In 2001, 2008 and March 2020 yields fell while stocks fell, so "slope below 0" did not keep you out of the market. Add a condition on price.',
+});
+
 /** Comparison operators: `menuLabel` beside the caption symbol `label` (unchanged). */
 export const OPERATOR_TEXTS = Object.freeze({
   GT: { menuLabel: 'is above (>)', tooltip: 'The left value is greater than the right value.' },

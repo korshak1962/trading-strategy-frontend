@@ -156,7 +156,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
-| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels**, **From the last event**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
+| **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Rates** ([US 2Y yield](#us-2y-yield)), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels**, **From the last event**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
 | **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on) or a fixed one: **5 Min**, **Hour**, **Day**, **Week**, **Month**. One that is not possible here is marked "(not available)", with the reason under the field. | Day for a new rule | See [Timeframes](#timeframes). |
 | **Field** (Price bar) | **Open**, **High**, **Low**, **Close**, **Volume**. | Close | All fills use the close. |
 | **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
@@ -181,6 +181,8 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | ratio | IBS, efficiency ratio, correlation, Kairi (close / SMA), channel position | another ratio or a number |
 | bars | Bars since event, channel age | a number |
 | ATR multiples | Levels distances to support / resistance, Kairi (ATR form) | another ATR-multiple value or a number |
+| % a year | US 2Y yield and its SMA | US 2Y yield, its SMA or a number |
+| pp per day | US 2Y yield slope (percentage points per day: from 4.00 % to 4.10 % in 20 days is 0.005 a day) | another yield slope or a number |
 
 **Examples**
 - "Price broke the previous high": Price bar **Close**, Bars back 0, **is above**, Price bar **High**, Bars back −1.
@@ -276,6 +278,38 @@ All indicators are computed per bar from data up to that bar. Every kind can be 
 - **Correlation uses common bars.** Only dates where both the ticker and the benchmark have a bar count; a date present in only one series is dropped for both. If the benchmark has no bar on the ticker's bar date, the value is not evaluated (**benchmark bar missing**), never carried over. A ticker of another market (MOEX) against SPY / QQQ is refused when you run it. Short windows are noisy (noise ≈ 1 / √Length).
 - **Zero division** (IBS on a bar with high = low, ER on flat closes, correlation on flat returns, Kairi with SMA or ATR = 0) → not evaluated (**zero range**).
 - **Warm-up.** Until an indicator has enough bars it is not evaluated (**not enough history**) and the rule is silent.
+
+<a id="us-2y-yield"></a>
+### US 2Y yield
+
+The group **Rates** of the **Source** menu holds interest rates: the yield of 2-year US Treasury notes in % a year, one value per bond-market day. It is available in three forms.
+
+| Menu label | Code | What it is | **Length** | Unit |
+|---|---|---|---|---|
+| **US 2Y yield** | US2Y | The yield itself. | — | % a year |
+| **US 2Y yield SMA** | US2Y_SMA | Average of the last Length daily values. | 20; 5..250 (step 5) | % a year |
+| **US 2Y yield slope** | US2Y_SLP | How fast that average rises or falls, over its last 5 values. Above 0: yields are rising; below 0: falling. | 20; 5..250 (step 5) | pp per day |
+
+**How to** (buy only while yields are falling)
+1. In a **Buy (open long)** rule press **+ Comparison**.
+2. Set the left **Source** to **US 2Y yield slope**. If the right value does not fit it, it becomes **Number** 0; a number you typed stays.
+3. Set **Op** to **is below (<)**.
+4. Add a condition on price, for example Close **is above** SMA 200.
+
+**Fields that differ from other values**
+- **Timeframe** is always **Daily**: there is nothing to choose, and the strategy runs on every timeframe.
+- **Days back** stands in place of **Bars back**: 0 = the newest value known at the bar, −1 = the daily value before it.
+- **Tolerance %**, a margin and k × indicator do not fit a yield. Compare a yield with its own SMA or a number, a slope with another slope or a number.
+
+**Behavior**
+- *Days, not bars.* Length counts published daily values, on every timeframe of the run. All bars of one day see the same value.
+- *No look-ahead.* The value of a day is published after the close, so a bar sees the value of the day before. On a week or month: the value of the day before its last session.
+- *Bond holidays.* On Columbus Day and Veterans Day stocks trade and bonds do not: the last value stays valid.
+- *Missing value.* If a value that should exist is not loaded, the condition is not evaluated and the rule is silent; a Sell rule does not exit. The amber box above the results of a Preview or Backtest names the days. Press **Load rates** there; when the values have arrived, press **Preview again** or **Run again**. Nothing runs again by itself. If the source has not published the day yet, the box says so: wait. All rates are listed in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).
+- *US tickers only.* With a Moscow ticker the Preview button is disabled and the reason stands under **Ticker**; a Backtest is refused with the same text: "US 2Y yield works on US tickers only. Remove the condition or choose a US ticker."
+- *Optimize.* Length (where there is one) and threshold stay fixed unless you **link** them to an axis or set a range. A new axis made with **link** from the number starts with step 0.05 for a yield and 0.001 for a slope.
+- *What to expect.* Historically US stocks rose more while the slope was below 0. This is a tendency, not a rule. In recessions yields fall *together* with stocks: in 2001, 2008 and March 2020 this condition did not keep you out of the market. Combine it with a condition on price.
+- *Do not search for the best length.* Keep 20 unless you have a reason; every value you try makes a lucky result more likely.
 
 ---
 
@@ -861,6 +895,7 @@ A condition is **not evaluated** on a bar when its value cannot be computed; the
 | data gap (in the checklist "a gap in the price data") | A bar back (−k) goes across a missing bar of the market calendar, or an incomplete week. Also a channel, **Channel line** or **Channel width** of a longer timeframe on an Hour or 5 Min run, when a trading day is missing between its last stored bar and the bar being decided: an old channel is not used in place of the missing one. | Check the data in [watchlist-and-data.md](watchlist-and-data.md). |
 | stored WEEK differs from the DAY aggregate | The stored week bar does not match the days. | Data issue; refill. |
 | zero range | The formula divides by 0 (high = low, flat closes, flat returns, SMA or ATR = 0). | — |
+| US 2Y yield not loaded for a day it needs (on the chart with the date: "… not loaded for 2026-12-23") | A daily value that should exist is not stored. It is often the value of an earlier day, not of the bar's own day. | Press **Load rates** in the amber box, then run again. See [US 2Y yield](#us-2y-yield). |
 | benchmark bar missing | Correlation: the benchmark has no bar on that date. | Update the benchmark's data. |
 | warming up | Levels: one of the first 60 bars of the run. | Start the run earlier (**Start Date**, in the preview **From**). |
 | no level zone of that strength | No zone qualifies for a Levels value. | Lower the strength. |
@@ -897,7 +932,7 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 **Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "Channel line: Position must be a number from −10 to 10", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
 
 **Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
-- unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; a Channel width in price compares with ATR, another Channel width or a number, and for a % threshold set **In** to % of price; Levels distances compare only with distances or numbers;
+- unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; a Channel width in price compares with ATR, another Channel width or a number, and for a % threshold set **In** to % of price; Levels distances compare only with distances or numbers; a yield compares only with its own SMA or a number, a yield slope with another yield slope or a number;
 - axis constraint violated → "These axis values break the constraint $A ≤ $B …: narrow their Min / Max";
 - channel min above max on a grid point → narrow the axes or add a constraint ($BuyLow < $BuyHigh);
 - SMA not stored → narrow the length axis to stored lengths or calculate that SMA first;

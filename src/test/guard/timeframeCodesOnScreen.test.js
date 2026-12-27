@@ -17,7 +17,7 @@ const RAW = [
 // The compact code form of a condition ("code: DAY close[0] > ..."), shown as such behind the ⓘ
 const CODE_FORM = {
   'components/strategyConstructor/constructedFormat.js': 3,
-  'components/universeScreener/conditionFormat.js': 2,
+  'components/universeScreener/conditionFormat.js': 1,
   'components/universeScreener/strategyConditionFormat.js': 1,
 };
 

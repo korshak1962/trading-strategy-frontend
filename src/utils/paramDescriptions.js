@@ -74,6 +74,7 @@ const CONSTRUCTED_THRESHOLD_DESCRIPTIONS = {
   strength: 'Minimum zone strength of the Levels event (Support broken / Resistance reached), above 0 and up to 50: only zones at least this strong count. Higher = fewer, stronger levels.',
   bars: 'Within the last k bars, 1 to 250: the condition is met when the event happened on this bar or on any of the k − 1 bars before.',
 };
+const DAILY_LENGTH_DESCRIPTION = 'Length of the average, in days, not bars: the number of daily values in it, on every timeframe of the run.';
 const BOUND_TEXT = {
   min: 'This is the lower bound: the condition is met only when the value is at least this number.',
   max: 'This is the upper bound: the condition is met only when the value is at most this number.',
@@ -104,10 +105,11 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
 /**
  * Tooltip of a parameter. `note`: the description the backend gives (an axis note of a constructed
  * strategy, StrategyInfoDTO.paramNotes) - wins over everything else. `metrics`: the channel metric
- * of each condition of the strategy (channelMetricsOf, `{"R1.C1": "SLOPE_PCT_YEAR"}`).
+ * of each condition of the strategy (channelMetricsOf, `{"R1.C1": "SLOPE_PCT_YEAR"}`). `dailyLengths`: the names of
+ * its lengths in days (dailyLengthsOf).
  * Null for an unknown parameter: InfoTooltip then shows no icon.
  */
-export function getParamDescription(strategyName, paramName, note = null, metrics = null) {
+export function getParamDescription(strategyName, paramName, note = null, metrics = null, dailyLengths = null) {
   if (note) return note;
   // the strategy's Min channel width (channelMinWidth.pct / .<timeframe>.atr …, stage 3 of designer_channel_min_width_v1 §8)
   const width = minWidthParamOf(paramName);
@@ -115,7 +117,7 @@ export function getParamDescription(strategyName, paramName, note = null, metric
   if (AXIS_RE.test(paramName || '')) return AXIS_DESCRIPTION;
   const threshold = THRESHOLD_NAME_RE.exec(paramName || '');
   if (threshold) {
-    const text = thresholdDescription(threshold[2], metrics?.[threshold[1]]);
+    const text = dailyLengths?.has(paramName) ? DAILY_LENGTH_DESCRIPTION : thresholdDescription(threshold[2], metrics?.[threshold[1]]);
     return text && `${text} ${FIXED_NOTE}`;
   }
   return (

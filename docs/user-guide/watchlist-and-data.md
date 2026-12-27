@@ -499,6 +499,7 @@ The same card appears under a Backtest result (see [backtest.md](backtest.md#42-
 | The ticker's data is outdated; the WATCH download will update it | Latest bars missing | Wait for the daily run or click **Download … now** |
 | The ticker has no hourly history: the forward-only WATCH download will skip it. Download the history once. | The daily update only adds new bars to existing history | Click **Download <ticker> hourly history** |
 | No bars in the trading window yet — waiting for data. | — | Wait for the next download |
+| US 2Y yield not loaded for <days>: the conditions that read it were not evaluated on N bars (<from> to <to>). | The yield of a day these bars need is not loaded. On these bars no rule with such a condition can fire, neither Buy nor Sell: a Sell rule that uses the yield does not close the position. Other rules work as usual. A silent watch does not mean "no signal" here | Load the yield: **Load now** in the **Rates** block of the **Downloader** ([Rates](#36-rates)), then **Check now** on the watch. The warning stays under the row until a check finds the values |
 
 Errors that stop creation: the case no longer exists; an hourly or 5-minute case; case not long-only; a strategy of the case no longer exists; the entry date after the exchange's today or outside the case's data range; a non-positive price; no exit source for a held position; name longer than 128 characters.
 
@@ -506,7 +507,7 @@ Errors that stop creation: the case no longer exists; an hourly or 5-minute case
 
 **Inbox (Notifications panel).** One entry per evaluation that has something to say, newest first (the last 50). The title reads like "SPY DAY · BUY 2026-12-04 @ 581.20 (+1 more)". The body lists every newly confirmed signal (action, bar, fill and close, bar change in %, next open, reason, flags), every retracted signal ("Signal retracted: … - the strategy no longer produces it"), the reminder "Signals are on the bar's close: act at the next session." and the model position afterwards. The grey line shows the kind, ticker, timeframe, watch name and time.
 
-Kinds: **New signal**, **Signal withdrawn**, **Watch broken**, **Info** (an informational notice without a new signal, for example after a change of how channel strategies work, when the history was re-baselined without notifications).
+Kinds: **New signal**, **Signal withdrawn**, **Watch broken**, **Info** (an informational notice without a new signal, for example after a change of how channel strategies work, when the history was re-baselined without notifications). An **Info** entry titled "SPY DAY · Conditions not evaluated: interest rate missing" means that the US 2Y yield of a needed day is not loaded, so a signal of the conditions that read it may have been missed: load the rates and check the watch again (section 2.9). It is sent once, when the values start to be missing: not when the watch is created (the warning is shown there) and not again while the warning stays. If the same check also reports a signal, there is no separate entry: the text about the missing yield is in the signal's notification.
 
 - Click an entry to open the watch run in Backtest, focused on the newest signal of that entry; this also marks it read.
 - **Mark read** (per entry) and **Mark all read**. The header badge counts unread entries.
@@ -555,7 +556,7 @@ Flags:
 
 **Purpose.** Load price history into the app and keep it current. Everything else (backtests, charts, screener, watches) reads only the data stored here.
 
-The tab has four parts: **Download prices** (the form), **Download job** (progress of the running or last job), **Scheduled jobs** and **Data check**.
+The tab has five parts: **Download prices** (the form), **Download job** (progress of the running or last job), **Scheduled jobs**, **Rates** (interest rates, section 3.6) and **Data check**.
 
 ### 3.1 What data exists
 
@@ -737,6 +738,46 @@ A probe is valid for 30 minutes ("The probe expired (30 min) — run a new probe
 
 For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to refill (yyyy-MM-dd, one per line or comma-separated)"), can load a **Hint list** ("Days where ≥ 50 % of the market's tickers have a bar and <ticker> does not"), and must tick the confirmation that refilling it changes the trading calendar of every ticker of that market.
 
+### 3.6 Rates
+
+**Purpose.** Shows whether the interest-rate data is current. "One value a day, loaded automatically. Conditions and the Indicators Chart use the US 2Y yield." The other three series are stored and shown in this block; the chart does not draw them yet. You normally do nothing here; look at it when a rate is missing or old.
+
+| Series | What it is |
+|---|---|
+| **US 2Y yield** | The yearly return of a 2-year US government note at that day's price |
+| **US Fed rate (upper bound)** | The upper end of the range the US central bank sets for overnight money |
+| **Russia 2Y yield (OFZ)** | The yield of 2-year Russian government bonds |
+| **Bank of Russia key rate** | The main rate of the Russian central bank |
+
+**Columns**
+- **Used in**: where the series can be used. "conditions, chart": in the conditions of strategies and filters, and on the [Indicators Chart](indicators-chart.md#us-2y-yield). "shown here only": for information; a problem with it never affects a run.
+- **Last value**: the value in % a year and its date. For the two central-bank rates the date is the day the rate took effect, so an old date is normal while the rate does not change.
+- **Last check**: when the app last asked the source, **ET** for the US series and **MSK** for the Russian ones.
+- **Status**: see below.
+
+| Status | Meaning |
+|---|---|
+| **up to date** | The last expected value is stored |
+| **not published yet** | The source has not published the value of that day yet; the usual time is shown when known. Nothing is wrong: the app asks again by itself |
+| **behind** | A value that should exist is not stored: "value of <date> is missing", or "no value after <date>". Click **Load now** |
+| **loading** | New values are being loaded |
+| **loading history** | Older values are being loaded, see below |
+| **paused** | You paused the history load |
+| **failed** | The source did not answer or sent something unusable. The line gives the reason, the time and the next automatic try. "Stored values are kept" |
+| **value refused** | The source sent a value that cannot be right. "It was not stored" |
+| **not loaded yet** | Nothing has been loaded so far |
+| **off** | A Russian series while **Load Russian rates** is not ticked. Its last value and check are greyed: they are kept, not updated |
+
+**How to**
+- **Load now** asks the sources of all series for new values, except the Russian ones while they are switched off. **Try again** on a failed or refused row asks for that series only.
+- **Load Russian rates**: "Off: both Russian series are not loaded. Stored values are kept." Tick it again to go on.
+
+**History of the Russia 2Y yield.** It is loaded day by day, the newest days first, so the first load takes long. It starts by itself, runs in the background and goes on after a restart of the app. The bar shows "1,240 of about 3,270 days, back to <date>"; the time left appears once the speed is known. "3 days skipped" means that the source repeatedly gave no answer for those days; the app goes on with the others and asks for the skipped ones again later. **Pause** stops it, **Continue** goes on from the same day. It does not block price downloads and is not shown under **Download job**.
+
+If the block shows "Cannot read the state of the rates, retrying…", the server is unreachable or answered with an error; the app asks again by itself, and the last known state stays on screen.
+
+The sources, and the notice a source asks for, are listed at the bottom of the block.
+
 ---
 
 ## FAQ
@@ -782,6 +823,9 @@ Pause stops checking and can be resumed. Close ends the watch for good but keeps
 
 **Why does my ticker have no data or no recent bars?**
 It has never been downloaded, or its last download failed. Download it in the Downloader tab, then check the job's per-ticker status and error.
+
+**Why is an interest rate missing or old?**
+Look at **Rates** in the **Downloader** tab. **not published yet** means wait; **behind** means click **Load now**; **failed** shows the reason and the next automatic try. An old date of a central-bank rate is normal: it is the day the rate last changed.
 
 **Why can't I download hourly data from 2020?**
 Yahoo keeps only about 730 days of hourly and 60 days of 5-minute history. Use **Day** for older history.

@@ -7,7 +7,7 @@ import {
   RUN, featureTimeframes, isTimeframe, limitText, limitsOf, timeframeCodes, timeframeLabel, timeframesText,
 } from '../api/timeframes';
 import {
-  CONST_KIND, LEVEL_KIND, descriptorOf, isPositionLevelsOperand, isPositionOperand, isStagedOperand, kindName,
+  CONST_KIND, LEVEL_KIND, descriptorOf, isDailyKind, isPositionLevelsOperand, isPositionOperand, isStagedOperand, kindName,
 } from '../api/indicatorCatalog';
 import { POSITION_TEXTS, BRICK_TEXTS } from '../api/editorTexts';
 
@@ -44,7 +44,8 @@ export const readsOf = (condition) => {
       feature(kindLabel(o.kind), 'EVENTS');
       walkOperand(o.x, IN_EVENT);
       walkCondition(o.a); // the event is an ordinary condition, checked on every bar of the run
-    } else out.push(valueRead(o.kind, o.tf, Number(o.offset) || 0, inside));
+    } else if (isDailyKind(o.kind)) out.push(valueRead(o.kind, RUN, 0)); // one value a day, known on every timeframe
+    else out.push(valueRead(o.kind, o.tf, Number(o.offset) || 0, inside));
   };
   const walkCondition = (c) => {
     if (!c) return;

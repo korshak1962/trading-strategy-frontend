@@ -157,6 +157,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Parameter screening** — Sampling the parameter space on the fit half of the root channel to measure which parameters matter and to recommend narrower ranges. Verdicts: **SENSITIVE** (clearly matters), **INSENSITIVE** (indistinguishable from noise, frozen at its best value), **INCONCLUSIVE** (cannot be judged). → [backtest.md](backtest.md#37-parameter-screening-and-parameter-profiles-optimize-only)
 - **Parameter stability by channel** — An Optimize option that splits each channel of the current channel chain into a Fit half and a Check half and checks whether the best parameters of the Fit half hold on the Check half. Verdicts: **STABLE**, **UNSTABLE**, **INCONCLUSIVE** (too little data). → [backtest.md](backtest.md#36-parameter-stability-by-channel-optimize-only)
 - **Partial (next bar)** — The merged next-bar estimate lacks some strategies' contribution; they may add a signal or block part of the shown range. → [watchlist-and-data.md](watchlist-and-data.md#28-next-bar-the-trigger-prices)
+- **Percentage point (pp)** — The difference of two percentages: from 4.0 % to 4.1 % is 0.1 pp. → [constructor.md](constructor.md#us-2y-yield)
 - **Period before the buy** — For a value of your open long read on a longer timeframe than the strategy runs on (a day on an hourly strategy, a week or a month on a daily one, a month on a weekly one): the day, week or month before the one that contains the buy. Its prices are final at the moment of the buy. → [constructor.md](constructor.md#position)
 - **Plateau** — A region where neighbouring parameter values give similar results; a sign of a robust choice, unlike an isolated peak. → [backtest.md](backtest.md#35-overfitting-read-this-before-trusting-an-optimum)
 - **Portfolio** — A named, saved list of tickers of one market, used by the Downloader and the scheduled jobs. You can change, create and delete portfolios; "auto" ones (WATCH_US, WATCH_MOEX, UNIVERSE_US) are built by the app and can only be copied. → [watchlist-and-data.md](watchlist-and-data.md#your-own-portfolios)
@@ -204,6 +205,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Signal type** — What a signal does. Constructor labels with their codes: **Buy** (LongOpen, open a long), **Sell** (LongClose, close the long; while flat it vetoes entries), **Block long entry** (LongBlock, forbid an entry on this bar), **Open short** (ShortOpen, a long exit under **Long only**), **Cover short** (ShortClose). → [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged), [constructor.md](constructor.md#rules)
 - **Signals mode** — A Backtest-tab view with one chart per strategy showing its own signals and whether the merge executed them, plus the merged result; no P&L. → [backtest.md](backtest.md#5-signals-mode)
 - **Skip last bars (lag)** — Ignores the last n bars of the run in a "since" window; 1 = the line as of the previous bar. → [constructor.md](constructor.md#within-and-from-the-last-event)
+- **Slope of the yield (US 2Y yield slope)** — How fast the average of the US 2Y yield rises or falls, in percentage points per day. Above 0: yields are rising; below 0: falling. → [constructor.md](constructor.md#us-2y-yield)
 - **SMA** — Simple moving average: the mean of the last n closes. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **SMA preparation** — The background computation, started by saving an active screener filter, of the SMA lengths its strategy condition needs but universe members do not have yet. → [screener.md](screener.md#sma-preparation)
 - **SMA tilt (SMA slope)** — The slope of the last 5 SMA values (least squares), in % of their average per bar; positive means the SMA is rising. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
@@ -236,11 +238,12 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## U
 
-- **Unit** — The kind of value an operand has (price, price range, volume, %, ratio, bars, ATR multiples); only values of one unit, or a number, can be compared. → [constructor.md](constructor.md#comparison)
+- **Unit** — The kind of value an operand has (price, price range, volume, %, ratio, bars, ATR multiples, % a year, pp per day); only values of one unit, or a number, can be compared. → [constructor.md](constructor.md#comparison)
 - **Universe** — The ticker list the screener evaluates: about 200 tickers, the top 100 US stocks by market cap and the top 100 ETFs by assets (refreshed monthly), plus manual members. Each run uses the membership valid on its basis day. → [screener.md](screener.md#universe)
 - **Universe member** — A ticker of the universe. Source AUTO (from the monthly refresh) or MANUAL (added by you); status ACTIVE (downloaded and evaluated), INACTIVE (dropped out or removed, history kept) or EXCLUDED (excluded by you, never brought back automatically). → [screener.md](screener.md#member-table)
 - **Unpack** — Copies the rules and parameters of another constructed strategy, or of a saved optimization case, into the strategy being edited; nothing is saved until **Save**. → [constructor.md](constructor.md#unpack)
 - **Unreadable version** — A strategy version saved by a newer application version; it can only be deleted here. → [constructor.md](constructor.md#saving-versions-deleting)
+- **US 2Y yield** — The yearly return of a 2-year US government note at today's price, in % a year; sensitive to expected Fed policy. One value per bond-market day. → [constructor.md](constructor.md#us-2y-yield)
 
 ## V
 

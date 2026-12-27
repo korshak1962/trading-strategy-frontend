@@ -25,6 +25,8 @@ import { conditionCaption, fmtNum, operandUnit, ownWidthNotice } from './conditi
 import { useChannelMinWidth } from '../strategyConstructor/ChannelMinWidthContext';
 import { screenerConditionText } from '../../utils/displayLabels';
 import { channelReadsOf } from '../../utils/channelOperand';
+import { comparesRates, withRateRules } from '../../utils/rates';
+import RateNotes from './RateNotes';
 import { blockErrorOf } from '../../utils/problemPath';
 
 const sel = 'p-1 border rounded text-sm bg-white';
@@ -183,7 +185,8 @@ export function CompareConditionRow({
   // BA F5 (stage 4): an older version's own min width on a value of this row, until the next save
   const widthCtx = useChannelMinWidth();
   const ownNotice = filterReadsChannel && widthCtx?.source === 'filter' ? ownWidthNotice(condition, widthCtx) : '';
-  const setSide = (side, v) => (side === 'right' ? onChange(withRight(condition, v, { allowRun })) : set({ [side]: v }));
+  const setSide = (side, v) => onChange(withRateRules(condition,
+    side === 'right' ? withRight(condition, v, { allowRun }) : { ...condition, [side]: v }));
   const marginProps = {
     evalTf, allowRun, renderLink, linkedValue, disabled: shell.disabled,
     marginCtx: marginCtx || { channelCtx: filterChannelCtx('margin.of.') },
@@ -210,6 +213,9 @@ export function CompareConditionRow({
     onChange(next);
   };
   const tolLinked = linkedValue ? linkedValue('tolerancePct') : null;
+  // a yield takes no percent tolerance; a stored one stays visible, to be cleared
+  const noTolerance = multiple
+    || (comparesRates(condition) && tolLinked == null && condition.tolerancePct !== '' && Number(condition.tolerancePct) === 0);
   // Stage B: a screener row (no `caption`) shows the plain sentence (every operand worded) with the
   // code caption in the ⓘ; a constructor row passes its own caption + codeCaption
   const op = oh.operators[condition.op];
@@ -228,7 +234,7 @@ export function CompareConditionRow({
         </select>
       </FieldLabel>
       <ValueGroup title="Right value" tooltip={oh.help.rightValue} testId="compare-right">{sideEditor('right')}</ValueGroup>
-      {!multiple && <FieldLabel label="Tolerance %" tooltip={oh.help.tolerancePct} align="right">
+      {!noTolerance && <FieldLabel label="Tolerance %" tooltip={oh.help.tolerancePct} align="right">
         <span className="inline-flex items-center gap-1 text-xs text-gray-600">
           {tolLinked != null ? (
             <span className="px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono"
@@ -241,6 +247,7 @@ export function CompareConditionRow({
         </span>
       </FieldLabel>}
       {!multiple && <MarginEditor condition={condition} onChange={setMargin} {...marginProps} />}
+      {!shell.bare && <RateNotes condition={condition} allowRun={allowRun} />}
       {filterReadsChannel && (
         <div className="basis-full text-[11px] text-gray-500" data-testid="channel-value-note">{FILTER_CHANNEL_TEXTS.rowNote}</div>
       )}

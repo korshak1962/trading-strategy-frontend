@@ -40,18 +40,19 @@
 // Channel line / width: a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
 // "Channel detector" block under the fields; every decimal parameter of the descriptor (`numberParams`: Position)
 // is an input with a link slot named after it. `channelCtx` = {channelMeta, sameAsPrevious, errorOpen, onApplyToAll}.
+// An interest rate (`daily` in its descriptor) has a fixed "Daily" instead of the timeframe and "Days back".
 // "k × indicator" (the right side of a comparison): the Source, then `multipleFields`, the margin's own
 // fields that CompareConditionRow passes.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
 import {
   useIndicatorCatalog, lengthParamOf, hasLength, kindName, FIELD_KINDS,
   operandUnitOf, unitLabel, unitHintOf, CONST_KIND,
-  benchmarkParamOf, modeParamOf, descriptorOf, readsChannelKind,
+  benchmarkParamOf, modeParamOf, descriptorOf, readsChannelKind, isDailyKind,
 } from '../../api/indicatorCatalog';
-import { useEditorHelp } from '../../api/editorTexts';
+import { RATE_TEXTS, useEditorHelp } from '../../api/editorTexts';
 import FieldLabel from '../common/FieldLabel';
 import { isProvisionalOperand, provisionalText, fmtNum, SCREENER_MARKET, unitsClash } from './conditionFormat';
-import SourcePicker, { TimeframeField } from './SourcePicker';
+import SourcePicker, { DailyOnly, TimeframeField } from './SourcePicker';
 import ChannelDetectorBlock from '../strategyConstructor/ChannelDetectorBlock';
 import { DEFAULT_CHANNEL_META } from '../../api/constructedApi';
 import { MULTIPLE_SOURCE } from '../../utils/margin';
@@ -85,6 +86,7 @@ export default function OperandPicker({
   const modeValue = mp ? (value.mode || mp.defaultValue || '') : '';
   const modeKnown = mp ? mp.choices.some((c) => c.value === modeValue) : false;
   const channel = readsChannelKind(value.kind);
+  const daily = isDailyKind(value.kind);
   const channelMeta = channelCtx?.channelMeta || DEFAULT_CHANNEL_META;
   const unit = operandUnitOf(value);
   const { source, field } = sourceOf(value);
@@ -139,8 +141,10 @@ export default function OperandPicker({
   return (
     <span className="inline-flex flex-wrap items-end gap-x-2 gap-y-1" data-testid={testId}>
       {sourcePicker}
-      <TimeframeField value={value.tf} kind={value.kind} inPosition={inPosition} onChange={(tf) => set({ tf })} allowRun={allowRun}
-        disabled={disabled} side={side} testId={tid('source-tf')} />
+      {daily ? <DailyOnly testId={tid('daily')} /> : (
+        <TimeframeField value={value.tf} kind={value.kind} inPosition={inPosition} onChange={(tf) => set({ tf })} allowRun={allowRun}
+          disabled={disabled} side={side} testId={tid('source-tf')} />
+      )}
       {source === PRICE_BAR && (
         <FieldLabel label="Field" tooltip={help.help.field} testId={tid('info-field')}>
           <select className={sel} value={field} disabled={disabled} aria-label={`${side} field`} data-testid={tid('field')}
@@ -158,7 +162,7 @@ export default function OperandPicker({
         </FieldLabel>
       )}
       {withLength && (
-        <FieldLabel label="Length" tooltip={help.help.n} testId={tid('info-n')}>
+        <FieldLabel label="Length" tooltip={daily ? RATE_TEXTS.length(p) : help.help.n} testId={tid('info-n')}>
           <span className="inline-flex items-center gap-1">
             {nLinked != null ? (
               <span className={linkedBox} title={`Linked: the ${kindName(value.kind)} length comes from the axes`} data-testid={`linked-${side}-n`}>{fmtNum(nLinked)}</span>
@@ -247,7 +251,7 @@ export default function OperandPicker({
           </FieldLabel>
         );
       })}
-      <FieldLabel label="Bars back" tooltip={help.help.offset} testId={tid('info-offset')}>
+      <FieldLabel label={daily ? 'Days back' : 'Bars back'} tooltip={daily ? RATE_TEXTS.daysBack : help.help.offset} testId={tid('info-offset')}>
         <input
           type="number"
           className="p-1 border rounded text-sm w-14"

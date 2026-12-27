@@ -8,6 +8,7 @@
 // (`of.levels.*`). Frame and style: ChannelConditionRow.
 // Editor UX Stage A: heading "WITHIN", "Within the last ⓘ [k] bars", then Event type ⓘ · Event ⓘ.
 import { RowShell } from '../universeScreener/ConditionRows';
+import RateNotes from '../universeScreener/RateNotes';
 import { fmtNum } from '../universeScreener/conditionFormat';
 import FieldLabel from '../common/FieldLabel';
 import { DEFAULT_BRICKS_META, isLevelEvent } from '../../api/constructedApi';
@@ -48,6 +49,7 @@ export default function WithinConditionRow({ condition, onChange, ctx, caption, 
       </FieldLabel>
       <AnchorConditionEditor condition={condition.of} onChange={(of) => onChange({ ...condition, of })} prefix="of."
         linkable={isLevelEvent(condition.of)} strengthLinkable={isLevelEvent(condition.of)} ctx={ctx} />
+      <RateNotes condition={condition} allowRun />
     </RowShell>
   );
 }

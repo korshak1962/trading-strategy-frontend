@@ -11,7 +11,7 @@
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import {
   hasLength, hasBenchmark, defaultBenchmarkOf, setIndicatorCatalog, modeParamOf, descriptorOf, isFieldKind, MODE_PARAM,
-  defaultParamsOf, numberParamNames, numberParamOf, readsChannelKind,
+  defaultParamsOf, numberParamNames, numberParamOf, readsChannelKind, isDailyKind,
 } from './indicatorCatalog';
 import { SCREENER_METRIC_TEXTS, OPERATOR_TEXTS, setEditorHelp } from './editorTexts';
 import { warningEntries } from '../utils/warningItems';
@@ -86,7 +86,7 @@ const numOrNull = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ?
 export const toOperand = (o) => {
   if (!o) return null;
   if (o.kind === 'CONST') return { kind: 'CONST', value: numOrNull(o.value) };
-  const out = { kind: o.kind, tf: o.tf, offset: Number(o.offset) || 0 };
+  const out = { kind: o.kind, tf: isDailyKind(o.kind) ? null : o.tf, offset: Number(o.offset) || 0 };
   if (hasLength(o.kind, o.n)) out.n = numOrNull(o.n);
   // CORR: the benchmark ticker (a string, never a number); the kind's default when the editor has none
   if (hasBenchmark(o.kind, o.benchmark)) {
@@ -117,7 +117,7 @@ export const toOperand = (o) => {
 export const fromOperand = (o) => {
   if (!o) return null;
   if (o.kind === 'CONST') return { kind: 'CONST', value: o.value ?? '', n: null, tf: 'DAY', offset: 0 };
-  const out = { kind: o.kind || 'CLOSE', n: o.n ?? null, tf: o.tf || 'DAY', offset: o.offset ?? 0, value: '' };
+  const out = { kind: o.kind || 'CLOSE', n: o.n ?? null, tf: isDailyKind(o.kind) ? null : o.tf || 'DAY', offset: o.offset ?? 0, value: '' };
   if (typeof o.benchmark === 'string' && o.benchmark) out.benchmark = o.benchmark;
   if (typeof o.mode === 'string' && o.mode) out.mode = o.mode; // KAIRI: absent = the default form
   if (o.params && typeof o.params === 'object' && Object.keys(o.params).length) out.params = { ...o.params };

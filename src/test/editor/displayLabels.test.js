@@ -5,9 +5,11 @@
 // displayLabels.js must give the same texts for the editor, run and screener modes; `backendOnly`
 // (signal comments, chart labels) is not mirrored here.
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fromConstructedDTO } from '../../api/constructedApi';
 import { fromFilterDTO } from '../../api/screenerApi';
+import { DEFAULT_INDICATORS, setIndicatorCatalog } from '../../api/indicatorCatalog';
+import rateIndicators from '../fixtures/rates/meta_indicators.json';
 import {
   EDITOR_MODE, SCREENER_MODE, runMode, displayOpts, ruleText, ruleSentence, ruleBodyText, ruleConditionText,
   conditionText, levelsLegendText, num, screenerConditionText, operandText, ruleHead,
@@ -50,6 +52,10 @@ const actualFilter = (c) => {
   const f = fromFilterDTO(c.filter, DETECTOR_DEFAULTS);
   return { screener: { conditions: f.conditions.map((x) => conditionText(x, { mode: SCREENER_MODE })) } };
 };
+
+// the texts of an interest rate (days, no timeframe) come from its descriptor
+beforeAll(() => setIndicatorCatalog({ indicators: [...DEFAULT_INDICATORS, ...rateIndicators] }));
+afterAll(() => setIndicatorCatalog({ indicators: [...DEFAULT_INDICATORS] }));
 
 describe('GB3 shared fixture display_labels.json', () => {
   it('has the cases of the backend suite', () => {

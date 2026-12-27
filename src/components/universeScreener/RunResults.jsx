@@ -12,7 +12,8 @@ import {
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
 import { timeframeLabel } from '../../api/timeframes';
-import { movedBy } from '../../utils/ruleChecklist';
+import { formatSlope, movedBy } from '../../utils/ruleChecklist';
+import { operandUnitOf } from '../../api/indicatorCatalog';
 import { isMultiple } from '../../utils/margin';
 import InfoTooltip from '../common/InfoTooltip';
 import {
@@ -40,6 +41,9 @@ const fmtVal = (v) => {
   if (a >= 1) return v.toFixed(2);
   return v.toFixed(4);
 };
+
+/** The value of a condition's side: a yield slope with its sign, anything else as `fmtVal`. */
+const sideVal = (v, operand) => (isNum(v) && operandUnitOf(operand) === 'PP_PER_DAY' ? formatSlope(v) : fmtVal(v));
 
 const mark = (s) => (s === 'PASS' ? '✓' : s === 'FAIL' ? '✗' : '—');
 const markClass = (s) => (s === 'PASS' ? 'text-green-700' : s === 'FAIL' ? 'text-red-700' : 'text-gray-400');
@@ -90,8 +94,8 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
   const right = rightSide(cr, cond);
   const tip = [
     reasonText(cr.reason, cr.status),
-    cr.left ? `left ${fmtVal(cr.left.value)} @ ${fmtDay(cr.left.date)}${cr.left.provisional ? ' (provisional)' : ''}` : null,
-    cr.right ? `right ${fmtVal(right.value)}${right.before ? ` ${right.before}` : ''}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
+    cr.left ? `left ${sideVal(cr.left.value, cond?.left)} @ ${fmtDay(cr.left.date)}${cr.left.provisional ? ' (provisional)' : ''}` : null,
+    cr.right ? `right ${sideVal(right.value, cond?.right)}${right.before ? ` ${right.before}` : ''}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
     cr.channel ? `channel ${cr.channel.id ?? ''} from ${fmtDay(cr.channel.startDate)}${cr.channel.level != null ? `, level ${cr.channel.level}` : ''}` : null,
     cr.lastBar ? `last bar of the series ${fmtDay(cr.lastBar)}` : null,
     cr.missingDates ? `${cr.missingDates} SPY date(s) without a bar in the window` : null,
@@ -103,7 +107,7 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
         ? <span className="font-mono">{fmtVal(cr.value)}</span>
         : (
           <span className="font-mono">
-            {fmtVal(cr.left?.value)}<span className="text-gray-400"> vs </span>{fmtVal(right.value)}
+            {sideVal(cr.left?.value, cond?.left)}<span className="text-gray-400"> vs </span>{sideVal(right.value, cond?.right)}
             {right.before && <span className="text-[11px] text-gray-500"> {right.before}</span>}
           </span>
         )}

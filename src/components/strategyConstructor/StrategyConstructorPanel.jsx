@@ -45,6 +45,7 @@ import ImportFromFilterDialog from './ImportFromFilterDialog';
 import ConstructedPreview from './ConstructedPreview';
 import { useChannelPrep } from '../channelPrep/useChannelPrep';
 import { previewSettingsOf, previewStaleReason } from './previewFormat';
+import { rateMarketProblem } from '../../utils/rates';
 import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
 import PositionDependentBadge from './PositionDependentBadge';
@@ -305,6 +306,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const runTfs = draft ? runTfsOf(draft.rules) : [];
   const runTfProblem = draft
     ? runProblemText([{ name: draft.name?.trim() || 'This strategy', rules: draft.rules }], previewForm.timeFrame) : null;
+  const marketProblem = draft ? rateMarketProblem(draft.rules, previewForm.ticker) : null;
   // ---- Min channel width of the strategy ----
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const cmwFields = useMemo(() => minWidthFields(draft?.rules), [draft?.rules, timeframes]);
@@ -677,12 +679,12 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     });
   };
   // "link" on a threshold with no axis of its kind yet: a new fixed axis from its current value
-  const createAxisFrom = (kind, value, suffix = null) => {
+  const createAxisFrom = (kind, value, suffix = null, condition = null) => {
     if ((draft?.axes || []).length >= meta.maxAxes) { // m9: say why instead of silently exceeding the cap
       setNotice(`At most ${meta.maxAxes} axes per strategy: remove an axis, or link this threshold to an existing one.`);
       return null;
     }
-    const axis = newAxis(draft?.axes || [], kind, value, axisHintFor(suffix));
+    const axis = newAxis(draft?.axes || [], kind, value, axisHintFor(suffix, condition));
     addAxis(axis);
     return axis.name;
   };
@@ -897,6 +899,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     }
     const ticker = (previewForm.ticker || '').trim().toUpperCase();
     if (!ticker) { setPreviewError('Ticker is required'); return; }
+    if (marketProblem) return; // said under Ticker
     if (!previewForm.startDay || !previewForm.endDay || previewForm.startDay > previewForm.endDay) {
       setPreviewError('Start date must be on or before end date');
       return;
@@ -922,7 +925,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     try {
       const p = await previewConstructed(body);
       if (seq !== previewSeq.current) return;
-      setPreview({ ...p, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm) });
+      setPreview({ ...p, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm), runSeq: seq });
       setPreviewSig(sig);
       ok = true;
     } catch (err) {
@@ -1302,6 +1305,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           tickers={tickers}
           runTfs={runTfs}
           runTfProblem={runTfProblem}
+          marketProblem={marketProblem}
           errorHint={constructedErrorHint(previewError, previewProblem?.reason)}
           stateRuleFireRate={meta.stateRuleFireRate}
         />

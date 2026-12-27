@@ -280,7 +280,7 @@ export default function RuleEditor({
                 onChange={(terms) => setLink(i, suffix, terms)}
                 onCreateAxis={onCreateAxis ? (kind) => {
                   const v = literalOf(c, suffix);
-                  return onCreateAxis(kind, Number.isFinite(v) ? v : null, suffix);
+                  return onCreateAxis(kind, Number.isFinite(v) ? v : null, suffix, c.condition);
                 } : null}
               />
             ),

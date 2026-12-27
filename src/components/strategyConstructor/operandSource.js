@@ -15,14 +15,14 @@
 // Loading an operand only renders sourceOf(); no transition runs, nothing is written.
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
-  operandUnitOf, unitLabel, kindName, getIndicatorCatalog, unitsOfKind, modeForUnit, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth,
+  operandUnitOf, unitLabel, kindName, getIndicatorCatalog, unitsOfKind, modeForUnit, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth, isDailyKind, rateClashText,
 } from '../../api/indicatorCatalog';
 import { valueTimeframeCodes } from '../../utils/whereCanRun';
 import { unitsClash } from '../universeScreener/conditionFormat';
 import { newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand } from './constructedFormat';
 import { eventNeedsStrength, CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import { multipleDisabledReason, multipleRight, MULTIPLE_SOURCE } from '../../utils/margin';
-import { getEditorHelp, positionRefusedText, BRICK_TEXTS, POSITION_TEXTS, RULE_TEXTS, firstSentence } from '../../api/editorTexts';
+import { getEditorHelp, positionRefusedText, BRICK_TEXTS, POSITION_TEXTS, RULE_TEXTS, INDICATOR_GROUP_TEXTS, firstSentence } from '../../api/editorTexts';
 
 export const PRICE_BAR = 'PRICE_BAR';
 export const UNKNOWN_PREFIX = 'UNKNOWN:';
@@ -60,6 +60,7 @@ export const isStagedSource = (source) => STAGED_SOURCES.includes(source);
  * unit, on the right side: KAIRI against a DIST_* line gets ATR), else the default form (no `mode`).
  * Channel line: a kind that reads a channel starts at its default parameters, the current channel and the strategy's
  * last detector settings (`channelSpec`); any other kind has none of these fields.
+ * An interest rate has one value a day and no timeframe (`tf` null).
  * Applied to `value` as `{...value, ...patch}`.
  */
 export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channelSpec = null) => {
@@ -71,7 +72,7 @@ export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channe
     ...rest,
     kind,
     n: defaultLengthOf(kind),
-    tf: okTfs.includes(value.tf) ? value.tf : okTfs[0],
+    tf: isDailyKind(kind) ? null : okTfs.includes(value.tf) ? value.tf : okTfs[0],
   };
   // CORR: a new kind with a benchmark takes its default (SPY); any other kind carries none
   const benchmark = defaultBenchmarkOf(kind);
@@ -137,6 +138,8 @@ export const transition = (current, source, field = null, ctx = {}) => {
 export const plainDisabledReason = (kind, otherUnit, strategy = false) => {
   const u = operandUnitOf({ kind });
   if (unitsClash(u, otherUnit) && !unitsOfKind(kind).includes(otherUnit)) {
+    const rate = rateClashText(otherUnit, u);
+    if (rate) return rate;
     return `${kindName(kind)} is a ${unitLabel(u)} value; the left side is a ${unitLabel(otherUnit)} value: `
       + (u === 'PRICE_RANGE' || otherUnit === 'PRICE_RANGE'
         ? distanceFitsText(strategy)
@@ -166,13 +169,23 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * @param {string|null} [ctx.signalType] the rule's signal type: "From my open long" is refused in ShortClose
  * @param {string[]} [ctx.refusedInRules] meta.position.refusedInRules
  * @param {string} ctx.current the current Source (always listed, never disabled)
- * @returns {Array<{name, label, tooltip, items: Array<{source, label, tooltip, disabledReason}>}>}
+ * An indicator with a `group` in its descriptor (Rates) stands in that group, after Market data.
+ * @returns {Array<{name, label, tooltip, title?, items: Array<{source, label, tooltip, disabledReason}>}>}
  */
 export const sourceGroups = (ctx) => {
   const help = getEditorHelp().operand;
   const { side, otherUnit = null, current = null } = ctx;
   const g = (name) => ({ name, label: help.groups[name]?.label || name, tooltip: help.groups[name]?.tooltip || '', items: [] });
   const market = g('MARKET');
+  const own = new Map(); // the groups the descriptors name
+  const groupOf = (name) => {
+    if (!name) return market;
+    if (!own.has(name)) {
+      const tooltip = INDICATOR_GROUP_TEXTS[name] || '';
+      own.set(name, { name, label: name, tooltip, title: tooltip, items: [] });
+    }
+    return own.get(name);
+  };
   const fieldReasons = FIELD_KINDS.map((k) => plainDisabledReason(k, side === 'right' ? otherUnit : null, !ctx.filter));
   market.items.push({
     source: PRICE_BAR, label: help.sources.PRICE_BAR?.label || 'Price bar', tooltip: help.sources.PRICE_BAR?.tooltip || '',
@@ -181,12 +194,12 @@ export const sourceGroups = (ctx) => {
   });
   getIndicatorCatalog().kinds.filter((k) => !FIELD_KINDS.includes(k) && offersKind(k, !ctx.filter)).forEach((k) => {
     const d = descriptorOf(k);
-    market.items.push({
+    groupOf(d?.group).items.push({
       source: k, label: d?.menuLabel || d?.displayName || k, tooltip: d?.tooltip || d?.description || '',
       disabledReason: plainDisabledReason(k, side === 'right' ? otherUnit : null, !ctx.filter),
     });
   });
-  const groups = [market];
+  const groups = [market, ...own.values()];
   if (side === 'right') {
     const num = g('NUMBER');
     num.items.push({ source: CONST_KIND, label: help.sources.CONST?.label || 'Number', tooltip: help.sources.CONST?.tooltip || '', disabledReason: null });

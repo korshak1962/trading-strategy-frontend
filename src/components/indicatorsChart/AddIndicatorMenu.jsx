@@ -6,8 +6,10 @@
 // when the ticker's market has none (CORR on a MOEX ticker: the benchmarks come from the meta).
 import { useEffect, useRef, useState } from 'react';
 import { CHANNELS, LEVELS, VOLUME_PROFILE } from './indicatorSet';
-import { benchmarkMarketIssue } from '../../api/indicatorCatalog';
+import { RATE_UNITS, benchmarkMarketIssue, unitLabel } from '../../api/indicatorCatalog';
 import { timeframeLabel } from '../../api/timeframes';
+
+const unitText = (unit) => (RATE_UNITS.includes(unit) ? unitLabel(unit) : String(unit || '').toLowerCase().replace('_', ' '));
 
 /**
  * @param {Object} props
@@ -74,7 +76,7 @@ export default function AddIndicatorMenu({
                 data-testid={`ic-add-${d.name}`}
               >
                 <span>{d.displayName}</span>
-                <span className="ic-add__unit">{ok ? String(d.unit || '').toLowerCase().replace('_', ' ') : why}</span>
+                <span className="ic-add__unit">{ok ? unitText(d.unit) : why}</span>
               </button>
             );
           })}

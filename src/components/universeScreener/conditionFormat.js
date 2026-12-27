@@ -16,8 +16,10 @@ import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import {
   getIndicatorCatalog, hasLength, lengthParamOf, kindName, operandUnitOf, CONST_KIND,
   hasBenchmark, benchmarkParamOf, defaultBenchmarkOf, modeParamOf, descriptorOf, isFieldKind, offersKind, readsChannelKind,
-  numberParamProblem, isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
+  numberParamProblem, isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT, isDailyKind, rateClashText,
 } from '../../api/indicatorCatalog';
+import { RATE_TEXTS } from '../../api/editorTexts';
+import { rateToleranceProblem } from '../../utils/rates';
 // a cycle (displayLabels → constructedFormat → this module): used only inside functions
 import { unitClashText, SCREENER_MODE } from '../../utils/displayLabels';
 import {
@@ -108,8 +110,7 @@ export const evalTfOf = (conditions) => {
     if (isStrategyCondition(c)) tfs.push('DAY');
     else if (c.type === 'CHANNEL_METRIC') tfs.push(c.tf);
     else {
-      if (c.left && c.left.kind !== 'CONST') tfs.push(c.left.tf);
-      if (c.right && c.right.kind !== 'CONST') tfs.push(c.right.tf);
+      [c.left, c.right].forEach((o) => { if (o && o.kind !== 'CONST' && !isDailyKind(o.kind)) tfs.push(o.tf); });
       if (c.margin?.of) tfs.push(c.margin.of.tf);
     }
   });
@@ -118,7 +119,7 @@ export const evalTfOf = (conditions) => {
 
 /** A value of a longer timeframe at [0] (WEEK[0] in a DAY filter): the period so far, provisional until it closes. */
 export const isProvisionalOperand = (o, evalTf) =>
-  !!o && o.kind !== 'CONST' && (Number(o.offset) || 0) === 0 && isLongerTimeframe(o.tf, evalTf);
+  !!o && o.kind !== 'CONST' && !isDailyKind(o.kind) && (Number(o.offset) || 0) === 0 && isLongerTimeframe(o.tf, evalTf);
 
 /** The tooltip of that provisional value: "The week so far, built from the bars up to the basis day: ..." */
 export const provisionalText = (tf, evalTf) => {
@@ -130,7 +131,7 @@ export const provisionalText = (tf, evalTf) => {
 export const operandCaption = (o, evalTf, opts = {}) => {
   if (!o) return '?';
   if (o.kind === 'CONST') return fmtNum(o.value);
-  return `${o.tf} ${operandBody(o, opts)}${isProvisionalOperand(o, evalTf) ? ' (provisional)' : ''}`;
+  return `${isDailyKind(o.kind) ? 'DAILY' : o.tf} ${operandBody(o, opts)}${isProvisionalOperand(o, evalTf) ? ' (provisional)' : ''}`;
 };
 
 /** ` + 2 × DAY ATR(14)[−1]`: the margin after the right side of a caption; '' without one. */
@@ -201,6 +202,8 @@ export const unitMismatchHint = (message, reason = null) => {
   const hasReason = typeof reason === 'string' && reason !== '';
   if (hasReason ? reason !== 'UNIT_MISMATCH' : !/UNIT_MISMATCH/i.test(m)) return null;
   if (hasReason && /channel width in price/i.test(m)) return null; // the message has the advice
+  if (/PP_PER_DAY|pp per day/.test(m)) return rateClashText('PP_PER_DAY');
+  if (/YIELD_PCT|% a year/.test(m)) return rateClashText('YIELD_PCT');
   // the plain message names the units in words ("is a price range"), the old one by code
   if (/PRICE_RANGE/.test(m) || (hasReason && /price range|\bATR \d/i.test(m))) {
     return 'ATR is a distance in price, not a price: compare it only with another ATR or a number. '
@@ -241,7 +244,7 @@ export const validateOperand = (o, side, allowRun, inside = null) => {
     const e = numberParamProblem(p, o.params?.[p.name]);
     if (e) errs.push(`${kindName(o.kind)}: ${e}`);
   });
-  if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
+  if (isDailyKind(o.kind)) { /* no timeframe to check */ } else if (o.tf === RUN_TF && !allowRun) errs.push('RUN is for constructed strategies');
   else {
     const tfProblem = valueTimeframeProblem(o.kind, o.tf, { strategy: allowRun, inside });
     if (tfProblem) errs.push(`${kindName(o.kind)}: ${tfProblem}`);
@@ -308,15 +311,16 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
     if (unitsClash(lu, ru)) {
       // Stage B3: the plain sentence (utils/displayLabels.js, screener mode: every operand worded)
       errs.push(`${unitClashText(c.left, lu, c.right, ru, { mode: SCREENER_MODE })} — `
-        + (isChannelWidth(c.left) || isChannelWidth(c.right) ? CHANNEL_WIDTH_UNIT_TEXT : lu === 'PRICE_RANGE' || ru === 'PRICE_RANGE'
+        + (rateClashText(lu, ru) || (isChannelWidth(c.left) || isChannelWidth(c.right) ? CHANNEL_WIDTH_UNIT_TEXT : lu === 'PRICE_RANGE' || ru === 'PRICE_RANGE'
           ? 'ATR compares only with ATR or a number (for a % threshold use ATR %)'
-          : 'compare values of one unit (a constant fits any)'));
+          : 'compare values of one unit (a constant fits any)')));
     }
     if (!OPERATORS.some((o) => o.value === c.op)) errs.push('unknown operator');
     if (!isFiniteNum(c.tolerancePct)) errs.push('tolerance must be a number');
     else if (Math.abs(Number(c.tolerancePct)) >= TOLERANCE_LIMIT) {
       errs.push(`tolerance must be between −${TOLERANCE_LIMIT} and ${TOLERANCE_LIMIT} % (exclusive)`);
     }
+    if (rateToleranceProblem(c)) errs.push(RATE_TEXTS.tolerance);
     errs.push(...marginProblems(c, (of) => validateOperand(of, 'margin', allowRun)).map((p) => p.text));
     return errs;
   }
@@ -462,6 +466,7 @@ export const REASON_TEXT = Object.freeze({
   WEEK_INCONSISTENT: 'stored WEEK differs from the DAY aggregate',
   ZERO_RANGE: 'zero range (high = low, flat closes, flat returns for a correlation, or SMA or ATR is zero for Kairi): the formula divides by 0',
   BENCHMARK_MISSING: 'benchmark bar missing (the benchmark has no bar on that date)',
+  RATE_MISSING: RATE_TEXTS.missing(),
   INSUFFICIENT_HISTORY: 'not enough history',
   NO_CURRENT_CHANNEL: 'no current (confirmed, visible) channel',
   NO_PARENT_LEVEL_1: 'no visible parent (level 1)',

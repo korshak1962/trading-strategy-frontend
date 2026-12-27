@@ -196,7 +196,7 @@ Examples: "near the lower line of a rising channel" = Day · Current · Slope �
 
 The unit of the value is shown next to it (price, price range, %, ratio, volume). Both sides must have the same unit; a number fits any side. The right-side menu disables sources of another unit.
 
-**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values). In the screener SMA lengths are 5–200. Any length works at once: an average that is not stored for a ticker yet is calculated from its daily or weekly closes during the run. You do not have to prepare anything. (A [strategy condition](#strategy-conditions--strategy) is different: see [SMA preparation](#sma-preparation).)
+**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values), and in the group **Rates** the [US 2Y yield](#us-2y-yield), its SMA and its slope. In the screener SMA lengths are 5–200. Any length works at once: an average that is not stored for a ticker yet is calculated from its daily or weekly closes during the run. You do not have to prepare anything. (A [strategy condition](#strategy-conditions--strategy) is different: see [SMA preparation](#sma-preparation).)
 
 *Example — near a 52-week high:* close (Day) **is above** Highest of N bars (high, **Week**, Length 52, **Bars back** −1) finds tickers that closed above the highest weekly high of the 52 weeks before the current week. With **Bars back** 0 the window includes the basis bar and a close can never be above it; saving such a filter shows a warning.
 
@@ -241,6 +241,15 @@ Behavior:
 **Unit errors.** "Both sides of a comparison must be in one unit: a price (open / high / low / close / SMA) with a price, volume with volume, a % value (RSI, ATR %, SMA tilt) with a % value, a ratio (IBS, efficiency ratio) with a ratio. A constant fits any side." For ATR: "ATR is a distance in price, not a price: compare it only with another ATR or a number. For a threshold in % of the price take ATR % instead."
 
 Other messages: "the left operand must be a bar field or an indicator (not a constant)", "... length must be ...", "... offset must be an integer from −100 to 0", "tolerance must be between −50 and 50 % (exclusive)", "X is a … benchmark; the screener's universe trades on US".
+
+<a id="us-2y-yield"></a>
+#### US 2Y yield in a filter
+
+**US 2Y yield**, **US 2Y yield SMA** and **US 2Y yield slope** (group **Rates**) are described in [constructor.md](constructor.md#us-2y-yield). They have **Daily** in place of a timeframe, **Days back** in place of **Bars back**, and no **Tolerance %**. In a filter:
+- *Same value for all tickers.* A condition that compares only yields and numbers holds for every ticker or for none: on a day when it fails, the filter finds nothing. A blue line says so after **Save** and above a preview.
+- *Missing value.* When the yield is missing, no ticker can pass. Tickers that fail another condition are shown as FAIL, all others as not evaluated. Load the value in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).
+- A filter with yields alone is evaluated on **Day** closes.
+- It says nothing about a single stock. Combine it with conditions on price.
 
 ### Strategy conditions (+ Strategy)
 
@@ -468,7 +477,7 @@ Click a ticker chip to open it in the Indicators Chart.
 
 **Condition cells.**
 - Channel metric: the measured value.
-- Comparison: "left vs right" values. With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. With **k × indicator** the right value is the multiple itself. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
+- Comparison: "left vs right" values. A US 2Y yield slope has its sign: "+0.0095 vs 0.0000". With a margin the right value is the moved one, the number really compared, with the plain value after it: "750.00 vs 762.44 (before margin 741.94)"; with a tolerance too it says "before tolerance and margin". A dash in its place means the margin could not be calculated for this ticker. With **k × indicator** the right value is the multiple itself. **Tolerance %** alone does not change the cell: it shows the right value before the tolerance.
 - `ᴾ` = a week or month that was not over took part.
 - A reason under the cell when it is not a pass and differs from the ticker's reason.
 - Hover: the bar dates of each side, the channel used (start date, level), the last bar of the series, missing calendar dates.
@@ -522,6 +531,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | indicator value missing (not computed yet or no stored row) | not evaluated | The indicator has no value on that bar. A simple SMA comparison does not need a stored SMA: the average is calculated during the run. |
 | stored WEEK differs from the DAY aggregate | not evaluated | Week data inconsistent with the days. |
 | zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
+| US 2Y yield not loaded for a day it needs | not evaluated | A daily value the condition needs is not stored; it is often the value of an earlier day. Load it in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates). |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
 | not enough history | FAIL | Too few bars for the channel (fewer than Min Bars) or for the strategy to start trading. |
 | no current (confirmed, visible) channel / no visible parent (level 1) / no visible grandparent (level 2) | FAIL | The channel asked for does not exist on the basis bar (or is hidden by the yield limits). On Month a missing parent or grandparent is **not evaluated**, with "too few bars in the history to expect one": a price history has only some hundreds of months, so a missing one says nothing. |

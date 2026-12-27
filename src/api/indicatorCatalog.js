@@ -15,7 +15,7 @@
 // Fallback before / without a meta: the bar fields + SMA (stage 3a behaviour).
 
 import { useSyncExternalStore } from 'react';
-import { INDICATOR_TEXTS } from './editorTexts';
+import { INDICATOR_TEXTS, RATE_SERIES_NAMES } from './editorTexts';
 import { timeframeCodes } from './timeframes';
 
 /** Bar-field operand kinds (no parameter; unit PRICE, VOLUME for volume). */
@@ -34,6 +34,8 @@ export const UNIT_LABEL = Object.freeze({
   RATIO: 'ratio',
   BARS: 'bars',
   ATR_MULTIPLE: 'ATR multiples', // stage 4b: Levels DIST_SUPPORT_ATR / DIST_RESISTANCE_ATR
+  YIELD_PCT: '% a year', // US 2Y yield and its SMA
+  PP_PER_DAY: 'pp per day', // US 2Y yield slope
 });
 
 /** What each unit is, for tooltips. */
@@ -45,7 +47,20 @@ export const UNIT_HINT = Object.freeze({
   RATIO: 'a ratio (0..1): compared with another ratio or a number',
   BARS: 'a number of bars',
   ATR_MULTIPLE: 'a distance in ATR multiples (Levels DIST_* or KAIRI in ATR form): compared only with another ATR-multiple value or a number',
+  YIELD_PCT: 'A yield in % a year. Compared only with another US 2Y yield value or a number.',
+  PP_PER_DAY: 'Percentage points per day: from 4.00 % to 4.10 % in 20 days is 0.005 a day. Compared only with another yield slope or a number.',
 });
+
+/** The units of interest rates: they take no percent tolerance and no margin. */
+export const RATE_UNITS = Object.freeze(['YIELD_PCT', 'PP_PER_DAY']);
+
+/** What a rate compares with, by its unit: the reason of a disabled source and the advice of a unit error. */
+export const RATE_COMPARE_TEXT = Object.freeze({
+  YIELD_PCT: 'US 2Y yield compares with its own SMA or a number.',
+  PP_PER_DAY: 'US 2Y yield slope compares with another yield slope or a number.',
+});
+/** That text for a clash of two units, or null when neither is a rate's; the left side's comes first. */
+export const rateClashText = (leftUnit, rightUnit) => RATE_COMPARE_TEXT[leftUnit] || RATE_COMPARE_TEXT[rightUnit] || null;
 
 /** What a channel width in price compares with (the backend's unit message). */
 export const CHANNEL_WIDTH_UNIT_TEXT = 'Compare a channel width in price with ATR, another channel width or a number; '
@@ -146,6 +161,13 @@ export function normalizeIndicator(d) {
     numberParams: normalizeNumberParams(d.numberParams),
     // the operand reads one channel: it also has `level` and the detector settings `channel`
     readsChannel: d.readsChannel === true,
+    // interest rates: their own menu group, one value a day (no timeframe), the same for every ticker of `markets`
+    ...(typeof d.group === 'string' && d.group ? { group: d.group } : {}),
+    ...(d.daily === true ? { daily: true } : {}),
+    ...(d.marketWide === true ? { marketWide: true } : {}),
+    // the first step of a constant axis compared with the value
+    ...(isNum(d.constStep) && d.constStep > 0 ? { constStep: d.constStep } : {}),
+    ...(Array.isArray(d.markets) && d.markets.length ? { markets: d.markets } : {}),
     // editor UX Stage A: the Source-menu name and the ⓘ text (new keys; displayName / description
     // stay for captions, titles and the Indicators Chart)
     menuLabel: (typeof d.menuLabel === 'string' && d.menuLabel) || INDICATOR_TEXTS[d.name]?.menuLabel
@@ -248,6 +270,19 @@ export const defaultLengthOf = (kind) => {
 
 /** Is the operand a width of a channel in price (Channel width, "In" Price)? */
 export const isChannelWidth = (o) => readsChannelKind(o?.kind) && operandUnitOf(o) === 'PRICE_RANGE';
+
+// ---- interest rates ----
+
+/** Has the kind one value a day, whatever the timeframe: its operand has no timeframe (`tf` null). */
+export const isDailyKind = (kind) => descriptorOf(kind)?.daily === true;
+/** Is the value of the kind the same for every ticker? */
+export const isMarketWideKind = (kind) => descriptorOf(kind)?.marketWide === true;
+/** A sensible first step of a number compared with the operand (also with what a remembered value keeps), or null. */
+export const constStepOf = (o) => (o ? descriptorOf(o.kind)?.constStep ?? constStepOf(o.x) : null);
+/** The markets whose tickers may use the kind; [] = every market. */
+export const marketsOfKind = (kind) => descriptorOf(kind)?.markets || [];
+/** The series a kind is made of, for texts: "US 2Y yield" of the yield, its SMA and its slope. */
+export const seriesNameOf = (kind) => RATE_SERIES_NAMES[kind] || kindName(kind);
 
 // ---- decimal parameters and the channel of an operand (Channel line) ----
 

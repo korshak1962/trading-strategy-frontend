@@ -22,7 +22,13 @@ export const warningEntries = (warnings, warningItems) => {
     const text = nonEmpty(w);
     if (!text) return;
     const it = items[i] && typeof items[i] === 'object' ? items[i] : null;
-    out.push({ text, message: nonEmpty(it?.message) ?? text, code: nonEmpty(it?.code) });
+    out.push({
+      text, message: nonEmpty(it?.message) ?? text, code: nonEmpty(it?.code),
+      // a missing interest rate: what "Load rates" loads and up to which day
+      ...(nonEmpty(it?.series) ? { series: it.series } : {}),
+      ...(Array.isArray(it?.missingDates) ? { missingDates: it.missingDates } : {}),
+      ...(Number.isInteger(it?.missingTotal) ? { missingTotal: it.missingTotal } : {}),
+    });
   });
   return out;
 };
