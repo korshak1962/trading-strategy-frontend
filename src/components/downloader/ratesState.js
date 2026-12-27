@@ -41,6 +41,9 @@ export const rateValue = (v) => (typeof v === 'number' && Number.isFinite(v) ? `
 export const usedInText = (usedIn) => (Array.isArray(usedIn) ? usedIn.join(', ') : usedIn || '');
 const isDisplayOnly = (s) => !/condition/i.test(usedInText(s.usedIn));
 
+/** A switched-off series: its stored value is no longer kept current. */
+export const isRateOff = (s) => s.enabled === false || s.status === 'OFF';
+
 const sentence = (text) => (/[.!?]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`);
 
 // "20:05", with the date when the next try is on another day than the check
@@ -83,7 +86,7 @@ const detailOf = (s, status) => {
 
 /** The Status cell of a series: { label, tone, detail, canRetry }. */
 export const rateStatus = (s) => {
-  const status = s.enabled === false ? 'OFF' : s.status;
+  const status = isRateOff(s) ? 'OFF' : s.status;
   const known = STATUS[status] || { label: status ? String(status).toLowerCase().replaceAll('_', ' ') : '—', tone: TONE.grey };
   return { ...known, detail: detailOf(s, status), canRetry: status === 'FAILED' || status === 'REFUSED' };
 };
@@ -97,14 +100,14 @@ const timeLeft = (h) => {
 /** The history line of a series: { pct, text, paused }; null when no history load is open. */
 export const rateHistory = (s) => {
   const h = s.history;
-  if (!h || s.enabled === false || s.status === 'OFF' || !['RUNNING', 'PAUSED'].includes(h.state)) return null;
+  if (!h || isRateOff(s) || !['RUNNING', 'PAUSED'].includes(h.state)) return null;
   const paused = h.state === 'PAUSED';
   const done = h.done ?? 0;
   const days = h.totalEstimate > 0 ? `${num(done)} of about ${num(h.totalEstimate)} days` : `${num(done)} days`;
   const pct = h.totalEstimate > 0 ? Math.min(100, (100 * done) / h.totalEstimate) : 0;
   const text = [
     `${paused ? 'paused at ' : ''}${days}${h.oldestDate ? `, back to ${h.oldestDate}` : ''}`,
-    !paused && s.status === 'LOADING_HISTORY' ? 'runs in the background' : null,
+    paused ? null : 'runs in the background',
     paused ? null : timeLeft(h),
   ].filter(Boolean).join(' · ');
   return { pct, text, paused };

@@ -765,15 +765,15 @@ For the reference tickers (SPY, SBER_MOEX) you enter the days yourself ("Days to
 | **failed** | The source did not answer or sent something unusable. The line gives the reason, the time and the next automatic try. "Stored values are kept" |
 | **value refused** | The source sent a value that cannot be right. "It was not stored" |
 | **not loaded yet** | Nothing has been loaded so far |
-| **off** | A Russian series while **Load Russian rates** is not ticked |
+| **off** | A Russian series while **Load Russian rates** is not ticked. Its last value and check are greyed: they are kept, not updated |
 
 **How to**
-- **Load now** asks the sources of all series for new values. **Try again** on a failed or refused row asks for that series only.
+- **Load now** asks the sources of all series for new values, except the Russian ones while they are switched off. **Try again** on a failed or refused row asks for that series only.
 - **Load Russian rates**: "Off: both Russian series are neither loaded nor offered on the chart. Stored values are kept." Tick it again to go on.
 
 **History of the Russia 2Y yield.** It is loaded day by day, the newest days first, so the first load takes long. It starts by itself, runs in the background and goes on after a restart of the app. The bar shows "1,240 of about 3,270 days, back to <date>"; the time left appears once the speed is known. **Pause** stops it, **Continue** goes on from the same day. It does not block price downloads and is not shown under **Download job**.
 
-If the block shows "Cannot read the state of the rates, retrying…", the server is unreachable; the last known state stays on screen.
+If the block shows "Cannot read the state of the rates, retrying…", the server is unreachable or answered with an error; the app asks again by itself, and the last known state stays on screen.
 
 The sources, and the notice a source asks for, are listed at the bottom of the block.
 

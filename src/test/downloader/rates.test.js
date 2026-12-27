@@ -57,6 +57,12 @@ describe('RatesView', () => {
     expect(html(state)).not.toContain('checked=""');
   });
 
+  it('the value and check of a switched-off series are muted, those of a current one are not', () => {
+    const mutedCells = (s) => html({ rates: withSeries(s) }).match(/<td class="[^"]*tabular-nums text-gray-500">/g) ?? [];
+    expect(mutedCells({ ...RU_KEY, enabled: false, status: 'OFF' })).toHaveLength(2);
+    expect(mutedCells(RU_KEY)).toHaveLength(0);
+  });
+
   it('nothing on a backend without rates; an unreachable one keeps the last state', () => {
     expect(html({ phase: 'UNAVAILABLE' })).toBe('');
     expect(text({ phase: 'LOADING' })).toContain('Loading…');
@@ -103,6 +109,12 @@ describe('rateHistory', () => {
   it('no time left before the server knows the speed', () => {
     expect(h({ perMinute: undefined }).text).not.toContain('left');
     expect(h({ perMinute: 100 }).text).toContain('about 20 min left');
+  });
+
+  it('runs in the background also while new values load, not when paused', () => {
+    const loading = { ...RU2Y, status: 'LOADING' };
+    expect(rateHistory(loading).text).toContain('runs in the background');
+    expect(rateHistory({ ...loading, history: { ...RU2Y.history, state: 'PAUSED' } }).text).not.toContain('background');
   });
 
   it('no line when done, not started, or without a history', () => {

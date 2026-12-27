@@ -10,7 +10,7 @@ import {
 } from '../../api/ratesApi';
 import AskHelperLink from '../helper/AskHelperLink';
 import {
-  createRatesFlow, INITIAL_RATES_STATE, rateHistory, rateStatus, rateValue, usedInText, zonedTime,
+  createRatesFlow, INITIAL_RATES_STATE, isRateOff, rateHistory, rateStatus, rateValue, usedInText, zonedTime,
 } from './ratesState';
 
 const RUSSIAN_TOOLTIP =
@@ -23,15 +23,17 @@ function SeriesRow({ series, busy, onLoad, onPause, onResume }) {
   const status = rateStatus(series);
   const history = rateHistory(series);
   const value = rateValue(series.lastValue);
+  // The stored value and check of a switched-off series are old: the whole cell is muted
+  const muted = isRateOff(series) ? ' text-gray-500' : '';
   return (
     <Fragment>
       <tr className="border-t border-gray-200 align-top" data-testid={`rate-${series.code}`}>
         <td className="px-3 py-2 font-medium">{series.name}</td>
         <td className="px-3 py-2 text-gray-600">{usedInText(series.usedIn)}</td>
-        <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+        <td className={`px-3 py-2 whitespace-nowrap tabular-nums${muted}`}>
           {value ? <>{value} <span className="text-gray-500">{series.lastValueDate}</span></> : '—'}
         </td>
-        <td className="px-3 py-2 whitespace-nowrap tabular-nums">{zonedTime(series.lastCheckAt, series.zone) || '—'}</td>
+        <td className={`px-3 py-2 whitespace-nowrap tabular-nums${muted}`}>{zonedTime(series.lastCheckAt, series.zone) || '—'}</td>
         <td className="px-3 py-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-block px-2 py-0.5 rounded text-xs font-semibold whitespace-nowrap ${status.tone}`}>
