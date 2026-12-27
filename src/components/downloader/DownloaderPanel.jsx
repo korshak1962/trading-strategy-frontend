@@ -20,6 +20,7 @@ import { keepFocus } from './portfolioEdit';
 import DownloadJobTable, { StatusBadge } from './DownloadJobTable';
 import DataCheckPanel from './DataCheckPanel';
 import SchedulePanel from './SchedulePanel';
+import RatesPanel from './RatesPanel';
 import { TIMEFRAMES, pickTimeFrame } from './timeFrames';
 import UnsavedChangesDialog from '../strategyConstructor/UnsavedChangesDialog';
 import { LEAVE_CHOICE } from '../strategyConstructor/editorLeave';
@@ -661,6 +662,9 @@ export default function DownloaderPanel() {
         portfoliosRev={portfoliosRev}
         onSchedulesChanged={editor.refreshList}
       />
+
+      {/* Interest rates: their own load, never a download job (architect_yield_2y_v1.md §6.4) */}
+      <RatesPanel />
 
       {/* Data check: gap finder + one-sided delete (TASK_downloader_gaps.md §3) + refill
           (architect_refill_gaps.md §7.3): a refill runs as a download job shown above. */}

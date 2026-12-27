@@ -1,0 +1,15 @@
+{
+  "russianEnabled": true,
+  "sources": [
+    { "name": "US Department of the Treasury", "notice": null },
+    { "name": "Federal Reserve Bank of New York", "notice": "TEST NOTICE of the New York Fed." },
+    { "name": "Moscow Exchange", "notice": null },
+    { "name": "Bank of Russia", "notice": null }
+  ],
+  "series": [
+    { "code": "US2Y", "name": "US 2Y yield", "source": "US Department of the Treasury", "group": "US", "usedIn": "conditions, chart", "enabled": true, "lastValue": 4.85, "lastValueDate": "2026-12-24", "lastCheckAt": "2026-12-27T10:02:31", "zone": "America/New_York", "status": "UP_TO_DATE" },
+    { "code": "FED_UPPER", "name": "US Fed rate (upper bound)", "source": "Federal Reserve Bank of New York", "group": "US", "usedIn": "chart", "enabled": true, "lastValue": 4.25, "lastValueDate": "2026-12-10", "lastCheckAt": "2026-12-27T10:02:31", "zone": "America/New_York", "status": "UP_TO_DATE" },
+    { "code": "RU2Y", "name": "Russia 2Y yield (OFZ)", "source": "Moscow Exchange", "group": "RU", "usedIn": "chart", "enabled": true, "lastValue": 14.12, "lastValueDate": "2026-12-26", "lastCheckAt": "2026-12-27T10:02:00", "zone": "Europe/Moscow", "status": "LOADING_HISTORY", "history": { "state": "RUNNING", "done": 1240, "totalEstimate": 3270, "oldestDate": "2022-01-14", "perMinute": 17 } },
+    { "code": "RU_KEY", "name": "Bank of Russia key rate", "source": "Bank of Russia", "group": "RU", "usedIn": "chart", "enabled": true, "lastValue": 14, "lastValueDate": "2026-07-27", "lastCheckAt": "2026-12-27T10:02:00", "zone": "Europe/Moscow", "status": "UP_TO_DATE" }
+  ]
+}
