@@ -428,11 +428,11 @@ function ScreenerPanel({
     }
   };
 
-  const handleSaved = (saved, warnings) => {
+  const handleSaved = (saved, warnings, note = null) => {
     setEditorDraft(null);
     setNotice(warnings.length
-      ? { kind: 'warn', text: `Saved "${saved?.name ?? ''}". ${warnings.join(' ')}` }
-      : { kind: 'ok', text: `Saved "${saved?.name ?? ''}"${saved?.version != null ? ` (v${saved.version})` : ''}.` });
+      ? { note, kind: 'warn', text: `Saved "${saved?.name ?? ''}". ${warnings.join(' ')}` }
+      : { note, kind: 'ok', text: `Saved "${saved?.name ?? ''}"${saved?.version != null ? ` (v${saved.version})` : ''}.` });
     loadFilters();
   };
 
@@ -624,6 +624,9 @@ function ScreenerPanel({
           {notice.text}
           <button type="button" className="ml-2 text-xs underline" onClick={() => setNotice(null)}>dismiss</button>
         </div>
+      )}
+      {notice?.note && view === 'filters' && !editorDraft && (
+        <div className="p-2 rounded text-sm border bg-blue-50 border-blue-200 text-blue-800" role="status" data-testid="market-wide-note">{notice.note}</div>
       )}
 
       {view === 'filters' && (editorDraft ? (

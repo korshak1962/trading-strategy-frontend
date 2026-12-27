@@ -127,6 +127,7 @@ export const isProvisionalAtMs = (entry, ms) => {
 
 const PANE_UNIT_WORDS = Object.freeze({
   PERCENT: '%', BARS: 'bars', VOLUME: 'volume', PRICE_RANGE: 'price range', ATR_MULTIPLE: '× ATR',
+  YIELD_PCT: '% a year', PP_PER_DAY: 'pp per day',
 });
 
 /**

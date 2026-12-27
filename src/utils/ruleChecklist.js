@@ -46,8 +46,10 @@ export const buildChecklistModel = (chartDataDTO, alignPrices = null) => {
   if (!Array.isArray(strategies) || strategies.length === 0) return null;
   const prices = rulePricesOf(chartDataDTO, alignPrices);
   const seriesById = new Map();
+  const slopeIds = new Set();
   (chartDataDTO.ruleSeries || []).forEach((s) => { if (s?.id && Array.isArray(s.values)) seriesById.set(s.id, s.values); });
-  return { strategies, prices, barIndexByMs: barIndexMapOf(barTimesOf(prices)), seriesById, overrides: new WeakMap() };
+  (chartDataDTO.ruleSeries || []).forEach((s) => { if (s?.unit === 'PP_PER_DAY') slopeIds.add(s.id); });
+  return { strategies, prices, barIndexByMs: barIndexMapOf(barTimesOf(prices)), seriesById, slopeIds, overrides: new WeakMap() };
 };
 
 const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -71,7 +73,7 @@ export const sideValue = (side, bar, model, tolerancePct = null) => {
   if (typeof side.series === 'string') {
     const value = finite(model.seriesById.get(side.series)?.[bar]);
     if (typeof side.base === 'string') return { value, base: finite(model.seriesById.get(side.base)?.[bar]) };
-    return { value };
+    return model.slopeIds?.has(side.series) ? { value, slope: true } : { value };
   }
   if (typeof side.barField === 'string') {
     const over = overridesOf(model, side);
@@ -88,6 +90,9 @@ export const sideValue = (side, bar, model, tolerancePct = null) => {
   }
   return null;
 };
+
+/** A slope in percentage points per day: +0.0096. */
+export const formatSlope = (v) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toFixed(4)}`;
 
 /** A compared value in a tooltip: 412.30 / 0.220 / 12 / 1,234,567. */
 export const formatRuleValue = (v) => {
@@ -107,7 +112,7 @@ export const movedBy = (hasMargin, tolerancePct) => {
 const sideText = (sv, moved = 'tolerance') => {
   if (!sv) return null;
   if (sv.hidden) return 'value hidden (chart limit)';
-  const main = formatRuleValue(sv.value);
+  const main = sv.slope && sv.value !== null ? formatSlope(sv.value) : formatRuleValue(sv.value);
   return sv.base !== undefined && sv.base !== null ? `${main} (before ${moved} ${formatRuleValue(sv.base)})` : main;
 };
 

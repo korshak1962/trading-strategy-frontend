@@ -9,7 +9,7 @@ import { useContext } from 'react';
 import FieldLabel from '../common/FieldLabel';
 import TimeframeSelect from '../common/TimeframeSelect';
 import { ValuePlaceContext } from '../common/ValuePlaceContext';
-import { useEditorHelp } from '../../api/editorTexts';
+import { RATE_TEXTS, useEditorHelp } from '../../api/editorTexts';
 import { readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { marginKinds } from '../../utils/margin';
 import { IN_POSITION, valueTimeframes } from '../../utils/whereCanRun';
@@ -28,7 +28,7 @@ export function SourceSelect({ groups, value, onChange, disabled, ariaLabel, tes
             {it.label}
           </option>
         ));
-        return g.label ? <optgroup key={g.name} label={g.label}>{options}</optgroup> : options;
+        return g.label ? <optgroup key={g.name} label={g.label} title={g.title || undefined}>{options}</optgroup> : options;
       })}
     </select>
   );
@@ -82,6 +82,15 @@ export function TimeframeField({ value, kind, inPosition = false, onChange, allo
       wrap={(select) => (
         <FieldLabel label="Timeframe" tooltip={tooltip || help.help.tf} testId={testId ? `info-${testId}-tf` : undefined}>{select}</FieldLabel>
       )} />
+  );
+}
+
+/** The muted "Daily" of a value with one number a day (no choice). */
+export function DailyOnly({ testId }) {
+  return (
+    <FieldLabel label="Timeframe" tooltip={RATE_TEXTS.timeframe} testId={testId ? `info-${testId}` : undefined}>
+      <span className="px-1 py-1 text-sm text-gray-500" data-testid={testId}>Daily</span>
+    </FieldLabel>
   );
 }
 

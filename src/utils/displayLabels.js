@@ -26,7 +26,7 @@ import {
   applyLinks, pruneLinks, linkValue, isLevelEvent, isWithin, LEVEL_FIELDS, LEVELS_DEFAULTS, rearmOf,
   ANCHORED_KINDS, POSITION_WINDOW_KINDS, LEVEL_KIND, RUN_TF,
 } from '../api/constructedApi';
-import { FIELD_KINDS, CONST_KIND, descriptorOf } from '../api/indicatorCatalog';
+import { FIELD_KINDS, CONST_KIND, descriptorOf, isDailyKind } from '../api/indicatorCatalog';
 import { LEVELS_PARAM_TEXTS } from '../api/editorTexts';
 import { MARGIN_SIGN_SYMBOL } from './margin';
 import { channelReadsOf, positionWord, readsChannel } from './channelOperand';
@@ -359,6 +359,15 @@ const channelValueText = (o, mode) => {
   return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel, mode, o.tf)}`;
 };
 
+/** An interest rate: `US 2Y yield slope (20)`, `the previous day's US 2Y yield`, `US 2Y yield 3 days ago`. */
+const dailyValueText = (o) => {
+  const n = toNum(o.n);
+  const name = `${descriptorOf(o.kind).displayName}${descriptorOf(o.kind).params.length ? ` (${n ?? '?'})` : ''}`;
+  const off = Math.abs(toNum(o.offset) || 0);
+  if (off === 0) return name;
+  return off === 1 ? `the previous day's ${name}` : `${name} ${off} days ago`;
+};
+
 const unknownOperand = (o) => `${anyOperandCaption(o, null)}${NOT_IN_VERSION}`;
 
 const NEVER_SIDE_KINDS = Object.freeze([CONST_KIND, LEVEL_KIND, 'BARS_SINCE', 'STICKY_SINCE_ENTRY', 'TRAIL_ATR_SINCE_ENTRY']);
@@ -371,7 +380,7 @@ const WRAPPER_KINDS = Object.freeze(['AT_LAST', ...ANCHORED_KINDS, 'AT_ENTRY', .
  * are worded or neither (backend DisplayLabels.worded / unworded).
  */
 const sideOf = (o, mode) => {
-  if (!o || !o.kind || NEVER_SIDE_KINDS.includes(o.kind)) return null;
+  if (!o || !o.kind || NEVER_SIDE_KINDS.includes(o.kind) || isDailyKind(o.kind)) return null;
   if (WRAPPER_KINDS.includes(o.kind)) return sideOf(o.x, mode);
   if (readsChannel(o)) return wordedTf(o.tf, mode) != null ? 'worded' : null;
   const isField = FIELD_KINDS.includes(o.kind);
@@ -424,6 +433,7 @@ export const operandText = (o, opts, runPossessive = false) => {
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
   if (readsChannel(o)) return channelValueText(o, mode);
+  if (isDailyKind(k)) return dailyValueText(o);
   const ind = indicatorWords(o);
   return ind == null ? unknownOperand(o) : timed(ind, o.offset, o.tf, mode, rp);
 };
@@ -473,6 +483,8 @@ const UNIT_IS = Object.freeze({
   PERCENT: 'is a %',
   RATIO: 'is a ratio',
   BARS: 'is a bar count',
+  YIELD_PCT: 'is in % a year',
+  PP_PER_DAY: 'is in pp per day',
   ATR_MULTIPLE: 'is in ATR multiples',
 });
 const unitIs = (u) => UNIT_IS[u] || `is in ${String(u).toLowerCase()}`;

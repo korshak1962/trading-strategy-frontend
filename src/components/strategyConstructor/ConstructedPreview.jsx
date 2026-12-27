@@ -33,6 +33,7 @@ import {
 } from './previewFormat';
 import PositionDependentBadge from './PositionDependentBadge';
 import WarningLine from '../common/WarningLine';
+import LoadRates from '../common/LoadRates';
 import ChannelPrepPanel from '../channelPrep/ChannelPrepPanel';
 import { useReturnFocus } from '../channelPrep/useChannelPrep';
 import { warningEntries } from '../../utils/warningItems';
@@ -141,12 +142,13 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  * @param {number} props.stateRuleFireRate
  * @param {string[]} [props.runTfs] the TFs this strategy can run on
  * @param {string|null} [props.runTfProblem] why it cannot run on the chosen one
+ * @param {string|null} [props.marketProblem] why the rules cannot run on the ticker's market (blocks Preview)
  * @param {string|null} [props.errorHint] a plain-language hint under the error (stage-3a 400s)
  * @param {string} [props.strategyName] the name in the Trades export; an unsaved draft's run shows it as
  *   "<name> (unsaved)" in place of the backend's key `Constructed:preview`
  */
 export default function ConstructedPreview({
-  form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, stateRuleFireRate, runTfs = null, runTfProblem = null, errorHint = null,
+  form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, stateRuleFireRate, runTfs = null, runTfProblem = null, marketProblem = null, errorHint = null,
   strategyName = '', channelPrep = null, signature = null,
 }) {
   const runButtonRef = useRef(null);
@@ -276,6 +278,9 @@ export default function ConstructedPreview({
           <TickerCombobox id="cp-ticker" value={form.ticker} tickers={tickers}
             onChange={(v) => onFormChange({ ticker: v })} />
         </div>
+        {marketProblem && (
+          <p className="basis-full order-last text-xs text-amber-700" role="status" data-testid="preview-ticker-why">{marketProblem}</p>
+        )}
         <div>
           <label className={label} htmlFor="cp-tf">Run TF</label>
           <select id="cp-tf" className="p-2 border rounded text-sm bg-white" value={form.timeFrame} aria-describedby={runTfProblem ? 'cp-tf-why' : undefined}
@@ -307,7 +312,7 @@ export default function ConstructedPreview({
           </label>
           <p className="mt-1 text-xs text-gray-500">Ignore short signals; only the long leg is evaluated.</p>
         </div>
-        <button ref={runButtonRef} type="button" onClick={onRun} disabled={busy}
+        <button ref={runButtonRef} type="button" onClick={onRun} disabled={busy || !!marketProblem} title={marketProblem || undefined}
           className="py-2 px-4 border border-blue-600 text-blue-600 rounded hover:bg-blue-50 disabled:border-gray-300 disabled:text-gray-400"
           data-testid="constructed-preview-run">
           {busy ? (channelPrep?.buttonText ?? 'Previewing…') : 'Preview'}
@@ -368,6 +373,7 @@ export default function ConstructedPreview({
           {warnings.length > 0 && (
             <div className="mb-3 p-3 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="status" data-testid="preview-warnings">
               {warnings.map((w, i) => <WarningLine key={i} entry={w} testId="preview-warning" />)}
+              <LoadRates key={preview.runSeq} warnings={warnings} againLabel="Preview again" onAgain={onRun} disabled={busy || !!marketProblem} />
             </div>
           )}
 

@@ -17,7 +17,7 @@ import { pointsForSeries, seriesLabel } from '../utils/indicatorSeries';
 import {
   isPricePaneSeries, buildSubPanes, ruleValueAtMs, isProvisionalAtMs, RULE_KIND, LEGACY_PANE
 } from '../utils/ruleSeries';
-import { buildChecklistModel, checklistAt } from '../utils/ruleChecklist';
+import { buildChecklistModel, checklistAt, formatSlope } from '../utils/ruleChecklist';
 import { LEVEL_ZONE_DESCRIPTIONS, NEXT_BAR_DESCRIPTIONS } from '../utils/indicatorDescriptions';
 import './nextTriggers/nextBarCard.css';
 import { triggerPlacement } from './nextTriggers/nextTriggersAdapter';
@@ -1045,7 +1045,8 @@ const ReporterStyleChart = ({
           if (series.asOfPreviousPeriod) notes.push(`as of the ${timeframeLabel(series.timeFrame).toLowerCase()} before`);
           if (isProvisionalAtMs(series, closestMs)) notes.push('not closed yet');
           indicatorValues.push({ name: seriesLabel(series), value, color: series.color, note: notes.join(', ') || null,
-            title: series.codeLabel ? `${seriesLabel(series)} (${series.codeLabel})` : null });
+            title: series.codeLabel ? `${seriesLabel(series)} (${series.codeLabel})` : null,
+            ...(series.unit === 'PP_PER_DAY' ? { text: formatSlope(value) } : {}) });
           return;
         }
         const value = valueAtMs(pointsForSeries(data, series), closestMs);

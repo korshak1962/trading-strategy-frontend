@@ -31,6 +31,7 @@ import { ChannelMinWidthContext } from '../strategyConstructor/ChannelMinWidthCo
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { listConstructed } from '../../api/constructedApi';
 import { warningEntries } from '../../utils/warningItems';
+import { marketWideNote } from '../../utils/rates';
 import InfoTooltip from '../common/InfoTooltip';
 import {
   newStrategyCondition, isStrategyCondition, strategyRuns, strategyRowCount, strategyTimeHint, STRATEGY_TEXTS,
@@ -178,7 +179,7 @@ export default function FilterEditor({
       if (!prepActive(prep) && entries.some((w) => w.code === 'STRATEGY_SMA_NOT_STORED')) {
         prep = await getSmaPreparation().catch(() => null);
       }
-      onSaved(saved, saveWarningMessages(entries, prep));
+      onSaved(saved, saveWarningMessages(entries, prep), marketWideNote(draft.conditions));
     } catch (err) {
       setSaveError(err.status === 409 && (!err.code || err.code === 'NAME_EXISTS')
         ? `A filter named "${draft.name.trim()}" already exists — choose another name.`
@@ -242,6 +243,7 @@ export default function FilterEditor({
     }
   };
 
+  const previewNote = marketWideNote((previewDraft || draft).conditions);
   const err = (cond) => (showErrors ? cond : []);
   const problemPath = saveProblem?.path || previewProblem?.path || null;
   // a server 400 naming the Min Width: the panel opens and the field gets focus
@@ -453,6 +455,9 @@ export default function FilterEditor({
             </div>
           )}
           {backtestNotice}
+          {preview && previewNote && (
+            <div className="mb-3 p-2 rounded text-sm border bg-blue-50 border-blue-200 text-blue-800" role="status" data-testid="market-wide-note">{previewNote}</div>
+          )}
           {preview && RUN_TERMINAL.has(preview.status) && preview.status !== 'FAILED' && (
             <RunResults
               run={preview}

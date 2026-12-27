@@ -43,11 +43,12 @@ import {
   channelSpecText, conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
   validateOperand, opSymbol,
 } from '../universeScreener/conditionFormat';
-import { CHANNEL_METRIC_TEXTS } from '../../api/editorTexts';
+import { CHANNEL_METRIC_TEXTS, RATE_TEXTS } from '../../api/editorTexts';
+import { rateToleranceProblem } from '../../utils/rates';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
   lengthParamOf, kindName, CONST_KIND, operandUnitOf, numberParamOf, numberParamByName, numberParamProblem,
-  isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT,
+  isChannelWidth, CHANNEL_WIDTH_UNIT_TEXT, isDailyKind, rateClashText,
 } from '../../api/indicatorCatalog';
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
@@ -1188,7 +1189,7 @@ setRunTfsResolver(runTfsOf);
  * run on more timeframes. 0 stays possible by hand (the run's own bar on a run of that timeframe).
  */
 export const withClosedPeriod = (prev, next, inside) => {
-  if (!next || next.tf === prev?.tf || !closedPeriodWidens(next.tf, inside)) return next;
+  if (!next || isDailyKind(next.kind) || next.tf === prev?.tf || !closedPeriodWidens(next.tf, inside)) return next;
   return (Number(next.offset) || 0) === 0 ? { ...next, offset: -1 } : next;
 };
 
@@ -1587,7 +1588,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
   /** A plain X kept since the entry or an event: a timeframe no run can read at Bars back 0 needs a closed period. */
   const checkRemembered = (x, path, inside) => {
     errs.push(...validateOperand(x, 'left', true, inside).map((e) => `${at(path)}: ${e}`));
-    if (needsClosedPeriod(x.tf, inside) && (Number(x.offset) || 0) === 0) {
+    if (!isDailyKind(x.kind) && needsClosedPeriod(x.tf, inside) && (Number(x.offset) || 0) === 0) {
       const period = timeframeLabel(x.tf);
       errs.push(`${at(`${path}.offset`)}: a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
     }
@@ -1673,6 +1674,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
       errs.push(`${at(path)}: ${unitClashText(x.left, lu, x.right, ru, { mode: EDITOR_MODE })} — `
         + (lu === 'ATR_MULTIPLE' || ru === 'ATR_MULTIPLE'
           ? 'a distance to support / resistance in ATR compares only with another such distance or a number'
+          : rateClashText(lu, ru) ? rateClashText(lu, ru)
           : isChannelWidth(x.left) || isChannelWidth(x.right) ? CHANNEL_WIDTH_UNIT_TEXT : 'compare values of one unit (a number fits any)'));
     }
     if (!OPERATORS.some((o) => o.value === x.op)) errs.push(`${at(path)}: unknown operator`);
@@ -1682,6 +1684,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
     }
     if (!finite(x.tolerancePct)) errs.push(`${at(p('tolerancePct'))} must be a number`);
     else if (Math.abs(Number(x.tolerancePct)) >= SCREEN_TOLERANCE_LIMIT) errs.push(`${at(p('tolerancePct'))} must be in (−${SCREEN_TOLERANCE_LIMIT}, ${SCREEN_TOLERANCE_LIMIT})`);
+    if (rateToleranceProblem(x)) errs.push(`${at(p('tolerancePct'))}: ${RATE_TEXTS.tolerance}`);
     errs.push(...marginProblems(x, (of) => validateOperand(of, 'margin', true))
       .map((e) => `${at(p(e.field ? `margin.${e.field}` : 'margin'))}: ${e.text}`));
   };
@@ -1885,6 +1888,8 @@ export const REASON_ADVICE = Object.freeze({
   POSITION_OFFSET: HINT.positionOffset,
   SCREENER_STAGE4: HINT.screenerStage4,
   BENCHMARK_MARKET: null,
+  // an interest rate on a ticker of another market: the message says what to do
+  SERIES_MARKET: null,
   LIMITS: null,
   MISSING_FIELD: null,
   UNKNOWN_KIND: null,

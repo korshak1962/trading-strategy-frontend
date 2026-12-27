@@ -450,7 +450,7 @@ const ChartTooltip = ({ tooltipData, priceOnly = false }) => {
       <ZoneSections zones={zones} />
 
       {/* Visible indicator values, each with the same colour dot as its line / picker chip */}
-      {(indicators || []).map(({ name, value, color, note, title }, index) => (
+      {(indicators || []).map(({ name, value, text, color, note, title }, index) => (
         <div key={`${name}-${index}`}>
           <span
             style={{
@@ -463,7 +463,7 @@ const ChartTooltip = ({ tooltipData, priceOnly = false }) => {
               verticalAlign: 'middle'
             }}
           />
-          <span title={title || name}>{truncateLabel(name)}</span>: <span style={{ float: 'right' }}>{Number(value).toFixed(2)}</span>
+          <span title={title || name}>{truncateLabel(name)}</span>: <span style={{ float: 'right' }}>{text ?? Number(value).toFixed(2)}</span>
           {/* Constructed rule value: week so far / not closed yet */}
           {note && <div className="chart-tooltip-muted" style={{ paddingLeft: 13 }}>{note}</div>}
         </div>

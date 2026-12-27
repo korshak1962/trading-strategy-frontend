@@ -74,6 +74,7 @@ import ScreeningSettings from './components/screening/ScreeningSettings';
 import SensitivityView from './components/screening/SensitivityView';
 import ProfileBanner from './components/screening/ProfileBanner';
 import WarningLine from './components/common/WarningLine';
+import LoadRates from './components/common/LoadRates';
 import AskHelperLink from './components/helper/AskHelperLink';
 import HelperPanel from './components/helper/HelperPanel';
 import { useHelper } from './hooks/useHelper';
@@ -2188,6 +2189,8 @@ const App = () => {
                     data-testid="result-warnings"
                   >
                     {resultWarnings.map((w, i) => <WarningLine key={i} entry={w} testId="result-warning" />)}
+                    <LoadRates key={mode === 'optimize' ? `job-${optJobId}` : `bt-${backtestRunSeq.current}`}
+                      warnings={resultWarnings} againLabel="Run again" onAgain={() => handleSubmit()} disabled={loading || !!runBlocked} />
                   </div>
                 )}
 
