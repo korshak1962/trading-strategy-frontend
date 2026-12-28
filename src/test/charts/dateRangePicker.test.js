@@ -113,13 +113,31 @@ describe('DateRangePicker: typing a date', () => {
     expect(field.input().value).toBe('2023-01-05');
   });
 
-  it('years outside 1900..2100 are not committed (2020 typed over 2018 passes 0182, 1820, 8202)', () => {
+  it('years outside 1950..2100 are not committed (2020 typed over 2018 passes 0182, 1820, 8202)', () => {
     const field = mountField(END);
-    for (const year of ['0182', '1820', '8202', '1899', '2101']) field.type(`${year}-12-28`);
+    for (const year of ['0182', '1820', '8202', '1949', '2101']) field.type(`${year}-12-28`);
     field.type('20201-12-28');
     expect(field.calls).toEqual([]);
-    field.type('1900-12-28');
-    expect(field.calls).toEqual([new Date(1900, 11, 28)]);
+    field.type('1950-12-28');
+    expect(field.calls).toEqual([new Date(1950, 11, 28)]);
+  });
+
+  it('2020 typed over 2019 in the same field commits only 2020, not the passing 1920', () => {
+    const field = mountField(END, { endDate: new Date(2019, 11, 28) });
+    for (const year of ['0192', '1920', '9202', '2020']) {
+      field.type(`${year}-12-28`);
+      expect(field.input().value).toBe(`${year}-12-28`);
+    }
+    expect(field.calls).toEqual([new Date(2020, 11, 28)]);
+  });
+
+  it('a committed date before 1950 (a loaded case) is shown, also after an unfinished edit', () => {
+    const field = mountField(START, { startDate: new Date(1930, 0, 2) });
+    expect(field.input().value).toBe('1930-01-02');
+    field.type('0002-01-02');
+    field.blur();
+    expect(field.input().value).toBe('1930-01-02');
+    expect(field.calls).toEqual([]);
   });
 
   it('keeps the bounds, the ids and Enter not submitting', () => {

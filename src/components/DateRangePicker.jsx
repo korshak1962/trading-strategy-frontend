@@ -9,7 +9,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const formatDateForInput = (date) =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
-const MIN_YEAR = 1900;
+const MIN_YEAR = 1950; // above 1920, which 2020 typed over 2019 passes
 const MAX_YEAR = 2100;
 
 // Local midnight of a complete date, else null: the field is empty, or its year is still being typed
