@@ -813,7 +813,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       {levelsShown && levelZonesShown.length > 0
         && ' · hover a level zone to see it in the tooltip, click it to select it (click again or Esc to clear; a channel line under the cursor takes the click)'}
       {showChannels && <>
-        {' · '}Click a channel line (or its card below) to select it · drag the yellow handle to extend/shrink · Delete/Backspace to remove
+        {' · '}Click a channel line (or its card below) to select it · a channel that ended before the last bar has a yellow handle: drag it to extend or shrink · Delete/Backspace to remove
         · ▲/▼ arrows mark where a close crossed a boundary of the selected channel
         · d0, d1… at the right end of the lines = depth, d0 is the widest channel
         {hierarchyAvailable && " · Hierarchy Up/Down tints the selection's parents/children violet"}{' '}

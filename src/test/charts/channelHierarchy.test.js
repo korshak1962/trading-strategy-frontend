@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { currentHierarchy } from '../../components/channelExplorer/hierarchy';
 import { shownChannels } from '../../components/indicatorsChart/useChannelsOverlay';
-import { LABEL_ROW_PX, layoutDepthLabels } from '../../components/charts/workspace/layers/depthLabels';
+import { LABEL_ROW_PX, labelGap, labelRoom, layoutDepthLabels, rangeWithRoom } from '../../components/charts/workspace/layers/depthLabels';
 import RecursiveParamsPanel, { RECURSIVE_DEFAULT_PARAMS } from '../../components/channelExplorer/RecursiveParamsPanel';
 import { detectorApiParams, sanitizeItems } from '../../components/indicatorsChart/indicatorSet';
 import { channelsRequestFromScreener, channelsRequestKey, formatHash, parseHash } from '../../navigation/route';
@@ -60,26 +60,67 @@ describe('currentHierarchy', () => {
 describe('layoutDepthLabels', () => {
   const end = (depth, y, o = {}) => ({ key: `k${depth}`, x: 500, y, depth, tfRank: 3, tfLabel: null, color: 'c', ...o });
   const text = (row) => row.parts.map((p) => p.text).join(' ');
+  const layout = (ends, height, width = 1000) => layoutDepthLabels(ends, { width, height, gap: 8 }, (t) => t.length * 7);
 
   it('no two rows overlap and no channel is lost when all the ends meet', () => {
     const ends = Array.from({ length: 9 }, (_, d) => [end(d, 100 + d), end(d, 130 + d * 7)]).flat();
     for (const height of [400, 200, 30]) {
-      const rows = layoutDepthLabels(ends, height);
+      const rows = layout(ends, height);
       rows.slice(1).forEach((r, i) => expect(r.y - rows[i].y).toBeGreaterThanOrEqual(LABEL_ROW_PX));
       rows.forEach((r) => { expect(r.y).toBeGreaterThanOrEqual(LABEL_ROW_PX / 2); expect(r.y).toBeLessThanOrEqual(height - LABEL_ROW_PX / 2); });
     }
-    const all = layoutDepthLabels(ends, 400).map(text).join(' ');
+    const all = layout(ends, 400).map(text).join(' ');
     for (let d = 0; d < 9; d++) expect(all).toContain(`d${d}`);
   });
   it('a channel once a row, by depth; ends outside the pane have no label', () => {
-    expect(layoutDepthLabels([end(2, 50), end(0, 52), end(2, 55), end(1, 500), end(3, -5)], 400).map(text)).toEqual(['d0 d2']);
+    expect(layout([end(2, 50), end(0, 52), end(2, 55), end(1, 500), end(3, -5)], 400).map(text)).toEqual(['d0 d2']);
   });
   it('names the timeframe before its first label, the coarser first', () => {
     const ends = [end(1, 50, { key: 'a', tfLabel: 'Day' }), end(0, 51, { key: 'b', tfLabel: 'Day' }), end(0, 52, { key: 'c', tfLabel: 'Week', tfRank: 4 })];
-    expect(layoutDepthLabels(ends, 400).map(text)).toEqual(['Week d0 Day d0 d1']);
+    expect(layout(ends, 400).map(text)).toEqual(['Week d0 Day d0 d1']);
   });
   it('ends far apart in time are labelled apart', () => {
-    expect(layoutDepthLabels([end(0, 50, { x: 100 }), end(1, 50)], 400).map((r) => r.x)).toEqual([100, 500]);
+    expect(layout([end(0, 50, { x: 100 }), end(1, 50)], 400).map((r) => r.x)).toEqual([100, 500]);
+  });
+  it('columns do not chain: no label is a column away from its line', () => {
+    const rows = layout([0, 60, 120, 180].map((x, d) => end(d, 50 + 40 * d, { x })), 400);
+    expect(rows.map((r) => [text(r), r.x])).toEqual([['d0', 60], ['d1', 60], ['d2', 180], ['d3', 180]]);
+  });
+  it('wide rows of neighbouring columns do not overlap, also at the edge of the plot', () => {
+    const week = (d, y, x) => end(d, y, { key: `w${d}`, x, tfLabel: 'Week', tfRank: 4 });
+    const ends = [week(0, 50, 300), week(1, 52, 310), end(0, 50, { x: 385, tfLabel: 'Day' }), end(1, 60, { x: 390, tfLabel: 'Day' }), end(2, 55, { x: 470, tfLabel: 'Day' })];
+    for (const width of [1000, 480]) {
+      const rows = layout(ends, 200, width);
+      expect(rows.flatMap((r) => r.parts)).toHaveLength(5);
+      rows.forEach((a, i) => rows.slice(i + 1).forEach((b) => {
+        const apart = a.left + a.width <= b.left || b.left + b.width <= a.left || Math.abs(a.y - b.y) >= LABEL_ROW_PX - 1e-6;
+        expect(apart).toBe(true);
+      }));
+      rows.forEach((r) => expect(r.left + r.width).toBeLessThanOrEqual(width));
+    }
+  });
+});
+
+describe('room for the depth labels', () => {
+  it('is what the widest row at the last bar needs', () => {
+    expect(labelRoom([{ x: 900, width: 100 }, { x: 900, width: 290 }, { x: 200, width: 400 }], 8, 902)).toBe(297);
+    expect(labelRoom([], 8, 902)).toBe(0);
+    expect(labelRoom([{ x: 200, width: 40 }], 8, 902)).toBe(0);
+  });
+  it('the label starts clear of a wide candle', () => {
+    expect(labelGap(2)).toBe(8);
+    expect(labelGap(40)).toBe(23);
+  });
+  it('the range leaves the room after the last bar, a third of the plot at most', () => {
+    const o = { from: -0.5, last: 99, plot: 1000, minBarSpacing: 0.5 };
+    expect(rangeWithRoom({ ...o, room: 0 })).toEqual({ from: -0.5, to: 99.5 });
+    const { from, to } = rangeWithRoom({ ...o, room: 200 });
+    expect((to - 99.5) * (1000 / (to - from))).toBeCloseTo(200);
+    const wide = rangeWithRoom({ ...o, room: 900 });
+    expect((wide.to - 99.5) * (1000 / (wide.to - wide.from))).toBeCloseTo(1000 / 3);
+  });
+  it('more bars than the plot can hold: the room keeps its size in px', () => {
+    expect(rangeWithRoom({ from: -0.5, last: 9999, plot: 1000, room: 200, minBarSpacing: 0.5 }).to).toBe(9999.5 + 400);
   });
 });
 

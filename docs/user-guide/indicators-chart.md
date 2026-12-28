@@ -54,7 +54,7 @@ The chart is a TradingView-style candle chart (lightweight-charts) that follows 
 |---|---|
 | **⛶** | Full screen. In full screen it becomes **✕** (**Exit full screen (Esc)**). The first **Esc** leaves full screen. |
 | **Log** | Logarithmic price scale when highlighted (the default), linear when not. Your choice is remembered in this browser. On a log scale the channels are straight lines. |
-| **Fit** | Shows the whole loaded period and returns the price axis to automatic. Same as **Esc** or a double-click on the price axis. |
+| **Fit** | Shows the whole loaded period (with room for the depth labels when channels are drawn) and returns the price axis to automatic. Same as **Esc** or a double-click on the price axis. |
 | **Hierarchy Off / Up / Down** | Only when channels are drawn: tints the parent channels (**Up**) or child channels (**Down**) of the selected channel in violet; **Off** = no tint. Default **Up**. |
 
 ### 2.2 Mouse and keyboard
@@ -325,11 +325,11 @@ A saved set or a link from before, with the old view B, opens as the picture des
 ### 5.5 Working with channels on the chart
 
 - **Click a channel line** (or its card below the chart) to select it. After each detection the current confirmed channel is selected automatically. The hint line shows "**Selected channel** — Width: 6.3% (2.10 ATR) · depth 1 · confirmed · current channel · age 34 bars · built 2026-10-02".
-- **Yellow handle**: drag it to extend or shrink the selected channel's lines to the right (by default lines are extended a little past the channel's end, up to the last candle).
+- **Yellow handle**: a selected channel that ended before the last bar has one at its right end. Drag it to extend or shrink the channel's lines (by default they are extended a little past the channel's end, up to the last candle). A channel that reaches the last bar has no handle: there is nothing to extend it over.
 - **Delete / Backspace** removes the selected channel from the drawing. This is visual only: the next detection (new load or parameter change) draws it again; nothing is saved.
 - **▲ / ▼ arrows** mark the bars where a close crossed a boundary of the *selected* channel (▲ upward, ▼ downward), over the drawn part of the line. Nothing selected = no arrows.
 - **Dashed, faded lines** = draft (provisional) channels; **a thicker line** = the current channel.
-- **Depth labels** d0, d1, … stand at the right end of the lines, in the colour of the line: d0 is the widest channel. Where lines meet, their labels share one row, e.g. "d1 d3 d5". With channels of several timeframes the label names the timeframe: "Week d0 Day d0 d1". When you scroll back in time, the labels stand where the lines leave the chart. After a detection the chart leaves some room for them to the right of the last bar. With **Only the current hierarchy** off, only the current hierarchy is labelled.
+- **Depth labels** d0, d1, … stand at the right end of the lines, in the colour of the line: d0 is the widest channel. Where lines meet, their labels share one row, e.g. "d1 d3 d5". With channels of several timeframes the label names the timeframe: "Week d0 Day d0 d1". When you scroll back in time, the labels stand where the lines leave the chart. After a detection, and after **Fit** or **Esc**, the chart leaves as much room to the right of the last bar as the labels need. With **Only the current hierarchy** off, only the current hierarchy is labelled.
 - **Hierarchy** (toolbar): **Up** tints the selection's parents violet, **Down** its children.
 
 ### 5.6 Under the chart: timeframe tabs, facts and cards
@@ -455,7 +455,7 @@ These grey messages are not errors. A red message is a request error (try again)
 
 ## 9. Opening this tab from other tabs, links, Back / Forward
 
-- **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (so a filter with no yield limit opens with **Max Annual Yield (%)** at 10000, not the 200 default), view A, and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59`. The yield limits of a filter are not taken over: the chart also draws the channels they hide. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
+- **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (coverage, min bars, min width) and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59`. The yield limits of a filter are not taken over: the chart also draws the channels they hide. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
 - **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.
 - **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04`. You can bookmark or share it; a pasted link opens the same ticker, dates and timeframe, but the channel detection parameters fall back to the defaults. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
 - Back / Forward walk through your loads.

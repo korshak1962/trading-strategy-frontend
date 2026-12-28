@@ -53,6 +53,8 @@ export function createPaneSizer({ plot, host, container, chart, groups }) {
   }
 
   function drawBorders() {
+    // The pane under the drag went away: its border goes too, so no release would reach the host.
+    if (drag && !rowOf(drag.key)) endDrag();
     for (const [key, el] of borders) {
       if (!rowOf(key)) { el.remove(); borders.delete(key); }
     }
@@ -92,6 +94,7 @@ export function createPaneSizer({ plot, host, container, chart, groups }) {
     // A shrinking page must not scroll by itself under the cursor: its length is kept until the release.
     document.body.style.paddingBottom = `${drag.bodyPadding + drag.peak}px`;
     setHeight(drag.key, px);
+    if (!drag) return; // the pane was gone when the heights were applied
     drag.peak = Math.max(drag.peak, plot.offsetHeight);
     document.body.style.paddingBottom = `${drag.bodyPadding + drag.peak - plot.offsetHeight}px`;
   }

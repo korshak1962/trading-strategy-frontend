@@ -20,7 +20,7 @@ import { withAlpha } from '../../../../theme/theme';
 import { timeframeRank, timeframeLabel } from '../../../../api/timeframes';
 import { isProvisional, channelKey } from '../../../channelExplorer/format';
 import { toBarTime, findBarIndex, findBarFloorIndex } from '../bars';
-import { createDepthLabelsPrimitive } from './depthLabels';
+import { createDepthLabelsPrimitive, labelGap, labelRoom, rangeWithRoom } from './depthLabels';
 
 // Line width scales with timeframe coarseness so several timeframes' channels can be told apart
 // on one chart (colour still encodes direction).
@@ -31,9 +31,8 @@ export const timeframeLineWidth = (tf) => Math.min(MAX_LINE_WIDTH, Math.max(1, t
 // step thicker.
 const PROVISIONAL_ALPHA = 0.5;
 const HIT_TEST_PX = 8;
-// The width kept free for the depth labels after a detection: of one timeframe / of several, which are named.
-const LABELS_PX = 125;
-const LABELS_TF_PX = 235;
+// The room for the depth labels is measured on what was drawn; a new range can regroup the labels, so a few times at most.
+const ROOM_PASSES = 3;
 const LINE_SOLID = 0;
 const LINE_DASHED = 2;
 
@@ -100,6 +99,7 @@ export function createChannelLayer() {
   let depthLabels = null;
   let handle = null;
   let needsZoom = false;
+  let room = null; // {from, px, passes, raf} while the room for the depth labels is being measured
   let dragging = false;
   let suppressNextClick = false;
   // Edit state: survives re-attaches (a new candle grid) and data updates; reset by a new run.
@@ -215,6 +215,11 @@ export function createChannelLayer() {
     return out;
   }
 
+  function barSpacing() {
+    const ts = ctx.chart.timeScale();
+    return (ts.logicalToCoordinate(1) ?? 0) - (ts.logicalToCoordinate(0) ?? 0);
+  }
+
   function findEntry(key) {
     return entries.find(e => e.key === key) || null;
   }
@@ -305,7 +310,8 @@ export function createChannelLayer() {
   function updateHandle() {
     if (!handle) return;
     const entry = findEntry(selectedKey);
-    if (!entry) { handle.style.display = 'none'; return; }
+    // A channel that reaches the last bar has nowhere to be dragged to.
+    if (!entry || entry.endIdx >= lastIdx()) { handle.style.display = 'none'; return; }
     const idx = entry.extendedEndIdx;
     const x = ctx.chart.timeScale().timeToCoordinate(candleData()[idx].time);
     const uy = entry.upperSeries.priceToCoordinate(valueAtIndex(entry.upperBase, idx, entry.ch.logPrice));
@@ -435,18 +441,42 @@ export function createChannelLayer() {
     }
     if (minTs === Infinity) return;
     const span = maxTs - minTs;
-    ctx.chart.timeScale().setVisibleRange({
-      from: Math.max(cd[0].time, minTs - span),
-      to: maxTs + Math.floor(span * 0.1),
-    });
-    // Free room right of the last bar, so that the depth labels do not cover the newest candles.
-    const range = ctx.chart.timeScale().getVisibleLogicalRange();
-    const plot = ctx.chart.timeScale().width();
-    const room = data.labelTimeframe ? LABELS_TF_PX : LABELS_PX;
-    if (range && data.labelKeys?.size > 0 && plot > 3 * room) {
-      const bars = (range.to - range.from) * (room / (plot - room));
-      ctx.chart.timeScale().setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, lastIdx() + 0.5 + bars) });
-    }
+    const from = Math.max(cd[0].time, minTs - span);
+    if (showWithRoom(findBarFloorIndex(cd, from) - 0.5)) return;
+    ctx.chart.timeScale().setVisibleRange({ from, to: maxTs + Math.floor(span * 0.1) });
+  }
+
+  // ---- free room right of the last bar, so that the depth labels do not cover the newest candles ----
+  function applyRoom() {
+    const ts = ctx.chart.timeScale();
+    ts.setVisibleLogicalRange(rangeWithRoom({
+      from: room.from, last: lastIdx(), plot: ts.width(), room: room.px, minBarSpacing: ts.options().minBarSpacing,
+    }));
+  }
+  function forgetRoom() {
+    if (room) cancelAnimationFrame(room.raf);
+    room = null;
+  }
+  /** Shows the bars from `from` to the last one, and the room once the labels are drawn. false: there are no labels. */
+  function showWithRoom(from) {
+    forgetRoom();
+    if (!entries.some((e) => data.labelKeys?.has(e.key))) return false;
+    room = { from, px: 0, passes: ROOM_PASSES, raf: 0 };
+    applyRoom();
+    return true;
+  }
+  // After a draw. Only the draws that follow showWithRoom count: the user's own zoom and scroll stay as they are.
+  function onLabelsDrawn(rows) {
+    if (!room || room.raf) return;
+    const spacing = barSpacing();
+    const x = ctx.chart.timeScale().logicalToCoordinate(lastIdx());
+    if (x === null) return;
+    const need = Math.ceil(labelRoom(rows, labelGap(spacing), x + spacing / 2));
+    if (need <= room.px || room.passes === 0) { room = null; return; }
+    room.px = need;
+    room.passes -= 1;
+    // The range cannot be changed in the middle of a draw.
+    room.raf = requestAnimationFrame(() => { room.raf = 0; applyRoom(); });
   }
 
   // ---- interaction ----
@@ -540,9 +570,11 @@ export function createChannelLayer() {
       // autoScale off: the arrows must not widen the auto price range (A3: candles define it).
       markersApi = createSeriesMarkers(ctx.candles, [], { autoScale: false });
       const { container } = ctx;
-      depthLabels = createDepthLabelsPrimitive(labelledEnds, () => tv().bg,
+      depthLabels = createDepthLabelsPrimitive(labelledEnds, () => tv().bg, () => labelGap(barSpacing()), (rows) => {
         // Dev builds only: what is drawn on the canvas, for Playwright checks.
-        import.meta.env?.DEV ? (rows) => { container.__wsDepthLabels = rows; } : null);
+        if (import.meta.env?.DEV) container.__wsDepthLabels = rows;
+        onLabelsDrawn(rows);
+      });
       ctx.candles.attachPrimitive(depthLabels);
       handle = document.createElement('div');
       handle.className = 'ws-channel-handle ch-chart-handle';
@@ -584,6 +616,11 @@ export function createChannelLayer() {
       const requested = data.selectedKey ?? null;
       if (requested !== selectedKey) selectChannel(requested, true);
       updateHandle();
+    },
+
+    // Fit: the whole history and the room for the depth labels.
+    fitted() {
+      showWithRoom(-0.5);
     },
 
     // The price scale changed (log toggle, manual zoom, resize): the handle moves with the lines.
@@ -630,6 +667,7 @@ export function createChannelLayer() {
 
     detach() {
       if (!ctx) return;
+      forgetRoom();
       window.removeEventListener('mousemove', onWindowMouseMove);
       window.removeEventListener('mouseup', onWindowMouseUp);
       window.removeEventListener('keydown', onKeyDown);

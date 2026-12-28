@@ -42,6 +42,8 @@ import './PriceWorkspaceChart.css';
  *     detach()                 - remove everything it created; the instance may be attached again
  *     redraw()                 - optional: the price scale changed (log toggle, manual zoom,
  *                                resize); DOM drawn over the plot follows it
+ *     fitted()                 - optional: the whole history was just put on the time axis (Fit);
+ *                                the layer may add free room after the last bar
  *     escape()                 - optional: Escape was pressed; true when the layer used it (e.g.
  *                                dropped its selection) - then the chart does not Fit
  *   }
@@ -198,12 +200,14 @@ export default function PriceWorkspaceChart({
   }, []);
 
   /**
-   * The whole loaded history on the time axis: exactly the bars -0.5 .. n-0.5, the same mapping
-   * the slider uses (useSliderSync), so Fit and a full slider are one and the same range.
+   * The whole loaded history on the time axis: the bars -0.5 .. n-0.5, the same mapping the slider
+   * uses (useSliderSync); a layer may add free room after them (`fitted`), the slider stays full.
    */
   const fitTime = useCallback(() => {
     const n = candleDataRef.current.length;
-    if (n > 0) chartRef.current?.timeScale().setVisibleLogicalRange({ from: -0.5, to: n - 0.5 });
+    if (n === 0 || !chartRef.current) return;
+    chartRef.current.timeScale().setVisibleLogicalRange({ from: -0.5, to: n - 0.5 });
+    for (const entry of layerMapRef.current.values()) entry.instance.fitted?.();
   }, []);
 
   /** Fit: full history, auto price range (A3 "Fit", double-click on the price axis, Escape). */
