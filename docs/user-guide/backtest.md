@@ -281,7 +281,7 @@ Messages:
 
 The results header reads **Optimization Results for TICKER**. Tabs: **Best Parameters** (Optimize only), **Summary**, **Performance**, **Trades**, **Intervals** (US tickers), and **Channels** when stability was on.
 
-- **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination. The Min channel width of a constructed strategy is the row "Min channel width, %" (or its axis, "$MinChannelWidth"). A length in days says so: "R1 · 1 · left length, days". When it had a range, a grey line under the table says: "Min channel width was searched. Before you trust the best value, run Backtest with the values next to it. If the results are very different, the best value is not reliable." The result chart shows the channels of the best value.
+- **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination. The Min channel width of a constructed strategy is the row "Min channel width, %" (or its axis, "$MinChannelWidth"). When it had a range, a grey line under the table says: "Min channel width was searched. Before you trust the best value, run Backtest with the values next to it. If the results are very different, the best value is not reliable." The result chart shows the channels of the best value. A length in days says so: "R1 · 1 · left length, days".
 - The other tabs show the full result of that combination, as a Backtest would (see section 4). The Summary says "Next-bar trigger prices: run the best combination as a Backtest to see them."
 
 ### 3.5 Overfitting: read this before trusting an optimum
