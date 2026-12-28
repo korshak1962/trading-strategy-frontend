@@ -19,8 +19,6 @@ export const WS_TOKENS = Object.freeze({
   down: '--tv-candle-down',
   flat: '--tv-direction-flat',
   selected: '--tv-selected',
-  exit: '--tv-exit',
-  brokenLine: '--tv-broken-line',
   depthRgb: '--tv-depth-rgb',
 });
 

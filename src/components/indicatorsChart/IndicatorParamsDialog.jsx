@@ -4,8 +4,8 @@
 // indicator is chosen in "Add indicator" or a chip's Edit. Registry indicators: the descriptor's
 // params prefilled with IndicatorParam.defaultValue and checked against its range (E11); a
 // stored-only SMA length is picked from the lengths stored for the ticker / timeframe (Q5), stale
-// ones marked. Channels: the detector panel (RecursiveParamsPanel, as is), the A / B view and the
-// coarser channel timeframes. Levels: minimum strength, N nearest and the detection variant
+// ones marked. Channels: "Only the current hierarchy", the detector panel (RecursiveParamsPanel) and
+// the coarser channel timeframes. Levels: minimum strength, N nearest and the detection variant
 // (GET /api/levels/variants, level range zones stage 2). Volume profile: rows and
 // width (no colour: the theme's candle up / down). Colour: the theme palette (follows a theme
 // switch) or a custom colour. A descriptor's choice params (CORR's benchmark, KAIRI's form) are a
@@ -13,8 +13,7 @@
 // market - KAIRI's forms - is offered everywhere); their value stays a string.
 import { isLongerTimeframe, timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import RecursiveParamsPanel, { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
-import { CHANNEL_VIEW } from '../../api/channelApi';
+import RecursiveParamsPanel, { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { resolveColor } from '../../theme/theme';
 import { formatBarKey } from '../charts/workspace/bars';
@@ -296,34 +295,14 @@ export default function IndicatorParamsDialog({
 
         {isChannels && (
           <>
-            <div className="ic-dialog__field">
-              <span className="ic-dialog__label">Channels view</span>
-              <div className="ta-view-toggle" role="group" aria-label="Channels view">
-                {[[CHANNEL_VIEW.FULL, 'A · As seen today'], [CHANNEL_VIEW.INCREMENTAL, 'B · As the strategy saw them']].map(([v, label]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={`ta-view-btn${values.view === v ? ' ta-view-btn--active' : ''}`}
-                    aria-pressed={values.view === v}
-                    onClick={() => setValues(s => ({ ...s, view: v }))}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <span className="ic-dialog__hint">
-                A: one detection over the whole range, which already knows how every past channel continued (full-history view).
-                B: the channels the strategy traded on, bar by bar. Judge trades by eye only in B.
-              </span>
-            </div>
-            <label className="ta-checkbox-label">
+            <label className="ta-checkbox-label" title="The current channel, the wider channels around it and the drafts inside it. Off: every channel of the period.">
               <input
                 ref={firstFieldRef}
                 type="checkbox"
                 checked={values.lastActualChannelsOnly}
                 onChange={e => setValues(s => ({ ...s, lastActualChannelsOnly: e.target.checked }))}
               />
-              Show only last actual channels
+              Only the current hierarchy
             </label>
             {coarser.length > 0 && (
               <div className="ic-dialog__field">
@@ -348,8 +327,9 @@ export default function IndicatorParamsDialog({
             <RecursiveParamsPanel
               params={values.detector}
               setParam={(key, value) => setValues(s => ({ ...s, detector: { ...s.detector, [key]: value } }))}
-              onReset={() => setValues(s => ({ ...s, detector: { ...RECURSIVE_DEFAULT_PARAMS } }))}
+              onReset={() => setValues(s => ({ ...s, detector: { ...CHART_DETECTOR_DEFAULTS } }))}
               constants={channelConstants}
+              context="indicators"
               allowAtr
             />
           </>

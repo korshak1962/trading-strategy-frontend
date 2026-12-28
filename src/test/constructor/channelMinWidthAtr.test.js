@@ -172,12 +172,12 @@ describe('Indicators Chart: Min Width in × ATR', () => {
 
   it('the panel: a unit select only with allowAtr (Screener stays %)', () => {
     const atr = renderToStaticMarkup(createElement(RecursiveParamsPanel, {
-      params: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 7 }, setParam: () => {}, onReset: () => {}, allowAtr: true,
+      params: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 7 }, setParam: () => {}, onReset: () => {}, allowAtr: true, context: 'indicators',
     }));
     expect(atr).toContain('Min Width (× ATR)');
     expect(atr).toContain('data-testid="ce-min-width-unit"');
     expect(atr).toContain('min="5" max="20" step="0.5"');
-    expect(atr).toContain('To compare with a strategy, use view B');
+    expect(atr).toContain('To compare with a strategy, use the Channels layer of its Backtest chart, view B');
     expect(atr).toContain('5 keeps every confirmed channel, but not the same picture as 0 %');
     const screener = renderToStaticMarkup(createElement(RecursiveParamsPanel, {
       params: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 7 }, setParam: () => {}, onReset: () => {},

@@ -35,6 +35,54 @@
   inset: 0;
 }
 
+/* The bottom border of every pane: drag it to change that pane's height (paneSizer.js). */
+.ws-pane-border {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9px;
+  margin-top: -4px;
+  z-index: 3;
+  cursor: row-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.ws-pane-border::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0 auto;
+  height: 1px;
+  background: var(--tv-border-strong);
+}
+
+/* The grip: shows without hovering that the border can be moved. */
+.ws-pane-border::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  margin-left: -18px;
+  border-radius: 3px;
+  background: var(--tv-text-muted);
+}
+
+.ws-pane-border:hover::before,
+.ws-pane-border:focus-visible::before,
+.ws-pane-border--active::before {
+  top: 3px;
+  height: 3px;
+  background: var(--tv-accent);
+}
+
+.ws-pane-border:hover::after,
+.ws-pane-border:focus-visible::after,
+.ws-pane-border--active::after {
+  background: var(--tv-accent);
+}
+
 /* Top-left overlay row (the right edge is the price scale's auto-sized label column). */
 .ws-toolbar {
   position: absolute;

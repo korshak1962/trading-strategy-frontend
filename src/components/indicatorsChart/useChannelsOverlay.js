@@ -1,16 +1,29 @@
 // src/components/indicatorsChart/useChannelsOverlay.js
 //
 // The channels overlay of the Indicators Chart: the recursive channel detection of the former
-// Channel Explorer (moved without a change of behaviour), driven by the loaded request and the
-// channels item's params instead of its own form. Owns the detection result, the per-timeframe
-// visibility toggles, the selection shared by the chart and the channel cards, and the B-view
-// exits.
+// Channel Explorer, driven by the loaded request and the channels item's params instead of its own
+// form. Owns the detection result, which of it is shown (the current hierarchy or everything), the
+// per-timeframe visibility toggles and the selection shared by the chart and the channel cards.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectChannels, normalizeViewInfo, CHANNEL_VIEW } from '../../api/channelApi';
+import { detectChannels, normalizeViewInfo } from '../../api/channelApi';
 import { channelKey, defaultSelectedChannel, orderChannelsForCards } from '../channelExplorer/format';
+import { currentHierarchy } from '../channelExplorer/hierarchy';
 import { channelTimeframes, detectorApiParams } from './indicatorSet';
 
 const NO_LIST = [];
+const NO_MAP = Object.freeze({});
+
+/** Per timeframe of a detection: the channels of the current hierarchy and those to show. Pure. */
+export function shownChannels(data, timeframes, onlyHierarchy) {
+  const hierarchy = {};
+  const shown = {};
+  for (const tf of timeframes) {
+    const all = data?.channelsByTimeframe?.[tf] ?? [];
+    hierarchy[tf] = currentHierarchy(all, normalizeViewInfo(data, tf)?.lastProcessedBarDate);
+    shown[tf] = onlyHierarchy ? hierarchy[tf] : all;
+  }
+  return { hierarchy, shown };
+}
 
 /**
  * @param {{ticker, from, to, tf}|null} active - the loaded request (null: nothing loaded)
@@ -33,7 +46,7 @@ export function useChannelsOverlay(active, item) {
     [active, params],
   );
   const requestKey = active && params
-    ? JSON.stringify([active.ticker, active.from, active.to, timeframes, params.view, params.lastActualChannelsOnly, detectorApiParams(params.detector)])
+    ? JSON.stringify([active.ticker, active.from, active.to, timeframes, params.lastActualChannelsOnly, detectorApiParams(params.detector)])
     : null;
 
   useEffect(() => {
@@ -48,19 +61,20 @@ export function useChannelsOverlay(active, item) {
     const my = ++seq.current;
     const request = {
       ticker: active.ticker, from: active.from, to: active.to, timeframes,
-      params: detectorApiParams(params.detector), lastActualChannelsOnly: params.lastActualChannelsOnly, view: params.view,
+      params: detectorApiParams(params.detector), lastActualChannelsOnly: params.lastActualChannelsOnly,
     };
     setLoading(true);
     setError(null);
     setSelectedKey(null);
     detectChannels(request.ticker, request.from, request.to, request.timeframes, request.params,
-      request.lastActualChannelsOnly, request.view)
+      request.lastActualChannelsOnly)
       .then((data) => {
         if (my !== seq.current) return;
         setResult(data);
         setResultRequest(request);
         // Default selection: the first confirmed current channel in card order, as if clicked.
-        const initial = defaultSelectedChannel(request.timeframes.flatMap(tf => data?.channelsByTimeframe?.[tf] ?? []));
+        const { hierarchy } = shownChannels(data, request.timeframes, true);
+        const initial = defaultSelectedChannel(request.timeframes.flatMap(tf => hierarchy[tf]));
         setSelectedKey(initial ? channelKey(initial) : null);
         setVisibleTfs(new Set(request.timeframes));
         setRunId(id => id + 1);
@@ -90,12 +104,14 @@ export function useChannelsOverlay(active, item) {
   }), []);
 
   const tfs = resultRequest?.timeframes || NO_LIST;
-  const channels = useMemo(() => (result
-    ? tfs.filter(tf => visibleTfs.has(tf)).flatMap(tf => result.channelsByTimeframe?.[tf] ?? [])
-    : NO_LIST), [result, tfs, visibleTfs]);
-  const zoomChannels = useMemo(() => (result
-    ? tfs.flatMap(tf => result.channelsByTimeframe?.[tf] ?? [])
-    : NO_LIST), [result, tfs]);
+  const onlyHierarchy = resultRequest?.lastActualChannelsOnly !== false;
+  const { hierarchy, shown } = useMemo(
+    () => (result ? shownChannels(result, tfs, onlyHierarchy) : { hierarchy: NO_MAP, shown: NO_MAP }),
+    [result, tfs, onlyHierarchy],
+  );
+  const channels = useMemo(() => tfs.filter(tf => visibleTfs.has(tf)).flatMap(tf => shown[tf] ?? []), [shown, tfs, visibleTfs]);
+  const zoomChannels = useMemo(() => tfs.flatMap(tf => shown[tf] ?? []), [shown, tfs]);
+  const labelKeys = useMemo(() => new Set(tfs.flatMap(tf => hierarchy[tf] ?? []).map(channelKey)), [hierarchy, tfs]);
   const keys = useMemo(() => channels.map(channelKey), [channels]);
   const activeSelectedKey = selectedKey && keys.includes(selectedKey) ? selectedKey : null;
   const cards = useMemo(() => orderChannelsForCards(channels), [channels]);
@@ -104,15 +120,9 @@ export function useChannelsOverlay(active, item) {
     [result, resultRequest],
   );
   const constants = viewInfos.find(v => v.info?.constants)?.info.constants || null;
-  const resultView = resultRequest?.view || null;
-  const exits = useMemo(() => (
-    resultView === CHANNEL_VIEW.INCREMENTAL
-      ? viewInfos.filter(v => visibleTfs.has(v.tf)).flatMap(v => v.info?.lastExits || [])
-      : NO_LIST
-  ), [viewInfos, visibleTfs, resultView]);
 
   return {
-    result, resultRequest, resultView, loading, error, runId, tfs, visibleTfs, toggleVisibleTf,
-    channels, zoomChannels, cards, selectedKey: activeSelectedKey, setSelectedKey, viewInfos, constants, exits,
+    result, resultRequest, loading, error, runId, tfs, visibleTfs, toggleVisibleTf,
+    shown, channels, zoomChannels, labelKeys, cards, selectedKey: activeSelectedKey, setSelectedKey, viewInfos, constants,
   };
 }

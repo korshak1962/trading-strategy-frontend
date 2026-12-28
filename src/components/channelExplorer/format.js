@@ -35,13 +35,18 @@ export const isProvisional = (ch) => ch?.status === 'PROVISIONAL';
 export const STATUS_LABEL = Object.freeze({ CONFIRMED: 'confirmed', PROVISIONAL: 'draft' });
 export const formatStatus = (ch) => (ch?.status ? (STATUS_LABEL[ch.status] || ch.status.toLowerCase()) : null);
 
+/** When a new channel stops being a draft; the numbers only when the backend told them. */
+export const draftRuleText = (constants) => {
+  const { minConfirmBars: bars, minConfirmWidthAtr: atr } = constants || {};
+  const until = Number.isFinite(bars) && Number.isFinite(atr)
+    ? `it is at least ${bars} bars long and ${atr} ATR wide` : 'it is long and wide enough';
+  return `A new channel is a dashed draft until ${until}. This rule is fixed, also in strategies: `
+    + 'their Min channel width can only ask for more.';
+};
+
 // ageBars = t - start (bars since the channel's first bar, t = the last processed bar).
 export const formatAge = (ageBars) =>
   (typeof ageBars === 'number' && Number.isFinite(ageBars) ? `${ageBars} bar${ageBars === 1 ? '' : 's'}` : null);
-
-// ChannelExitDTO.side: UP = close above upper + 0.5 ATR, DOWN = close below lower - 0.5 ATR.
-export const EXIT_SIDE_LABEL = Object.freeze({ UP: '↑ up', DOWN: '↓ down' });
-export const formatExitSide = (side) => EXIT_SIDE_LABEL[side] || (side ? String(side).toLowerCase() : '?');
 
 // "2026-10-23T00:00:00" -> "2026-10-23"; intraday keeps "HH:MM". Exchange wall clock, no conversion.
 export const formatBarDate = (v) => {

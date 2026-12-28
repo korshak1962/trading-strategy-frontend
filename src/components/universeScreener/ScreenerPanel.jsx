@@ -60,7 +60,7 @@ const runDefinition = (run, filter) => run?.definition || filter || null;
 
 /**
  * @param {Object} props
- * @param {(req: {ticker, timeframe, startDate, endDate, params, view}) => void} props.onOpenInChannels
+ * @param {(req: {ticker, timeframe, startDate, endDate, params}) => void} props.onOpenInChannels
  * @param {(ticker: string) => void} props.onOpenInBacktest
  * @param {(config: Object) => void} [props.onOpenStrategyBacktest] stage 4d (D-S5): opens the
  *   Backtester with a strategy condition's server-built StrategiesConfigDTO and runs it
@@ -464,7 +464,6 @@ function ScreenerPanel({
       startDate: draft.startDate,
       endDate,
       params: { ...draft.detectorParams, logPrice: true },
-      view: 'FULL',
     });
   };
 

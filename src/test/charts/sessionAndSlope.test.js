@@ -82,7 +82,7 @@ describe('slope per year', () => {
       overlay: {
         result: { channelsByTimeframe: { HOUR: [ch] }, ...(barsPerYear ? { barsPerYear } : {}) },
         tfs: ['HOUR'], visibleTfs: new Set(['HOUR']), toggleVisibleTf: () => {}, cards: [ch], channels: [ch],
-        selectedKey: null, viewInfos: [], resultView: 'FULL',
+        selectedKey: null, viewInfos: [], shown: { HOUR: [ch] },
       },
     }));
     expect(html({ HOUR: 1764 })).toContain('+19.3 %/yr');

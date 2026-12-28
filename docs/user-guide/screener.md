@@ -116,7 +116,7 @@ Validation messages appear under the conditions after you press **Save** or **Pr
 
 ### Detector params
 
-These are the same settings as the **Channels** overlay of the Indicators Chart (see [indicators-chart.md](indicators-chart.md)). They change *which* channels exist; channel conditions then measure those channels. **Reset to defaults** restores the defaults.
+These are the same settings as the **Channels** overlay of the Indicators Chart (see [indicators-chart.md](indicators-chart.md)) plus two yield limits that only a filter has. They change *which* channels exist; channel conditions then measure those channels. **Reset to defaults** restores the defaults.
 
 | Label | What it changes | Default / allowed |
 |---|---|---|
@@ -482,7 +482,7 @@ Click a ticker chip to open it in the Indicators Chart.
 
 | Column | Meaning |
 |---|---|
-| **Ticker** | Click: opens the Indicators Chart with the filter's detector params, from the **Channel window start** to the basis day, on the timeframe of the first channel condition (Day if none). |
+| **Ticker** | Click: opens the Indicators Chart with the filter's detector params (without the yield limits), from the **Channel window start** to the basis day, on the timeframe of the first channel condition (Day if none). |
 | **Name** | Company / fund name. |
 | **Kind** | STOCK or ETF. |
 | **Status** | PASS / FAIL / not evaluated, with the reason under it. |
@@ -661,7 +661,7 @@ No. In a comparison any length from 5 to 200 works at once, also in a preview. O
 No. PARTIAL only means some tickers are "not evaluated". The PASS / FAIL rows are valid.
 
 **Why does "no current channel" appear for a ticker that clearly has a channel on the chart?**
-The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits can also hide the channel. For a comparison with a Channel line or Channel width see [Channel line and Channel width](#channel-values): it has its own coverage, min length and min age (its min width is the filter's) and reads the channel of the bar before.
+The chart must use the same dates and settings: click the ticker — it opens the chart with the filter's window, detector params and basis day. The yield limits of the filter are not used on the chart, so it can show a channel the filter hides. For a comparison with a Channel line or Channel width see [Channel line and Channel width](#channel-values): it has its own coverage, min length and min age (its min width is the filter's) and reads the channel of the bar before.
 
 **Why is "+ Strategy" disabled?**
 The filter already has 3 strategy runs. Reuse one: a condition with the same strategy, version, values, timeframe and Run from but another state costs nothing.
