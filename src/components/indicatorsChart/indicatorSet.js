@@ -6,7 +6,8 @@
 //                       (`benchmark`: CORR's categorical param, a ticker string from the descriptor's
 //                       choiceParams - never a number; entries saved before CORR simply have none;
 //                       `mode`: KAIRI's form PCT / RATIO / ATR, likewise a choice param)
-//   channels overlay:   { id, kind: 'CHANNELS', params: { coarserTfs, view, lastActualChannelsOnly, detector }, hidden }
+//   channels overlay:   { id, kind: 'CHANNELS', params: { coarserTfs, lastActualChannelsOnly, detector }, hidden }
+//                       (lastActualChannelsOnly: "Only the current hierarchy")
 //   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
@@ -20,9 +21,8 @@
 
 import { isLongerTimeframe, isTimeframe, timeframeCodes } from '../../api/timeframes';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
-import { RECURSIVE_DEFAULT_PARAMS } from '../channelExplorer/RecursiveParamsPanel';
+import { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../channelExplorer/format';
-import { CHANNEL_VIEW } from '../../api/channelApi';
 import { clampChartNearestN } from '../../utils/levelZones';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
 import {
@@ -46,10 +46,12 @@ export const newItemId = () => `i${Date.now().toString(36)}${(idSeq++).toString(
 
 export const DEFAULT_CHANNEL_PARAMS = Object.freeze({
   coarserTfs: [],
-  view: CHANNEL_VIEW.FULL,
   lastActualChannelsOnly: true,
-  detector: { ...RECURSIVE_DEFAULT_PARAMS },
+  detector: { ...CHART_DETECTOR_DEFAULTS },
 });
+
+/** No limit on the yearly slope: the endpoint reads an absent limit as 0, which hides every channel. */
+export const NO_YIELD_LIMITS = Object.freeze({ minAnnualYieldPct: -5, maxAnnualYieldPct: 1e9 });
 
 /**
  * `variant`: the level detection variant id (GET /api/levels/variants) or null = the backend's
@@ -103,8 +105,7 @@ export const detectorApiParams = (detector) => {
     coveragePct: detector.coveragePct,
     minBars: detector.minBars,
     ...(atr != null ? { minWidthAtr: atr } : { minWidthPct: detector.minWidthPct }),
-    minAnnualYieldPct: detector.minAnnualYieldPct,
-    maxAnnualYieldPct: detector.maxAnnualYieldPct,
+    ...NO_YIELD_LIMITS,
     logPrice: true,
   };
 };
@@ -204,8 +205,8 @@ export const paramError = (param, raw) => {
 };
 
 const sanitizeDetector = (d) => {
-  const out = { ...RECURSIVE_DEFAULT_PARAMS };
-  Object.keys(RECURSIVE_DEFAULT_PARAMS).forEach((k) => {
+  const out = { ...CHART_DETECTOR_DEFAULTS };
+  Object.keys(CHART_DETECTOR_DEFAULTS).forEach((k) => {
     if (k === 'logPrice') return;
     const v = Number(d?.[k]);
     if (Number.isFinite(v)) out[k] = v;
@@ -217,9 +218,9 @@ const sanitizeDetector = (d) => {
   return out;
 };
 
+/** Of an older set the view (A / B) and the yield limits are dropped: the chart has neither any more. */
 export const sanitizeChannelParams = (p) => ({
   coarserTfs: (Array.isArray(p?.coarserTfs) ? p.coarserTfs : []).filter((tf) => isTimeframe(tf)),
-  view: p?.view === CHANNEL_VIEW.INCREMENTAL ? CHANNEL_VIEW.INCREMENTAL : CHANNEL_VIEW.FULL,
   lastActualChannelsOnly: p?.lastActualChannelsOnly !== false,
   detector: sanitizeDetector(p?.detector),
 });

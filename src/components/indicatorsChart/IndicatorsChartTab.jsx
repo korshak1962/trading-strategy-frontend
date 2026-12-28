@@ -22,12 +22,12 @@ import { createSessionShadeLayer } from '../charts/workspace/layers/sessionShade
 import { createLevelLayer } from '../charts/workspace/layers/levelLayer';
 import { createIntervalLayer } from '../charts/workspace/layers/intervalLayer';
 import { createVolumeProfileLayer } from '../charts/workspace/layers/volumeProfileLayer';
-import { paneKeyOf, paneRangeOf, PRICE_PANE_KEY } from '../charts/workspace/panes';
+import { paneKeyOf, paneRangeOf } from '../charts/workspace/panes';
 import { toBarTime, formatBarKey } from '../charts/workspace/bars';
 import { offSessionTimes, outsideSessionText } from '../charts/workspace/runSession';
 import { channelsRequestKey } from '../../navigation/route';
 import { exchangeToday, exchangeZoneForTicker, addYearsIso } from '../../utils/dates';
-import { formatPct, formatStatus, formatAge, formatExitSide } from '../channelExplorer/format';
+import { formatPct, formatStatus, formatAge } from '../channelExplorer/format';
 import { benchmarkMarketIssue, benchmarkTickerIssue, effectiveDescriptor } from '../../api/indicatorCatalog';
 import AddIndicatorMenu from './AddIndicatorMenu';
 import IndicatorParamsDialog from './IndicatorParamsDialog';
@@ -54,8 +54,6 @@ import AskHelperLink from '../helper/AskHelperLink';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
 
 const SMA_KINDS = new Set(['SMA', 'SMA_TILT']);
-const BASE_HEIGHT = 440;
-const PANE_HEIGHT = 150;
 
 // Decision 0.18: default range in the EXCHANGE's calendar (the default ticker SPY trades in New
 // York), never toISOString() (UTC) or the browser's date.
@@ -252,7 +250,6 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     if (request.withChannels) {
       set.setChannels({
         coarserTfs: request.timeframes.filter(t => t !== chartTf),
-        view: request.view,
         lastActualChannelsOnly: request.lastActualChannelsOnly,
         detector: { ...request.params },
       });
@@ -273,7 +270,6 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       timeframes: channelsItem ? channelTimeframes(channelsItem, active.tf) : [active.tf],
       params: channelsItem ? detectorApiParams(channelsItem.params.detector) : undefined,
       lastActualChannelsOnly: channelsItem ? channelsItem.params.lastActualChannelsOnly : true,
-      view: channelsItem ? channelsItem.params.view : 'FULL',
       withChannels: Boolean(channelsItem),
     };
     const key = channelsRequestKey(next);
@@ -612,30 +608,20 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         id: channelsItem.id,
         factory: createChannelLayer,
         data: {
-          channels: overlay.channels, zoomChannels: overlay.zoomChannels, runId: overlay.runId, exits: overlay.exits,
+          channels: overlay.channels, zoomChannels: overlay.zoomChannels, runId: overlay.runId,
+          labelKeys: overlay.labelKeys, labelTimeframe: overlay.visibleTfs.size > 1,
           selectedKey: overlay.selectedKey, hierarchyMode, onSelect: handleChartSelect, onSelectedChannel,
         },
       });
     }
     return list;
   }, [barMarks, sessionRule, levelsItem, levels.map, levelZonesShown, selectedZoneId, onSelectZone, vpItem, vpData, itemViews, columnTimes, channelsItem, overlay.result,
-    overlay.channels, overlay.zoomChannels, overlay.runId, overlay.exits, overlay.selectedKey, hierarchyMode,
+    overlay.channels, overlay.zoomChannels, overlay.runId, overlay.labelKeys, overlay.visibleTfs, overlay.selectedKey, hierarchyMode,
     handleChartSelect, onSelectedChannel, activeTf, intervalsItem, yields.layerData]);
 
   // The channel layer keeps its instance only while its data object is stable: memoise it apart.
   const stableLayers = useStableChannelData(layers, channelsItem?.id);
 
-  // Panes below the price pane: one per distinct non-price group with a drawn line.
-  const extraPanes = useMemo(() => {
-    const keys = new Set();
-    itemViews.forEach(v => {
-      if (v.item.hidden || !v.ind || !v.d) return;
-      if (!(v.ind.values || []).some(x => typeof x === 'number')) return;
-      const k = paneKeyOf(v.d);
-      if (k !== PRICE_PANE_KEY) keys.add(k);
-    });
-    return keys.size;
-  }, [itemViews]);
   const visibleLines = itemViews.filter(v => !v.item.hidden && v.ind).length;
 
   // ---- chips ----
@@ -818,6 +804,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         </>
       )}
       Log = logarithmic price scale · drag the chart to pan, scroll over the price axis to zoom vertically, double-click it or Fit to reset
+      · drag the bottom border of a pane to change its height, double-click it for the default
       · drag the slider below to pick the period · Esc to reset zoom · ⛶ for full screen
       {offCount > 0 && ` · shaded bars (${offCount} of ${prices.length}, ${((offCount / Math.max(1, prices.length)) * 100).toFixed(0)} %) are ${outsideSessionText(sessionRule)}: no strategy decision on them`}
       {barMarks?.openFromTime != null && ' · a hollow candle is a bar not closed yet; a dashed end of a line is provisional'}
@@ -827,10 +814,10 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         && ' · hover a level zone to see it in the tooltip, click it to select it (click again or Esc to clear; a channel line under the cursor takes the click)'}
       {showChannels && <>
         {' · '}Click a channel line (or its card below) to select it · drag the yellow handle to extend/shrink · Delete/Backspace to remove
-        · ▲/▼ arrows mark where a close price crossed a channel boundary
-        {hierarchyAvailable && " · Hierarchy Up/Down tints the selection's parents/children violet"}
+        · ▲/▼ arrows mark where a close crossed a boundary of the selected channel
+        · d0, d1… at the right end of the lines = depth, d0 is the widest channel
+        {hierarchyAvailable && " · Hierarchy Up/Down tints the selection's parents/children violet"}{' '}
         · dashed faded lines = draft (provisional) channels, a thicker line = the current channel
-        {overlay.exits.length > 0 && ` · orange dots = the last exit per depth (${overlay.exits.map(e => `d${e.depth ?? '?'} ${formatExitSide(e.side)}`).join(', ')}), dotted orange = the broken channel`}
       </>}
     </>
   );
@@ -910,7 +897,6 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           topUpBusy={topUp.busy}
           onLoadRates={startRateLoad}
           ratesBusy={rateLoad.phase === 'LOADING'}
-          onChannelView={(view) => channelsItem && set.update(channelsItem.id, { params: { ...channelsItem.params, view } })}
         />
       </div>
 
@@ -974,7 +960,6 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           barMarks={barMarks}
           toolbar={toolbar}
           hint={hint}
-          height={BASE_HEIGHT + PANE_HEIGHT * extraPanes}
           className="ch-chart-wrapper"
           containerClassName="ch-chart-container"
         />
@@ -986,9 +971,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
 
       {loaded && channelsItem && !channelsItem.hidden && (
         <>
-          {overlay.loading && <div className="status-msg" data-testid="ce-loading">
-            {channelsItem.params.view === 'INCREMENTAL' ? 'Replaying channels bar by bar…' : 'Detecting channels…'}
-          </div>}
+          {overlay.loading && <div className="status-msg" data-testid="ce-loading">Detecting channels…</div>}
           <ChannelsPanel overlay={overlay} scrollToSelection={scrollCardRef} onToggleCard={toggleCardSelection} />
         </>
       )}

@@ -232,8 +232,6 @@
   --tv-candle-up: var(--chart-candle-up);
   --tv-candle-down: var(--chart-candle-down);
   --tv-direction-flat: #787b86;
-  --tv-exit: #ef6c00;
-  --tv-broken-line: rgba(239, 108, 0, 0.75);
   --tv-depth-rgb: 124, 77, 255;
 
   /* price workspace: off-session bar shading, provisional alpha (stage B) */
@@ -430,8 +428,6 @@
   --tv-chart-crosshair: #9598a1;
   --tv-chart-crosshair-label: #2a3241;
   --tv-direction-flat: #9aa3b0;
-  --tv-exit: #ff9800;
-  --tv-broken-line: rgba(255, 152, 0, 0.75);
   --tv-depth-rgb: 179, 136, 255;
   --ws-offsession-bg: rgba(154, 163, 176, 0.13);
   --interval-rising-fill: rgba(251, 191, 36, 0.07);

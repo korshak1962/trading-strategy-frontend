@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import './ChannelExplorer.css';
-import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, minWidthAtrOf } from './format';
+import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, draftRuleText, minWidthAtrOf } from './format';
 
 export const RECURSIVE_DEFAULT_PARAMS = {
   coveragePct: 0.95,
@@ -18,10 +18,9 @@ export const RECURSIVE_DEFAULT_PARAMS = {
 // flat defaults (no per-timeframe table) since the split point structurally can't land at an
 // edge anymore.
 //
-// `constants` (viewInfo[tf].constants of the last detection, or null before one / on an older
-// backend): the fixed confirmation / exit constants of the incremental channels, shown read-only.
-// They are deliberately not editable (TASK_incremental_channels §8): the B view must stay exactly
-// what the strategies saw.
+// `context="indicators"` (Indicators Chart): no yield limits, and one line about drafts instead of the block of
+// confirmation constants, with the numbers of `constants` (viewInfo[tf].constants of the last detection, or null
+// before one / on an older backend). The constants are fixed: channels must stay what the strategies see.
 //
 // `allowAtr` (Indicators Chart only; the Screener and Stability keep % only): Min Width gets a unit select,
 // % of price or × ATR (`params.minWidthAtr`, 5 to 20; absent = %). A unit change starts the new unit at 5.
@@ -29,8 +28,16 @@ const MIN_WIDTH_PCT_TOOLTIP = 'Narrowest channel in the picture, % of price. Nar
 const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of the channel\'s timeframe on the channel\'s last bar '
   + '(the newest channel is measured again on every bar until it is confirmed). '
   + '5 keeps every confirmed channel, but not the same picture as 0 %: the small channels below 5 ATR that 0 % would still draw '
-  + '(mostly the deepest nested levels, and many channels with "Show only last actual channels" off) are not shown. '
-  + 'To compare with a strategy, use view B, as the strategy saw them.';
+  + '(mostly the deepest nested levels, and many channels with "Only the current hierarchy" off) are not shown. '
+  + 'To compare with a strategy, use the Channels layer of its Backtest chart, view B · as the strategy saw them.';
+
+/** The Indicators Chart's own detector defaults: no yield limits there (the request switches them off). */
+export const CHART_DETECTOR_DEFAULTS = Object.freeze({
+  coveragePct: RECURSIVE_DEFAULT_PARAMS.coveragePct,
+  minBars: RECURSIVE_DEFAULT_PARAMS.minBars,
+  minWidthPct: RECURSIVE_DEFAULT_PARAMS.minWidthPct,
+  logPrice: true,
+});
 
 // `context="filter"` (Screener filter editor, stage 4 - designer_channel_min_width_filters_v1 §2): the filter's
 // texts; the unit is × ATR exactly while `params.minWidthAtr` is present (also while the box holds an invalid text);
@@ -56,6 +63,7 @@ export default function RecursiveParamsPanel({
   minWidthError = null, showErrors = false, minWidthRef = null, highlight = false, disabled = false,
 }) {
   const inFilter = context === 'filter';
+  const inIndicators = context === 'indicators';
   const atrRange = { ...MIN_WIDTH_ATR, ...(atrUnit ? { min: atrUnit.min, max: atrUnit.max, step: atrUnit.step, start: atrUnit.start } : {}) };
   const [unitNote, setUnitNote] = useState(null);
   const setParam = (k, v) => { setUnitNote(null); setParamRaw(k, v); };
@@ -105,7 +113,7 @@ export default function RecursiveParamsPanel({
           min={0.80} max={0.99} step={0.01}
           onChange={v => setParam('coveragePct', v)}
         />
-        <ParamInput
+        {!inIndicators && <ParamInput
           label="Min Annual Yield (%)"
           tooltip="Reject channels whose slope implies an annualized decline steeper than this. Values at or beyond -100 mean no limit at all on the downside — a price can't mathematically decline more than 100%, so anything past that point has the same effect: nothing gets rejected for being too steep on the way down."
           value={params.minAnnualYieldPct}
@@ -113,8 +121,8 @@ export default function RecursiveParamsPanel({
           toDisplay={fractionToDisplayPct}
           fromDisplay={displayPctToFraction}
           onChange={v => setParam('minAnnualYieldPct', v)}
-        />
-        <ParamInput
+        />}
+        {!inIndicators && <ParamInput
           label="Max Annual Yield (%)"
           tooltip="Reject channels whose slope implies an annualized growth steeper than this — e.g. 200 rejects a channel growing faster than 200%/year. Unlike the minimum, there's no mathematical ceiling on gains, so this bound can be set much higher than the minimum's magnitude."
           value={params.maxAnnualYieldPct}
@@ -122,7 +130,7 @@ export default function RecursiveParamsPanel({
           toDisplay={fractionToDisplayPct}
           fromDisplay={displayPctToFraction}
           onChange={v => setParam('maxAnnualYieldPct', v)}
-        />
+        />}
         <div className="ta-param-item">
           <label className="ta-param-label">
             Min Bars
@@ -152,13 +160,15 @@ export default function RecursiveParamsPanel({
       </div>
       {inFilter && unitNote && <p className="ta-params-note" role="status" data-testid="ce-min-width-unit-note">{unitNote}</p>}
 
-      <p className="ta-params-note">
+      {!inIndicators && <p className="ta-params-note">
         Min / Max Annual Yield are a display filter only: they hide channels, they do not change the
         channel structure (which channels exist, where they start, when they are confirmed).
-      </p>
+      </p>}
       {inFilter && <p className="ta-params-note" data-testid="ce-min-width-applies">{FILTER_MIN_WIDTH_TEXTS.appliesNote}</p>}
 
-      <ConfirmationConstants constants={constants} />
+      {inIndicators
+        ? <p className="ta-params-note" data-testid="ce-draft-rule">{draftRuleText(constants)}</p>
+        : <ConfirmationConstants />}
 
       <div className="ta-params-footer">
         <button type="button" className="ta-params-reset" onClick={onReset}>
@@ -169,10 +179,8 @@ export default function RecursiveParamsPanel({
   );
 }
 
-const fmtConst = (v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : '—');
-
-// Read-only block of the confirmation / exit constants (no inputs - see the panel's comment).
-function ConfirmationConstants({ constants }) {
+// Read-only note on the confirmation / exit constants (no inputs - see the panel's comment).
+function ConfirmationConstants() {
   return (
     <div className="ta-constants" data-testid="ce-constants">
       <div className="ta-constants-title">
@@ -182,15 +190,7 @@ function ConfirmationConstants({ constants }) {
           data-tooltip="A channel is a draft (pencil sketch) until it is at least Min Confirm Bars long and at least Min Confirm Width ATR wide; then it is confirmed (pen) and frozen. A confirmed channel ends when a close is beyond its line by more than Exit Tolerance ATR (ATR of the previous bar). Same rule for every timeframe, in both views; not parameters."
         >?</span>
       </div>
-      {constants ? (
-        <div className="ta-constants-grid">
-          <span>Min confirm bars</span><strong>{fmtConst(constants.minConfirmBars)}</strong>
-          <span>Min confirm width</span><strong>{fmtConst(constants.minConfirmWidthAtr)} ATR</strong>
-          <span>Exit tolerance</span><strong>{fmtConst(constants.exitToleranceAtr)} ATR</strong>
-        </div>
-      ) : (
-        <div className="ta-constants-empty">Shown after a detection (the backend reports them).</div>
-      )}
+      <div className="ta-constants-empty">Shown after a detection (the backend reports them).</div>
     </div>
   );
 }

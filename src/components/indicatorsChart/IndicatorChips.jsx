@@ -2,10 +2,8 @@
 //
 // One chip per displayed indicator (TASK B2): colour, label, edit, hide / show, remove, and its
 // state: an error (issue.message), a stale SMA tail (warning + "Calculate tail"), inactive on this
-// timeframe (with the reason). Channels carry the A / B view toggle and "full-history view (A)";
-// Levels the date of their zone map ("map as of <bar>"); the volume profile what it covers.
-import { CHANNEL_VIEW } from '../../api/channelApi';
-import { CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
+// timeframe (with the reason). Levels carry the date of their zone map ("map as of <bar>"); the volume profile what it covers.
+import { INTERVALS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indicatorSet';
 
 /**
  * @param {Object} props
@@ -23,9 +21,8 @@ import { CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, isBuiltIn } from './indica
  * @param {boolean} props.topUpBusy
  * @param {(load: Object) => void} [props.onLoadRates]
  * @param {boolean} [props.ratesBusy]
- * @param {(view: string) => void} props.onChannelView
  */
-export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove, onTopUp, topUpBusy, onLoadRates, ratesBusy = false, onChannelView }) {
+export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove, onTopUp, topUpBusy, onLoadRates, ratesBusy = false }) {
   if (chips.length === 0) return null;
   return (
     <div className="ic-chips" data-testid="ic-chips">
@@ -41,28 +38,6 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           {color && <span className="ic-chip__swatch" style={{ background: color }} />}
           {swatches?.map((c) => <span key={c} className="ic-chip__swatch ic-chip__swatch--side" style={{ background: c }} />)}
           <span className="ic-chip__label">{label}</span>
-          {item.kind === CHANNELS && (
-            <span className="ic-chip__sub">
-              <span className="ta-view-toggle ic-chip__view" role="group" aria-label="Channels view">
-                {[[CHANNEL_VIEW.FULL, 'A'], [CHANNEL_VIEW.INCREMENTAL, 'B']].map(([v, l]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    className={`ta-view-btn${item.params.view === v ? ' ta-view-btn--active' : ''}`}
-                    aria-pressed={item.params.view === v}
-                    onClick={() => onChannelView(v)}
-                    title={v === CHANNEL_VIEW.FULL
-                      ? 'A: as seen today - one detection over the whole range (knows how past channels continued)'
-                      : 'B: as the strategy saw them - bar by bar, closed bars only'}
-                    data-testid={`ic-channels-view-${v}`}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </span>
-              {item.params.view === CHANNEL_VIEW.FULL ? 'full-history view (A)' : 'strategy view (B)'}
-            </span>
-          )}
           {item.kind === LEVELS && sub && <span className="ic-chip__sub" data-testid="ic-levels-asof">{sub}</span>}
           {item.kind === VOLUME_PROFILE && sub && <span className="ic-chip__sub" data-testid="ic-vp-sub">{sub}</span>}
           {item.kind === INTERVALS && sub && <span className="ic-chip__sub" data-testid="ic-intervals-sub">{sub}</span>}

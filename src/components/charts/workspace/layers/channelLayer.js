@@ -1,12 +1,14 @@
 // src/components/charts/workspace/layers/channelLayer.js
 //
 // Channels layer of PriceWorkspaceChart (architect design D2, §6.1): the recursive channels with
-// click-to-select, the extend / shrink handle, Delete, the ▲/▼ crossing arrows, the hierarchy
-// tint and the B-view exits. Moved from ChannelExplorerChart.jsx without a change of behaviour;
+// click-to-select, the extend / shrink handle, Delete, the ▲/▼ crossing arrows of the selected
+// channel, the hierarchy tint and the depth labels at the lines' right ends;
 // lightweight-charts v5 API (addSeries(LineSeries), createSeriesMarkers).
 //
 // data: {
-//   channels, zoomChannels, runId, exits,
+//   channels, zoomChannels, runId,
+//   labelKeys,                   // Set of channelKeys that get a depth label
+//   labelTimeframe,              // the labels name the timeframe too (several are drawn)
 //   selectedKey,                 // the parent's selection (a channelKey or null)
 //   hierarchyMode,               // 'off' | 'up' | 'down'
 //   onSelect(key|null),          // every selection change made on the chart, or a requested key
@@ -18,6 +20,7 @@ import { withAlpha } from '../../../../theme/theme';
 import { timeframeRank, timeframeLabel } from '../../../../api/timeframes';
 import { isProvisional, channelKey } from '../../../channelExplorer/format';
 import { toBarTime, findBarIndex, findBarFloorIndex } from '../bars';
+import { createDepthLabelsPrimitive } from './depthLabels';
 
 // Line width scales with timeframe coarseness so several timeframes' channels can be told apart
 // on one chart (colour still encodes direction).
@@ -28,11 +31,11 @@ export const timeframeLineWidth = (tf) => Math.min(MAX_LINE_WIDTH, Math.max(1, t
 // step thicker.
 const PROVISIONAL_ALPHA = 0.5;
 const HIT_TEST_PX = 8;
+// The width kept free for the depth labels after a detection: of one timeframe / of several, which are named.
+const LABELS_PX = 125;
+const LABELS_TF_PX = 235;
 const LINE_SOLID = 0;
-const LINE_DOTTED = 1;
 const LINE_DASHED = 2;
-const EXITS_KEY = '__exits__';
-const NO_EXITS = [];
 
 const directionColor = (tv, direction) => ({ 1: tv.up, '-1': tv.down }[direction] ?? tv.flat);
 
@@ -93,9 +96,8 @@ export function createChannelLayer() {
   let data = {};
   // Built state (per attach / per rebuild)
   let entries = [];
-  let brokenSeries = [];      // [{series}] broken-channel lines of the B-view exits
-  let markersByKey = new Map();
   let markersApi = null;
+  let depthLabels = null;
   let handle = null;
   let needsZoom = false;
   let dragging = false;
@@ -182,32 +184,35 @@ export function createChannelLayer() {
     return markers;
   }
 
-  function exitMarkers() {
-    const cd = candleData();
-    const theme = tv();
-    const out = [];
-    for (const ex of data.exits || NO_EXITS) {
-      const ts = toBarTime(ex?.barDate);
-      if (ts === null) continue;
-      const idx = findBarFloorIndex(cd, ts);
-      if (idx < 0) continue;
-      out.push({
-        time: cd[idx].time,
-        position: ex.side === 'UP' ? 'aboveBar' : 'belowBar',
-        color: theme.exit,
-        shape: 'circle',
-        text: `exit d${ex.depth ?? '?'}${ex.recompute ? ' ⟳' : ''}`,
-      });
-    }
-    return out;
+  // Arrows of the selected channel only: those of a whole hierarchy cannot be told apart.
+  function refreshMarkers() {
+    const entry = findEntry(selectedKey);
+    markersApi?.setMarkers(entry ? crossingsForEntry(entry) : []);
   }
 
-  function refreshMarkers() {
-    if (!markersApi) return;
-    const all = [];
-    for (const arr of markersByKey.values()) all.push(...arr);
-    all.sort((a, b) => a.time - b.time);
-    markersApi.setMarkers(all);
+  // The visible right ends of the labelled channels' lines, for the depth labels.
+  function labelledEnds({ width }) {
+    const ts = ctx?.chart.timeScale();
+    const range = ts?.getVisibleLogicalRange();
+    if (!range || !data.labelKeys) return [];
+    const out = [];
+    for (const entry of entries) {
+      if (!data.labelKeys.has(entry.key) || !Number.isFinite(entry.ch.depth)) continue;
+      if (entry.startIdx > range.to || entry.extendedEndIdx < range.from) continue;
+      const cut = entry.extendedEndIdx > range.to; // the line leaves the plot on the right
+      const idx = cut ? range.to : entry.extendedEndIdx;
+      const x = cut ? width : ts.logicalToCoordinate(idx);
+      for (const [series, base] of [[entry.upperSeries, entry.upperBase], [entry.lowerSeries, entry.lowerBase]]) {
+        const y = series.priceToCoordinate(valueAtIndex(base, idx, entry.ch.logPrice));
+        if (x === null || y === null) continue;
+        out.push({
+          key: entry.key, x, y, depth: entry.ch.depth, color: entry.labelColor,
+          tfRank: timeframeRank(entry.ch.timeframe) || 0,
+          tfLabel: data.labelTimeframe ? timeframeLabel(entry.ch.timeframe) : null,
+        });
+      }
+    }
+    return out;
   }
 
   function findEntry(key) {
@@ -275,9 +280,13 @@ export function createChannelLayer() {
     const hier = computeHierarchySet(findEntry(selectedKey), data.hierarchyMode ?? 'up');
     for (const entry of entries) {
       let opts;
+      // The label has the line's colour without its transparency, to stay readable.
+      entry.labelColor = directionColor(theme, entry.ch.direction);
       if (entry.key === selectedKey) {
         opts = { color: theme.selected, lineWidth: Math.min(entry.baseWidth + 2, 4) };
+        entry.labelColor = theme.selected;
       } else if (hier.has(entry.key)) {
+        entry.labelColor = `rgb(${theme.depthRgb})`;
         opts = { color: hierarchyColor(theme.depthRgb, hier.get(entry.key)), lineWidth: Math.min(entry.baseWidth + 1, 4) };
       } else {
         opts = { color: entry.color, lineWidth: entry.baseWidth };
@@ -285,6 +294,7 @@ export function createChannelLayer() {
       entry.upperSeries.applyOptions(opts);
       entry.lowerSeries.applyOptions(opts);
     }
+    depthLabels?.refresh();
   }
 
   const baseColor = (ch) => {
@@ -333,6 +343,7 @@ export function createChannelLayer() {
     const entry = requestedKey ? findEntry(requestedKey) : null;
     const key = entry ? requestedKey : null;
     selectedKey = key;
+    refreshMarkers();
     repaintHighlights();
     if (fromProp && entry) revealEntry(entry);
     updateHandle();
@@ -346,10 +357,7 @@ export function createChannelLayer() {
       ctx.chart.removeSeries(e.upperSeries);
       ctx.chart.removeSeries(e.lowerSeries);
     }
-    for (const s of brokenSeries) ctx.chart.removeSeries(s);
     entries = [];
-    brokenSeries = [];
-    markersByKey = new Map();
   }
 
   // Builds every channel's series and markers from data + the current candle grid.
@@ -357,7 +365,6 @@ export function createChannelLayer() {
     removeBuilt();
     const cd = candleData();
     if (cd.length === 0) return;
-    const theme = tv();
     const last = lastIdx();
     for (const ch of data.channels || []) {
       const key = channelKey(ch);
@@ -397,33 +404,8 @@ export function createChannelLayer() {
         upperData: [], lowerData: [], extendedEndIdx: endIdx,
       };
       setChannelData(entry, extensionOverrides.get(key) ?? defaultExtension(spanBars, endIdx, last));
-      markersByKey.set(key, crossingsForEntry(entry));
       entries.push(entry);
     }
-
-    // Last exit per depth (B view): a marker on the exit bar and the broken channel's own lines
-    // (dotted, not selectable). One reserved marker key, so per-channel recomputation never drops it.
-    for (const ex of data.exits || NO_EXITS) {
-      const broken = ex?.broken;
-      if (!broken || toBarTime(ex.barDate) === null) continue;
-      for (const raw of [broken.upperPoints, broken.lowerPoints]) {
-        const pts = buildBasePoints(raw);
-        if (pts.length < 2) continue;
-        const s = ctx.chart.addSeries(LineSeries, {
-          color: theme.brokenLine,
-          lineWidth: 1,
-          lineStyle: LINE_DOTTED,
-          lastValueVisible: false,
-          priceLineVisible: false,
-          crosshairMarkerVisible: false,
-          autoscaleInfoProvider: ctx.overlayAutoscale,
-        }, ctx.paneOf('price'));
-        s.setData(pts.map(({ time, value }) => ({ time, value })));
-        brokenSeries.push(s);
-      }
-    }
-    const exits = exitMarkers();
-    if (exits.length > 0) markersByKey.set(EXITS_KEY, exits);
     refreshMarkers();
     repaintHighlights();
     updateHandle();
@@ -457,6 +439,14 @@ export function createChannelLayer() {
       from: Math.max(cd[0].time, minTs - span),
       to: maxTs + Math.floor(span * 0.1),
     });
+    // Free room right of the last bar, so that the depth labels do not cover the newest candles.
+    const range = ctx.chart.timeScale().getVisibleLogicalRange();
+    const plot = ctx.chart.timeScale().width();
+    const room = data.labelTimeframe ? LABELS_TF_PX : LABELS_PX;
+    if (range && data.labelKeys?.size > 0 && plot > 3 * room) {
+      const bars = (range.to - range.from) * (room / (plot - room));
+      ctx.chart.timeScale().setVisibleLogicalRange({ from: range.from, to: Math.max(range.to, lastIdx() + 0.5 + bars) });
+    }
   }
 
   // ---- interaction ----
@@ -498,7 +488,6 @@ export function createChannelLayer() {
     const extension = targetIdx - entry.endIdx;
     extensionOverrides.set(entry.key, extension);
     setChannelData(entry, extension);
-    markersByKey.set(entry.key, crossingsForEntry(entry));
     refreshMarkers();
     repaintHighlights();
     updateHandle();
@@ -535,9 +524,8 @@ export function createChannelLayer() {
     ctx.chart.removeSeries(entry.lowerSeries);
     entries.splice(entries.indexOf(entry), 1);
     deletedKeys.add(selectedKey);
-    markersByKey.delete(selectedKey);
-    refreshMarkers();
     selectedKey = null;
+    refreshMarkers();
     repaintHighlights();
     updateHandle();
     data.onSelectedChannel?.(null);
@@ -551,6 +539,11 @@ export function createChannelLayer() {
       ctx = c;
       // autoScale off: the arrows must not widen the auto price range (A3: candles define it).
       markersApi = createSeriesMarkers(ctx.candles, [], { autoScale: false });
+      const { container } = ctx;
+      depthLabels = createDepthLabelsPrimitive(labelledEnds, () => tv().bg,
+        // Dev builds only: what is drawn on the canvas, for Playwright checks.
+        import.meta.env?.DEV ? (rows) => { container.__wsDepthLabels = rows; } : null);
+      ctx.candles.attachPrimitive(depthLabels);
       handle = document.createElement('div');
       handle.className = 'ws-channel-handle ch-chart-handle';
       handle.style.display = 'none';
@@ -580,13 +573,14 @@ export function createChannelLayer() {
         needsZoom = true;
       }
       const structural = needsZoom || entries.length === 0
-        || prev.channels !== data.channels || prev.exits !== data.exits;
+        || prev.channels !== data.channels;
       if (structural) build();
       if (needsZoom) {
         applyZoom();
         needsZoom = false;
       }
       if (!structural && prev.hierarchyMode !== data.hierarchyMode) repaintHighlights();
+      depthLabels?.refresh();
       const requested = data.selectedKey ?? null;
       if (requested !== selectedKey) selectChannel(requested, true);
       updateHandle();
@@ -599,12 +593,7 @@ export function createChannelLayer() {
 
     applyTheme() {
       if (!ctx) return;
-      const theme = tv();
       for (const entry of entries) entry.color = baseColor(entry.ch);
-      for (const s of brokenSeries) s.applyOptions({ color: theme.brokenLine });
-      for (const entry of entries) markersByKey.set(entry.key, crossingsForEntry(entry));
-      const exits = exitMarkers();
-      if (exits.length > 0) markersByKey.set(EXITS_KEY, exits);
       refreshMarkers();
       repaintHighlights();
     },
@@ -655,6 +644,8 @@ export function createChannelLayer() {
       removeBuilt();
       markersApi?.detach();
       markersApi = null;
+      ctx.candles.detachPrimitive(depthLabels);
+      depthLabels = null;
       if (dragging) ctx.setTooltipSuppressed(false);
       dragging = false;
       ctx = null;

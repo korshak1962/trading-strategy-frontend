@@ -11,6 +11,7 @@ import { useEscapeFit } from './useEscapeFit';
 import { useThemeTokens } from '../../../theme/useTheme';
 import { withAlpha } from '../../../theme/theme';
 import { PRICE_PANE_KEY, paneRankOf } from './panes';
+import { createPaneSizer } from './paneSizer';
 import { useTabActive } from '../../tabActive';
 import { exchangeZoneForTicker } from '../../../utils/dates';
 // The RangeSlider's classes (.reporter-range-slider*) and the tooltip's (.chart-tooltip*) live
@@ -77,12 +78,9 @@ const PRICE_PANE = 0;
 const paneLabelOptions = (text, tokens) => ({
   horzAlign: 'left', vertAlign: 'top', lines: [{ text, color: tokens.flat, fontSize: 11 }],
 });
-const DEFAULT_HEIGHT = 420;
 // The tooltip flips left of the cursor when this much room is not left on the right.
 const TOOLTIP_FLIP_PX = 280;
 const overlayAutoscale = () => null;
-// Stage B: the price pane's share of the height against 1 per indicator pane.
-const PRICE_PANE_STRETCH = 3;
 // Off-session candles (design §5 Q1): the bar's colour at this alpha.
 const OFF_SESSION_ALPHA = 0.45;
 const INDICATOR_PANE_MARGINS = { top: 0.12, bottom: 0.08 };
@@ -95,7 +93,8 @@ const VPAN_THRESHOLD_PX = 3;
  * The shared price chart (TASK stage A): candles on lightweight-charts v5 with a log / linear
  * price scale (A1), the bottom range slider (A2), autofit to the candles of the visible window
  * (A3), the hover tooltip (A4), Escape = Fit (A5), the TradingView attribution (A6) and the theme
- * re-applied to every layer (A6a).
+ * re-applied to every layer (A6a). The height follows from the panes: each has its own, set by dragging its bottom
+ * border and remembered in the browser (paneSizer.js).
  * @param {Object} props
  * @param {Array<{date:string, open:number, high:number, low:number, close:number}>} props.bars
  * @param {string} props.timeframe
@@ -103,7 +102,6 @@ const VPAN_THRESHOLD_PX = 3;
  * @param {Array<{id:string, factory:Function, data:*}>} [props.layers]
  * @param {(range:{startIndex:number, endIndex:number}) => void} [props.onRangeChange]
  * @param {string} [props.storageKey] - localStorage key of the Log choice
- * @param {number} [props.height] - chart height in px (outside fullscreen)
  * @param {React.ReactNode} [props.toolbar] - extra controls in the top-left toolbar
  * @param {React.ReactNode} [props.hint] - text under the chart
  * @param {string} [props.className] - extra class of the wrapper
@@ -115,11 +113,14 @@ const VPAN_THRESHOLD_PX = 3;
  */
 export default function PriceWorkspaceChart({
   bars, timeframe, ticker, layers = null, onRangeChange = null,
-  storageKey = LOG_SCALE_STORAGE_KEY, height = DEFAULT_HEIGHT, toolbar = null, hint = null,
+  storageKey = LOG_SCALE_STORAGE_KEY, toolbar = null, hint = null,
   className = '', containerClassName = '', emptyText = 'No price data available', barMarks = null,
 }) {
   const wrapperRef = useRef(null);
   const containerRef = useRef(null);
+  const plotRef = useRef(null);
+  const bordersRef = useRef(null);
+  const sizerRef = useRef(null);
   const chartRef = useRef(null);
   const candlesRef = useRef(null);
   const candleDataRef = useRef([]);
@@ -252,7 +253,7 @@ export default function PriceWorkspaceChart({
     return true;
   }, [paneGroups]);
 
-  /** After a pane was added / removed: order, stretch factors, the slider width, pane subscribers. */
+  /** After a pane was added / removed: order, heights, the slider width, pane subscribers. */
   const panesChanged = useCallback(() => {
     if (panesChangePendingRef.current) return;
     panesChangePendingRef.current = true;
@@ -262,7 +263,7 @@ export default function PriceWorkspaceChart({
       if (!chart) return;
       if (!sortPanes(chart)) { panesChanged(); return; }
       const panes = chart.panes();
-      panes.forEach((p, i) => p.setStretchFactor(i === PRICE_PANE ? PRICE_PANE_STRETCH : 1));
+      sizerRef.current?.layout();
       for (const cb of paneSubsRef.current) cb(panes);
       measureSliderRef.current?.();
     });
@@ -354,10 +355,14 @@ export default function PriceWorkspaceChart({
       },
       timeScale: { timeVisible: true, secondsVisible: false, rightOffset: 1 },
       // A6: the visible link to tradingview.com (Apache-2.0 NOTICE obligation). Never hidden.
-      layout: { attributionLogo: true },
+      // The library's own separators take from the neighbour: full screen only (paneSizer.js).
+      layout: { attributionLogo: true, panes: { enableResize: false } },
     });
     chart.applyOptions(chartThemeOptions(theme));
     chartRef.current = chart;
+    const sizer = createPaneSizer({ plot: plotRef.current, host: bordersRef.current, container: el, chart, groups: paneGroups });
+    sizerRef.current = sizer;
+    sizer.layout();
     // Dev builds only: the chart API on its container, for Playwright checks of the testers.
     if (import.meta.env.DEV) el.__wsChart = chart;
 
@@ -604,7 +609,8 @@ export default function PriceWorkspaceChart({
     }
     function onPlotMouseDown(e) {
       // Not preventDefault: the library's own time pan keeps seeing the same drag.
-      if (e.button !== 0 || !inPlotArea(e)) return;
+      // Not a drag of a pane separator (full screen) either: that is no gesture on the plot.
+      if (e.button !== 0 || e.target?.tagName !== 'CANVAS' || !inPlotArea(e)) return;
       vDrag = { x: e.clientX, y: e.clientY, mode: null, range: null, y0: e.clientY };
       window.addEventListener('mousemove', onPlotMouseMove);
       window.addEventListener('mouseup', onPlotMouseUp);
@@ -612,6 +618,8 @@ export default function PriceWorkspaceChart({
     el.addEventListener('mousedown', onPlotMouseDown);
 
     return () => {
+      sizer.destroy();
+      sizerRef.current = null;
       detachAllLayers();
       window.removeEventListener('mousemove', onPlotMouseMove);
       window.removeEventListener('mouseup', onPlotMouseUp);
@@ -695,6 +703,8 @@ export default function PriceWorkspaceChart({
 
   useEffect(() => { measureSliderRef.current = measureSlider; }, [measureSlider]);
 
+  useEffect(() => { sizerRef.current?.setFullscreen(isFullscreen); }, [isFullscreen]);
+
   // ---- A1 log / linear ----
   useEffect(() => {
     logRef.current = log;
@@ -760,11 +770,13 @@ export default function PriceWorkspaceChart({
       </div>
       {/* The tooltip is a sibling of the chart container, not its child: lightweight-charts owns
           the container's DOM. */}
-      <div className="ws-plot" style={isFullscreen ? undefined : { height }}>
+      <div className="ws-plot" ref={plotRef}>
         <div
           className={`ws-chart-container${containerClassName ? ` ${containerClassName}` : ''}`}
           ref={containerRef}
         />
+        {/* Filled by paneSizer.js: the draggable bottom border of every pane. */}
+        <div className="ws-pane-borders" ref={bordersRef} />
         {tip && <WorkspaceTooltip tip={tip} timeframe={timeframe} zone={zone} />}
       </div>
       <div className="ws-slider" data-testid="ws-slider">

@@ -45,7 +45,7 @@ const stopDetection = (requestId) => {
  * treats a missing view as FULL). The response carries, per timeframe, `viewInfo[tf]`
  * ({view, semantics, firstBarDate, lastProcessedBarDate, barCount, formingBarDate,
  * currentChannelId, currentChannelAgeBars, constants {minConfirmBars, minConfirmWidthAtr, exitToleranceAtr},
- * lastExits[], message, replayMs}) - absent on an older backend, see normalizeViewInfo - and
+ * message}) - absent on an older backend, see normalizeViewInfo - and
  * `barsPerYear` ({HOUR: n, DAY: n}), the base of every slope per year on the ticker's market.
  */
 export const detectChannels = async (
@@ -107,9 +107,7 @@ export const normalizeViewInfo = (result, tf) => {
       minConfirmWidthAtr: isNum(c.minConfirmWidthAtr) ? c.minConfirmWidthAtr : null,
       exitToleranceAtr: isNum(c.exitToleranceAtr) ? c.exitToleranceAtr : null,
     } : null,
-    lastExits: Array.isArray(raw.lastExits) ? raw.lastExits.filter(Boolean).map(e => ({ ...e, timeframe: tf })) : [],
     message: raw.message || null,
-    replayMs: isNum(raw.replayMs) ? raw.replayMs : null,
   };
 };
 

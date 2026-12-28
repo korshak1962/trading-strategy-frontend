@@ -62,6 +62,7 @@ The chart is a TradingView-style candle chart (lightweight-charts) that follows 
 - **Drag** the chart left / right to scroll in time; the mouse wheel over the plot zooms in time.
 - **Wheel over the price axis** (right edge) zooms the price axis around the price under the cursor. A mostly vertical drag of the plot moves the price axis up / down. After that the price axis stays manual (it no longer fits the candles automatically) until **Fit**, **Esc**, a double-click on the price axis, a new load or a **Log** switch.
 - **Range slider** under the chart: a small overview of the whole period; drag its handles or its window to choose the visible period.
+- **Bottom border of a pane** (the line with a small grip, also under the lowest pane): drag it to change the height of the pane above it, double-click it for the default height (section 2.6).
 - **Esc** (when the focus is not in an input field): first clears a selected level zone, otherwise works as **Fit**. In full screen the first **Esc** leaves full screen.
 - **Delete / Backspace**: removes the selected channel from the chart (section 5.5).
 
@@ -117,7 +118,17 @@ Each indicator goes to a pane that fits its scale:
 | Russia rates, % | Russia 2Y yield, Bank of Russia key rate (shared pane) |
 | US 2Y yield slope, pp per day | US 2Y yield slope |
 
-Each extra pane makes the chart 150 px taller. Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA); so does the US 2Y yield slope (0). The panes of interest rates are always the lowest ones, in the order of the table, and have their name in the corner. US and Russian rates have a pane each: on one scale the small moves of the US yield could not be seen.
+Bounded panes (0–1, 0–100, −1–1) keep their fixed range. Kairi panes draw a neutral line (0 for % and ATR forms, 1 for close / SMA); so does the US 2Y yield slope (0). The panes of interest rates are always the lowest ones, in the order of the table, and have their name in the corner. US and Russian rates have a pane each: on one scale the small moves of the US yield could not be seen.
+
+**Pane heights.** Every pane has its own height, and the chart is as tall as all its panes together.
+
+- *Change it:* point at the bottom border of a pane (the cursor changes, the line turns blue) and drag it down or up. Only that pane changes; the others keep their height, the chart grows or shrinks and the page scrolls. This works for the price pane and for the lowest pane too.
+- *As tall as you like.* Keep the mouse at the bottom edge of the window: the page scrolls by itself and the pane goes on growing. The smallest height is 30 px.
+- *Default height:* double-click the border.
+- *Keyboard:* go to a border with **Tab**, then the **↑** / **↓** keys (with **Shift**: bigger steps); **Enter** = default height.
+- The visible period, a manual zoom of the price axis and the selected channel stay as they are.
+- Heights are remembered in this browser for each kind of pane: they stay when you add or remove other indicators, load another ticker or reload the page. An indicator you remove and add again gets its height back.
+- *Full screen* shows the same proportions fitted to the screen. There a border moves space between the two panes next to it; this does not change the remembered heights.
 
 ---
 
@@ -281,50 +292,51 @@ Colours: ascending channels are green, descending red, flat ones a neutral colou
 
 **How to**
 1. **+ Add indicator** → **Channels**. The **Add Channels** dialog opens.
-2. Choose the view (**A · As seen today** or **B · As the strategy saw them**), the options and the detection parameters below.
-3. **OK**. "Detecting channels…" (view A) or "Replaying channels bar by bar…" (view B) is shown while they are computed.
+2. Set the options and the detection parameters below.
+3. **OK**. "Detecting channels…" is shown while they are computed.
 
-To change them later: **✎** on the **Channels** chip. The chip also has a quick **A** / **B** switch.
+To change them later: **✎** on the **Channels** chip.
 
 ### 5.3 Channel options and parameters
 
 | Label | Meaning | Default / range | Effect on the result |
 |---|---|---|---|
-| **Channels view** | **A · As seen today** (full-history view) or **B · As the strategy saw them** (strategy view). | A | See 5.4. |
-| **Show only last actual channels** | Keep only the most recent channels. | On | On: only the two most recent innermost channels and the larger channels that contain them are drawn. Off: every channel of the period. |
+| **Only the current hierarchy** | Draw only the channels the price is in now. | On | On: for each timeframe the current channel, the wider channels around it up to the widest one, and the drafts inside it that reach the last bar. Channels and drafts that have ended are not drawn, have no card and are not counted. If there is no current channel, the deepest channel that reaches the last bar takes its place. Off: every channel of the period. |
 | **Also detect on (drawn on <TF> candles)** | Coarser timeframes whose channels are also drawn on your candles (e.g. on a Day chart: Week, Month). | none | Adds the weekly / monthly channels (thicker lines) over the daily candles. The chart's own timeframe is always detected. |
 | **Channel Coverage (%)** | How much of the bars' highs and lows the channel must contain; the rest may stick out. | 0.95 (0.80–0.99) | Lower = narrower channels with more wicks poking outside; higher = wider channels that contain almost every bar. |
-| **Min Annual Yield (%)** | Hide channels falling faster than this per year (how a year is counted: "Slope per year" in section 5.6). | −200 (−500 to −10) | Channels with a steeper decline are not drawn. −100 or lower = no limit on the downside (a price cannot fall more than 100 %). |
-| **Max Annual Yield (%)** | Hide channels rising faster than this per year, e.g. 200 = hide channels growing faster than 200 %/year. | 200 (10–1000) | Channels with a steeper rise are not drawn. |
 | **Min Bars** | Shortest channel. | 5 (2 and up) | Higher = fewer, longer channels and fewer nested levels; lower = more short channels. |
-| **Min Width** | The narrowest channel the picture may contain. The select next to the number picks the unit: **% of price**, or **× ATR**: a multiple of ATR 14 of the channel's timeframe, measured on the channel's last bar; the newest channel is measured again on every bar until it is confirmed. 5 keeps every confirmed channel, but it is not the same picture as a width of 0: the small channels below 5 ATR that 0 would still show (mostly the deepest nested levels, and many channels with **Show only last actual channels** off) are not drawn. To compare with a strategy that uses × ATR, use view **B**. Every channel you see is at least this wide; a narrower channel is not shown and is never "the current channel". Changing the unit starts the number at 5; **Reset to defaults** gives 5 %. A saved set keeps the unit; a set saved before opens in %. One number for all timeframes of the chart. | 5 % (1–20); × ATR 5 (5–20, step 0.5) | Higher = fewer, wider channels and a calmer current channel; lower = fine nested channels, and the current channel reacts to every swing. Example: with 10, after a short dip the current channel stays the large rising channel instead of a young 5 % channel formed during the dip. A young channel appears once it is at least Min Width wide. The very first (widest) channel of the history is always kept, even when it is narrower. |
-| **Reset to defaults** | Restores the five parameters above. | | |
+| **Min Width** | The narrowest channel the picture may contain. The select next to the number picks the unit: **% of price**, or **× ATR**: a multiple of ATR 14 of the channel's timeframe, measured on the channel's last bar; the newest channel is measured again on every bar until it is confirmed. 5 keeps every confirmed channel, but it is not the same picture as a width of 0: the small channels below 5 ATR that 0 would still show (mostly the deepest nested levels, and many channels with **Only the current hierarchy** off) are not drawn. To compare with a strategy, use the **Channels** layer of its [Backtest chart](backtest.md#41-chart), view **B · as the strategy saw them**. Every channel you see is at least this wide; a narrower channel is not shown and is never "the current channel". Changing the unit starts the number at 5; **Reset to defaults** gives 5 %. A saved set keeps the unit; a set saved before opens in %. One number for all timeframes of the chart. | 5 % (1–20); × ATR 5 (5–20, step 0.5) | Higher = fewer, wider channels and a calmer current channel; lower = fine nested channels, and the current channel reacts to every swing. Example: with 10, after a short dip the current channel stays the large rising channel instead of a young 5 % channel formed during the dip. A young channel appears once it is at least Min Width wide. The very first (widest) channel of the history is always kept, even when it is narrower. |
+| **Reset to defaults** | Restores the three parameters above. | | |
 
-Each parameter has a slider and a number box; hover **?** for its tooltip. Note under the panel: Min / Max Annual Yield are a display filter only: they hide channels, they do not change which channels exist, where they start or when they are confirmed.
+**Channel Coverage (%)** and **Min Width** have a slider and a number box, **Min Bars** a number box; hover **?** for a tooltip. The chart has no limit on how steep a channel may be: filters of the Screener do ([Detector params](screener.md#detector-params)).
 
-**Confirmation constants (fixed, read-only).** Shown after a detection: **Min confirm bars**, **Min confirm width** (ATR), **Exit tolerance** (ATR). A new channel is a **draft** until it is at least Min confirm bars long and Min confirm width ATR wide; then it is **confirmed** and does not change any more. A confirmed channel ends when a close is beyond its line by more than Exit tolerance ATR (ATR of the previous bar). The same for every timeframe and both views; these are not parameters and cannot be edited, so the strategy view stays exactly what the strategies saw.
+**When a channel is a draft.** The line under the parameters says it: "A new channel is a dashed draft until it is at least 10 bars long and 5 ATR wide. This rule is fixed, also in strategies: their Min channel width can only ask for more." Before the first detection it is shown without the numbers. When the channel is that long and wide it is **confirmed** and does not change any more. The rule is the same for every timeframe. It is not the same as **Min Bars** and **Min Width**: those set what may be drawn at all, this rule says from when a drawn channel is final.
 
-### 5.4 View A and view B
+**When a channel ends.** A confirmed channel ends when a close is beyond its line by more than the *exit tolerance*, 0.5 ATR (ATR of the previous bar). This is fixed too.
 
-- **A · As seen today (full-history view)**: one detection over the whole range, as it looks with all the data up to **To**. It already "knows" how every past channel continued, so past channels look cleaner than they could have looked at the time. Good for studying structure; do not judge trades with it.
-- **B · As the strategy saw them (strategy view)**: the channels as they were known bar by bar, closed bars only — what the strategies actually traded on. Judge trades by eye only in B. In B the still-forming bar is drawn as a candle but not used ("Forming bar …: drawn, not processed"), and the last exit of each depth is marked: **orange dots** on the exit bar and the broken channel's lines **dotted orange**.
+### 5.4 Past channels are drawn with hindsight
 
-The chip says **full-history view (A)** or **strategy view (B)**.
+The chart shows the channels as they look today, with all the data up to **To**. It already "knows" how every past channel continued, so past channels look cleaner than they could have looked at the time. This is good for studying the structure, not for judging trades.
+
+To see the channels as a strategy knew them bar by bar, run the strategy and tick **Channels** on its [Backtest chart](backtest.md#41-chart), view **B · as the strategy saw them**.
+
+A saved set or a link from before, with the old view B, opens as the picture described here.
 
 ### 5.5 Working with channels on the chart
 
 - **Click a channel line** (or its card below the chart) to select it. After each detection the current confirmed channel is selected automatically. The hint line shows "**Selected channel** — Width: 6.3% (2.10 ATR) · depth 1 · confirmed · current channel · age 34 bars · built 2026-10-02".
 - **Yellow handle**: drag it to extend or shrink the selected channel's lines to the right (by default lines are extended a little past the channel's end, up to the last candle).
 - **Delete / Backspace** removes the selected channel from the drawing. This is visual only: the next detection (new load or parameter change) draws it again; nothing is saved.
-- **▲ / ▼ arrows** mark the bars where a close crossed a channel boundary (▲ upward, ▼ downward), over the drawn part of the line.
+- **▲ / ▼ arrows** mark the bars where a close crossed a boundary of the *selected* channel (▲ upward, ▼ downward), over the drawn part of the line. Nothing selected = no arrows.
 - **Dashed, faded lines** = draft (provisional) channels; **a thicker line** = the current channel.
+- **Depth labels** d0, d1, … stand at the right end of the lines, in the colour of the line: d0 is the widest channel. Where lines meet, their labels share one row, e.g. "d1 d3 d5". With channels of several timeframes the label names the timeframe: "Week d0 Day d0 d1". When you scroll back in time, the labels stand where the lines leave the chart. After a detection the chart leaves some room for them to the right of the last bar. With **Only the current hierarchy** off, only the current hierarchy is labelled.
 - **Hierarchy** (toolbar): **Up** tints the selection's parents violet, **Down** its children.
 
 ### 5.6 Under the chart: timeframe tabs, facts and cards
 
-**Timeframe tabs** — one tab per detected timeframe with the channel count, e.g. **Day 7**, **Week 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
+**Timeframe tabs** — one tab per detected timeframe with the number of channels shown, e.g. **Day 7**, **Week 3**. Click to show / hide that timeframe's channels. The last visible one cannot be hidden.
 
-**Facts per timeframe** — e.g. "**Day** · A · as seen today", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), "Last exits: d1 ↓ down 2026-08-30" (B), "Replay 1.2 s" (B), and a warning such as "needs at least 5 closed bars" when the period is too short.
+**Facts per timeframe** — e.g. "**Day**", "Bars 2024-12-06 09:00 → 2026-12-04 09:00 (503 processed)" (the bar times are shown too), "Current channel: from 2026-09-15 09:00, age 58 bars, depth 1" (or "No current channel"), and a warning such as "needs at least 5 closed bars" when the period is too short.
 
 **Channel cards** — one per drawn channel, in this order: the current channel chain first (its draft children, the current channel, then its parents up to the outermost), then the others (finer timeframe first, deeper first, newer first). Each card shows:
 - direction **▲ Ascending** / **▼ Descending** / **→ Flat**, the timeframe, the depth (**d0** = outermost), a status badge **confirmed** or **draft**, and **current** for the channel the price is in now;
@@ -332,7 +344,7 @@ The chip says **full-history view (A)** or **strategy view (B)**.
 - **Slope** in %/year (e.g. **+18.4 %/yr**, see "Slope per year" below) and **Width** in ATR and in % of price;
 - start → end date and **age** in bars.
 
-*Slope per year* — how much the channel would rise or fall in a year if it kept its slope, compounded bar after bar. A year is counted in trading bars: 252 for Day, 52 for Week, 12 for Month. For Hour and 5 Min it is 252 days times the bars of the market's session (section 2.4): 1764 Hour bars a year for US and 2268 for MOEX; 19,656 and 26,712 bars of 5 minutes. So the same slope per bar means a steeper year on MOEX Hour than on US Hour. **Min / Max Annual Yield (%)** and the same limits of the channel strategies use this slope too. Before, Hour was counted as 1638 bars and 5 Min as 19,656 on both markets: Hour slopes are now somewhat steeper, on MOEX more so, and a channel near a yield limit can fall on the other side of it. Day, Week and Month slopes are the same as before.
+*Slope per year* — how much the channel would rise or fall in a year if it kept its slope, compounded bar after bar. A year is counted in trading bars: 252 for Day, 52 for Week, 12 for Month. For Hour and 5 Min it is 252 days times the bars of the market's session (section 2.4): 1764 Hour bars a year for US and 2268 for MOEX; 19,656 and 26,712 bars of 5 minutes. So the same slope per bar means a steeper year on MOEX Hour than on US Hour. **Min / Max Annual Yield (%)** of a Screener filter and the same limits of the channel strategies use this slope too. Before, Hour was counted as 1638 bars and 5 Min as 19,656 on both markets: Hour slopes are now somewhat steeper, on MOEX more so, and a channel near a yield limit can fall on the other side of it. Day, Week and Month slopes are the same as before.
 
 Click a card to select / deselect the channel on the chart. When nothing is found: "No channels detected for the selected timeframe(s) in this range."
 
@@ -443,9 +455,9 @@ These grey messages are not errors. A red message is a request error (try again)
 
 ## 9. Opening this tab from other tabs, links, Back / Forward
 
-- **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (so a filter with no yield limit opens with **Max Annual Yield (%)** at 10000, not the 200 default), view A, and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59&view=FULL`. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
+- **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (so a filter with no yield limit opens with **Max Annual Yield (%)** at 10000, not the 200 default), view A, and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59`. The yield limits of a filter are not taken over: the chart also draws the channels they hide. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
 - **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.
-- **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04&view=FULL`. You can bookmark or share it; a pasted link opens the same ticker, dates, timeframe and view, but the channel detection parameters fall back to the defaults. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
+- **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04`. You can bookmark or share it; a pasted link opens the same ticker, dates and timeframe, but the channel detection parameters fall back to the defaults. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
 - Back / Forward walk through your loads.
 
 ---
@@ -470,14 +482,14 @@ The bar is not closed yet (or is a week / month cut at your **To** date). Indica
 **Why are some Hour bars grey?**
 They are outside the main session of the ticker's market: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX (section 2.4). Strategies make no decisions on them, but they still count in indicator calculations.
 
-**What is the difference between channel views A and B?**
-A is one detection over the whole period with hindsight; B is the channels as known bar by bar, the ones strategies traded. Check trades only in B.
+**Where is channel view B (as the strategy saw them)?**
+On the chart of a backtest: tick **Channels** there. The Indicators Chart shows the channels as they look today, with hindsight. See [section 5.4](#54-past-channels-are-drawn-with-hindsight).
 
-**Why do I see only two small channels and their parents?**
-**Show only last actual channels** is on. Turn it off in the Channels dialog to see every channel.
+**Why do I see only a few channels, all at the right edge?**
+**Only the current hierarchy** is on: only the channels the price is in now are drawn. Turn it off in the Channels dialog to see every channel.
 
 **I get too many tiny channels. What do I change?**
-Increase **Min Bars** and / or **Min Width**. Channels narrower than **Min Width** are not drawn at all (only the widest, first channel is always kept). To hide channels with extreme slopes, narrow **Min / Max Annual Yield (%)** (display filter only).
+Increase **Min Bars** and / or **Min Width**. Channels narrower than **Min Width** are not drawn at all (only the widest, first channel is always kept).
 
 **I deleted a channel with Delete. How do I get it back?**
 Reload (click **Load**) or change any channel parameter: deletion is visual only.
@@ -510,4 +522,7 @@ You zoomed or dragged the price axis. Click **Fit**, press **Esc** or double-cli
 The indicator list is still loading or could not be loaded (red banner "Indicator registry unavailable"). Reload when the backend is up.
 
 **How do I open a Screener result ticker on the chart?**
-Click the ticker name in the Screener results; the chart opens with the filter's dates and channel settings.
+Click the ticker name in the Screener results; the chart opens with the filter's dates and channel settings (without its yield limits).
+
+**The chart became very tall. How do I get it back?**
+Double-click the bottom border of each tall pane (section 2.6).
