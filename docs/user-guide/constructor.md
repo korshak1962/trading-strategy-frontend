@@ -159,7 +159,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Source** | Where the value comes from. Groups: **Market data** (Price bar, indicators), **Rates** ([US 2Y yield](#us-2y-yield)), **Number** (right side only; also holds [k × indicator](#k-indicator)), **Levels**, **From the last event**, **From my open long (LONG only)**. Disabled items show the reason on hover. | Price bar | — |
 | **Timeframe** | Where the value is read: **Run TF** (the timeframe the strategy runs on) or a fixed one: **5 Min**, **Hour**, **Day**, **Week**, **Month**. One that is not possible here is marked "(not available)", with the reason under the field. | Day for a new rule | See [Timeframes](#timeframes). |
 | **Field** (Price bar) | **Open**, **High**, **Low**, **Close**, **Volume**. | Close | All fills use the close. |
-| **Length** (indicators) | Bars the indicator uses. Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
+| **Length** (indicators) | Bars the indicator uses. For the US 2Y yield it is **Length, days**: see [US 2Y yield](#us-2y-yield). Linkable to an axis. | per indicator | Becomes a fixed parameter `R1.C1.left.n` / `right.n`. |
 | **Benchmark** (Correlation) | SPY or QQQ. Not optimizable. | SPY | — |
 | **Form** (Kairi) | **% of SMA**, **close / SMA**, **ATR(14) multiples**. Not optimizable; changes the unit. | % of SMA | — |
 | **In** (Channel width) | **Price** or **% of price**. Not optimizable; changes the unit. | Price | — |
@@ -284,7 +284,7 @@ All indicators are computed per bar from data up to that bar. Every kind can be 
 
 The group **Rates** of the **Source** menu holds interest rates: the yield of 2-year US Treasury notes in % a year, one value per bond-market day. It is available in three forms.
 
-| Menu label | Code | What it is | **Length** | Unit |
+| Menu label | Code | What it is | **Length, days** | Unit |
 |---|---|---|---|---|
 | **US 2Y yield** | US2Y | The yield itself. | — | % a year |
 | **US 2Y yield SMA** | US2Y_SMA | Average of the last Length daily values. | 20; 5..250 (step 5) | % a year |
@@ -298,11 +298,12 @@ The group **Rates** of the **Source** menu holds interest rates: the yield of 2-
 
 **Fields that differ from other values**
 - **Timeframe** is always **Daily**: there is nothing to choose, and the strategy runs on every timeframe.
+- **Length, days** stands in place of **Length**: the number of daily values in the average.
 - **Days back** stands in place of **Bars back**: 0 = the newest value known at the bar, −1 = the daily value before it.
 - **Tolerance %**, a margin and k × indicator do not fit a yield. Compare a yield with its own SMA or a number, a slope with another slope or a number.
 
 **Behavior**
-- *Days, not bars.* Length counts published daily values, on every timeframe of the run. All bars of one day see the same value.
+- *Days, not bars.* The length counts published daily values, on every timeframe of the run. Switching the timeframe does not change the average, only how often the strategy looks at it: 100 is 100 days on **Day** and on **Week** (about 20 weeks). For a slower or a faster average change the length. All bars of one day see the same value. Rule texts name the unit: "US 2Y yield slope (20 days) is below 0".
 - *No look-ahead.* The value of a day is published after the close, so a bar sees the value of the day before. On a week or month: the value of the day before its last session.
 - *Bond holidays.* On Columbus Day and Veterans Day stocks trade and bonds do not: the last value stays valid.
 - *Missing value.* If a value that should exist is not loaded, the condition is not evaluated and the rule is silent; a Sell rule does not exit. The amber box above the results of a Preview or Backtest names the days. Press **Load rates** there; when the values have arrived, press **Preview again** or **Run again**. Nothing runs again by itself. If the source has not published the day yet, the box says so: wait. All rates are listed in the **Downloader**, see [Rates](watchlist-and-data.md#36-rates).

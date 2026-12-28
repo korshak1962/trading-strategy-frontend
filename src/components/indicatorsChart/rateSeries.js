@@ -4,7 +4,7 @@
 // US 2Y yield, its SMA and slope (registry indicators) and the series for information only (`displaySeries[]` of the
 // chart's meta, which no condition can name). No React.
 import { marketOfTicker } from '../../api/indicatorCatalog';
-import { timeframeCodes } from '../../api/timeframes';
+import { timeframeCodes, timeframeLabel, tradingDaysPerBar } from '../../api/timeframes';
 
 export const INFO_ONLY_TEXT = 'For information. Cannot be used in strategies or filters.';
 export const RUSSIAN_OFF_TEXT = 'Russian rates are switched off in the Downloader';
@@ -40,6 +40,20 @@ export const nextDisplaySeries = (shown, next) => {
 
 /** Is it an interest-rate series (one value a day, drawn with the day of its value)? */
 export const isRateSeries = (d) => d?.infoOnly === true || d?.daily === true;
+
+/**
+ * The line under a length in days, for the typed number: "100 days ≈ 20 weeks. The same on every timeframe."; on a
+ * day and shorter, and without a number, "Days, not bars. …".
+ */
+export const daysLengthHint = (value, tf) => {
+  const days = Number(value);
+  const perBar = tradingDaysPerBar(tf);
+  if (perBar === null || !Number.isInteger(days) || days <= 0) return 'Days, not bars. The same on every timeframe.';
+  const unit = timeframeLabel(tf).toLowerCase();
+  const bars = Math.round(days / perBar);
+  const about = days < perBar ? `: less than a ${unit}` : ` ≈ ${bars} ${unit}${bars === 1 ? '' : 's'}`;
+  return `${days} day${days === 1 ? '' : 's'}${about}. The same on every timeframe.`;
+};
 
 /** The series "Load rates" loads for a descriptor. */
 const rateCodeOf = (d) => (d.infoOnly ? d.name : d.source || d.name);

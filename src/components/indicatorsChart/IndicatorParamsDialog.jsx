@@ -27,7 +27,8 @@ import {
   defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
   sanitizeVolumeProfileParams, volumeProfileParamErrors,
 } from './indicatorSet';
-import { INFO_ONLY_TEXT, isRateSeries } from './rateSeries';
+import { INFO_ONLY_TEXT, daysLengthHint, isRateSeries } from './rateSeries';
+import { RATE_TEXTS } from '../../api/editorTexts';
 import { normalizeChoiceParams, benchmarkTickerIssue, marketOfTicker, unitLabel } from '../../api/indicatorCatalog';
 
 const PALETTE = Array.from({ length: 8 }, (_, i) => paletteColor(i));
@@ -180,6 +181,9 @@ export default function IndicatorParamsDialog({
     onSubmit({ params, color });
   };
 
+  // the length of a value with one number a day counts days on every timeframe
+  const inDays = (p) => descriptor?.daily === true && p.name === 'n';
+
   const coarser = timeframeCodes().filter(tf => isLongerTimeframe(tf, chartTf));
 
   return (
@@ -196,7 +200,9 @@ export default function IndicatorParamsDialog({
             {(descriptor?.params || []).length === 0 && <div className="ic-dialog__hint">{title} has no parameters.</div>}
             {(descriptor?.params || []).map((p, idx) => (
               <label key={p.name} className="ic-dialog__field">
-                <span className="ic-dialog__label">{p.description || p.name}</span>
+                <span className="ic-dialog__label" title={inDays(p) ? p.description || undefined : undefined}>
+                  {inDays(p) ? RATE_TEXTS.lengthLabel : p.description || p.name}
+                </span>
                 {p.storedOnly && stored ? (
                   <select
                     ref={idx === 0 ? firstFieldRef : undefined}
@@ -230,6 +236,7 @@ export default function IndicatorParamsDialog({
                     ? `Stored lengths only${storedText ? `: ${storedText}` : ''}`
                     : `${p.min ?? '…'} – ${p.max ?? '…'}${p.integer ? ', whole number' : ''}`}
                 </span>
+                {inDays(p) && <span className="ic-dialog__hint" data-testid="ic-param-days">{daysLengthHint(values[p.name], chartTf)}</span>}
                 {errors[p.name] && <span className="ic-dialog__error" data-testid="ic-param-error">{errors[p.name]}</span>}
               </label>
             ))}

@@ -4,7 +4,7 @@
       {
         "index": 0,
         "status": "PASS",
-        "label": "US 2Y yield slope (20)",
+        "label": "US 2Y yield slope (20 days)",
         "series": "US2Y",
         "seriesName": "US 2Y yield",
         "value": -0.0069,
@@ -18,7 +18,7 @@
       {
         "index": 0,
         "status": "FAIL",
-        "label": "US 2Y yield slope (20)",
+        "label": "US 2Y yield slope (20 days)",
         "series": "US2Y",
         "seriesName": "US 2Y yield",
         "value": 0.0096,
@@ -33,7 +33,7 @@
       {
         "index": 0,
         "status": "NOT_EVALUATED",
-        "label": "US 2Y yield slope (20)",
+        "label": "US 2Y yield slope (20 days)",
         "series": "US2Y",
         "seriesName": "US 2Y yield",
         "unit": "PP_PER_DAY",
@@ -56,7 +56,7 @@
         "unit": "YIELD_PCT",
         "op": "GT",
         "threshold": 4.78,
-        "thresholdLabel": "US 2Y yield SMA (50)",
+        "thresholdLabel": "US 2Y yield SMA (50 days)",
         "valueDate": "2026-12-22"
       }
     ]

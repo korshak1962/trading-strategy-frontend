@@ -40,7 +40,7 @@
 // Channel line / width: a kind with `readsChannel` gets "Channel" (the depth) and the collapsed
 // "Channel detector" block under the fields; every decimal parameter of the descriptor (`numberParams`: Position)
 // is an input with a link slot named after it. `channelCtx` = {channelMeta, sameAsPrevious, errorOpen, onApplyToAll}.
-// An interest rate (`daily` in its descriptor) has a fixed "Daily" instead of the timeframe and "Days back".
+// An interest rate (`daily` in its descriptor) has a fixed "Daily" instead of the timeframe, "Length, days" and "Days back".
 // "k × indicator" (the right side of a comparison): the Source, then `multipleFields`, the margin's own
 // fields that CompareConditionRow passes.
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
@@ -162,7 +162,7 @@ export default function OperandPicker({
         </FieldLabel>
       )}
       {withLength && (
-        <FieldLabel label="Length" tooltip={daily ? RATE_TEXTS.length(p) : help.help.n} testId={tid('info-n')}>
+        <FieldLabel label={daily ? RATE_TEXTS.lengthLabel : 'Length'} tooltip={daily ? RATE_TEXTS.length(p) : help.help.n} testId={tid('info-n')}>
           <span className="inline-flex items-center gap-1">
             {nLinked != null ? (
               <span className={linkedBox} title={`Linked: the ${kindName(value.kind)} length comes from the axes`} data-testid={`linked-${side}-n`}>{fmtNum(nLinked)}</span>
@@ -177,7 +177,7 @@ export default function OperandPicker({
                 disabled={disabled}
                 onChange={(e) => set({ n: e.target.value === '' ? '' : (p && !p.integer ? Number(e.target.value) : parseInt(e.target.value, 10)) })}
                 title={lengthTitle}
-                aria-label={`${side} ${kindName(value.kind)} length`}
+                aria-label={`${side} ${kindName(value.kind)} length${daily ? ', days' : ''}`}
                 data-testid={tid('n')}
               />
             )}

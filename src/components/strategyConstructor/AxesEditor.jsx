@@ -17,7 +17,7 @@ const cell = 'p-1 border rounded text-sm';
 const num = `${cell} w-20`;
 
 const KIND_HINT = {
-  LENGTH: 'Length in bars (whole number); links to the length n of a condition operand (SMA, ATR, RSI, …)',
+  LENGTH: 'Length in bars, in days for the US 2Y yield (whole number); links to the length n of a condition operand (SMA, ATR, RSI, …)',
   TOLERANCE: 'Tolerance in %; links to the tolerance of a condition (right × (1 + tolerance / 100))',
   CONST: 'A constant; links to the constant on the right side of a condition',
 };

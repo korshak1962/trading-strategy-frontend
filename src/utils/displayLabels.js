@@ -359,10 +359,10 @@ const channelValueText = (o, mode) => {
   return `${part} of the ${CHANNEL_LEVEL_WORDS[level] || `depth ${level}`}${w == null ? '' : ` ${unit}`} channel${when}${detectorText(o.channel, mode, o.tf)}`;
 };
 
-/** An interest rate: `US 2Y yield slope (20)`, `the previous day's US 2Y yield`, `US 2Y yield 3 days ago`. */
+/** An interest rate: `US 2Y yield slope (20 days)`, `the previous day's US 2Y yield`, `US 2Y yield 3 days ago`. */
 const dailyValueText = (o) => {
   const n = toNum(o.n);
-  const name = `${descriptorOf(o.kind).displayName}${descriptorOf(o.kind).params.length ? ` (${n ?? '?'})` : ''}`;
+  const name = `${descriptorOf(o.kind).displayName}${descriptorOf(o.kind).params.length ? ` (${n ?? '?'} days)` : ''}`;
   const off = Math.abs(toNum(o.offset) || 0);
   if (off === 0) return name;
   return off === 1 ? `the previous day's ${name}` : `${name} ${off} days ago`;

@@ -186,7 +186,7 @@ Examples: "near the lower line of a rising channel" = Day · Current · Slope �
 | **Source** | Where the value comes from: **Price bar** (a field of the bar) or an indicator; on the right side also **Number** and **k × indicator**. | Left: Price bar; Right: SMA |
 | **Timeframe** | **Day**, **Week** or **Month**. Longer than the filter's own timeframe with Bars back 0 = the week or month so far (badge **provisional**). | Day |
 | **Field** | For Price bar: **Open**, **High**, **Low**, **Close**, **Volume**. | Close |
-| **Length** | Bars the indicator uses (each indicator has its own range; hover the box). | indicator default |
+| **Length** | Bars the indicator uses (each indicator has its own range; hover the box). For the US 2Y yield: **Length, days**. | indicator default |
 | **Benchmark** | For correlation: the ETF it is correlated with (US benchmarks: SPY, QQQ). | SPY |
 | **Form** | For Kairi: % of SMA, close / SMA, or ATR(14) multiples. | % of SMA |
 | **Price** | For Lowest / Highest of N bars: **Low**, **High** or **Close** of each bar. | Low / High |
@@ -245,7 +245,7 @@ Other messages: "the left operand must be a bar field or an indicator (not a con
 <a id="us-2y-yield"></a>
 #### US 2Y yield in a filter
 
-**US 2Y yield**, **US 2Y yield SMA** and **US 2Y yield slope** (group **Rates**) are described in [constructor.md](constructor.md#us-2y-yield). They have **Daily** in place of a timeframe, **Days back** in place of **Bars back**, and no **Tolerance %**. In a filter:
+**US 2Y yield**, **US 2Y yield SMA** and **US 2Y yield slope** (group **Rates**) are described in [constructor.md](constructor.md#us-2y-yield). They have **Daily** in place of a timeframe, **Length, days** in place of **Length** (days on every timeframe of the filter), **Days back** in place of **Bars back**, and no **Tolerance %**. In a filter:
 - *Same value for all tickers.* A condition that compares only yields and numbers gives the same answer for all tickers whose last price is of the same day: when it fails for all of them, the filter finds nothing. On a Week or Month basis a ticker without a price for the last session is judged by the yield known on its own last day, so its answer can differ (see [Market condition](#market-condition)). A blue line reminds you after **Save** and above a preview.
 - *Missing value.* When the yield is missing, a ticker that needs it cannot pass. Tickers that fail another condition are shown as FAIL, all others as not evaluated. Click **Load rates** in the [market condition](#market-condition) line above the results.
 - A filter with yields alone is evaluated on **Day** closes.
@@ -448,7 +448,7 @@ A condition that compares only [US 2Y yields](#us-2y-yield) and numbers has its 
 
 | Line | Meaning |
 |---|---|
-| ✓ "Market condition: US 2Y yield slope (20) −0.0069 pp per day, yield of 2026-12-16. Below 0: every ticker passes this condition." | The other conditions decide. With tickers judged by an earlier yield (last row) it says "every ticker judged by this yield passes this condition." |
+| ✓ "Market condition: US 2Y yield slope (20 days) −0.0069 pp per day, yield of 2026-12-16. Below 0: every ticker passes this condition." | The other conditions decide. With tickers judged by an earlier yield (last row) it says "every ticker judged by this yield passes this condition." |
 | ✗ "… Not below 0: no ticker can pass." | A normal answer, not an error: the filter finds nothing, and the empty table says "No ticker passed: the market condition fails for all of them." With tickers judged by an earlier yield the line says "no ticker judged by this yield can pass."; those tickers can still pass, and the empty table does not give this reason. |
 | amber "**Market condition not evaluated.** The US 2Y yield of 2026-12-23 is not loaded; the last value is 4.86 % of 2026-12-22. No ticker can pass until it is loaded." | A daily value is missing. Tickers that fail another condition are FAIL, all others not evaluated. |
 | second line "2 tickers without a price for 2026-12-24 were judged by an earlier yield." | Only on a Week or Month basis. These tickers have no price for the last session, and a condition never reads a yield later than the price: each is judged by the yield known on its own last day. Their result can differ from the line above. The ✓ and ✗ lines then speak only of the tickers "judged by this yield"; the amber line says "A ticker that needs it cannot pass until it is loaded." (in an older run "A ticker that needs it could not pass."). |

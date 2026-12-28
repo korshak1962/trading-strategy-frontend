@@ -60,8 +60,8 @@ export const readIntervals = (raw) => {
   };
 };
 
-/** "SMA 20 · band 0.005", or '' while the settings are not known. */
-export const settingsText = (iv) => (iv?.settings ? `SMA ${iv.settings.n} · band ${iv.settings.band}` : '');
+/** "SMA 20 days · band 0.005", or '' while the settings are not known. */
+export const settingsText = (iv) => (iv?.settings ? `SMA ${iv.settings.n} days · band ${iv.settings.band}` : '');
 
 /** The range of `ranges` (ascending) that holds a bar, or null. */
 const rangeAt = (ranges, bar) => {

@@ -29,9 +29,9 @@ const lineOf = (raw, canLoad) => marketLine(normalizeRun({ marketConditions: raw
 
 describe('market line', () => {
   it('passes, fails and against its average', () => {
-    expect(lineOf(passes)).toBe('US 2Y yield slope (20) −0.0069 pp per day, yield of 2026-12-16. Below 0: every ticker passes this condition.');
-    expect(lineOf(fails)).toBe('US 2Y yield slope (20) +0.0096 pp per day, yield of 2026-12-23. Not below 0: no ticker can pass.');
-    expect(lineOf(againstItsAverage)).toBe('US 2Y yield 4.86 %, yield of 2026-12-22. Above US 2Y yield SMA (50) 4.78 %: every ticker passes this condition.');
+    expect(lineOf(passes)).toBe('US 2Y yield slope (20 days) −0.0069 pp per day, yield of 2026-12-16. Below 0: every ticker passes this condition.');
+    expect(lineOf(fails)).toBe('US 2Y yield slope (20 days) +0.0096 pp per day, yield of 2026-12-23. Not below 0: no ticker can pass.');
+    expect(lineOf(againstItsAverage)).toBe('US 2Y yield 4.86 %, yield of 2026-12-22. Above US 2Y yield SMA (50 days) 4.78 %: every ticker passes this condition.');
   });
 
   it('not evaluated: the missing day, the last value when there is one, other reasons in words', () => {
@@ -39,7 +39,7 @@ describe('market line', () => {
     const { lastValue: _v, lastValueDate: _d, ...never } = notEvaluated[0];
     expect(lineOf([never], true)).toBe('The US 2Y yield of 2026-12-23 is not loaded. No ticker can pass until it is loaded.');
     expect(lineOf([{ ...never, missingDate: undefined, reason: 'INSUFFICIENT_HISTORY' }], true))
-      .toBe('US 2Y yield slope (20): not enough history. No ticker could pass.');
+      .toBe('US 2Y yield slope (20 days): not enough history. No ticker could pass.');
   });
 
   it('a value newer than the missing day is not told as the last one', () => {
