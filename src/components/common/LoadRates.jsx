@@ -13,8 +13,9 @@ const button = 'py-1 px-3 bg-amber-600 text-white rounded hover:bg-amber-700 dis
  * @param {string} props.againLabel "Run again" / "Preview again"
  * @param {() => void} props.onAgain
  * @param {boolean} [props.disabled] a run is going on
+ * @param {string|null} [props.note] what went wrong with the last "again"
  */
-export default function LoadRates({ warnings, againLabel, onAgain, disabled = false }) {
+export default function LoadRates({ warnings, againLabel, onAgain, disabled = false, note = null }) {
   const [state, setState] = useState(INITIAL_RATE_LOAD);
   const flow = useRef(null);
   useEffect(() => {
@@ -23,16 +24,17 @@ export default function LoadRates({ warnings, againLabel, onAgain, disabled = fa
   }, []);
   const missing = missingRatesOf(warnings);
   if (!missing) return null;
-  return <LoadRatesView state={state} againLabel={againLabel} disabled={disabled}
+  return <LoadRatesView state={state} againLabel={againLabel} disabled={disabled} note={note}
     onLoad={() => flow.current.load(missing)} onAgain={onAgain} />;
 }
 
 /** The states of the button: idle, loading, loaded, not published yet, failed. */
-export function LoadRatesView({ state, againLabel, disabled = false, onLoad, onAgain }) {
+export function LoadRatesView({ state, againLabel, disabled = false, note = null, onLoad, onAgain }) {
   const { phase, text } = state;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="load-rates" data-phase={phase}>
       {text && <span className={phase === 'FAILED' ? 'text-red-700' : ''} role={phase === 'FAILED' ? 'alert' : 'status'}>{text}</span>}
+      {phase === 'LOADED' && note && <span className="text-red-700" role="alert" data-testid="load-rates-note">{note}</span>}
       {(phase === 'IDLE' || phase === 'FAILED') && (
         <button type="button" className={button} onClick={onLoad} data-testid="load-rates-start">
           {phase === 'IDLE' ? 'Load rates' : 'Try again'}

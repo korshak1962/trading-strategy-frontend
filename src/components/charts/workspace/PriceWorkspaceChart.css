@@ -148,6 +148,7 @@
 }
 
 .ws-tooltip__value {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 

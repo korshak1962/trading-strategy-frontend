@@ -13,7 +13,7 @@ import { axisHintFor, constructedErrorHint, dailyLengthsOf, newAxis, validateSta
 import { conditionCaption, evalTfOf, reasonText, isProvisionalOperand, validateCondition } from '../../components/universeScreener/conditionFormat';
 import { CompareConditionRow } from '../../components/universeScreener/ConditionRows';
 import { conditionText } from '../../utils/displayLabels';
-import { isMarketWideCondition, marketWideNote, rateMarketProblem, withRateRules } from '../../utils/rates';
+import { isMarketWideCondition, marketWideNote, passesWhenYieldsFall, rateMarketProblem, withRateRules } from '../../utils/rates';
 import { getParamDescription } from '../../utils/paramDescriptions';
 import { locateRuleProblem } from '../../utils/problemPath';
 import { warningEntries } from '../../utils/warningItems';
@@ -200,6 +200,29 @@ describe('market', () => {
     expect(isMarketWideCondition(compare(us2y(), close()))).toBe(false);
     expect(marketWideNote([compare(close(), num(1))])).toBeNull();
     expect(marketWideNote([compare(close(), num(1)), compare(slope(), num(0))])).toMatch(/the filter finds nothing/);
+    expect(marketWideNote([compare(slope(), num(0))], [{ earlierTickers: null }])).toMatch(/the filter finds nothing/);
+    expect(marketWideNote([compare(slope(), num(0))], [{ earlierTickers: 2 }]))
+      .toBe('This condition is the same for all tickers whose last price is of the same day.');
+  });
+
+  it('the recession note stands only where falling yields lead to a pass', () => {
+    const average = (n = 20, extra = {}) => us2y({ kind: 'US2Y_SMA', n, ...extra });
+    const falling = [
+      compare(slope(), num(0)), compare(us2y(), num(4.5), { op: 'LTE' }), compare(us2y(), average()),
+      compare(us2y(), us2y({ offset: -5 })), compare(average(50), average(20), { op: 'GT' }),
+      { type: 'WITHIN', bars: 5, of: compare(slope(), num(0)) },
+    ];
+    const other = [
+      compare(slope(), num(0), { op: 'GT' }), compare(us2y(), num(4.5), { op: 'GTE' }), compare(us2y(), average(), { op: 'GT' }),
+      compare(us2y({ offset: -5 }), us2y()), compare(slope(), slope({ n: 60 })), compare(us2y(), us2y()),
+      { type: 'WITHIN', bars: 5, of: compare(slope(), num(0), { op: 'GT' }) }, compare(close(), num(1)),
+    ];
+    expect(falling.map(passesWhenYieldsFall)).toEqual(falling.map(() => true));
+    expect(other.map(passesWhenYieldsFall)).toEqual(other.map(() => false));
+    expect(row(falling[0])).toContain('info-rate-recession');
+    const above = row(other[0]);
+    expect(above).toContain('rate-notes');
+    expect(above).not.toContain('info-rate-recession');
   });
 });
 
@@ -303,8 +326,10 @@ describe('Load rates', () => {
     expect(rateLoadOutcome({ ...US, status: 'FAILED', error: 'the US Treasury site did not answer.', lastValueDate: '2026-12-22' }, '2026-12-23').text)
       .toBe('Could not load the rates: the US Treasury site did not answer. The last value is of 2026-12-22.');
     expect(rateLoadOutcome({ ...US, status: 'BEHIND', lastValueDate: '2026-12-22' }, '2026-12-23').phase).toBe('FAILED');
-    // a hole before the newest value
-    const hole = { phase: 'FAILED', text: 'Could not load the rates: the source has no value of 2026-12-18. The last value is of 2026-12-24.' };
+    // a hole before the newest value: the day is named once, the newest value is not told
+    expect(rateLoadOutcome({ ...US, status: 'FAILED', error: 'the US Treasury site did not answer.', lastValueDate: '2026-12-24' }, '2026-12-23').text)
+      .toBe('Could not load the rates: the US Treasury site did not answer. The value of 2026-12-23 is missing.');
+    const hole = { phase: 'FAILED', text: 'Could not load the rates: the source has no value of 2026-12-18.' };
     expect(rateLoadOutcome({ ...US, status: 'BEHIND', expectedDate: '2026-12-18' }, '2026-12-18')).toEqual(hole);
     expect(rateLoadOutcome({ ...US, status: 'BEHIND', expectedDate: '2026-12-18' }, null)).toEqual(hole);
   });

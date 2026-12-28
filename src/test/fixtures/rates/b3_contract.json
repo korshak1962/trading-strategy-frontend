@@ -1,0 +1,155 @@
+{
+  "market": {
+    "passes": [
+      {
+        "index": 0,
+        "status": "PASS",
+        "label": "US 2Y yield slope (20)",
+        "series": "US2Y",
+        "seriesName": "US 2Y yield",
+        "value": -0.0069,
+        "unit": "PP_PER_DAY",
+        "op": "LT",
+        "threshold": 0.0,
+        "valueDate": "2026-12-16"
+      }
+    ],
+    "fails": [
+      {
+        "index": 0,
+        "status": "FAIL",
+        "label": "US 2Y yield slope (20)",
+        "series": "US2Y",
+        "seriesName": "US 2Y yield",
+        "value": 0.0096,
+        "unit": "PP_PER_DAY",
+        "op": "LT",
+        "threshold": 0.0,
+        "valueDate": "2026-12-23",
+        "reason": "NOT_MET"
+      }
+    ],
+    "notEvaluated": [
+      {
+        "index": 0,
+        "status": "NOT_EVALUATED",
+        "label": "US 2Y yield slope (20)",
+        "series": "US2Y",
+        "seriesName": "US 2Y yield",
+        "unit": "PP_PER_DAY",
+        "op": "LT",
+        "threshold": 0.0,
+        "missingDate": "2026-12-23",
+        "lastValue": 4.86,
+        "lastValueDate": "2026-12-22",
+        "reason": "RATE_MISSING"
+      }
+    ],
+    "againstItsAverage": [
+      {
+        "index": 1,
+        "status": "PASS",
+        "label": "US 2Y yield",
+        "series": "US2Y",
+        "seriesName": "US 2Y yield",
+        "value": 4.86,
+        "unit": "YIELD_PCT",
+        "op": "GT",
+        "threshold": 4.78,
+        "thresholdLabel": "US 2Y yield SMA (50)",
+        "valueDate": "2026-12-22"
+      }
+    ]
+  },
+  "displaySeries": [
+    {
+      "name": "FED_UPPER",
+      "displayName": "US Fed rate",
+      "description": "Upper bound of the target range of the US Federal Reserve, in % a year, from the day it takes effect.",
+      "params": [],
+      "source": "FED_UPPER",
+      "unit": "YIELD_PCT",
+      "lo": null,
+      "hi": null,
+      "warmup": "1 day",
+      "linearInNextClose": false,
+      "menuLabel": "US Fed rate (upper bound)",
+      "tooltip": "Upper bound of the target range of the US Federal Reserve, in % a year, from the day it takes effect. For information: it cannot be used in strategies or filters.",
+      "group": "Rates (information only)",
+      "daily": true,
+      "marketWide": true,
+      "paneKey": "RATE_US",
+      "paneLabel": "US rates, %",
+      "decimals": 2,
+      "step": true,
+      "infoOnly": true,
+      "timeframes": [],
+      "runTimeframes": [
+        "MIN5",
+        "HOUR",
+        "DAY",
+        "WEEK",
+        "MONTH"
+      ]
+    },
+    {
+      "name": "RU2Y",
+      "displayName": "Russia 2Y yield",
+      "description": "Yield of 2-year Russian government bonds (OFZ), in % a year. A bar shows the value of the day before.",
+      "params": [],
+      "source": "RU2Y",
+      "unit": "YIELD_PCT",
+      "lo": null,
+      "hi": null,
+      "warmup": "1 day",
+      "linearInNextClose": false,
+      "menuLabel": "Russia 2Y yield (OFZ)",
+      "tooltip": "Yield of 2-year Russian government bonds (OFZ), in % a year. A bar shows the value of the day before. For information: it cannot be used in strategies or filters.",
+      "group": "Rates (information only)",
+      "daily": true,
+      "marketWide": true,
+      "paneKey": "RATE_RU",
+      "paneLabel": "Russia rates, %",
+      "decimals": 2,
+      "infoOnly": true,
+      "timeframes": [],
+      "runTimeframes": [
+        "MIN5",
+        "HOUR",
+        "DAY",
+        "WEEK",
+        "MONTH"
+      ]
+    },
+    {
+      "name": "RU_KEY",
+      "displayName": "Bank of Russia key rate",
+      "description": "Key rate of the Bank of Russia, in % a year, from the day it takes effect.",
+      "params": [],
+      "source": "RU_KEY",
+      "unit": "YIELD_PCT",
+      "lo": null,
+      "hi": null,
+      "warmup": "1 day",
+      "linearInNextClose": false,
+      "menuLabel": "Bank of Russia key rate",
+      "tooltip": "Key rate of the Bank of Russia, in % a year, from the day it takes effect. For information: it cannot be used in strategies or filters.",
+      "group": "Rates (information only)",
+      "daily": true,
+      "marketWide": true,
+      "paneKey": "RATE_RU",
+      "paneLabel": "Russia rates, %",
+      "decimals": 2,
+      "step": true,
+      "infoOnly": true,
+      "timeframes": [],
+      "runTimeframes": [
+        "MIN5",
+        "HOUR",
+        "DAY",
+        "WEEK",
+        "MONTH"
+      ]
+    }
+  ]
+}

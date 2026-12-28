@@ -7,7 +7,8 @@ import {
   drawPnLAxis,
   findMinMaxCumulative,
   drawCumulativePnLLine,
-  drawPreWindowShading
+  drawPreWindowShading,
+  drawIntervalShading
 } from '../../utils/ChartDrawingUtils';
 import { barTimesMs } from '../../utils/timeIndex';
 import { useTheme } from '../../theme/useTheme';
@@ -28,7 +29,7 @@ import { useTheme } from '../../theme/useTheme';
  */
 const DATE_LABEL_BAND = 16; // px kept clear at the bottom for drawDateAxis
 
-const CumulativePnLChart = ({ points, hasTrades, width, height, dateRange, preWindowSpan = null }) => {
+const CumulativePnLChart = ({ points, hasTrades, width, height, dateRange, preWindowSpan = null, intervalSpans = null }) => {
   const canvasRef = useRef(null);
   // Colours are read from the theme tokens at draw time: redraw on a theme switch
   const { theme } = useTheme();
@@ -51,6 +52,7 @@ const CumulativePnLChart = ({ points, hasTrades, width, height, dateRange, preWi
       drawNoDataMessage(ctx, width, height);
       return;
     }
+    drawIntervalShading(ctx, intervalSpans, dateRange, width, height);
     drawPreWindowShading(ctx, preWindowSpan, dateRange, width, height);
     if (!hasTrades) {
       drawNoDataMessage(ctx, width, height, 'No completed trades available');
@@ -81,7 +83,7 @@ const CumulativePnLChart = ({ points, hasTrades, width, height, dateRange, preWi
     // Axes last, so their labels sit on top of the curve
     drawDateAxis(ctx, dateRange, width, height);
     drawPnLAxis(ctx, minMax, width, height, 'Cum. PnL');
-  }, [points, hasTrades, width, height, dateRange, preWindowSpan, theme]);
+  }, [points, hasTrades, width, height, dateRange, preWindowSpan, intervalSpans, theme]);
 
   return (
     <div className="chart-wrapper">

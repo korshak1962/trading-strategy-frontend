@@ -16,6 +16,7 @@ import {
   drawSignals,
   drawPositionShading,
   drawPreWindowShading,
+  drawIntervalShading,
   drawStabilityBand,
   drawNextBarTriggers,
   slotWidthPx,
@@ -53,6 +54,7 @@ const EMPTY_RUNS = [];
  *   position to shade (signalPanes.js normalizePositionSpans); null = no position shading.
  * @param {{endMs: number}|null} [props.preWindowSpan] - warm-up before tradeStart to shade
  *   (ChartDataUtils.preWindowSpan); null = no warm-up.
+ * @param {Array<{startMs, endMs, fill, ribbon}>|null} [props.intervalSpans] - yield intervals to shade; null = none
  * @param {Object|null} [props.nextBarTriggers] - next-bar trigger lines to draw: a
  *   nextTriggersAdapter.js chartTriggers() result plus {placement: 'slot'|'lastBar', showInfo};
  *   'slot' = the empty slot after the last bar (the plot range carries it, see extraSlots),
@@ -75,7 +77,7 @@ const EMPTY_RUNS = [];
 const PriceChart = ({
   data, width, height, dateRange, visibleRange = null, highlightTradeIndex = null, signalTradeIndex = null,
   priceSeries = [], levelZoneRuns = EMPTY_RUNS, priceRange = null,
-  positionSpans = null, preWindowSpan = null,
+  positionSpans = null, preWindowSpan = null, intervalSpans = null,
   nextBarTriggers = null, extraSlots = 0, stabilityBand = null, channelTree = null, tradeChannels = null,
   selectedTradeChannels = null, barChannels = null, selectedBarMs = null
 }) => {
@@ -190,7 +192,9 @@ const PriceChart = ({
     ctx.rect(0, 0, width, manualRange ? Math.max(0, height - DATE_AXIS_BAND) : height);
     ctx.clip();
 
-    // Warm-up before the trading window: the bottom layer, under the position shading
+    // Yield intervals: under everything else, with the ribbon at the bottom edge
+    drawIntervalShading(ctx, intervalSpans, chartDateRange, width, height, { ribbon: true });
+    // Warm-up before the trading window: the next layer, under the position shading
     drawPreWindowShading(ctx, preWindowSpan, chartDateRange, width, height, { label: true });
     // Stability band of the selected chain node (Fit / Check halves), right above the warm-up
     drawStabilityBand(ctx, stabilityBand, chartDateRange, width, height);
@@ -263,7 +267,7 @@ const PriceChart = ({
       }
     };
   }, [data, width, height, dateRange, visibleRange, highlightTradeIndex, signalTradeIndex, priceSeries, levelZoneRuns, priceRange,
-    positionSpans, preWindowSpan, nextBarTriggers, extraSlots, stabilityBand, channelTree,
+    positionSpans, preWindowSpan, intervalSpans, nextBarTriggers, extraSlots, stabilityBand, channelTree,
     tradeChannels, selectedTradeChannels, barChannels, selectedBarMs, theme]);
 
   return (

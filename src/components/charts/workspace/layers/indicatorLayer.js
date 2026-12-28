@@ -18,17 +18,21 @@
 //   kind,                      // descriptor.name (a kind-specific reason text: CORR's / KAIRI's ZERO_RANGE)
 //   neutral,                   // a dashed neutral line at this value, or null (KAIRI only: 0 / 1 / 0 by form;
 //                              //   the pane's auto-fit keeps it in view)
+//   step, paneLabel,           // interest rates: a step line (policy rates); the name in the pane's corner
 //   series: {                  // one indicator of GET /api/indicators/series, or null (not loaded / inactive)
 //     times,                   //   bar times (Unix s) of the response's dates
 //     values, reasons,         //   values[i] or null; reasons: {"<index>": REASON} - keys are STRINGS
 //     provisional,             //   indices whose value may still change
+//     valueDates, missingDates, //  interest rates: [[index, date], ...], one entry where the date changes: the day of
+//                              //   the value a bar shows / the day whose value is not loaded
+//     firstDate,               //   interest rates: the first stored day
 //     status, stale,           //   OK | STALE | NOT_STORED | ERROR; the stale tail {storedTo, ...}
 //   },
 // }
-import { LineSeries } from 'lightweight-charts';
+import { LineSeries, LineType } from 'lightweight-charts';
 import { resolveColor } from '../../../../theme/theme';
 import { PRICE_PANE_KEY } from '../panes';
-import { formatBarKey } from '../bars';
+import { dateAtBar, formatBarKey } from '../bars';
 import { formatSlope } from '../../../../utils/ruleChecklist';
 import { RATE_TEXTS } from '../../../../api/editorTexts';
 
@@ -52,17 +56,24 @@ export const formatIndicatorValue = (v, unit) => {
   return unit === 'PERCENT' ? `${signed}%` : signed;
 };
 
+const VALUE_UNIT = { YIELD_PCT: ' %', PP_PER_DAY: ' pp' };
+
+/** The tooltip value of an interest rate with its day: "4.86 % (of 2026-12-23)", a policy rate "(since 2026-12-10)". */
+const datedValue = (v, unit, date, step) => `${formatIndicatorValue(v, unit)}${VALUE_UNIT[unit] || ''} (${step ? 'since' : 'of'} ${date})`;
+
 /** Why a value is missing, in words (Q7). */
-export const reasonText = (reason, { warmup = null, stale = null, timeframe = null, kind = null } = {}) => {
+export const reasonText = (reason, { warmup = null, stale = null, timeframe = null, kind = null, missingDate = null, firstDate = null } = {}) => {
   switch (reason) {
-    case 'INSUFFICIENT_HISTORY': return warmup ? `warm-up, needs ${warmup}` : 'warm-up';
+    case 'INSUFFICIENT_HISTORY':
+      if (!warmup && firstDate) return `the first value is of ${firstDate}`;
+      return warmup ? `warm-up, needs ${warmup}` : 'warm-up';
     // CORR: a window where the ticker's or the benchmark's returns are all equal (variance 0)
     case 'ZERO_RANGE':
       if (kind === 'CORR') return 'flat returns (no variance in the window)';
       if (kind === 'KAIRI') return 'SMA or ATR is zero';
       return 'zero range (high = low)';
     case 'BENCHMARK_MISSING': return 'benchmark has no bar on this date';
-    case 'RATE_MISSING': return RATE_TEXTS.missing();
+    case 'RATE_MISSING': return RATE_TEXTS.missing(missingDate);
     case 'INDICATOR_MISSING': return 'not computed';
     case 'WEEK_INCONSISTENT': return 'week bars inconsistent';
     case 'DATA_GAP': return 'data gap';
@@ -107,8 +118,10 @@ export const buildIndicatorPoints = (candleTimes, series) => {
       if (provStarted) prov.push({ time });
     }
   }
-  // The point before a gap paints the segment across it: transparent.
-  for (let k = 0; k < main.length - 1; k++) {
+  // The point before a gap paints the segment across it: transparent. Not before a gap that lasts to the end:
+  // nothing is drawn across it, and the last value's axis label takes the colour of its point.
+  const last = lastMain ? main.indexOf(lastMain) : 0;
+  for (let k = 0; k < last; k++) {
     if (main[k].value !== undefined && main[k + 1].value === undefined) main[k] = { ...main[k], color: TRANSPARENT };
   }
   // Trim trailing whitespace of the provisional series.
@@ -179,6 +192,7 @@ export function createIndicatorLayer() {
       color,
       lineWidth: 2,
       lineStyle: provisional ? LINE_DASHED : 0,
+      lineType: data.step ? LineType.WithSteps : LineType.Simple,
       priceLineVisible: false,
       lastValueVisible: !inPrice && !provisional,
       crosshairMarkerVisible: !provisional,
@@ -209,7 +223,7 @@ export function createIndicatorLayer() {
     const candleTimes = ctx.candleData().map(c => c.time);
     const { main, prov } = buildIndicatorPoints(candleTimes, data.series);
     if (!mainSeries) {
-      mainSeries = ctx.addPaneSeries(data.paneKey, LineSeries, seriesOptions(false));
+      mainSeries = ctx.addPaneSeries(data.paneKey, LineSeries, seriesOptions(false), data.paneLabel);
       seriesPane = data.paneKey;
     } else {
       mainSeries.applyOptions(seriesOptions(false));
@@ -217,7 +231,7 @@ export function createIndicatorLayer() {
     mainSeries.setData(main);
     syncNeutral();
     if (prov.length > 1 || (prov.length === 1 && main.every(p => p.value === undefined))) {
-      if (!provSeries) provSeries = ctx.addPaneSeries(data.paneKey, LineSeries, seriesOptions(true));
+      if (!provSeries) provSeries = ctx.addPaneSeries(data.paneKey, LineSeries, seriesOptions(true), data.paneLabel);
       else provSeries.applyOptions(seriesOptions(true));
       provSeries.setData(prov);
     } else if (provSeries) {
@@ -254,11 +268,13 @@ export function createIndicatorLayer() {
       const reason = s.reasons ? s.reasons[String(i)] : undefined;
       const provisional = has && (s.provisional || []).some(p => Number(p) === i);
       let note;
-      if (!has) note = reasonText(reason, { warmup: data.warmup, stale: s.stale, timeframe: data.timeframe, kind: data.kind });
+      if (!has) note = reasonText(reason, { warmup: data.warmup, stale: s.stale, timeframe: data.timeframe, kind: data.kind, missingDate: dateAtBar(s.missingDates, i), firstDate: s.firstDate });
       else if (provisional) note = 'provisional — bar not closed, value will change';
+      const date = has ? dateAtBar(s.valueDates, i) : null;
+      const shown = date ? datedValue(v, data.unit, date, data.step) : formatIndicatorValue(v, data.unit);
       return [{
         label: data.label,
-        value: has ? formatIndicatorValue(v, data.unit) : '–',
+        value: has ? shown : '–',
         color: colorOf(),
         note,
       }];

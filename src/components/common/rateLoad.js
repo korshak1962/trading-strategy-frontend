@@ -31,25 +31,30 @@ export const missingRatesOf = (entries) => {
 
 const trimmed = (s) => String(s).trim().replace(/\.$/, '');
 
-const failed = (cause, lastValueDate) => ({
-  phase: 'FAILED',
-  text: `Could not load the rates: ${trimmed(cause)}.${lastValueDate ? ` The last value is of ${lastValueDate}.` : ''}`,
-});
+/** `day`: the missing day. With newer values behind it the last value says nothing: the day is named instead. */
+const failed = (cause, lastValueDate, day = null) => {
+  const hole = !!day && !!lastValueDate && lastValueDate >= day;
+  const last = lastValueDate ? ` The last value is of ${lastValueDate}.` : '';
+  const missing = trimmed(cause).includes(day) ? '' : ` The value of ${day} is missing.`;
+  return { phase: 'FAILED', text: `Could not load the rates: ${trimmed(cause)}.${hole ? missing : last}` };
+};
+
+// older values of a series may still be loading: its newest one is there
+const LOADED_STATUSES = ['UP_TO_DATE', 'LOADING_HISTORY', 'PAUSED'];
 
 /** How a finished load of one series is told: LOADED, NOT_PUBLISHED or FAILED. */
 export const rateLoadOutcome = (s, lastMissing) => {
+  const day = s.expectedDate || lastMissing;
   if (s.status === 'FAILED' || s.status === 'REFUSED') {
-    return failed(s.error || (s.status === 'REFUSED' ? 'the source sent a value that cannot be right' : 'the source did not answer'), s.lastValueDate);
+    return failed(s.error || (s.status === 'REFUSED' ? 'the source sent a value that cannot be right' : 'the source did not answer'), s.lastValueDate, lastMissing || day);
   }
   // a day before the newest value can still be missing: the server then says BEHIND and names the day
   if (s.status === 'BEHIND') {
-    const day = s.expectedDate || lastMissing;
-    return failed(day ? `the source has no value of ${day}` : 'no newer value was found', s.lastValueDate);
+    return failed(day ? `the source has no value of ${day}` : 'no newer value was found', s.lastValueDate, day);
   }
-  const covered = lastMissing ? !!s.lastValueDate && s.lastValueDate >= lastMissing : s.status === 'UP_TO_DATE';
+  const covered = lastMissing ? !!s.lastValueDate && s.lastValueDate >= lastMissing : LOADED_STATUSES.includes(s.status);
   if (covered) return { phase: 'LOADED', text: `Rates are loaded up to ${s.lastValueDate}. These results are from before.` };
   if (s.status === 'NOT_PUBLISHED') {
-    const day = s.expectedDate || lastMissing;
     return {
       phase: 'NOT_PUBLISHED',
       text: `The yield${day ? ` of ${day}` : ''} is not published yet${s.publicationHint ? ` (${s.publicationHint})` : ''}.`,

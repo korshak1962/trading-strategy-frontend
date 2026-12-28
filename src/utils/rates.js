@@ -4,7 +4,7 @@
 // one value a day (`daily`: no timeframe to choose), the same for every ticker (`marketWide`), only for the tickers
 // of some markets (`markets`). The indicator descriptors say which kinds these are; nothing here names one.
 import {
-  CONST_KIND, RATE_UNITS, isMarketWideKind, marketOfTicker, marketsOfKind, operandUnitOf, seriesNameOf,
+  CONST_KIND, RATE_UNITS, hasLength, isMarketWideKind, marketOfTicker, marketsOfKind, operandUnitOf, seriesNameOf,
 } from '../api/indicatorCatalog';
 import { fromOperand } from '../api/screenerApi';
 import { isMultiple } from './margin';
@@ -54,9 +54,32 @@ export const withRateRules = (before, after) => {
   return rateToleranceProblem(out) ? { ...out, tolerancePct: 0 } : out;
 };
 
-/** The note after Save and above a preview of a filter with a market-wide condition, or null. */
-export const marketWideNote = (conditions) => ((conditions || []).some(isMarketWideCondition)
-  ? 'This condition is the same for all tickers: on a day when it fails, the filter finds nothing.' : null);
+/** Twice the mean age, in published values, of what a rate operand is made of. */
+const ageOf = (o) => (hasLength(o.kind, o.n) ? Number(o.n) - 1 : 0) - 2 * Number(o.offset || 0);
+
+/**
+ * Do falling yields lead to a pass: a yield or a slope below a number, or a yield below an older or slower one of
+ * itself (its SMA); also as the condition of Within. The server's note on a filter follows the same rule.
+ */
+export const passesWhenYieldsFall = (c) => {
+  if (c?.of) return passesWhenYieldsFall(c.of);
+  if (!isMarketWideCondition(c) || !isMarketWideKind(c.left?.kind)) return false;
+  const below = c.op === 'LT' || c.op === 'LTE';
+  if (c.right.kind === CONST_KIND) return below;
+  const older = ageOf(c.right) - ageOf(c.left);
+  return operandUnitOf(c.left) === 'YIELD_PCT' && (below ? older > 0 : older < 0);
+};
+
+/**
+ * The note after Save and above a preview of a filter with a market-wide condition, or null.
+ * `market`: the market conditions of the preview; some tickers may have been judged by an earlier value.
+ */
+export const marketWideNote = (conditions, market = null) => {
+  if (!(conditions || []).some(isMarketWideCondition)) return null;
+  return (market || []).some((m) => m.earlierTickers > 0)
+    ? 'This condition is the same for all tickers whose last price is of the same day.'
+    : 'This condition is the same for all tickers: on a day when it fails, the filter finds nothing.';
+};
 
 /**
  * Why rules cannot run on `ticker`: "US 2Y yield works on US tickers only. …", or null. The server refuses the same

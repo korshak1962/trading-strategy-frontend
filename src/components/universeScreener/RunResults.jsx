@@ -16,6 +16,10 @@ import { formatSlope, movedBy } from '../../utils/ruleChecklist';
 import { operandUnitOf } from '../../api/indicatorCatalog';
 import { isMultiple } from '../../utils/margin';
 import InfoTooltip from '../common/InfoTooltip';
+import MarketConditions from './MarketConditions';
+import { runMessage } from './runList';
+import { cellReason, failsForAll, judgedEarlier, missesRate, tickerReason as reasonOfTicker } from './marketLines';
+import { RATE_TEXTS } from '../../api/editorTexts';
 import {
   isStrategyCondition, strategyCellLines, strategyCellTitle, strategySortValue, strategyValuesLine, contextCell,
   CONTEXT_COLUMNS, contextGroups, periodName, readContextToggle, writeContextToggle, periodsUsed, strategyRunNotes, backtestBlocked, strategyOrdinal,
@@ -28,6 +32,8 @@ const STATUS_FILTERS = [
   { value: 'NOT_EVALUATED', label: 'Not evaluated' },
   { value: 'ALL', label: 'All' },
 ];
+
+const NO_MARKET = Object.freeze([]);
 
 const STATUS_ORDER = { PASS: 0, FAIL: 1, NOT_EVALUATED: 2 };
 
@@ -92,8 +98,9 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
   if (isStrategyCondition(cond)) return <StrategyCell cr={cr} cond={cond} smaPrep={smaPrep} smaPrepFinished={smaPrepFinished} />;
   const isMetric = cond?.type === 'CHANNEL_METRIC';
   const right = rightSide(cr, cond);
+  const reason = cellReason(cr);
   const tip = [
-    reasonText(cr.reason, cr.status),
+    reason,
     cr.left ? `left ${sideVal(cr.left.value, cond?.left)} @ ${fmtDay(cr.left.date)}${cr.left.provisional ? ' (provisional)' : ''}` : null,
     cr.right ? `right ${sideVal(right.value, cond?.right)}${right.before ? ` ${right.before}` : ''}${cr.right.date ? ` @ ${fmtDay(cr.right.date)}` : ''}${cr.right.provisional ? ' (provisional)' : ''}` : null,
     cr.channel ? `channel ${cr.channel.id ?? ''} from ${fmtDay(cr.channel.startDate)}${cr.channel.level != null ? `, level ${cr.channel.level}` : ''}` : null,
@@ -112,7 +119,7 @@ function ConditionCell({ cr, cond, tickerReason, smaPrep = null, smaPrepFinished
           </span>
         )}
       {cr.provisional && <span className="ml-1 text-xs text-gray-500" title="Provisional: a week or a month so far took part">ᴾ</span>}
-      {cr.status !== 'PASS' && cr.reason && cr.reason !== tickerReason && <div className="text-[11px] text-gray-500">{reasonText(cr.reason, cr.status)}</div>}
+      {cr.status !== 'PASS' && cr.reason && cr.reason !== tickerReason && <div className="text-[11px] text-gray-500">{reason}</div>}
     </td>
   );
 }
@@ -148,8 +155,10 @@ function TickerChips({ title, tickers, tone, onOpen, testId }) {
  * @param {(ticker: string) => void} [props.onSelectTicker] the row the user opened (Helper screen context)
  * @param {(row: Object) => void} [props.onBacktest] → Backtest (with "Prepare for strategies" first)
  * @param {string|null} [props.busyTicker] the row whose Backtest transition is running
- * @param {((members: number) => React.ReactNode)|null} [props.renderDataStatus] the missing-prices notice
- *   under the counts (DataStatusBanner)
+ * @param {((members: number, ratesTold: boolean) => React.ReactNode)|null} [props.renderDataStatus] the
+ *   missing-prices notice under the counts (DataStatusBanner); `ratesTold`: a market line names the missing yield
+ * @param {{label: string, run: () => void, disabled?: boolean}|null} [props.again] "Run again" / "Preview again" after
+ *   "Load rates"; null (an older run) = no "Load rates"
  */
 /** A condition header's tooltip: the plain text (Stage B twin) + the code label, or the code label alone. */
 const headerTitle = (display, code) => (typeof display === 'string' && display
@@ -223,8 +232,11 @@ function BacktestCell({ row, conditions, strategyStatus, onBacktest, busyTicker 
 }
 
 /** The empty table: "No ticker passed" must not read as "all failed" when tickers were not checked. */
-const emptyTableText = (rowCount, statusFilter, counts) => {
+const emptyTableText = (rowCount, statusFilter, counts, market) => {
   if (rowCount === 0) return 'No results yet.';
+  if (statusFilter === 'PASS' && counts.PASS === 0 && failsForAll(market)) {
+    return 'No ticker passed: the market condition fails for all of them.';
+  }
   if (statusFilter === 'PASS' && counts.PASS === 0 && counts.NOT_EVALUATED > 0) {
     return `No ticker passed. ${counts.NOT_EVALUATED} of ${counts.total} were not checked.`;
   }
@@ -235,8 +247,9 @@ export default function RunResults({
   run, diff = null, conditions = [], labels = null, displayLabels = null, evalTf = 'DAY', onOpenTicker, onBacktest = null, busyTicker = null,
   onSelectTicker = null,
   strategyStatus = [], filterStart = null, smaPrep = null, smaPrepFinished = false, renderDataStatus = null,
-  detectorParams = null,
+  detectorParams = null, again = null,
 }) {
+  const market = run?.marketConditions || NO_MARKET;
   // stage 4 (designer_channel_min_width_filters_v1 §4, §5): the run's Min width when it is not the default 5 %
   const minWidthText = runMinWidthText(detectorParams);
   const openTitle = `Open in Indicators Chart with the filter's start date, detector params${
@@ -361,7 +374,7 @@ export default function RunResults({
         <td className="px-2 py-1">{r.kind || '—'}</td>
         <td className="px-2 py-1 whitespace-nowrap">
           <span className={`px-1.5 py-0.5 rounded text-xs font-semibold ${STATUS_CLASS[r.status] || ''}`}>{STATUS_LABEL[r.status] || r.status}</span>
-          {r.reason && <div className="text-[11px] text-gray-500">{reasonText(r.reason, r.status)}</div>}
+          {r.reason && <div className="text-[11px] text-gray-500">{reasonOfTicker(r)}</div>}
         </td>
         <td className="px-2 py-1">{r.provisional ? <span className="watch-state-badge watch-state-badge--PROVISIONAL">prov.</span> : ''}</td>
         <td className="px-2 py-1 font-mono text-right">{fmtVal(r.close)}</td>
@@ -396,6 +409,7 @@ export default function RunResults({
   };
 
   if (!run) return null;
+  const message = runMessage(run);
   return (
     <div className="flex flex-col gap-4" data-testid="screener-run-results">
       {/* Basis + counts */}
@@ -427,8 +441,9 @@ export default function RunResults({
         <span className="px-2 py-0.5 rounded bg-gray-50 text-gray-600 border">provisional {counts.provisional}</span>
         <span className="text-gray-500">of {counts.total} members</span>
       </div>
-      {renderDataStatus?.(counts.total)}
-      {run.message && <div className="text-sm text-amber-700">{run.message}</div>}
+      <MarketConditions market={market} resultId={run.id} again={again} />
+      {renderDataStatus?.(counts.total, missesRate(market))}
+      {message && <div className="text-sm text-amber-700" data-testid="run-message">{message}</div>}
       {run.status === 'CANCELLED' && (
         <div className="text-sm text-amber-700" data-testid="run-cancelled">
           Cancelled: {rows.length}{Number.isFinite(run.total) ? ` of ${run.total}` : ''} tickers were evaluated before the stop.
@@ -496,10 +511,11 @@ export default function RunResults({
               {th('provisional', 'Prov.', 'A period that was not over took part in the evaluation: the week or month so far in a comparison, or a strategy run on it')}
               {th('close', 'Close')}
               {conditions.map((c, i) => {
-                const title = headerTitle(
+                const caption = headerTitle(
                   Array.isArray(displayLabels) ? displayLabels[i] : null,
                   (Array.isArray(labels) && labels[i]) || conditionCaption(c, evalTf, { filter: true }),
                 );
+                const title = market.some((m) => m.index === i && !judgedEarlier(m)) ? `${caption}\n\n${RATE_TEXTS.sameForAll}` : caption;
                 if (!isStrategyCondition(c)) return th(`cond:${i}`, conditionShort(c, i, conditions), title);
                 const src = c.strategy?.source;
                 return (
@@ -531,7 +547,7 @@ export default function RunResults({
           <tbody>
             {visible.length === 0 ? (
               <tr><td colSpan={7 + conditions.length + extraCols + (onBacktest ? 1 : 0)} className="px-2 py-4 text-center text-gray-500">
-                {emptyTableText(rows.length, statusFilter, counts)}
+                {emptyTableText(rows.length, statusFilter, counts, market)}
               </td></tr>
             ) : visible.map((r) => (
               <Fragment key={r.ticker}>

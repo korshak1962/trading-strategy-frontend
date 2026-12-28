@@ -31,6 +31,7 @@ import RunProgress from './RunProgress';
 import useSmaPreparation from './useSmaPreparation';
 import { strategyRuns } from './strategyConditionFormat';
 import { pollUntil } from './poll';
+import { withPolledRun } from './runList';
 import { prepareAndWait } from './prepareFlow';
 import AskHelperLink from '../helper/AskHelperLink';
 import { useHelperScreenContext } from '../../hooks/useHelperScreenContext';
@@ -202,11 +203,8 @@ function ScreenerPanel({
         onUpdate: (r) => {
           if (seq !== runSeq.current) return;
           setRun(r);
-          // F10: the Run select's label follows the polled status (the list is a snapshot of its load)
-          if (r?.id != null) {
-            setRuns((rs) => rs.map((x) => (x.id === r.id && (x.status !== r.status || (r.passCount != null && x.passCount !== r.passCount))
-              ? { ...x, status: r.status, passCount: r.passCount ?? x.passCount } : x)));
-          }
+          // F10: the Run select's label follows the polled run (the list is a snapshot of its load)
+          setRuns((rs) => withPolledRun(rs, r));
         },
         isCancelled: () => seq !== runSeq.current,
         intervalMs: 2000,
@@ -725,8 +723,10 @@ function ScreenerPanel({
               onOpenTicker={(row) => { setSelectedTicker(row?.ticker ?? null); openInChannels(row, run, resultsDraft); }}
               onBacktest={(row, i) => { setSelectedTicker(row?.ticker ?? null); handleBacktest(row, i, { kind: 'run', id: run.id ?? runId }); }}
               onSelectTicker={setSelectedTicker}
-              renderDataStatus={latestShown && resultsFilter ? (members) => (
-                <DataStatusBanner kind="run" id={run.id} members={members}
+              again={latestShown && resultsFilter
+                ? { label: 'Run again', run: () => handleRunNow(resultsFilter), disabled: busyId === resultsFilter.id } : null}
+              renderDataStatus={latestShown && resultsFilter ? (members, ratesTold) => (
+                <DataStatusBanner kind="run" id={run.id} members={members} ratesTold={ratesTold}
                   onRerun={() => startRun(resultsFilter)} canRerun={canRerunFilter} />
               ) : null}
               busyTicker={backtestBusy}

@@ -34,6 +34,8 @@ import {
 import PositionDependentBadge from './PositionDependentBadge';
 import WarningLine from '../common/WarningLine';
 import LoadRates from '../common/LoadRates';
+import IntervalLayerControl from '../intervals/IntervalLayerControl';
+import { useYieldIntervals } from '../../hooks/useYieldIntervals';
 import ChannelPrepPanel from '../channelPrep/ChannelPrepPanel';
 import { useReturnFocus } from '../channelPrep/useChannelPrep';
 import { warningEntries } from '../../utils/warningItems';
@@ -163,6 +165,9 @@ export default function ConstructedPreview({
   const geometry = useMemo(() => barGeometry(prices), [prices]);
   const selectedRule = ruleFilter === 'all' ? null : (preview?.rules || []).find((r) => String(r.ruleId) === ruleFilter) || null;
   const backtest = preview?.backtest || null;
+  const yieldIntervals = useYieldIntervals(backtest, preview?.ticker, preview?.timeFrame);
+  // what "Load rates" offers after a load
+  const rerun = { key: preview?.runSeq, againLabel: 'Preview again', onAgain: onRun, disabled: busy || !!marketProblem };
 
   // Indicator list of the preview chart: the strategy's lines and rule values (bar indices refer to
   // PreviewDTO.prices), reset per preview run as on the Backtest
@@ -373,7 +378,7 @@ export default function ConstructedPreview({
           {warnings.length > 0 && (
             <div className="mb-3 p-3 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="status" data-testid="preview-warnings">
               {warnings.map((w, i) => <WarningLine key={i} entry={w} testId="preview-warning" />)}
-              <LoadRates key={preview.runSeq} warnings={warnings} againLabel="Preview again" onAgain={onRun} disabled={busy || !!marketProblem} />
+              <LoadRates key={rerun.key} warnings={warnings} againLabel={rerun.againLabel} onAgain={rerun.onAgain} disabled={rerun.disabled} />
             </div>
           )}
 
@@ -398,6 +403,8 @@ export default function ConstructedPreview({
                     onToggleGroup={selection.toggleGroup}
                   />
                   {ruleSelector}
+                  <IntervalLayerControl intervals={yieldIntervals.intervals} on={yieldIntervals.on}
+                    onToggle={yieldIntervals.setOn} rerun={rerun} />
                   <button type="button" className="fullscreen-toggle-btn" onClick={toggleFullscreen}
                     title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'} data-testid="preview-fullscreen">
                     {isFullscreen ? '⤢ Exit Fullscreen' : '⛶ Fullscreen'}
@@ -419,6 +426,7 @@ export default function ConstructedPreview({
                     visibleSeries={selection.visibleSeries}
                     indicatorSelection={indicatorSelection}
                     ruleBarPrices={prices}
+                    intervalShading={yieldIntervals.shading}
                   />
                 </div>
                 <StrategyResults
@@ -433,6 +441,7 @@ export default function ConstructedPreview({
                     endDate: form.endDay,
                   }}
                   extraTabs={extraTabs}
+                  rerun={rerun}
                 />
               </div>
             </>

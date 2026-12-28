@@ -38,12 +38,9 @@ export const zonedTime = (v, zone) => (v ? `${wallClock(v)} ${zoneShort(zone)}`.
 /** "4.85 %", null without a value. */
 export const rateValue = (v) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(2)} %` : null);
 
-const usedInText = (usedIn) => (Array.isArray(usedIn) ? usedIn.join(', ') : usedIn || '');
-const isDisplayOnly = (s) => !/condition/i.test(usedInText(s.usedIn));
-// TODO step F3: the chart does not draw the series that say only "chart" yet; then the cell is `usedInText` again
-export const NOT_DRAWN_YET = 'shown here only';
 /** The "Used in" cell. */
-export const usedInCell = (s) => (isDisplayOnly(s) ? NOT_DRAWN_YET : usedInText(s.usedIn));
+export const usedInText = (usedIn) => (Array.isArray(usedIn) ? usedIn.join(', ') : usedIn || '');
+const isDisplayOnly = (s) => !/condition/i.test(usedInText(s.usedIn));
 
 /** A switched-off series: its stored value is no longer kept current. */
 export const isRateOff = (s) => s.enabled === false || s.status === 'OFF';

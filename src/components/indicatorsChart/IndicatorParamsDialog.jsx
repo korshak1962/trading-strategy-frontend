@@ -27,6 +27,7 @@ import {
   defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
   sanitizeVolumeProfileParams, volumeProfileParamErrors,
 } from './indicatorSet';
+import { INFO_ONLY_TEXT, isRateSeries } from './rateSeries';
 import { normalizeChoiceParams, benchmarkTickerIssue, marketOfTicker, unitLabel } from '../../api/indicatorCatalog';
 
 const PALETTE = Array.from({ length: 8 }, (_, i) => paletteColor(i));
@@ -166,7 +167,7 @@ export default function IndicatorParamsDialog({
   }, [isChannels, isLevels, isVolumeProfile, descriptor, values, stored, storedText, meta, choiceParams, ticker]);
   const valid = Object.keys(errors).length === 0;
 
-  const title = isChannels ? 'Channels' : isLevels ? 'Levels' : isVolumeProfile ? 'Volume profile' : (descriptor?.displayName || kind);
+  const title = isChannels ? 'Channels' : isLevels ? 'Levels' : isVolumeProfile ? 'Volume profile' : (descriptor?.displayName || item?.name || kind);
 
   const submit = (e) => {
     e.preventDefault();
@@ -186,6 +187,9 @@ export default function IndicatorParamsDialog({
       <form className="ic-dialog" role="dialog" aria-modal="true" aria-label={`${title} parameters`} onSubmit={submit} data-testid="ic-dialog">
         <div className="ic-dialog__title">{item ? 'Edit' : 'Add'} {title}</div>
         {descriptor?.description && <div className="ic-dialog__desc">{descriptor.description}</div>}
+        {isRateSeries(descriptor) && (
+          <div className="ic-dialog__hint">A bar shows the value known at that bar.{descriptor.infoOnly ? ` ${INFO_ONLY_TEXT}` : ''}</div>
+        )}
 
         {!isBuiltInKind && (
           <>

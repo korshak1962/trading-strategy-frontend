@@ -1,6 +1,6 @@
 // src/components/charts/workspace/PriceWorkspaceChart.jsx
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createChart, CandlestickSeries, PriceScaleMode } from 'lightweight-charts';
+import { createChart, createTextWatermark, CandlestickSeries, PriceScaleMode } from 'lightweight-charts';
 import RangeSlider from '../RangeSlider';
 import WorkspaceTooltip from './WorkspaceTooltip';
 import { WS_TOKENS, chartThemeOptions, candleThemeOptions } from './workspaceTheme';
@@ -10,7 +10,7 @@ import { useSliderSync } from './useSliderSync';
 import { useEscapeFit } from './useEscapeFit';
 import { useThemeTokens } from '../../../theme/useTheme';
 import { withAlpha } from '../../../theme/theme';
-import { PRICE_PANE_KEY } from './panes';
+import { PRICE_PANE_KEY, paneRankOf } from './panes';
 import { useTabActive } from '../../tabActive';
 import { exchangeZoneForTicker } from '../../../utils/dates';
 // The RangeSlider's classes (.reporter-range-slider*) and the tooltip's (.chart-tooltip*) live
@@ -50,10 +50,11 @@ import './PriceWorkspaceChart.css';
  *     tokens()                 - the resolved WS_TOKENS of the current theme
  *     paneOf(groupKey)         - pane index of a pane group ('price' -> 0); -1 when the group
  *                                has no pane yet
- *     addPaneSeries(groupKey, seriesDefinition, options)
+ *     addPaneSeries(groupKey, seriesDefinition, options, paneLabel)
  *                              - adds a series to the pane of the group (stage B, design D6): the
  *                                price pane for 'price', the group's pane when it has one, else a
- *                                new pane at the bottom. Panes are the library's: a pane whose last
+ *                                new pane at the bottom (above the panes of a higher panes.js rank;
+ *                                `paneLabel`, optional, is written in its corner). Panes are the library's: a pane whose last
  *                                series is removed disappears and the ones below move up.
  *     removePaneSeries(series) - removes a series added with addPaneSeries
  *     subscribePanes(cb)       - cb(panes) after every change of the pane set (and once at once);
@@ -72,6 +73,10 @@ import './PriceWorkspaceChart.css';
  */
 
 const PRICE_PANE = 0;
+/** The muted name in the top left corner of a pane. */
+const paneLabelOptions = (text, tokens) => ({
+  horzAlign: 'left', vertAlign: 'top', lines: [{ text, color: tokens.flat, fontSize: 11 }],
+});
 const DEFAULT_HEIGHT = 420;
 // The tooltip flips left of the cursor when this much room is not left on the right.
 const TOOLTIP_FLIP_PX = 280;
@@ -140,6 +145,8 @@ export default function PriceWorkspaceChart({
   const seriesGroupRef = useRef(new Map());
   const paneSubsRef = useRef(new Set());
   const panesChangePendingRef = useRef(false);
+  // Labels of the panes that have one: pane group key -> {text, mark}.
+  const paneLabelsRef = useRef(new Map());
   const measureSliderRef = useRef(null);
   const barMarksRef = useRef(barMarks);
   // The candle data last sent to the library and the grid it was built on (marks effect diff).
@@ -231,7 +238,21 @@ export default function PriceWorkspaceChart({
     });
   }, []);
 
-  /** After a pane was added / removed: stretch factors, the slider width, pane subscribers. */
+  /**
+   * Puts the panes in the order of their ranks (panes.js); equal ranks stay as they are. false: the library has not
+   * built every pane yet (it does so when it draws) and cannot move one.
+   */
+  const sortPanes = useCallback((chart) => {
+    const panes = chart.panes();
+    const rankOf = paneGroups().map((key, i) => (i === PRICE_PANE ? -1 : paneRankOf(key)));
+    const wanted = panes.map((pane, i) => ({ pane, rank: rankOf[i] })).sort((a, b) => a.rank - b.rank);
+    if (wanted.every(({ pane }, i) => pane === panes[i])) return true;
+    if (panes.some((pane) => !pane.getHTMLElement())) return false;
+    wanted.forEach(({ pane }, i) => pane.moveTo(i));
+    return true;
+  }, [paneGroups]);
+
+  /** After a pane was added / removed: order, stretch factors, the slider width, pane subscribers. */
   const panesChanged = useCallback(() => {
     if (panesChangePendingRef.current) return;
     panesChangePendingRef.current = true;
@@ -239,12 +260,13 @@ export default function PriceWorkspaceChart({
       panesChangePendingRef.current = false;
       const chart = chartRef.current;
       if (!chart) return;
+      if (!sortPanes(chart)) { panesChanged(); return; }
       const panes = chart.panes();
       panes.forEach((p, i) => p.setStretchFactor(i === PRICE_PANE ? PRICE_PANE_STRETCH : 1));
       for (const cb of paneSubsRef.current) cb(panes);
       measureSliderRef.current?.();
     });
-  }, []);
+  }, [sortPanes]);
 
   // ---- layers: attach / update / detach against the current descriptors ----
   const syncLayers = useCallback((descriptors) => {
@@ -351,6 +373,8 @@ export default function PriceWorkspaceChart({
     candlesRef.current = candles;
     bindChart(chart);
 
+    const paneLabels = paneLabelsRef.current;
+    paneLabels.clear();
     ctxRef.current = {
       chart,
       candles,
@@ -358,9 +382,10 @@ export default function PriceWorkspaceChart({
       candleData: () => candleDataRef.current,
       tokens: () => tokensRef.current,
       paneOf: (key) => (key === PRICE_PANE_KEY ? PRICE_PANE : paneGroups().indexOf(key)),
-      addPaneSeries: (key, definition, options) => {
+      addPaneSeries: (key, definition, options, paneLabel = null) => {
         let idx = key === PRICE_PANE_KEY ? PRICE_PANE : paneGroups().indexOf(key);
-        if (idx < 0) idx = chart.panes().length;
+        const isNew = idx < 0;
+        if (isNew) idx = chart.panes().length;
         const s = chart.addSeries(definition, options, idx);
         seriesGroupRef.current.set(s, key);
         // The chart-level rightPriceScale options (Log) are every pane's default: only the price
@@ -368,6 +393,9 @@ export default function PriceWorkspaceChart({
         if (idx !== PRICE_PANE) {
           // Margins: the top / bottom tick labels must not be cut by the pane separator (m7).
           s.priceScale().applyOptions({ mode: PriceScaleMode.Normal, autoScale: true, scaleMargins: INDICATOR_PANE_MARGINS });
+          if (isNew && paneLabel) {
+            paneLabels.set(key, { text: paneLabel, mark: createTextWatermark(s.getPane(), paneLabelOptions(paneLabel, tokensRef.current)) });
+          }
           panesChanged();
         }
         return s;
@@ -377,7 +405,11 @@ export default function PriceWorkspaceChart({
         const key = seriesGroupRef.current.get(s);
         seriesGroupRef.current.delete(s);
         try { chart.removeSeries(s); } catch { /* already gone with the chart */ }
-        if (key && key !== PRICE_PANE_KEY) panesChanged();
+        if (key && key !== PRICE_PANE_KEY) {
+          // the last series of a pane takes the pane, and its label, with it
+          if (![...seriesGroupRef.current.values()].includes(key)) paneLabels.delete(key);
+          panesChanged();
+        }
       },
       subscribePanes: (cb) => {
         paneSubsRef.current.add(cb);
@@ -683,6 +715,7 @@ export default function PriceWorkspaceChart({
     tokensRef.current = tokens;
     chartRef.current?.applyOptions(chartThemeOptions(tokens));
     candlesRef.current?.applyOptions(candleThemeOptions(tokens));
+    for (const { text, mark } of paneLabelsRef.current.values()) mark.applyOptions(paneLabelOptions(text, tokens));
     for (const entry of layerMapRef.current.values()) entry.instance.applyTheme?.(tokens);
   }, [tokens]);
 

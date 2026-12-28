@@ -243,7 +243,7 @@ export default function FilterEditor({
     }
   };
 
-  const previewNote = marketWideNote((previewDraft || draft).conditions);
+  const previewNote = marketWideNote((previewDraft || draft).conditions, preview?.marketConditions);
   const err = (cond) => (showErrors ? cond : []);
   const problemPath = saveProblem?.path || previewProblem?.path || null;
   // a server 400 naming the Min Width: the panel opens and the field gets focus
@@ -474,8 +474,9 @@ export default function FilterEditor({
               detectorParams={(previewDraft || draft).detectorParams}
               smaPrep={smaPrep}
               smaPrepFinished={smaPrepFinished}
-              renderDataStatus={(members) => (
-                <DataStatusBanner kind="preview" id={preview.id ?? preview.previewId} members={members}
+              again={{ label: 'Preview again', run: handlePreview, disabled: previewBusy }}
+              renderDataStatus={(members, ratesTold) => (
+                <DataStatusBanner kind="preview" id={preview.id ?? preview.previewId} members={members} ratesTold={ratesTold}
                   onRerun={handlePreview}
                   canRerun={() => visible && !saving && previewKey === previewInputKey(draft, asOf, previewTickers)} />
               )}

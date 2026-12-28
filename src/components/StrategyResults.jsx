@@ -15,6 +15,8 @@ import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
+import { hasIntervals, readIntervals } from '../utils/intervals';
+import IntervalResults from './intervals/IntervalResults';
 import '../ResultsTabs.css';
 
 // stability (Optimize only, when results.channelStability is present): {baseConfig, onApplyParams,
@@ -40,10 +42,16 @@ const constructedKeyOfRow = (p, constructed) => (p.strategy
   || (p.strategyClass === CONSTRUCTED_CLASS
     ? constructedKeyOfParam(p.paramName, constructed?.config?.strategyNameToParams) : null));
 
+// rerun: {key, againLabel, onAgain, disabled} - what "Load rates" of the Intervals tab offers after a load.
 const NO_EXTRA_TABS = [];
 
-const StrategyResults = ({ results, mode, fileContext, stability = null, constructed = null, extraTabs = NO_EXTRA_TABS }) => {
-  const [activeTab, setActiveTab] = useState(mode === 'optimize' ? 'best-params' : 'summary');
+const StrategyResults = ({ results, mode, fileContext, stability = null, constructed = null, extraTabs = NO_EXTRA_TABS, rerun = null }) => {
+  const firstTab = mode === 'optimize' ? 'best-params' : 'summary';
+  const [pickedTab, setActiveTab] = useState(firstTab);
+  // Results by the side of the US 2Y yield: always there for a US ticker, also while the shading is off
+  const withIntervals = hasIntervals(results.ticker ?? fileContext?.ticker);
+  const intervals = useMemo(() => readIntervals(results.intervals), [results.intervals]);
+  const activeTab = pickedTab === 'intervals' && !withIntervals ? firstTab : pickedTab;
   const hasParams = results.paramsDTO && results.paramsDTO.length > 0;
   // Best Parameters: a channel condition's bounds min before max; the names are those of the form
   const versions = useConstructedVersions(Object.keys(constructed?.config?.strategyNameToParams || {}));
@@ -136,6 +144,11 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
           <button className={tabClass('trades')} onClick={() => setActiveTab('trades')}>
             Trades
           </button>
+          {withIntervals && (
+            <button className={tabClass('intervals')} onClick={() => setActiveTab('intervals')} data-testid="tab-intervals">
+              Intervals
+            </button>
+          )}
           {hasChannels && (
             <button className={tabClass('channels')} onClick={() => openTab('channels')} data-testid="tab-channels">
               Channels
@@ -350,6 +363,11 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
           longLegOnly={longLegOnly}
           seededEntry={results.seededEntry ?? null}
         />
+      )}
+
+      {/* Intervals Tab - the run divided by the side of the US 2Y yield */}
+      {activeTab === 'intervals' && (
+        <IntervalResults intervals={intervals} longOnly={isLongOnly} optimize={mode === 'optimize'} rerun={rerun} />
       )}
 
       {/* Extra tabs of the caller (the constructor preview's Rules) */}

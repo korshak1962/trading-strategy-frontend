@@ -67,3 +67,18 @@ export const formatBarKey = (v, timeframe) => {
   const time = v.length >= 16 ? v.substring(11, 16) : null;
   return time ? `${v.substring(0, 10)} ${time}` : v.substring(0, 10);
 };
+
+/**
+ * `[[barIndex, date], …]`, one entry where the date changes → the date at a bar, or null.
+ * The entries come in the order of the bars.
+ */
+export const dateAtBar = (entries, bar) => {
+  let lo = 0;
+  let hi = (entries || []).length - 1;
+  let date = null;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (entries[mid][0] <= bar) { date = entries[mid][1]; lo = mid + 1; } else hi = mid - 1;
+  }
+  return date;
+};

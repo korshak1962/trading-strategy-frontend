@@ -1,10 +1,11 @@
 import InfoTooltip from '../common/InfoTooltip';
 import { RATE_TEXTS } from '../../api/editorTexts';
 import { hasLength } from '../../api/indicatorCatalog';
-import { rateValuesOf } from '../../utils/rates';
+import { passesWhenYieldsFall, rateValuesOf } from '../../utils/rates';
 
 /**
  * The muted notes of a condition that reads an interest rate, one block per condition; null for any other condition.
+ * The recession note only where falling yields lead to a pass.
  * `allowRun`: a strategy (its numbers can be linked to axes), false = a screener filter.
  */
 export default function RateNotes({ condition, allowRun = false }) {
@@ -19,10 +20,12 @@ export default function RateNotes({ condition, allowRun = false }) {
         {allowRun ? fixed : RATE_TEXTS.sameForAll}
         <InfoTooltip text={allowRun ? `${info} ${RATE_TEXTS.fixedInfoLink}` : info} editor align="left" testId="info-rate-fixed" />
       </div>
-      <div>
-        {RATE_TEXTS.recession}
-        <InfoTooltip text={RATE_TEXTS.recessionInfo} editor align="left" testId="info-rate-recession" />
-      </div>
+      {passesWhenYieldsFall(condition) && (
+        <div>
+          {RATE_TEXTS.recession}
+          <InfoTooltip text={RATE_TEXTS.recessionInfo} editor align="left" testId="info-rate-recession" />
+        </div>
+      )}
     </div>
   );
 }

@@ -239,6 +239,11 @@
   /* price workspace: off-session bar shading, provisional alpha (stage B) */
   --ws-offsession-bg: rgba(107, 114, 128, 0.16);
   --ws-provisional-alpha: 0.45;
+  /* time intervals by the side of a source (yields rising / falling): shading, ribbon and swatch */
+  --interval-rising-fill: rgba(180, 83, 9, 0.09);
+  --interval-falling-fill: rgba(124, 58, 237, 0.09);
+  --interval-rising: #b45309;
+  --interval-falling: #7c3aed;
   /* price workspace: level-zone bands (stage B levels overlay) */
   --ws-level-zone: rgba(41, 98, 255, 0.10);
   --ws-level-zone-border: rgba(41, 98, 255, 0.45);
@@ -429,6 +434,10 @@
   --tv-broken-line: rgba(255, 152, 0, 0.75);
   --tv-depth-rgb: 179, 136, 255;
   --ws-offsession-bg: rgba(154, 163, 176, 0.13);
+  --interval-rising-fill: rgba(251, 191, 36, 0.07);
+  --interval-falling-fill: rgba(167, 139, 250, 0.11);
+  --interval-rising: #fbbf24;
+  --interval-falling: #a78bfa;
   --ws-level-zone: rgba(100, 149, 255, 0.14);
   --ws-level-zone-border: rgba(100, 149, 255, 0.55);
   --helper-user-bg: #1e293b;

@@ -111,14 +111,14 @@ describe('requests', () => {
     const full = { ticker: 'AAA', chartDataDTO: { prices: PRICES, signals: [], priceIndicators: {} } };
     expect(await submitStrategies({})).toEqual(full);
     expect(await fetchOptimizationResult('j1')).toEqual(full);
-    expect(fetch.mock.calls.map((c) => c[0])).toEqual(['/api/strategy/submitStrategies?chart=compact', '/api/strategy/optimize-jobs/j1/result?chart=compact']);
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(['/api/strategy/submitStrategies?chart=compact&intervals=US2Y', '/api/strategy/optimize-jobs/j1/result?chart=compact&intervals=US2Y']);
   });
 
   it('Preview: lines count the bars of the envelope; its bars are the chart\'s', async () => {
     const fetch = answer({ ticker: 'AAA', timeFrame: 'HOUR', bars: 3, priceColumns: COLUMNS, signals: [], rules: [],
       backtest: { chartDataDTO: { signals: [], priceIndicatorColumns: { s: { from: 1, values: [1, 2] } } } } });
     const p = await previewConstructed({});
-    expect(fetch.mock.calls[0][0]).toBe('/api/strategy/constructed/preview?chart=compact');
+    expect(fetch.mock.calls[0][0]).toBe('/api/strategy/constructed/preview?chart=compact&intervals=US2Y');
     expect(p.prices).toEqual(PRICES);
     expect(p.backtest.chartDataDTO.prices).toBe(p.prices);
     expect(p.backtest.chartDataDTO.priceIndicators.s[0]).toEqual({ date: PRICES[1].date, value: 1 });

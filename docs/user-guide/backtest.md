@@ -279,7 +279,7 @@ Messages:
 
 ### 3.4 Optimization results
 
-The results header reads **Optimization Results for TICKER**. Tabs: **Best Parameters** (Optimize only), **Summary**, **Performance**, **Trades**, and **Channels** when stability was on.
+The results header reads **Optimization Results for TICKER**. Tabs: **Best Parameters** (Optimize only), **Summary**, **Performance**, **Trades**, **Intervals** (US tickers), and **Channels** when stability was on.
 
 - **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination. The Min channel width of a constructed strategy is the row "Min channel width, %" (or its axis, "$MinChannelWidth"). When it had a range, a grey line under the table says: "Min channel width was searched. Before you trust the best value, run Backtest with the values next to it. If the results are very different, the best value is not reliable." The result chart shows the channels of the best value.
 - The other tabs show the full result of that combination, as a Backtest would (see section 4). The Summary says "Next-bar trigger prices: run the best combination as a Backtest to see them."
@@ -401,6 +401,21 @@ Behavior:
   - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
   - After an error press **Try again**.
 
+<a id="yield-intervals-on-the-chart"></a>
+#### Yield intervals on the chart
+
+The row **Yield intervals** under the toolbar shades the time in which US 2Y yields were rising or falling. It is shown for US tickers in Backtest, for the best result of Optimize and in the Constructor's **Preview**; not in Signals mode.
+
+**How to:** tick **Yield intervals**. It is off at first; your choice is remembered in this browser.
+
+- Amber = **Yields rising**, violet = **Yields falling**: a faint shade in every pane and a solid strip at the bottom of the price chart.
+- The row shows the settings, "SMA 20 · band 0.005": the side comes from the slope of the 20-day average of the US 2Y yield; it changes to rising above +0.005 and to falling below −0.005 percentage points per day. In between the old side stays, so small moves do not change it. The settings are fixed.
+- *A reversal is seen late.* The shade shows the side as it was known on that bar. An interval starts some days after the true top or bottom of the yield; nobody could have known earlier.
+- The tooltip of a bar names the side, since when it holds, and the slope with the day of its yield: "slope +0.0096 pp per day (yield of 2026-12-23)". If the slope of the bar could not be loaded, it names the slope at the start of the interval: "at the change: slope …".
+- A bar without a known side stays plain. The tooltip says why: "Yield side not known", with "US 2Y yield not loaded for <date>" "too few values for the average" or "no value for this bar".
+- "No yield data for this period": no bar has a known side. If yields are missing, press **Load rates**, then **Run again** (in the Preview **Preview again**; after Optimize see [Load rates after Optimize](#intervals-load-rates)).
+- The shading changes no trades. The results for each side are on the tab [Intervals](#intervals-tab).
+
 #### Where the tooltip goes
 
 Over the price chart the tooltip sits in the corner of the chart with the fewest candles and stays there while you move; it changes corner only when the cursor or its candle would come under it, or when another corner is clearly freer. When no corner is free, it takes the side away from the cursor. On the other panes it opens next to the cursor.
@@ -484,6 +499,48 @@ Also on the Summary tab: the **Next bar** card (prices at which the model would 
 - "No trade data available" when there are no closed trades.
 
 **⬇ Export to Excel** downloads the table as an `.xlsx` file (sheet "Trade History") with the same columns, the plain-English reasons, and Total P&L / Win Rate rows. It is built in your browser from the result on screen. The file name is strategies_ticker_timeframe_param-values_start_end.
+
+<a id="intervals-tab"></a>
+### Intervals tab
+
+**Purpose**: see how the same run did while US 2Y yields were rising and while they were falling. The tab **Intervals** is there for US tickers, also while the shading of the chart is off. The run is not changed: the same trades, divided by the side of the yield (how the side is found: [Yield intervals on the chart](#yield-intervals-on-the-chart)).
+
+The table **Results by US 2Y yield** has the columns **Yields rising**, **Yields falling** and **Whole run**, and **Not known** when some bars have no known side.
+
+| Row | Meaning |
+|---|---|
+| *Time* | |
+| **Share of time** | Bars of this side, of all bars in the trading window. |
+| **Intervals** | How many separate stretches of this side there were. |
+| **P&L** | What the strategy gained or lost during the time of this side, an open position included. |
+| **Max drawdown** | The largest fall on the bars of this side, other bars left out. |
+| **Buy & Hold P&L** | The same time with one share held all along. |
+| *Trades, by the side at entry* | |
+| **Closed trades**, **Win rate** | The closed trades opened on this side and the share of them with a profit. |
+| **P&L**, **Average trade** | Their P&L, and that P&L divided by their number, per share. |
+
+**Behavior**
+- *A trade belongs to the side of its entry*, even when it was closed on the other side. In the time rows a position open at a change is valued at the close of the bar of the change, and each side gets its part. So the two **P&L** rows differ.
+- The sides add up to the whole run, except the drawdown.
+- An open position is not in the trade rows. It has its own line: "1 open position, opened while yields were falling: +4.20 (not in the trade rows)."
+- With short trades in the run the headings say "(long leg)": only the long trades are divided.
+- With fewer than 30 closed trades on a side the box says "Too few trades to judge", and the win rate and average trade of that side are pale. With 30 or more on both it says "Enough trades to compare, but not a proof".
+- *A difference between the sides is no forecast.* It is one ticker and one period, and the sides follow each other only some tens of times in several years. Check the same split on other tickers and in another period.
+- *Weakness in recessions.* In a recession yields fall together with stocks: in 2001, 2008 and March 2020 falling yields did not mean a good time for stocks.
+- After Optimize the tab shows the best result only. It was chosen on the whole period, so this is not a test of the split.
+
+| Message | Meaning / what to do |
+|---|---|
+| "N of M bars have no known side (…)" | The reason is in brackets. If yields are missing, press **Load rates**, then **Run again**; after Optimize see below. |
+| "Yields were rising during the whole run." | The run has bars of one side only; the other column shows "—". |
+| "The strategy made no trades." | The trade rows show "—"; the time rows still show Buy & Hold. |
+| "Run the backtest again to see the results by side." | The result was calculated without this division. |
+
+<a id="intervals-load-rates"></a>
+**Load rates after Optimize**
+- When no rule of the strategies reads the US 2Y yield, the button after the load is **Update results**. It only divides the finished result again: no combination is tested again, and the best parameters and trades stay the same.
+- When a rule reads the yield, the new values can change the trades, so the button is **Run again**: it starts the whole search anew. The same button is shown when the app cannot tell, e.g. after a page reload during the run.
+- "The server no longer has this optimization, so its results cannot be updated": the server was restarted, or a newer optimization has run. **Run again** starts the whole search anew.
 
 ### 4.5 Saving a case
 
@@ -576,6 +633,9 @@ An optimization or screening job is running. Stop it or wait.
 
 **How do I backtest the best parameters after an optimization?**
 Copy the values from **Best Parameters** into the Backtest form, or click **Save case**, switch to **Backtest** and **Load** the case (it holds the best values). With stability on, **Apply params** on a level does it for that level's Fit-best values.
+
+**My strategy earned more while yields were falling. Should I trade only then?**
+The tab [Intervals](#intervals-tab) measures the past; it is no forecast. Look at the number of trades on each side first, then at other tickers and periods.
 
 **How do I exclude a parameter from the optimization?**
 Set Min = Max. It stays fixed at that value.
