@@ -80,6 +80,7 @@ The **Date Range** block of the Strategy Backtester.
 - "Today" is the exchange's today, not your computer's: New York for US tickers, Moscow for MOEX tickers. Near midnight these can differ by a day from your local date.
 - Pressing Enter in a date field does not start the run.
 - Dates are calendar days; no time of day is entered.
+- A date is taken once its year is complete, from 1950 to 2100; an unfinished or other year is dropped when you leave the field.
 
 ### 1.6 Time zones you see
 

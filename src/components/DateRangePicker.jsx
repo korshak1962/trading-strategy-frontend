@@ -1,6 +1,64 @@
 // src/components/DateRangePicker.jsx
+import { useState } from 'react';
 import './DateRangePicker.css';
 import { exchangeTodayLocalDate, US_ZONE } from '../utils/dates';
+
+// Date <-> the input's local 'YYYY-MM-DD' (toISOString() / new Date('YYYY-MM-DD') would use UTC and
+// can shift the day)
+const pad = (n) => String(n).padStart(2, '0');
+const formatDateForInput = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+const MIN_YEAR = 1950; // above 1920, which 2020 typed over 2019 passes
+const MAX_YEAR = 2100;
+
+// Local midnight of a complete date, else null: the field is empty, or its year is still being typed
+// (the browser reports 0002, 0020, 0202 on the way to 2020, and new Date(2, ..) means 1902; typed over
+// 2018 in the same field it reports 0182, 1820, 8202, 2020).
+const parseCompleteDate = (text) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  return year < MIN_YEAR || year > MAX_YEAR ? null : new Date(year, month - 1, day);
+};
+
+// Enter in a date field must not submit the form (it would start a possibly long run).
+const preventEnterSubmit = (e) => {
+  if (e.key === 'Enter') e.preventDefault();
+};
+
+// One date field. An incomplete value stays here as `draft` and is shown back to the browser as is:
+// writing the committed date over it would reset the digits typed so far. The draft ends with a
+// complete date, on blur, and when the committed date changes from outside. `max` also caps the year
+// at 4 digits.
+const DateInput = ({ value, onChange, max = '9999-12-31', ...inputProps }) => {
+  const committed = formatDateForInput(value);
+  const [draft, setDraft] = useState(null);
+  const [draftOf, setDraftOf] = useState(committed);
+  if (draftOf !== committed) {
+    setDraftOf(committed);
+    setDraft(null);
+  }
+
+  const handleChange = (e) => {
+    const date = parseCompleteDate(e.target.value);
+    setDraft(date ? null : e.target.value);
+    if (date) onChange(date);
+  };
+
+  return (
+    <input
+      {...inputProps}
+      type="date"
+      value={draft ?? committed}
+      onChange={handleChange}
+      onBlur={() => setDraft(null)}
+      onKeyDown={preventEnterSubmit}
+      max={max}
+      className="date-input"
+    />
+  );
+};
 
 // `zone`: the selected ticker's exchange zone. Presets end on the EXCHANGE's today
 // (decision 0.18), not the browser's.
@@ -12,29 +70,6 @@ const DateRangePicker = ({
   startDate, endDate, onStartDateChange, onEndDateChange, zone = US_ZONE,
   tradeStart = null, onTradeStartChange = null, onTradeStartReset = null, tradeStartHint = null,
 }) => {
-  // Format date for input as local YYYY-MM-DD (toISOString() would use UTC and can shift the day)
-  const pad = (n) => String(n).padStart(2, '0');
-  const formatDateForInput = (date) => {
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  };
-
-  // Parse 'YYYY-MM-DD' as local midnight (new Date('YYYY-MM-DD') would parse it as UTC midnight)
-  const parseInputDate = (dateString) => {
-    const [y, m, d] = dateString.split('-').map(Number);
-    return new Date(y, m - 1, d);
-  };
-
-  // Ignore an empty value (cleared field) so state never holds an Invalid Date
-  const handleChange = (onChange) => (e) => {
-    if (!e.target.value) return;
-    onChange(parseInputDate(e.target.value));
-  };
-
-  // Enter in a date field must not submit the form (it would start a possibly long run).
-  const preventEnterSubmit = (e) => {
-    if (e.key === 'Enter') e.preventDefault();
-  };
-
   return (
     <div className="date-range-picker">
       <h3 className="date-range-title">Date Range</h3>
@@ -42,25 +77,19 @@ const DateRangePicker = ({
       <div className="date-grid">
         <div className="date-field">
           <label className="date-label">Start Date</label>
-          <input
-            type="date"
-            value={formatDateForInput(startDate)}
-            onChange={handleChange(onStartDateChange)}
-            onKeyDown={preventEnterSubmit}
+          <DateInput
+            value={startDate}
+            onChange={onStartDateChange}
             max={formatDateForInput(endDate)}
-            className="date-input"
           />
         </div>
         
         <div className="date-field">
           <label className="date-label">End Date</label>
-          <input
-            type="date"
-            value={formatDateForInput(endDate)}
-            onChange={handleChange(onEndDateChange)}
-            onKeyDown={preventEnterSubmit}
+          <DateInput
+            value={endDate}
+            onChange={onEndDateChange}
             min={formatDateForInput(startDate)}
-            className="date-input"
           />
         </div>
       </div>
@@ -69,15 +98,12 @@ const DateRangePicker = ({
         <div className="trade-start-field" data-testid="trade-start-field">
           <label className="date-label" htmlFor="trade-start-input">Trade start</label>
           <div className="trade-start-row">
-            <input
+            <DateInput
               id="trade-start-input"
-              type="date"
-              value={formatDateForInput(tradeStart || startDate)}
-              onChange={handleChange(onTradeStartChange)}
-              onKeyDown={preventEnterSubmit}
+              value={tradeStart || startDate}
+              onChange={onTradeStartChange}
               min={formatDateForInput(startDate)}
               max={formatDateForInput(endDate)}
-              className="date-input"
               data-testid="trade-start-input"
             />
             <button
