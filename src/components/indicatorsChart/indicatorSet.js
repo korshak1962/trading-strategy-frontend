@@ -152,7 +152,7 @@ export const specOf = (item, descriptor = null) => {
 export const levelsLabel = (params, variant = null) =>
   `Levels (${variant ? `${variant}, ` : ''}${params?.allZones ? 'all' : `N ${params?.nearestN}`}, strength ≥ ${params?.minStrength})`;
 
-/** 'SMA(50)', 'IBS', 'Corr(60, QQQ)', 'Kairi(20)', 'Kairi(20, ATR)', 'Channels', 'Levels', 'Volume profile'. */
+/** 'SMA(50)', 'IBS', 'Corr(60, QQQ)', 'Kairi(20)', 'Kairi(20, ATR)', 'US 2Y yield SMA (50 days)', 'Channels', 'Levels', 'Volume profile'. */
 export const itemLabel = (item, descriptor) => {
   if (item.kind === CHANNELS) return 'Channels';
   if (item.kind === LEVELS) return 'Levels';
@@ -160,6 +160,7 @@ export const itemLabel = (item, descriptor) => {
   if (item.kind === INTERVALS) return 'Yield intervals';
   const name = descriptor?.displayName || item.name || item.kind;
   const { n, benchmark, mode } = specOf(item, descriptor);
+  if (descriptor?.daily === true && n !== null) return `${name} (${n} days)`;
   const args = [n, benchmark, mode].filter((a) => a !== null && a !== undefined);
   return args.length ? `${name}(${args.join(', ')})` : name;
 };

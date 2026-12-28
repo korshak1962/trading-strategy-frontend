@@ -113,6 +113,10 @@ export const periodSoFar = (tf) => `${timeframeLabel(tf).toLowerCase()} so far`;
 export const timeframeRank = (tf) => state.codes.indexOf(tf);
 /** Is `a` longer than `b` (false when one of them is unknown). */
 export const isLongerTimeframe = (a, b) => isTimeframe(a) && isTimeframe(b) && timeframeRank(a) > timeframeRank(b);
+// Trading days in one bar of a timeframe longer than a day; one that is not here has no such number.
+const DAYS_PER_BAR = Object.freeze({ WEEK: 5, MONTH: 21 });
+/** About how many trading days a bar has: 5 for a week; null for a day, a shorter or an unknown timeframe. */
+export const tradingDaysPerBar = (tf) => DAYS_PER_BAR[tf] ?? null;
 /** The shortest of `tfs`, null for none. */
 export const shortestTimeframe = (tfs) => (tfs || []).reduce((a, b) => (a == null || isLongerTimeframe(a, b) ? b : a), null);
 

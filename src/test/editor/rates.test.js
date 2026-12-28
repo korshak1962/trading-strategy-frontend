@@ -9,7 +9,7 @@ import { getIndicatorCatalog, setIndicatorCatalog, unitLabel } from '../../api/i
 import { fromConditionDTO, toConditionDTO, fromOperand, toOperand } from '../../api/screenerApi';
 import { fromAnyConditionDTO, previewConstructed, toAnyConditionDTO } from '../../api/constructedApi';
 import { sourceGroups, transition } from '../../components/strategyConstructor/operandSource';
-import { axisHintFor, constructedErrorHint, dailyLengthsOf, newAxis, validateStagedCondition, withClosedPeriod } from '../../components/strategyConstructor/constructedFormat';
+import { axisHintFor, constructedErrorHint, dailyLengthsOf, newAxis, parseThresholdName, thresholdTextsOf, validateStagedCondition, withClosedPeriod } from '../../components/strategyConstructor/constructedFormat';
 import { conditionCaption, evalTfOf, reasonText, isProvisionalOperand, validateCondition } from '../../components/universeScreener/conditionFormat';
 import { CompareConditionRow } from '../../components/universeScreener/ConditionRows';
 import { conditionText } from '../../utils/displayLabels';
@@ -103,9 +103,10 @@ describe('the operand', () => {
 
   it('captions', () => {
     expect(conditionCaption(compare(slope(), num(0)), 'DAY')).toBe('DAILY US2Y_SLP(20)[0] < 0');
-    expect(conditionText(compare(slope(), num(0)))).toBe('US 2Y yield slope (20) is below 0');
+    expect(conditionText(compare(slope(), num(0)))).toBe('US 2Y yield slope (20 days) is below 0');
     expect(conditionText(compare(us2y({ offset: -1 }), us2y({ kind: 'US2Y_SMA', n: 50, offset: -3 }))))
-      .toBe("the previous day's US 2Y yield is below US 2Y yield SMA (50) 3 days ago");
+      .toBe("the previous day's US 2Y yield is below US 2Y yield SMA (50 days) 3 days ago");
+    expect(conditionText(compare(slope({ n: '' }), num(0)))).toBe('US 2Y yield slope (? days) is below 0');
   });
 });
 
@@ -135,7 +136,7 @@ describe('the comparison', () => {
 
   it('client checks: length, unit, tolerance', () => {
     expect(validateCondition(compare(slope(), num(0)))).toEqual([]);
-    expect(validateCondition(compare(slope({ n: 3 }), num(0)))[0]).toMatch(/length must be a whole number 5\.\.250/);
+    expect(validateCondition(compare(slope({ n: 3 }), num(0)))[0]).toMatch(/length must be a whole number 5\.\.250 days/);
     expect(validateCondition(compare(us2y(), close()))[0]).toMatch(/is in % a year.*US 2Y yield compares with its own SMA or a number/);
     expect(validateCondition(compare(slope(), num(0), { tolerancePct: 1 }))[0]).toMatch(/tolerance/);
     expect(validateStagedCondition(compare(slope(), num(0)))).toEqual([]);
@@ -298,6 +299,27 @@ describe('Optimize', () => {
     const text = (name) => getParamDescription('Constructed:1@1', name, null, null, days);
     expect(text('R1.C2.right.n')).toMatch(/in days, not bars/);
     expect(text('R1.C1.left.n')).toMatch(/in bars of its timeframe/);
+  });
+
+  it('a length in days says so in its name; an axis when it feeds such lengths only', () => {
+    const link = (axis) => [{ sign: 1, axis }];
+    const bars = { kind: 'SMA', n: 50, tf: 'DAY', offset: 0 };
+    const remembered = { kind: 'AT_ENTRY', tf: 'RUN', offset: 0, x: slope() };
+    const rule = {
+      id: 1,
+      conditions: [
+        { id: 1, condition: compare(slope(), num(0)), links: { 'left.n': link('$Len'), 'right.const': link('$Level') } },
+        { id: 2, condition: compare(slope(), remembered), links: { 'right.x.n': link('$Len'), 'left.n': link('$Both') } },
+        { id: 3, condition: compare(close(), bars), links: { 'right.n': link('$Both') } },
+      ],
+    };
+    const texts = thresholdTextsOf([rule]);
+    expect(parseThresholdName('R1.C1.left.n', texts).label).toBe('R1 · 1 · left length, days');
+    expect(parseThresholdName('R1.C3.right.n', texts).label).toBe('R1 · 3 · right length');
+    expect(texts.$Len).toBe('$Len, days');
+    expect(texts).not.toHaveProperty('$Both');
+    expect(texts).not.toHaveProperty('$Level');
+    expect(getParamDescription('Constructed:1@1', '$Len', null, null, dailyLengthsOf([rule]))).toMatch(/days, not bars\.$/);
   });
 });
 

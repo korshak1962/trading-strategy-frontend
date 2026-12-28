@@ -196,6 +196,8 @@ const FIELD_LABEL = {
 export const THRESHOLD_FIELDS = Object.freeze(Object.keys(FIELD_LABEL));
 const THRESHOLD_RE = new RegExp(`^R(\\d+)\\.C(\\d+)\\.(${THRESHOLD_FIELDS.map((f) => f.replace('.', '\\.')).join('|')}|(?:left|right)\\.[A-Za-z][A-Za-z0-9]*)$`);
 
+const THRESHOLD_HEAD_RE = /^R\d+\.C\d+\./;
+
 /** `left position`: a decimal parameter of a side by its own label (the name before the metadata is there); null for another field. */
 const sideParamLabel = (field) => {
   const p = sideParamOf(field);
@@ -222,11 +224,12 @@ const levelSuffix = (level) => LEVEL_SUFFIX[Number(level) || 0] ?? '';
 
 /**
  * `{"R1.C2.min": "Width, % of price, min", …}`: the thresholds of a constructed version whose field name alone does not
- * say what they are - the bounds of a channel condition and the number a Channel width is compared with
- * (designer_channel_width_backtest_v1 §4). The same names in Backtest, Optimize and Best Parameters.
+ * say what they are - the bounds of a channel condition, the number a Channel width is compared with
+ * (designer_channel_width_backtest_v1 §4) and the lengths in days (`left length, days`, an axis `$Len, days`). The same names in Backtest, Optimize and Best Parameters.
  */
 export const thresholdTextsOf = (rules) => {
-  const out = {};
+  const out = Object.fromEntries([...dailyLengthsOf(rules)].map((name) => [name,
+    `${isAxisName(name) ? name : FIELD_LABEL[name.replace(THRESHOLD_HEAD_RE, '')]}, days`]));
   (rules || []).forEach((r) => (r.conditions || []).forEach((rc) => {
     const c = rc?.condition;
     if (r.id == null || rc?.id == null || !c) return;
@@ -262,9 +265,28 @@ export const channelMetricsOf = (rules) => {
   return out;
 };
 
-/** The names of the lengths that count days, not bars (`R1.C1.left.n` of an interest rate's average). */
-export const dailyLengthsOf = (rules) => new Set((rules || []).flatMap((r) => (r.conditions || []).flatMap((rc) => (
-  ['left', 'right'].filter((side) => isDailyKind(rc?.condition?.[side]?.kind)).map((side) => `R${r.id}.C${rc.id}.${side}.n`)))));
+/** Is the field at `suffix` (`left.n`, `right.x.n`) the length of a value with one number a day? */
+const isDailyLength = (condition, suffix) => {
+  const path = suffix.split('.');
+  return path.pop() === 'n' && isDailyKind(path.reduce((node, key) => node?.[key], condition)?.kind);
+};
+
+/**
+ * The names of the lengths that count days, not bars: `R1.C1.left.n` of an interest rate's average, and an axis
+ * that only such lengths are linked to.
+ */
+export const dailyLengthsOf = (rules) => {
+  const names = new Set();
+  const axes = new Map(); // axis -> does it feed daily lengths only
+  (rules || []).forEach((r) => (r.conditions || []).forEach((rc) => {
+    ['left.n', 'right.n'].filter((s) => isDailyLength(rc?.condition, s)).forEach((s) => names.add(`R${r.id}.C${rc.id}.${s}`));
+    Object.entries(rc?.links || {}).forEach(([suffix, terms]) => (terms || []).forEach(({ axis }) => {
+      axes.set(axis, axes.get(axis) !== false && isDailyLength(rc.condition, suffix));
+    }));
+  }));
+  axes.forEach((daily, axis) => { if (daily) names.add(axis); });
+  return names;
+};
 
 // Order of a condition's thresholds in the lists: min before max (a channel condition's bounds).
 const FIELD_ORDER = ['left.n', 'min', 'max', 'right.const', 'right.n', 'tolerancePct', 'margin.k', 'margin.n', 'strength', 'bars'];
@@ -1831,7 +1853,7 @@ const HINT = Object.freeze({
   runTfScreener: 'The RUN timeframe exists only inside constructed strategies, not in screener filters.',
   linkedInvalid: 'A linked threshold is invalid on that point of the axes\' grid: narrow the axis range (Min / Max) or change the link.',
   axisOutOfRange: 'An axis value is outside its allowed range: change the axis Min / Max (or its fixed value).',
-  lengthRange: 'A length must be a whole number of bars within the range shown in the message (SMA and SMA tilt: a stored length).',
+  lengthRange: 'A length must be a whole number of bars (of days for the US 2Y yield) within the range shown in the message (SMA and SMA tilt: a stored length).',
   smaNotStored: 'An SMA length the strategy needs is not stored (or stale) for this ticker / timeframe: '
     + 'narrow the length axis to stored lengths, or calculate that SMA first.',
   linkKind: 'A link must use an axis of the same kind: a length with a length axis, a tolerance with a tolerance axis.',

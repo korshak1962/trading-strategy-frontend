@@ -17,7 +17,7 @@ const valueText = (v, unit) => {
   return unit === 'YIELD_PCT' ? yieldText(v) : String(v);
 };
 
-/** "below 0", "at or above 4.50 %", "above US 2Y yield SMA (50) 4.78 %"; null without an operator or a number. */
+/** "below 0", "at or above 4.50 %", "above US 2Y yield SMA (50 days) 4.78 %"; null without an operator or a number. */
 const comparisonText = (c) => {
   const word = { GT: 'above', GTE: 'at or above', LT: 'below', LTE: 'at or below' }[c.op];
   if (!word || !isNum(c.threshold)) return null;

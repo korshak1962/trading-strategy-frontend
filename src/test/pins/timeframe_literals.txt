@@ -1,6 +1,7 @@
 # Timeframe codes allowed in the code of src/ (test/guard/timeframeLiterals.test.js): file | count | reason | until
 # until = the work package that removes it, or "stays"
 api/constructedApi.js | 1 | a starting value, or a default for a value without a timeframe | stays
+api/timeframes.js | 2 | trading days in a bar, for the text of a length in days | stays
 api/screenerApi.js | 7 | a starting value, or a default for a value without a timeframe | stays
 App.jsx | 5 | a starting value, or a default for a value without a timeframe | stays
 components/downloader/DataCheckPanel.jsx | 1 | what a download source delivers, not a limit of a strategy | stays

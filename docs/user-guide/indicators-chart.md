@@ -165,7 +165,7 @@ Notes:
 - **Kairi** does not need a stored SMA (it computes the mean itself); **SMA** and **SMA tilt** do.
 - **Lowest** / **Highest** at a bar include that bar, so the close never breaks the line of its own bar. A breakout (as a strategy with **Bars back** −1 sees it) is a close above the **Highest** line of the *previous* bar.
 - RSI and ATR start their smoothing at the first bar of the ticker's whole history, so their values on your chart do not depend on **From**.
-- A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**, **Highest(20, CLOSE)** (the default price is not written: **Lowest(10)**).
+- A chip label shows the parameters: **SMA(50)**, **Corr(60, QQQ)**, **Kairi(20)** (the default % form is not written), **Kairi(20, ATR)**, **Highest(20, CLOSE)** (the default price is not written: **Lowest(10)**). A length in days says so: **US 2Y yield slope (100 days)**.
 
 <a id="us-2y-yield"></a>
 **US 2Y yield on the chart.** The menu group **Rates** draws the yield of 2-year US Treasury notes, on every timeframe:
@@ -173,10 +173,11 @@ Notes:
 | Menu name | What it shows | Parameter (default, range) | Unit | Warm-up |
 |---|---|---|---|---|
 | **US 2Y yield** | The yield itself, two decimals. | none | % a year | 1 day |
-| **US 2Y yield SMA** | The average of the last n daily values, two decimals. | Number of daily values (20; 5–250, step 5) | % a year | n days |
-| **US 2Y yield slope** | How fast that average rises or falls over its last 5 values, with its sign and four decimals: **+0.0096**. Above 0: yields are rising; below 0: falling. | Number of daily values (20; 5–250, step 5) | pp per day | n + 4 days |
+| **US 2Y yield SMA** | The average of the last n daily values, two decimals. | **Length, days** (20; 5–250, step 5) | % a year | n days |
+| **US 2Y yield slope** | How fast that average rises or falls over its last 5 values, with its sign and four decimals: **+0.0096**. Above 0: yields are rising; below 0: falling. | **Length, days** (20; 5–250, step 5) | pp per day | n + 4 days |
 
-- *Days, not bars.* The yield has one value a day. The length counts daily values on every timeframe, and all bars of one day show the same value.
+- *Days, not bars.* The yield has one value a day, and the length counts these daily values on every timeframe. Switching the timeframe does not change the line, only how often it is drawn: 100 days on **Day** and 100 days on **Week** are the same average, on **Week** with one point a week. For a smoother or a faster line change the length, not the timeframe.
+- *Days in weeks and months.* On **Week** and **Month** the dialog converts the number you type: "100 days ≈ 20 weeks. The same on every timeframe." (5 trading days a week, about 21 a month). It is only a help for reading; the length stays in days. On **Day** and shorter timeframes the line says "Days, not bars. The same on every timeframe."
 - *The value a strategy sees.* The yield of a day is published after the close, so a bar shows the value of the day before (a week or month bar: of the day before its last session). The tooltip names the day: "4.86 % (of 2026-12-23)".
 - *The same for every ticker.* The line does not depend on the ticker. It can also be drawn on a MOEX ticker, for information: its chip then says "chart only", because strategies and filters use it on US tickers only.
 - *Missing value.* On a bar that needs a day which is not loaded the line has a gap, the tooltip says "US 2Y yield not loaded for 2026-12-23", and the chip shows the day with the button **Load rates** (section 3.5).
@@ -419,7 +420,7 @@ These grey messages are not errors. A red message is a request error (try again)
 
 **Purpose.** Shades the time in which US 2Y yields were rising or falling, *as known on each bar*. US tickers only.
 
-**How to:** **+ Add indicator** → **Yield intervals**. The chip shows both colours and the settings, "SMA 20 · band 0.005". **●** hides and shows the shading, **×** removes it.
+**How to:** **+ Add indicator** → **Yield intervals**. The chip shows both colours and the settings, "SMA 20 days · band 0.005". **●** hides and shows the shading, **×** removes it.
 
 **Behavior**
 - Amber = **Yields rising**, violet = **Yields falling**: a faint shade in every pane and a solid strip at the bottom of the price pane.

@@ -106,7 +106,7 @@ const AXIS_DESCRIPTION = 'Axis (linked parameter): every threshold linked to it 
  * Tooltip of a parameter. `note`: the description the backend gives (an axis note of a constructed
  * strategy, StrategyInfoDTO.paramNotes) - wins over everything else. `metrics`: the channel metric
  * of each condition of the strategy (channelMetricsOf, `{"R1.C1": "SLOPE_PCT_YEAR"}`). `dailyLengths`: the names of
- * its lengths in days (dailyLengthsOf).
+ * its lengths in days (dailyLengthsOf), an axis of such lengths too.
  * Null for an unknown parameter: InfoTooltip then shows no icon.
  */
 export function getParamDescription(strategyName, paramName, note = null, metrics = null, dailyLengths = null) {
@@ -114,7 +114,7 @@ export function getParamDescription(strategyName, paramName, note = null, metric
   // the strategy's Min channel width (channelMinWidth.pct / .<timeframe>.atr …, stage 3 of designer_channel_min_width_v1 §8)
   const width = minWidthParamOf(paramName);
   if (width) return width.tf ? `${ownWidthTooltip(width.tf)} ${MIN_WIDTH_PARAM_TOOLTIP}` : MIN_WIDTH_PARAM_TOOLTIP;
-  if (AXIS_RE.test(paramName || '')) return AXIS_DESCRIPTION;
+  if (AXIS_RE.test(paramName || '')) return dailyLengths?.has(paramName) ? `${AXIS_DESCRIPTION} Its values are days, not bars.` : AXIS_DESCRIPTION;
   const threshold = THRESHOLD_NAME_RE.exec(paramName || '');
   if (threshold) {
     const text = dailyLengths?.has(paramName) ? DAILY_LENGTH_DESCRIPTION : thresholdDescription(threshold[2], metrics?.[threshold[1]]);

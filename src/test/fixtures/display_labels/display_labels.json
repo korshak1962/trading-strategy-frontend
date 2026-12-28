@@ -42947,93 +42947,93 @@
    "expect" : {
     "editor" : {
      "rules" : [
-      "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-      "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+      "R1 Buy: US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+      "R2 Sell: US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
      ],
      "conditions" : [
       [
-       "US 2Y yield slope (20) is below 0",
-       "US 2Y yield is above US 2Y yield SMA (20)",
+       "US 2Y yield slope (20 days) is below 0",
+       "US 2Y yield is above US 2Y yield SMA (20 days)",
        "the previous day's US 2Y yield is at or above 4.5",
        "US 2Y yield 3 days ago is below US 2Y yield",
-       "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+       "US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago"
       ],
       [
-       "US 2Y yield slope (20) is above 0",
-       "US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "US 2Y yield slope (20 days) is above 0",
+       "US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ]
      ]
     },
     "run" : {
      "DAY" : {
       "rules" : [
-       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "R1 Buy: US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "conditions" : [
        [
-        "US 2Y yield slope (20) is below 0",
-        "US 2Y yield is above US 2Y yield SMA (20)",
+        "US 2Y yield slope (20 days) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20 days)",
         "the previous day's US 2Y yield is at or above 4.5",
         "US 2Y yield 3 days ago is below US 2Y yield",
-        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+        "US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago"
        ],
        [
-        "US 2Y yield slope (20) is above 0",
-        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+        "US 2Y yield slope (20 days) is above 0",
+        "US 2Y yield slope (20 days) is below 0 within the last 5 bars"
        ]
       ],
       "rulesTab" : [
-       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "legend" : [ ]
      },
      "HOUR" : {
       "rules" : [
-       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "R1 Buy: US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "conditions" : [
        [
-        "US 2Y yield slope (20) is below 0",
-        "US 2Y yield is above US 2Y yield SMA (20)",
+        "US 2Y yield slope (20 days) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20 days)",
         "the previous day's US 2Y yield is at or above 4.5",
         "US 2Y yield 3 days ago is below US 2Y yield",
-        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+        "US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago"
        ],
        [
-        "US 2Y yield slope (20) is above 0",
-        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+        "US 2Y yield slope (20 days) is above 0",
+        "US 2Y yield slope (20 days) is below 0 within the last 5 bars"
        ]
       ],
       "rulesTab" : [
-       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "legend" : [ ]
      },
      "WEEK" : {
       "rules" : [
-       "R1 Buy: US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "R2 Sell: US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "R1 Buy: US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "R2 Sell: US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "conditions" : [
        [
-        "US 2Y yield slope (20) is below 0",
-        "US 2Y yield is above US 2Y yield SMA (20)",
+        "US 2Y yield slope (20 days) is below 0",
+        "US 2Y yield is above US 2Y yield SMA (20 days)",
         "the previous day's US 2Y yield is at or above 4.5",
         "US 2Y yield 3 days ago is below US 2Y yield",
-        "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+        "US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago"
        ],
        [
-        "US 2Y yield slope (20) is above 0",
-        "US 2Y yield slope (20) is below 0 within the last 5 bars"
+        "US 2Y yield slope (20 days) is above 0",
+        "US 2Y yield slope (20 days) is below 0 within the last 5 bars"
        ]
       ],
       "rulesTab" : [
-       "US 2Y yield slope (20) is below 0 and US 2Y yield is above US 2Y yield SMA (20) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago",
-       "US 2Y yield slope (20) is above 0 and US 2Y yield slope (20) is below 0 within the last 5 bars"
+       "US 2Y yield slope (20 days) is below 0 and US 2Y yield is above US 2Y yield SMA (20 days) and the previous day's US 2Y yield is at or above 4.5 and US 2Y yield 3 days ago is below US 2Y yield and US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago",
+       "US 2Y yield slope (20 days) is above 0 and US 2Y yield slope (20 days) is below 0 within the last 5 bars"
       ],
       "legend" : [ ]
      }
@@ -43169,11 +43169,11 @@
    "expect" : {
     "screener" : {
      "conditions" : [
-      "US 2Y yield slope (20) is below 0",
-      "US 2Y yield is above US 2Y yield SMA (20)",
+      "US 2Y yield slope (20 days) is below 0",
+      "US 2Y yield is above US 2Y yield SMA (20 days)",
       "the previous day's US 2Y yield is at or above 4.5",
       "US 2Y yield 3 days ago is below US 2Y yield",
-      "US 2Y yield slope (50) is above US 2Y yield slope (50) 5 days ago"
+      "US 2Y yield slope (50 days) is above US 2Y yield slope (50 days) 5 days ago"
      ]
     }
    }

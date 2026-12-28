@@ -89,7 +89,7 @@ describe('the block', () => {
   });
 
   it('settings and the tooltip: side, since, slope; the reason of an unknown side; nothing outside', () => {
-    expect(settingsText(IV)).toBe('SMA 20 · band 0.005');
+    expect(settingsText(IV)).toBe('SMA 20 days · band 0.005');
     expect(intervalAtBar(IV, 2, { timeframe: 'DAY', slope: { value: 0.0096, date: '2026-12-23' } })).toEqual(
       { label: 'Yields rising', value: 'since 2026-12-02', tone: 'rising', note: 'slope +0.0096 pp per day (yield of 2026-12-23)' });
     expect(intervalAtBar(IV, 5, { timeframe: 'DAY' })).toEqual({ label: 'Yields falling', value: 'since 2026-12-15', tone: 'falling',
@@ -173,7 +173,7 @@ describe('Indicators Chart: chip, saved set', () => {
   it('states of the chip', () => {
     expect(chip({})).toMatchObject({ state: 'ok', message: null, swatches: [toneColor('rising'), toneColor('falling')] });
     expect(chip({ loading: true }).state).toBe('loading');
-    expect(chip({ intervals: IV })).toMatchObject({ state: 'stale', sub: 'SMA 20 · band 0.005',
+    expect(chip({ intervals: IV })).toMatchObject({ state: 'stale', sub: 'SMA 20 days · band 0.005',
       message: 'US 2Y yield not loaded for 2026-12-10', load: { codes: ['US2Y'], lastMissing: '2026-12-10' } });
     expect(chip({ intervals: readIntervals({ ...RAW, unknown: [] }) })).toMatchObject({ state: 'ok' });
     expect(chip({ intervals: readIntervals({ ...RAW, list: [] }) })).toMatchObject({ state: 'inactive', message: 'No yield data for this period' });
@@ -195,7 +195,7 @@ describe('Indicators Chart: chip, saved set', () => {
 describe('toolbar row of a result', () => {
   it('legend, settings without a way to change them; Load rates when nothing is known', () => {
     const html = render(IntervalLayerControl, { intervals: IV, on: false, onToggle: () => {}, rerun: RERUN });
-    expect(textOf(html)).toMatch(/Yield intervals .* Yields rising Yields falling SMA 20 · band 0\.005/);
+    expect(textOf(html)).toMatch(/Yield intervals .* Yields rising Yields falling SMA 20 days · band 0\.005/);
     expect(html).not.toContain('Change');
     expect(html).not.toContain('checked=""');
     const empty = readIntervals({ ...RAW, list: [] });

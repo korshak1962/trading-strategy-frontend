@@ -258,7 +258,7 @@ export const validateOperand = (o, side, allowRun, inside = null) => {
     const n = Number(o.n);
     const okInt = p.integer ? Number.isInteger(n) : Number.isFinite(n);
     if (o.n === '' || o.n == null || !okInt || (p.min != null && n < p.min) || (p.max != null && n > p.max)) {
-      errs.push(`${kindName(o.kind)} length must be ${p.integer ? 'a whole number ' : ''}${p.min ?? '…'}..${p.max ?? '…'}`);
+      errs.push(`${kindName(o.kind)} length must be ${p.integer ? 'a whole number ' : ''}${p.min ?? '…'}..${p.max ?? '…'}${isDailyKind(o.kind) ? ' days' : ''}`);
     }
   }
   const bp = benchmarkParamOf(o.kind);

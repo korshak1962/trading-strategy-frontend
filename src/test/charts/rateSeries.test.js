@@ -1,8 +1,11 @@
 // Interest rates on the Indicators Chart (screener designer_yield_2y_v1.md §3, architect_yield_2y_v1.md §6): the
 // catalog, panes, chip states, the saved set, the step line and the day of a value in the tooltip.
 import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { LineType } from 'lightweight-charts';
-import { chartDescriptors, otherMarketNote, rateChipState } from '../../components/indicatorsChart/rateSeries';
+import IndicatorParamsDialog from '../../components/indicatorsChart/IndicatorParamsDialog';
+import { chartDescriptors, daysLengthHint, otherMarketNote, rateChipState } from '../../components/indicatorsChart/rateSeries';
 import { itemLabel, sanitizeItems } from '../../components/indicatorsChart/indicatorSet';
 import { paneKeyOf, paneRankOf } from '../../components/charts/workspace/panes';
 import { dateAtBar } from '../../components/charts/workspace/bars';
@@ -54,6 +57,31 @@ describe('chip states', () => {
     expect(state(ru, { firstDate: '2025-01-06' })).toMatchObject({ state: null, message: 'from 2025-01-06' });
     expect(state(ru, { values: [null], issue: { code: 'RATES_OFF', message: 'x' } })).toMatchObject({ state: 'inactive', load: null });
     expect(state(byName('RU_KEY'), { values: [null], firstDate: null, lastDate: null }).load.codes).toEqual(['RU_KEY']);
+  });
+});
+
+describe('a length in days', () => {
+  it('the label names the unit, other indicators keep theirs', () => {
+    expect(itemLabel({ kind: 'US2Y_SLP', params: { n: 100 } }, SLOPE)).toBe('US 2Y yield slope (100 days)');
+    expect(itemLabel({ kind: 'US2Y_SMA', params: { n: 50 } }, SMA)).toBe('US 2Y yield SMA (50 days)');
+    expect(itemLabel({ kind: 'US2Y', params: {} }, US2Y)).toBe('US 2Y yield');
+    expect(itemLabel({ kind: 'SMA', params: { n: 50 } }, { displayName: 'SMA' })).toBe('SMA(50)');
+  });
+
+  it.each([
+    ['100', 'WEEK', '100 days ≈ 20 weeks.'], ['5', 'WEEK', '5 days ≈ 1 week.'], ['3', 'WEEK', '3 days: less than a week.'],
+    ['100', 'MONTH', '100 days ≈ 5 months.'], ['20', 'MONTH', '20 days: less than a month.'], ['21', 'MONTH', '21 days ≈ 1 month.'],
+    ['100', 'DAY', 'Days, not bars.'], ['100', 'HOUR', 'Days, not bars.'], ['', 'WEEK', 'Days, not bars.'],
+  ])('%s on %s: %s', (n, tf, text) => {
+    expect(daysLengthHint(n, tf)).toBe(`${text} The same on every timeframe.`);
+  });
+
+  it('the dialog: the field is in days, with the line under it', () => {
+    const dialog = (descriptor, chartTf) => renderToStaticMarkup(createElement(IndicatorParamsDialog, {
+      kind: descriptor.name, descriptor, item: null, defaultColor: '#112233', meta: null, chartTf, onSubmit: () => {}, onCancel: () => {},
+    }));
+    expect(dialog(SLOPE, 'WEEK')).toMatch(/Length, days.*20 days ≈ 4 weeks\. The same on every timeframe\./s);
+    expect(dialog({ name: 'SMA', displayName: 'SMA', params: [{ name: 'n', defaultValue: 50 }] }, 'WEEK')).not.toMatch(/days/);
   });
 });
 

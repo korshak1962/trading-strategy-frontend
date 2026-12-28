@@ -1356,6 +1356,16 @@ export const getConstructedMeta = async () => {
   return meta;
 };
 
+let catalogAnswer = null;
+/**
+ * The operand catalog for the run forms, which open without the constructor (is a length in days?): the metadata is
+ * asked once, a failure is asked again by the next caller. Never rejects: without it the plain names stay.
+ */
+export const loadOperandCatalog = () => {
+  catalogAnswer ??= getConstructedMeta().then(() => {}, () => { catalogAnswer = null; });
+  return catalogAnswer;
+};
+
 let ownWidthAnswer = null;
 /** `meta.channelMinWidth.ownTimeframes` for the run forms ([] when the server does not say); asked once, a failure is asked again. */
 export const getOwnWidthTimeframes = () => {

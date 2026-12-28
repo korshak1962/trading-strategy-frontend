@@ -67,7 +67,8 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
     const key = constructedKeyOfRow(p, constructed);
-    return (key && parseThresholdName(p.paramName, thresholdTextsOf(versions[key]?.rules))?.label) || p.paramName;
+    const texts = key ? thresholdTextsOf(versions[key]?.rules) : {};
+    return (key && parseThresholdName(p.paramName, texts)?.label) || texts[p.paramName] || p.paramName;
   };
   // Parameter stability by channel: present only on Optimize results of a request with channelStability
   const hasChannels = mode === 'optimize' && !!results.channelStability;

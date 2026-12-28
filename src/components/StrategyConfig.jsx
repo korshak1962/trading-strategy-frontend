@@ -45,9 +45,9 @@ const ProfileChip = ({ chip }) => {
 };
 
 // Constructed thresholds R1.C2.tolerancePct → "2 · tolerance %" inside the rule's group (a channel bound with what it
-// measures: "2 · Width, % of price, min"); an axis ($Gap, stage 3a) keeps its name.
+// measures: "2 · Width, % of price, min"); an axis ($Gap, stage 3a) keeps its name; a length in days says so: "1 · left length, days", "$Len, days".
 const paramLabel = (paramName, texts = null) => {
-  if (isAxisName(paramName)) return paramName;
+  if (isAxisName(paramName)) return texts?.[paramName] || paramName;
   if (isMinWidthParam(paramName)) return minWidthParamLabel(paramName); // stage 3: "Min channel width, %"
 
   const t = parseThresholdName(paramName, texts);
