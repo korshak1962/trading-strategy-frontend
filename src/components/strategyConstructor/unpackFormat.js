@@ -367,7 +367,10 @@ export const applyUnpack = ({ draft, saved, dto, mode, name = null, dirty = fals
     : `«${dto.source.name}»${dto.source.version != null ? ` v${dto.source.version}` : ''}`;
   const what = `Unpacked ${plural(dto.rules?.length || added, 'rule')} from ${src}.`;
   // the merged Min channel width (architect_channel_min_width_v1 §4.1): the one the user chose, or the side that has it
-  const parts = { rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth ?? null };
+  // and the merged Confirm bars / Confirm width (null = the numbers of older strategies)
+  const parts = {
+    rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth ?? null, channelConfirm: def.channelConfirm ?? null,
+  };
   if (mode === UNPACK_MODE.NEW_VERSION && draft.id != null) {
     return {
       draft: { ...draft, ...parts },

@@ -46,7 +46,7 @@ const filter = (detectorParams, conditions) => ({
 });
 const ATR_UNIT = screenerMinWidthAtrUnit({ minWidthUnits: [
   { unit: 'PCT', label: '% of price', min: 0, max: 100, maxExclusive: true, step: 1, start: 5 },
-  { unit: 'ATR', label: '× ATR', min: 5, max: 20, maxExclusive: false, step: 0.5, start: 5 },
+  { unit: 'ATR', label: '× ATR', min: 1, max: null, maxExclusive: false, step: 0.5, start: 5 },
 ] });
 
 describe('wire: detectorParams.minWidthAtr', () => {
@@ -64,7 +64,7 @@ describe('wire: detectorParams.minWidthAtr', () => {
   });
 
   it('the screener meta: the × ATR unit, or null on an older backend', () => {
-    expect(ATR_UNIT).toEqual({ unit: 'ATR', label: '× ATR', min: 5, max: 20, maxExclusive: false, step: 0.5, start: 5 });
+    expect(ATR_UNIT).toEqual({ unit: 'ATR', label: '× ATR', min: 1, max: null, maxExclusive: false, step: 0.5, start: 5 });
     expect(screenerMinWidthAtrUnit({})).toBeNull();
     expect(screenerMinWidthAtrUnit({ minWidthUnits: [{ unit: 'PCT' }] })).toBeNull();
     expect(screenerMinWidthAtrUnit({ minWidthUnits: [{ unit: 'ATR', max: 15 }] }).max).toBe(15);
@@ -84,26 +84,26 @@ describe('the filter\'s Min Width: checks and texts', () => {
   it('errors by unit (designer §2.4)', () => {
     expect(filterMinWidthError({ minWidthAtr: 7 })).toBeNull();
     expect(filterMinWidthError({ minWidthAtr: 5 })).toBeNull();
-    expect(filterMinWidthError({ minWidthAtr: 20 })).toBeNull();
+    expect(filterMinWidthError({ minWidthAtr: 1 })).toBeNull();
     expect(filterMinWidthError({ minWidthAtr: 7.3 })).toBeNull(); // the step is the server's call
-    expect(filterMinWidthError({ minWidthAtr: 4.5 })).toBe(FILTER_MIN_WIDTH_ERRORS.atrRange());
-    expect(filterMinWidthError({ minWidthAtr: '20.5' })).toContain('from 5 to 20 × ATR');
+    expect(filterMinWidthError({ minWidthAtr: 0.5 })).toBe(FILTER_MIN_WIDTH_ERRORS.atrRange());
+    expect(filterMinWidthError({ minWidthAtr: '200' })).toBeNull(); // no upper limit
     expect(filterMinWidthError({ minWidthAtr: '' })).toBe('Enter Min width.');
     expect(filterMinWidthError({ minWidthPct: '' })).toBe('Enter Min width.');
     expect(filterMinWidthError({ minWidthPct: 1 })).toBe('Min width must be in [0, 100) %');
     expect(filterMinWidthError({ minWidthPct: 0.1 })).toBeNull();
     expect(FILTER_MIN_WIDTH_ERRORS.atrRange()).toBe(
-      'Min width must be from 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.');
-    const v = validateFilter({ ...fromFilterDTO(filter({ ...DEFAULTS, minWidthAtr: 4 }, [METRIC]), DEFAULTS) }, '2026-12-24', ATR_UNIT);
+      'Min width must be 1 × ATR or more.');
+    const v = validateFilter({ ...fromFilterDTO(filter({ ...DEFAULTS, minWidthAtr: 0.5 }, [METRIC]), DEFAULTS) }, '2026-12-24', ATR_UNIT);
     expect(v.ok).toBe(false);
-    expect(v.minWidthError).toContain('5 to 20 × ATR');
+    expect(v.minWidthError).toContain('1 × ATR or more');
     expect(v.general).toContain(v.minWidthError);
   });
 
   it('width of the value blocks, run header, does the filter read a channel', () => {
     expect(filterMinWidthOf({ minWidthAtr: 7 })).toEqual({ unit: 'ATR', value: 7, text: '7 × ATR', invalid: false });
     expect(filterMinWidthOf({ minWidthPct: 0.1 })).toEqual({ unit: 'PCT', value: 10, text: '10 %', invalid: false });
-    expect(filterMinWidthOf({ minWidthAtr: 3 }).invalid).toBe(true);
+    expect(filterMinWidthOf({ minWidthAtr: 0.5 }).invalid).toBe(true);
     expect(runMinWidthText({ minWidthPct: 0.05 })).toBe('');
     expect(runMinWidthText({ minWidthPct: 0.1 })).toBe('10 %');
     expect(runMinWidthText({ minWidthPct: 0, minWidthAtr: 7 })).toBe('7 × ATR');
@@ -154,7 +154,7 @@ describe('the editor', () => {
     expect(editor(DEFAULTS, [METRIC])).toContain('min width 5 %');
     expect(editor(DEFAULTS, [{ type: 'COMPARE', left: { kind: 'CLOSE', tf: 'DAY', offset: 0 }, op: 'GT', right: { kind: 'CONST', value: 1 }, tolerancePct: 0 }]))
       .not.toContain('filter-min-width-summary');
-    expect(editor({ ...DEFAULTS, minWidthAtr: 3 }, [METRIC])).toContain('min width: invalid');
+    expect(editor({ ...DEFAULTS, minWidthAtr: 0.5 }, [METRIC])).toContain('min width: invalid');
   });
 
   it('a value block shows the filter\'s width read-only with Change', () => {
@@ -176,7 +176,7 @@ describe('the editor', () => {
     const bad = panel({ minWidthAtr: '4.5' }, { minWidthError: FILTER_MIN_WIDTH_ERRORS.atrRange(), showErrors: true });
     expect(bad).toContain('value="4.5"');
     expect(bad).toContain('aria-invalid="true"');
-    expect(bad).toContain('A channel is confirmed only from 5 ATR');
+    expect(bad).toContain('Min width must be 1 × ATR or more.');
     // an older backend: no unit select; the chart keeps its texts
     expect(panel({}, { allowAtr: false })).not.toContain('ce-min-width-unit');
     expect(renderToStaticMarkup(createElement(RecursiveParamsPanel, { params: DEFAULTS, setParam: () => {}, onReset: () => {} })))

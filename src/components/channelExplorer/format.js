@@ -13,13 +13,13 @@ export const fractionToDisplayPct = (fraction) => fraction * 100;
 export const displayPctToFraction = (pct) => pct / 100;
 
 // Min width in × ATR (screener architect_channel_min_width_v1 §5, /api/channels/detect params.minWidthAtr): a
-// multiple of ATR 14 of the channel's timeframe, 5 to 20. Absent = the width is in % (minWidthPct), as before.
-export const MIN_WIDTH_ATR = Object.freeze({ min: 5, max: 20, step: 0.5, start: 5 });
+// multiple of ATR 14 of the channel's timeframe, from 1, no upper limit. Absent = the width is in % (minWidthPct).
+export const MIN_WIDTH_ATR = Object.freeze({ min: 1, max: null, step: 0.5, start: 5 });
 
-// A valid × ATR min width (a number in 5..20), else null (= the width is in %).
+// A valid × ATR min width (a number from 1), else null (= the width is in %).
 export const minWidthAtrOf = (v) => {
   const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
-  return Number.isFinite(n) && n >= MIN_WIDTH_ATR.min && n <= MIN_WIDTH_ATR.max ? n : null;
+  return Number.isFinite(n) && n >= MIN_WIDTH_ATR.min ? n : null;
 };
 
 // Fraction (0.049) -> read-only percentage text ("4.9%"), for a plain label/readout.
@@ -27,21 +27,20 @@ export const formatPct = (fraction, decimals = 1) => `${(fraction * 100).toFixed
 
 // ---- incremental channels (screener TASK_incremental_channels rev 2) ----
 
-// Channel.status: CONFIRMED ("drawn in pen") / PROVISIONAL ("pencil sketch": younger than 10
-// bars or narrower than 5 ATR - redrawn every bar, never read by a strategy). An older backend
+// Channel.status: CONFIRMED ("drawn in pen") / PROVISIONAL ("pencil sketch": shorter
+// than Confirm bars or narrower than Confirm width - redrawn every bar, never read by a strategy). An older backend
 // sends no status: treated as confirmed, i.e. drawn exactly as before.
 export const isProvisional = (ch) => ch?.status === 'PROVISIONAL';
 
 export const STATUS_LABEL = Object.freeze({ CONFIRMED: 'confirmed', PROVISIONAL: 'draft' });
 export const formatStatus = (ch) => (ch?.status ? (STATUS_LABEL[ch.status] || ch.status.toLowerCase()) : null);
 
-/** When a new channel stops being a draft; the numbers only when the backend told them. */
+/** When a new channel stops being a draft; `constants` {minConfirmBars, minConfirmWidthAtr}, null = not known. */
 export const draftRuleText = (constants) => {
   const { minConfirmBars: bars, minConfirmWidthAtr: atr } = constants || {};
   const until = Number.isFinite(bars) && Number.isFinite(atr)
     ? `it is at least ${bars} bars long and ${atr} ATR wide` : 'it is long and wide enough';
-  return `A new channel is a dashed draft until ${until}. This rule is fixed, also in strategies: `
-    + 'their Min channel width can only ask for more.';
+  return `A new channel is a dashed draft until ${until}.`;
 };
 
 // ageBars = t - start (bars since the channel's first bar, t = the last processed bar).

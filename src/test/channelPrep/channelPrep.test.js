@@ -369,7 +369,7 @@ describe('texts', () => {
     expect(questionTitle(answer('confirm'))).toBe('Finding channels will take about 4 min');
     const run = questionTexts('backtest').join(' ');
     expect(run).toContain('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast.');
-    expect(run).toContain('A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation.');
+    expect(run).toContain('A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other Confirm bars or another Confirm width.');
     expect(run).not.toMatch(/once|Testing the combinations/);
     const opt = questionTexts('optimize').join(' ');
     expect(opt).toContain('Testing the combinations takes extra time.');

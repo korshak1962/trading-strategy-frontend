@@ -6,6 +6,7 @@
 // verdict with reasons and the fit-best's closed trades (Fit / Check). INCONCLUSIVE rows are greyed
 // but show every metric returned; null values read "n/a". A row click selects the level.
 
+import { legacyConfirm } from '../strategyConstructor/channelConfirmUnits';
 import {
   VERDICT_STYLE, fmtDelta, fmtDirection, fmtFitCheckTrades, fmtParams, fmtPctPlain, fmtPctSigned, fmtRatio,
   fmtSliceTrades, fmtTs, isNum,
@@ -86,12 +87,12 @@ const ChannelChainTable = ({ nodes, selectedIndex, onSelect }) => (
             >
               <td className={`${TD} font-semibold`}>
                 {node.level}
-                {/* Status of the chain node (incremental channels): a draft is younger than 10 bars or
-                    narrower than 5 ATR - display only, absent on an older backend */}
+                {/* Status of the chain node (incremental channels): a draft is not yet long
+                    and wide enough - display only, absent on an older backend */}
                 {(node.status ?? node.channelStatus) === 'PROVISIONAL' && (
                   <span
                     className="ml-1 px-1 rounded border border-dashed border-gray-400 text-[10px] font-normal text-gray-500"
-                    title="Draft (provisional) channel: younger than 10 bars or narrower than 5 ATR, redrawn every bar"
+                    title={`Draft (provisional) channel: younger than ${legacyConfirm().bars} bars or narrower than ${legacyConfirm().widthAtr} ATR, redrawn every bar`}
                     data-testid={`stability-row-draft-${node.level}`}
                   >
                     draft

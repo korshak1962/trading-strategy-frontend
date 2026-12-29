@@ -14,6 +14,7 @@ import {
 import { signalWord } from '../../helper/cardFormat';
 import { HelperActionRow } from './HelperActions';
 import { wireSettingText } from '../strategyConstructor/channelMinWidth';
+import { wireConfirmText } from '../strategyConstructor/channelConfirm';
 import { timeframeLabel } from '../../api/timeframes';
 
 /**
@@ -117,6 +118,12 @@ export default function HelperConfirm({ data, ctx, onData }) {
               <div className="helper-confirm-row" data-testid="helper-confirm-min-width">
                 <span className="helper-confirm-label">Settings</span>
                 <span>{wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth, dto.axes ?? dto.definition?.axes)}</span>
+              </div>
+            )}
+            {wireConfirmText(dto.channelConfirm ?? dto.definition?.channelConfirm) && (
+              <div className="helper-confirm-row" data-testid="helper-confirm-confirm">
+                <span className="helper-confirm-label">{wireSettingText(dto.channelMinWidth ?? dto.definition?.channelMinWidth) ? '' : 'Settings'}</span>
+                <span>{wireConfirmText(dto.channelConfirm ?? dto.definition?.channelConfirm)}</span>
               </div>
             )}
             {tries.length > 0 && (

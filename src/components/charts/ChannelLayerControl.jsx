@@ -13,6 +13,7 @@ import { CHANNEL_TREE_COLORS, CHANNEL_TREE_DASH } from '../../utils/ChartDrawing
 import { formatBarDate } from '../channelExplorer/format';
 import WaitingTime from './WaitingTime';
 import { isConstructedSource } from '../../utils/channelLayer';
+import { confirmText, confirmPairOfParams, legacyConfirm, sameConfirm } from '../strategyConstructor/channelConfirm';
 
 const VIEWS = [
   { value: CHANNEL_VIEW.FULL, label: 'A · as seen today',
@@ -58,6 +59,9 @@ const ChannelLayerControl = ({
   const several = Array.isArray(sources) && sources.length > 1 && onSelectSource;
   const constructed = isConstructedSource(source);
   const info = layer?.viewInfo || null;
+  // Confirm bars / Confirm width of the picture, named when they are not the ones of older strategies
+  const pair = confirmPairOfParams(source.structure);
+  const confirmed = pair && !sameConfirm(pair, legacyConfirm()) ? `Channels confirmed from ${confirmText(pair)}` : '';
   const count = layer?.channels?.length ?? 0;
   const drafts = (layer?.channels || []).filter((c) => c.status === 'PROVISIONAL').length;
   return (
@@ -121,6 +125,7 @@ const ChannelLayerControl = ({
             </button>
           ))}
         </div>
+        {confirmed && <span className="text-gray-500" data-testid="channel-layer-confirm">{confirmed}</span>}
         {tradeChannelsMissing && (
           <span className="text-amber-700" data-testid="trade-channels-missing">Re-run to see the channels the trades used</span>
         )}

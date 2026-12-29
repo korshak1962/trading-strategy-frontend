@@ -965,8 +965,8 @@ export const findMinMaxPriceRange = (prices) => {
   // Channel tree layer (screener TASK_incremental_channels rev 2, utils/channelLayer.js): the
   // detected channels of the result's first channel strategy, A or B view, always drawn when the
   // layer is on (unlike the selected bar's channels below, which need a click). Drawn under the trade
-  // channels, thin, by direction. A PROVISIONAL channel ("draft": younger than 10 bars or narrower
-  // than 5 ATR) stays in the same hierarchy but is dashed and fainter; the CURRENT channel is
+  // channels, thin, by direction. A PROVISIONAL channel ("draft": shorter than Confirm bars or
+  // narrower than Confirm width) stays in the same hierarchy but is dashed and fainter; the CURRENT channel is
   // thicker. An older backend sends no status: everything is drawn solid, as confirmed.
   // var() strings: DOM legends use them as is, the canvas resolves them (withAlpha).
   export const CHANNEL_TREE_COLORS = Object.freeze({

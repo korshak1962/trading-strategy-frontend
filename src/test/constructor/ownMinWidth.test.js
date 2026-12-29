@@ -314,8 +314,8 @@ describe('run: older strategies and × ATR', () => {
     const added = addOwn(run(ps, { setting }), ps, 'WEEK');
     expect(Object.keys(added)).toContain('channelMinWidth.week.atr');
     const r = commitMinWidth(run(added, { setting }), added, 'channelMinWidth.week.atr', 5.5).params;
-    expect(plain(fieldProblem(run(r, { setting }), { ...r, 'channelMinWidth.week.atr': p(4) }, 'channelMinWidth.week.atr', 'backtest')))
-      .toMatch(/^Min channel width, Week, must be 5 to 20 × ATR\./);
+    expect(plain(fieldProblem(run(r, { setting }), { ...r, 'channelMinWidth.week.atr': p(0.5) }, 'channelMinWidth.week.atr', 'backtest')))
+      .toMatch(/^Min channel width, Week, must be 1 × ATR or more\./);
     expect(scopeText(run(r, { setting }), r, A)).toBe('For Hour and Day channels.');
   });
 });
@@ -371,7 +371,7 @@ describe('constructor: own numbers', () => {
     const removed = removeOwnMinWidth(d, 'hour', axisUsage(d.rules));
     expect([removed.channelMinWidth, removed.axes]).toEqual([{ unit: 'PCT', value: 5, week: 9 }, []]);
     const unit = changeMinWidthUnitInDraft(d, 'ATR', META, axisUsage(d.rules));
-    expect([unit.draft.channelMinWidth, unit.draft.axes]).toEqual([{ unit: 'ATR', value: 5 }, []]);
+    expect([unit.draft.channelMinWidth, unit.draft.axes]).toEqual([{ unit: 'ATR', value: 3 }, []]);
     expect(unit.note.text).toContain('The own numbers for Hour and Week channels were removed: they were in % of price.');
   });
 

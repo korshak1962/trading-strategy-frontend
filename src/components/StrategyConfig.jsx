@@ -15,6 +15,7 @@ import {
   COMMON_WIDTH_TOOLTIP, isMinWidthParam, minWidthAxesOf, minWidthFields, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem,
   ownChannelReads, settingValueText,
 } from './strategyConstructor/channelMinWidth';
+import { confirmNumberError, confirmParamLabel, confirmParamOf, isConfirmParam } from './strategyConstructor/channelConfirm';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
   EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, fieldLine, fieldProblem,
@@ -49,6 +50,7 @@ const ProfileChip = ({ chip }) => {
 const paramLabel = (paramName, texts = null) => {
   if (isAxisName(paramName)) return texts?.[paramName] || paramName;
   if (isMinWidthParam(paramName)) return minWidthParamLabel(paramName); // stage 3: "Min channel width, %"
+  if (isConfirmParam(paramName)) return confirmParamLabel(paramName); // "Confirm bars", "Confirm width (× ATR)"
 
   const t = parseThresholdName(paramName, texts);
   return t ? t.label.replace(/^R\d+ · /, '') : paramName;
@@ -56,7 +58,7 @@ const paramLabel = (paramName, texts = null) => {
 
 // The spoken name of a parameter's box: "R1, condition 2: Width, % of price, min"
 const paramAriaLabel = (paramName, texts) => {
-  const t = isMinWidthParam(paramName) ? null : parseThresholdName(paramName, texts);
+  const t = isMinWidthParam(paramName) || isConfirmParam(paramName) ? null : parseThresholdName(paramName, texts);
   return t ? `R${t.rule}, condition ${t.cond}: ${t.label.split(' · ').slice(2).join(' · ')}` : paramLabel(paramName, texts);
 };
 
@@ -77,7 +79,8 @@ const paramGroups = (strategyName, params, rules = null) => {
 // #37: a fixed unlinked threshold of a constructed strategy (not an axis, min == max): in Optimize
 // these are collapsed into one "fixed thresholds (n)" row (they are not swept).
 const isFixedThreshold = (paramName, param) => {
-  if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName))) return false;
+  if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName) && !isConfirmParam(paramName))) return false;
+  if (isConfirmParam(paramName)) return true; // one number for a whole search
   if (param?.min == null || param?.max == null) return false; // a number just added, still empty
   const min = Number(param.min);
   const max = Number(param.max);
@@ -307,6 +310,14 @@ const StrategyConfig = ({
       ? commitMinWidth(model, params, paramName, x, memory)
       : commitCondition(model, params, paramName, x, memory), paramName);
   };
+  /** Confirm bars / Confirm width: one number, also in Optimize, so the range follows it. */
+  const commitConfirm = (strategyName, paramName, x) => {
+    if (x == null) return;
+    hold();
+    const p = selectedStrategies[strategyName][paramName];
+    if (onReplaceParams) onReplaceParams(strategyName, { ...selectedStrategies[strategyName], [paramName]: { ...p, value: x, min: x, max: x } });
+    else ['value', 'min', 'max'].forEach((f) => onUpdateParam(strategyName, paramName, f, x));
+  };
   const runLineAction = (strategyName, model, paramName, action) => {
     const params = selectedStrategies[strategyName];
     const fn = { useAs: takeAsMinWidth, search: searchWidthInstead, useHere: lowerConditions }[action.kind];
@@ -353,7 +364,9 @@ const StrategyConfig = ({
     const params = viewParams(strategyName);
     const id = `pmsg-${`${strategyName}-${paramName}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
     const field = widthFieldOf(model, paramName);
-    const problem = view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
+    const confirm = confirmParamOf(paramName);
+    const problem = confirm ? confirmNumberError(confirm, view.emptyBox === `${strategyName}|${paramName}` ? '' : (params[paramName] || param)?.value)
+      : view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
       : field ? fieldProblem(model, params, paramName, runMode)
         : minWidthProblem(strategyName, paramName, params[paramName] || param);
     const refusal = refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null;
@@ -523,6 +536,14 @@ const StrategyConfig = ({
                   onCommit: (x) => commitWidthBox(strategyName, model, paramName, field, x),
                   onEmptyChange: isMinWidthParam(paramName) && field !== 'step' ? (e) => markEmptyBox(strategyName, paramName, e) : null,
                 });
+                const confirmBox = isConfirmParam(paramName) && (
+                  <CommitNumberInput
+                    value={param.value} onCommit={(x) => commitConfirm(strategyName, paramName, x)} {...aria} data-field="value"
+                    onEmptyChange={(e) => markEmptyBox(strategyName, paramName, e)}
+                    aria-label={paramAriaLabel(paramName, texts)}
+                    className={mode === 'optimize' ? 'param-optimize-input' : 'param-input'}
+                  />
+                );
                 return mode === 'optimize' ? (
                   <div key={paramName} className="param-optimize-card">
                     <div className="param-optimize-name" title={paramName}>
@@ -533,7 +554,12 @@ const StrategyConfig = ({
                       )}
                     </div>
                     <div className="param-optimize-fields">
-                      {[
+                      {confirmBox ? (
+                        <div className="param-optimize-field">
+                          <span className="param-optimize-field-label">Value</span>
+                          {confirmBox}
+                        </div>
+                      ) : [
                         { label: 'Min',  field: 'min',  val: param.min ?? (commits ? null : -1) },
                         { label: 'Max',  field: 'max',  val: param.max ?? (commits ? null : 50) },
                         { label: 'Step', field: 'step', val: param.step ?? 1 },
@@ -568,7 +594,7 @@ const StrategyConfig = ({
                       <span className="param-name" title={paramName}>{paramLabel(paramName, texts)}:</span>
                       <InfoTooltip text={paramTooltip(strategyName, paramName, model)} />
                     </label>
-                    {commits ? (
+                    {confirmBox || (commits ? (
                       <CommitNumberInput
                         value={param.value} {...box('value')} {...aria} data-field="value"
                         aria-label={paramAriaLabel(paramName, texts)}
@@ -589,7 +615,7 @@ const StrategyConfig = ({
                       className="param-input"
                       {...aria} aria-label={constructed ? paramAriaLabel(paramName, texts) : undefined}
                     />
-                    )}
+                    ))}
                     {/* #12: a constructed strategy's conditions carry their own TF (or RUN): the param TF is dead */}
                     {!isConstructedKey(strategyName) && (
                     <select

@@ -7,7 +7,7 @@
 // duplicates under their primary member ("SPY +3", expandable). Click a ticker → Channel Explorer.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  conditionShort, conditionCaption, STATUS_CLASS, STATUS_LABEL, reasonText, runMinWidthText,
+  conditionShort, conditionCaption, STATUS_CLASS, STATUS_LABEL, reasonText, runMinWidthText, filterConfirmText,
   flagTitle,
 } from './conditionFormat';
 import { fmtDay, fmtTs } from '../watch/format';
@@ -252,8 +252,9 @@ export default function RunResults({
   const market = run?.marketConditions || NO_MARKET;
   // stage 4 (designer_channel_min_width_filters_v1 §4, §5): the run's Min width when it is not the default 5 %
   const minWidthText = runMinWidthText(detectorParams);
+  const confirmText = filterConfirmText(detectorParams);
   const openTitle = `Open in Indicators Chart with the filter's start date, detector params${
-    minWidthText ? ` (min width ${minWidthText})` : ''} and the run's basis`;
+    minWidthText || confirmText ? ` (${[minWidthText && `min width ${minWidthText}`, confirmText && `confirmed from ${confirmText}`].filter(Boolean).join(', ')})` : ''} and the run's basis`;
   const [statusFilter, setStatusFilter] = useState('PASS');
   const [hideDuplicates, setHideDuplicates] = useState(true);
   // stage 4d (D-S4): the strategy context columns, on by default, remembered per browser
@@ -424,6 +425,7 @@ export default function RunResults({
           : <span><span className="text-gray-500">Basis week</span> <b>{fmtDay(run.basisWeek)}</b></span>}
         <span><span className="text-gray-500">Eval TF</span> <b>{timeframeLabel(run.evalTf || evalTf)}</b></span>
         {minWidthText && <span data-testid="run-min-width"><span className="text-gray-500">Min width</span> <b>{minWidthText}</b></span>}
+        {confirmText && <span data-testid="run-confirm"><span className="text-gray-500">Channels confirmed from</span> <b>{confirmText}</b></span>}
         {run.asOf && <span><span className="text-gray-500">As of</span> {fmtTs(run.asOf)} ET</span>}
         {run.filterVersion != null && <span><span className="text-gray-500">Filter</span> v{run.filterVersion}</span>}
         {run.basisUnchanged && <span className="watch-flag" title="Same basis as the previous run of this filter">basis unchanged</span>}

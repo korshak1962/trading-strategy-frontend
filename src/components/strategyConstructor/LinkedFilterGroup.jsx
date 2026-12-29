@@ -23,6 +23,7 @@ import {
 import { ruleConditionCaption, runTfsOf } from './constructedFormat';
 import { useChannelMinWidth } from './ChannelMinWidthContext';
 import { linkedFilterWidthText, linkedFilterWidthsOf } from './channelMinWidth';
+import { linkedConfirmText } from './channelConfirm';
 
 const BADGE_CLASS = {
   update: 'py-0.5 px-2 border rounded text-xs font-medium bg-white border-blue-300 text-blue-700 hover:bg-blue-50 disabled:text-gray-400',
@@ -73,6 +74,8 @@ export default function LinkedFilterGroup({
   const channelTf = channels[0]?.rc?.condition?.tf || RUN;
   const widthText = linkedFilterWidthText(filterWidths.values, minWidth?.decides ? minWidth.valueFor(channelTf) : null, minWidth?.unit,
     filterWidths.unit);
+  // Confirm bars / Confirm width of the filter, only when they differ from the numbers of the strategy's own rules
+  const confirmText = minWidth?.fields?.any ? linkedConfirmText(rule, link.filterId, minWidth.confirm) : '';
 
   // D-L5: an error inside opens the block (it stays open until the user closes it)
   useEffect(() => { if (errorOpen) setOpen(true); }, [errorOpen]);
@@ -257,6 +260,7 @@ export default function LinkedFilterGroup({
             </p>
           )}
           {widthText.line && <p className="text-xs text-indigo-800" data-testid="linked-filter-width">{widthText.line}</p>}
+          {confirmText && <p className="text-xs text-indigo-800" data-testid="linked-filter-confirm">{confirmText}</p>}
           {worksOnText(tfs) && <p className="text-xs text-indigo-800">Works on {worksOnText(tfs)}</p>}
         </div>
       )}

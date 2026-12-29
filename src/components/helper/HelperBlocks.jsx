@@ -19,6 +19,7 @@ import {
 import { answerHref, guideUrl } from '../../helper/guideIndex';
 import { ClearConfirm } from './HelperClearConfirm';
 import { wireSettingText } from '../strategyConstructor/channelMinWidth';
+import { wireConfirmText } from '../strategyConstructor/channelConfirm';
 
 const LONG_RUN_MS = 3000;
 
@@ -248,6 +249,9 @@ function DraftCard({ data, ctx }) {
           <div className="helper-card-sub" data-testid="helper-draft-min-width">
             {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth, data.axes ?? data.definition?.axes)}
           </div>
+        )}
+        {wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm) && (
+          <div className="helper-card-sub" data-testid="helper-draft-confirm">{wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm)}</div>
         )}
         {(data.longOnly || (Array.isArray(data.runTimeframes) && data.runTimeframes.length > 0)) && (
           <div className="helper-card-sub">

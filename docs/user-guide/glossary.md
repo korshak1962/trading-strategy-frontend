@@ -43,7 +43,8 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Comparison tolerance (Tolerance %)** — Multiplies the right side of a comparison by (1 + t / 100): +1 with "is above" means at least 1 % above; positive makes "is above" stricter, negative looser. → [constructor.md](constructor.md#comparison), [screener.md](screener.md#comparison-conditions--comparison)
 - **Complex Yield** — Long P&L annualised over the whole period plus 4 % a year for the time out of the market; simple, not compounded. → [backtest.md](backtest.md#42-summary-tab)
 - **Condition** — One test inside a strategy rule or a screener filter: a comparison, a channel condition, a Levels event, a Within, or (screener only) a strategy condition. Conditions are AND-ed. → [constructor.md](constructor.md#rules)
-- **Confirmed channel** — A channel that has reached the minimum confirmation length and width; it no longer changes and ends when a close goes beyond its line by more than the exit tolerance. → [indicators-chart.md](indicators-chart.md#53-channel-options-and-parameters)
+- **Confirm bars / Confirm width** — The length in bars and the width in ATR from which a new channel is confirmed. A setting of a strategy, a screener filter and the Indicators Chart: new ones start with 7 bars and 3 × ATR, those saved before the setting existed use 10 bars and 5 × ATR. → [constructor.md](constructor.md#confirm-bars-and-confirm-width)
+- **Confirmed channel** — A channel long and wide enough for rules to read (**Confirm bars**, **Confirm width**); its lines no longer change, and it ends when a close goes beyond a line by more than the exit tolerance. → [indicators-chart.md](indicators-chart.md#53-channel-options-and-parameters)
 - **Confirmed signal** — A watch signal on a closed bar that appeared after the watch was created; it is notified. → [watchlist-and-data.md](watchlist-and-data.md#211-signal-feed)
 - **Constructed strategy** — A strategy you build in the Strategy Constructor from rules "conditions → signal type". It is versioned and runs in Backtest, Optimize, cases, watches and screener filters like any built-in strategy. → [constructor.md](constructor.md)
 - **Copy (of a filter)** — Puts a screener filter's conditions into a strategy rule as ordinary, editable conditions with no further connection to the filter. → [constructor.md](constructor.md#filter-link)
@@ -56,7 +57,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Dead band** — A zone around zero in which the side of the yield does not change: 0.005 percentage points per day up or down. Without it every small move would start a new interval. → [indicators-chart.md](indicators-chart.md#yield-intervals)
 - **Detection variant (levels)** — An alternative, experimental way of building the level zone map, for comparison on the chart only; strategies use the one marked "used by strategies". → [indicators-chart.md](indicators-chart.md#62-adding-levels-and-the-options)
 - **Download job** — One run of the downloader over a list of tickers; only one runs at a time. → [watchlist-and-data.md](watchlist-and-data.md#33-download-job-panel)
-- **Draft channel** — A channel not yet long and wide enough to be confirmed; drawn dashed and faded, it may still change. → [indicators-chart.md](indicators-chart.md#53-channel-options-and-parameters)
+- **Draft channel** — A channel not yet long and wide enough to be confirmed (**Confirm bars**, **Confirm width**); no rule reads it; drawn dashed and faded, it may still change. → [indicators-chart.md](indicators-chart.md#53-channel-options-and-parameters)
 
 ## E
 

@@ -58,6 +58,8 @@ import { intervalsQuery } from '../utils/intervals';
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
+import { CONFIRM_FALLBACK, confirmPairOf, normalizeChannelConfirmMeta, rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
+import { channelConfirmOnLoad, normalizeUnpackConfirm, toChannelConfirmDTO } from '../components/strategyConstructor/channelConfirm';
 import {
   channelMinWidthOnLoad, normalizeUnpackMinWidth, toChannelMinWidthDTO,
 } from '../components/strategyConstructor/channelMinWidth';
@@ -459,6 +461,7 @@ export const DEFAULT_META = Object.freeze({
   position: DEFAULT_POSITION_META,
   maxAxes: MAX_AXES,
   channelMinWidth: Object.freeze({ units: [...CMW_UNITS], pct: CMW_PCT_UNIT, atr: CMW_ATR_UNIT, maxGridValues: 40, ownTimeframes: [] }),
+  channelConfirm: CONFIRM_FALLBACK,
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -525,7 +528,8 @@ export const normalizeChannelMinWidthMeta = (m) => {
       unit: u.unit,
       label: typeof u.label === 'string' && u.label ? u.label : base.label || u.unit,
       min: finiteOr(u.min, base.min ?? 0),
-      max: finiteOr(u.max, base.max ?? 100),
+      // × ATR has no upper limit: null or absent stays "none"
+      max: finiteOr(u.max, base.max === undefined ? 100 : base.max),
       maxExclusive: typeof u.maxExclusive === 'boolean' ? u.maxExclusive : !!base.maxExclusive,
       step: finiteOr(u.step, base.step ?? 1),
       start: finiteOr(u.start, base.start ?? 5),
@@ -561,6 +565,8 @@ export const normalizeMeta = (m) => ({
   signalTypeHelp: normalizeSignalTypeHelp(m?.signalTypeHelp),
   axisHelp: normalizeAxisHelp(m?.axisHelp),
   channelMinWidth: normalizeChannelMinWidthMeta(m?.channelMinWidth),
+  // Confirm bars / Confirm width: {start, legacy, minBars, minWidthAtr, ...}; null on a server without the setting
+  channelConfirm: normalizeChannelConfirmMeta(m?.channelConfirm),
 });
 
 // ---- adapters ----
@@ -1017,6 +1023,9 @@ export const toDefinitionRequest = (draft) => {
   // a channel and the setting decides; an older strategy (null) sends nothing, so it stays as it is
   const cmw = toChannelMinWidthDTO(draft.channelMinWidth, draft.rules, undefined, draft.axes || []);
   if (cmw) out.channelMinWidth = cmw;
+  // Confirm bars / Confirm width: an older strategy (null) sends nothing, so it keeps its numbers
+  const confirm = toChannelConfirmDTO(draft.channelConfirm, draft.rules);
+  if (confirm) out.channelConfirm = confirm;
   return out;
 };
 
@@ -1132,6 +1141,8 @@ const constraintsOf = (d) => (Array.isArray(d?.constraints) ? d.constraints
   : Array.isArray(d?.definition?.constraints) ? d.definition.constraints : []).filter(Boolean).map(fromConstraintDTO);
 /** The editor's Min channel width of a DTO (top level or in `definition`); see channelMinWidthOnLoad. */
 const channelMinWidthOf = (d, rules) => channelMinWidthOnLoad(d?.channelMinWidth ?? d?.definition?.channelMinWidth, rules);
+/** The editor's Confirm bars / Confirm width of a DTO; see channelConfirmOnLoad. */
+const channelConfirmOf = (d, rules) => channelConfirmOnLoad(d?.channelConfirm ?? d?.definition?.channelConfirm, rules);
 
 /**
  * SavedMinWidthDTO of a version saved before the Min channel width setting: `{unit, value|null, <own key>?, ownValues[]}`
@@ -1179,6 +1190,8 @@ export const fromConstructedDTO = (d) => {
     constraints: constraintsOf(d),
     // one Min channel width per strategy: null = an older strategy whose conditions set their own width
     channelMinWidth: channelMinWidthOf(d, rules),
+    // Confirm bars / Confirm width: null = saved before the setting existed (it reads with the older numbers)
+    channelConfirm: channelConfirmOf(d, rules),
     // what an older version's conditions were saved with: the run's Min channel width (runMinWidth.js)
     savedMinWidth: savedMinWidthOf(d.savedMinWidth),
     templateId: d.templateId ?? null,
@@ -1222,6 +1235,7 @@ export const normalizeTemplate = (t) => ({
   description: t?.description || '',
   rules: rulesOf(t).map(fromRuleDTO),
   channelMinWidth: channelMinWidthOf(t, rulesOf(t).map(fromRuleDTO)),
+  channelConfirm: channelConfirmOf(t, rulesOf(t).map(fromRuleDTO)),
   axes: axesOf(t),
   constraints: constraintsOf(t),
   // stage 4b: create options (`level-breakout-bricks`: takeProfit / regime); the definition is the no-option variant
@@ -1348,6 +1362,7 @@ const previewEnd = (day) => `${day}T23:59:59`;
 export const getConstructedMeta = async () => {
   const res = await apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed');
   const raw = await readJson(res);
+  rememberConfirmMeta(raw);
   const meta = normalizeMeta(raw);
   setIndicatorCatalog({ indicators: meta.indicators });
   setLevelOutputUnits(meta.levels.outputs);
@@ -1370,7 +1385,7 @@ let ownWidthAnswer = null;
 /** `meta.channelMinWidth.ownTimeframes` for the run forms ([] when the server does not say); asked once, a failure is asked again. */
 export const getOwnWidthTimeframes = () => {
   ownWidthAnswer ??= apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed').then(readJson)
-    .then((raw) => normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes)
+    .then((raw) => { rememberConfirmMeta(raw); return normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes; })
     .catch((err) => { ownWidthAnswer = null; throw err; });
   return ownWidthAnswer;
 };
@@ -1539,7 +1554,7 @@ export const UNPACK_PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,12}$/;
  * @param {boolean} o.caseRanges Q-U1 (default false; sent only with a case source)
  */
 export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MODE.NEW_STRATEGY, prefix = null,
-  foldFixedAxes = true, caseRanges = false, channelMinWidth = null }) => {
+  foldFixedAxes = true, caseRanges = false, channelMinWidth = null, channelConfirm = null }) => {
   const target = toConstructedRequest(draft, saved);
   if (draft?.id != null) target.id = draft.id;
   const src = source?.caseId != null
@@ -1550,6 +1565,7 @@ export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MOD
   if (src.caseId != null) body.caseRanges = caseRanges === true;
   // the user's choice of Min channel width (architect_channel_min_width_v1 §4.1): {choice, unit?, value?, week?}
   if (channelMinWidth && channelMinWidth.choice) body.channelMinWidth = channelMinWidth;
+  if (channelConfirm?.choice) body.channelConfirm = channelConfirm; // {choice: TARGET | SOURCE}
   return body;
 };
 
@@ -1583,9 +1599,11 @@ export const normalizeUnpack = (d) => {
       axes: axesOf(def),
       constraints: constraintsOf(def),
       channelMinWidth: channelMinWidthOf(def, defRules),
+      channelConfirm: channelConfirmOf(def, defRules),
     },
     // Min channel width of both sides (architect §4.1): {state, target, source}; null on an older backend
     channelMinWidth: normalizeUnpackMinWidth(d.channelMinWidth),
+    channelConfirm: normalizeUnpackConfirm(d.channelConfirm),
     source: {
       kind: src.kind === 'CASE' ? 'CASE' : 'STRATEGY',
       key: strOr(src.key),
@@ -1726,6 +1744,8 @@ export const normalizeFilterConditions = (d) => {
     // COPY of a filter that reads a channel (architect_channel_min_width_v1 §4): {values: [5, 8], suggested: {unit, value},
     // unit?} - stage 4: `unit` ATR = an × ATR filter (values in × ATR)
     channelMinWidth: normalizeFilterMinWidth(d.channelMinWidth),
+    // the numbers the filter confirms channels with, null when it reads none
+    channelConfirm: confirmPairOf(d.channelConfirm),
     warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
     warningItems: warningEntries(d.warnings, d.warningItems),
   };

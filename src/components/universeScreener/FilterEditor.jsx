@@ -26,8 +26,10 @@ import { describeApiError } from '../../api/httpClient';
 import { exchangeToday } from '../../utils/dates';
 import {
   evalTfOf, validateFilter, newMetricCondition, newCompareCondition, unitMismatchHint, filterMinWidthOf, filterReadsAnyChannel,
+  filterConfirmOf, filterConfirmText, withFilterConfirm, withStartConfirm,
 } from './conditionFormat';
 import { ChannelMinWidthContext } from '../strategyConstructor/ChannelMinWidthContext';
+import { startConfirm } from '../strategyConstructor/channelConfirmUnits';
 import { useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { listConstructed } from '../../api/constructedApi';
 import { warningEntries } from '../../utils/warningItems';
@@ -148,7 +150,10 @@ export default function FilterEditor({
 
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
   const setParam = (key, value) => setDraft((d) => ({ ...d, detectorParams: { ...d.detectorParams, [key]: value } }));
-  const setCondition = (i, c) => setDraft((d) => ({ ...d, conditions: d.conditions.map((x, j) => (j === i ? c : x)) }));
+  // Confirm bars / Confirm width: null = as saved before the setting existed
+  const setConfirm = (pair) => setDraft((d) => ({ ...d, detectorParams: withFilterConfirm(d.detectorParams, pair) }));
+  const [savedReads] = useState(() => initialDraft.id != null && filterReadsAnyChannel(initialDraft.conditions));
+  const setCondition = (i, c) => setDraft((d) => withStartConfirm({ ...d, conditions: d.conditions.map((x, j) => (j === i ? c : x)) }, savedReads));
   const removeCondition = (i) => setDraft((d) => ({ ...d, conditions: d.conditions.filter((_, j) => j !== i) }));
   const moveCondition = (i, delta) => setDraft((d) => {
     const cs = [...d.conditions];
@@ -157,7 +162,7 @@ export default function FilterEditor({
     [cs[i], cs[j]] = [cs[j], cs[i]];
     return { ...d, conditions: cs };
   });
-  const addCondition = (c) => setDraft((d) => ({ ...d, conditions: [...d.conditions, c] }));
+  const addCondition = (c) => setDraft((d) => withStartConfirm({ ...d, conditions: [...d.conditions, c] }, savedReads));
   const toggleSchedule = (id) => setDraft((d) => {
     const has = d.scheduleIds.includes(id);
     return { ...d, scheduleIds: has ? d.scheduleIds.filter((x) => x !== id) : [...d.scheduleIds, id] };
@@ -166,7 +171,7 @@ export default function FilterEditor({
   const handleSave = async () => {
     setShowErrors(true);
     setSaveError(null);
-    if (validation.minWidthError) setShowParams(true);
+    if (validation.minWidthError || validation.confirmError) setShowParams(true);
     if (!validation.ok) return;
     setSaving(true);
     try {
@@ -194,7 +199,7 @@ export default function FilterEditor({
     setPreviewError(null);
     // The name is not needed for a preview; everything else is.
     const v = validateFilter({ ...draft, name: draft.name || 'preview' }, today, minWidthAtrUnit);
-    if (v.minWidthError) setShowParams(true);
+    if (v.minWidthError || v.confirmError) setShowParams(true);
     if (!v.ok) return;
     const seq = ++previewSeq.current;
     setPreviewBusy(true);
@@ -249,6 +254,7 @@ export default function FilterEditor({
   // a server 400 naming the Min Width: the panel opens and the field gets focus
   useEffect(() => {
     if (/^detectorParams\.minWidth/.test(problemPath || '')) { setShowParams(true); setWidthFocus((n) => n + 1); }
+    if (/^detectorParams\.confirm/.test(problemPath || '')) setShowParams(true);
   }, [problemPath]);
   const problemIndex = filterProblemIndex(problemPath);
   // ---- the filter's Min Width (stage 4, designer_channel_min_width_filters_v1 §2, §3) ----
@@ -325,6 +331,7 @@ export default function FilterEditor({
               {readsChannel && (
                 <span className={`ml-2 text-xs ${widthCtx.invalid ? 'text-red-600' : 'text-gray-600'}`} data-testid="filter-min-width-summary">
                   {widthCtx.invalid ? 'min width: invalid' : `min width ${filterWidth.text}`}
+                  {!validation.confirmError && filterConfirmText(draft.detectorParams) && `, confirmed from ${filterConfirmText(draft.detectorParams)}`}
                 </span>
               )}
               <span className="ml-2 text-xs text-gray-500">Same fields and defaults as the Channels overlay of the Indicators Chart; log price always on.</span>
@@ -337,7 +344,9 @@ export default function FilterEditor({
             <RecursiveParamsPanel
               params={draft.detectorParams}
               setParam={setParam}
-              onReset={() => set({ detectorParams: { ...detectorDefaults, logPrice: true } })}
+              onReset={() => set({ detectorParams: { ...withFilterConfirm(detectorDefaults, startConfirm()), logPrice: true } })}
+              setConfirm={setConfirm}
+              legacyConfirmLine={readsChannel && !filterConfirmOf(draft.detectorParams)}
               context="filter"
               allowAtr={!!minWidthAtrUnit}
               atrUnit={minWidthAtrUnit}

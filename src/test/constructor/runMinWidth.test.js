@@ -268,13 +268,13 @@ describe('units and Channel width comparisons', () => {
     expect(commitCondition(model, params, X, 5).params[A].value).toBe(7);
   });
 
-  it('"at least k × ATR 14" moves in × ATR; below 5 nothing moves (L1, no button)', () => {
+  it('"at least k × ATR 14" moves in × ATR; below 1 nothing moves (L1, no button)', () => {
     const { model, params } = atr(7);
     const r = commitCondition(model, params, K, 6);
     expect(values(r.params, A, K, X)).toEqual([6, 6, 10]);
     expect(plain(r.note.text)).toContain('is now 6 × ATR too (was 7 × ATR)');
-    const low = commitCondition(model, params, K, 4);
-    expect(values(low.params, A, K)).toEqual([7, 4]);
+    const low = commitCondition(model, params, K, 0.5);
+    expect(values(low.params, A, K)).toEqual([7, 0.5]);
     expect(widthLine(model, low.params, K)).toMatchObject({ id: 'L1', action: null });
   });
 
@@ -287,11 +287,11 @@ describe('units and Channel width comparisons', () => {
     expect(r.params[X]).toBe(params[X]);
     expect(plain(r.note.text)).toBe('The width condition in R1 is now 5 × ATR (was 7 × ATR), so only Min channel width is searched.');
     expect(undo(r.params, r.note)[K]).toEqual(params[K]);
-    // 4 is outside the limits of × ATR (5 to 20): nothing moves until the number is right
-    const wrong = type(['min', 4]);
+    // 0.5 is below the limit of × ATR (1): nothing moves until the number is right
+    const wrong = type(['min', 0.5]);
     expect(wrong.note).toBeNull();
     expect(wrong.params[K]).toBe(params[K]);
-    const right = type(['min', 4], ['min', 6]).params;
+    const right = type(['min', 0.5], ['min', 6]).params;
     expect([right[A].min, right[K].min, right[K].max]).toEqual([6, 6, 6]);
   });
 
