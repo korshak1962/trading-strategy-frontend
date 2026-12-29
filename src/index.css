@@ -66,6 +66,20 @@
     opacity: 0.6;
     cursor: not-allowed;
   }
+
+  /* The open list of a native select. Without an explicit background the browser may paint
+     its own light one under the light text of the dark theme. The colour is set too, so the
+     disabled entries need their own rule (ours overrides the browser's grey). */
+  select option,
+  select optgroup {
+    background-color: var(--control-bg);
+    color: var(--app-text);
+  }
+
+  select option:disabled,
+  select optgroup:disabled {
+    color: var(--fg-gray-500);
+  }
 }
 
 /* Page width: capped at 1280px with responsive gutters. Kept unlayered on purpose so it
