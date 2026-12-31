@@ -12,7 +12,7 @@ import {
 } from '../../api/screenerApi';
 import { isMinWidthParam, minWidthParamLabel, MIN_WIDTH_PARAM_TOOLTIP } from '../strategyConstructor/channelMinWidth';
 import { confirmParamLabel, confirmParamTooltip } from '../strategyConstructor/channelConfirm';
-import { indicatorParamLabel, indicatorParamTooltip } from '../strategyConstructor/indicatorParams';
+import { conditionSpecOf, indicatorParamTooltip, numberLabel } from '../strategyConstructor/indicatorParams';
 
 // ---- states ----
 
@@ -679,8 +679,9 @@ export const leftText = (sec) => {
  * The "Parameter values" list `[{name, label, tooltip, value, def}]`: the version's parameters (`params`, with
  * the condition's value over the default), then every stored value that is not among them (`def` null) - the
  * run uses it too, e.g. a case's `channelMinWidth.pct` when the version's conditions have different widths.
+ * `dto`: the version itself, it describes the numbers inside its conditions.
  */
-export const strategyParamRows = (params, values) => {
+export const strategyParamRows = (params, values, dto = null) => {
   const own = params || [];
   const known = new Set(own.map((p) => p.name));
   return [
@@ -690,7 +691,8 @@ export const strategyParamRows = (params, values) => {
       .map(([name, value]) => ({ name, value, def: null })),
   ].map((row) => ({
     ...row,
-    label: minWidthParamLabel(row.name) || confirmParamLabel(row.name) || indicatorParamLabel(row.name) || row.name,
-    tooltip: isMinWidthParam(row.name) ? MIN_WIDTH_PARAM_TOOLTIP : confirmParamTooltip(row.name) || indicatorParamTooltip(row.name),
+    label: minWidthParamLabel(row.name) || confirmParamLabel(row.name) || numberLabel(row.name, dto) || row.name,
+    tooltip: isMinWidthParam(row.name) ? MIN_WIDTH_PARAM_TOOLTIP : confirmParamTooltip(row.name)
+      || conditionSpecOf(row.name, dto)?.help || indicatorParamTooltip(row.name),
   }));
 };

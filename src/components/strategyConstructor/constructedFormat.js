@@ -28,7 +28,7 @@ import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
-import { inSpecOrder, isIndicatorParam, numberAxisUsage } from './indicatorParams';
+import { conditionSpecOf, inSpecOrder, isIndicatorParam, numberAxisUsage } from './indicatorParams';
 import { numberAxisErrors, numbersSignature, validateNumbers } from './strategyNumbers';
 import { confirmAxisErrors, confirmAxisUsage, confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
 import {
@@ -454,9 +454,17 @@ export const axisHintFor = (suffix, condition = null) => {
  * Params of one constructed strategy grouped: axes first (`{rule: 'axes'}`, in the order the
  * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width, then Confirm bars and Confirm width, then the other
  * numbers of its indicators), then by rule (`{rule: <id>}`), others last
- * (`{rule: null}`).
+ * (`{rule: null}`). `dto` = the version: the numbers it describes itself stand after the other ones of their condition,
+ * in its order, those of one folded group together.
  */
-export const groupThresholds = (params) => {
+export const groupThresholds = (params, dto = null) => {
+  const described = dto?.conditionNumbers || [];
+  const orderOf = (name) => {
+    const s = conditionSpecOf(name, dto);
+    if (!s) return thresholdOrder(name);
+    const first = s.group ? described.findIndex((x) => x.group?.key === s.group.key) : described.indexOf(s);
+    return [s.rule, s.condition, FIELD_ORDER.length + first, described.indexOf(s)];
+  };
   const groups = new Map();
   const axes = [];
   const settings = [];
@@ -468,7 +476,7 @@ export const groupThresholds = (params) => {
     if (isMinWidthParam(name)) { settings.push([name, p]); return; }
     if (isConfirmParam(name)) { confirm.push([name, p]); return; }
     if (isIndicatorParam(name)) { indicator.push([name, p]); return; }
-    const t = parseThresholdName(name);
+    const t = conditionSpecOf(name, dto) ?? parseThresholdName(name);
     if (!t) { other.push([name, p]); return; }
     if (!groups.has(t.rule)) groups.set(t.rule, []);
     groups.get(t.rule).push([name, p]);
@@ -476,9 +484,9 @@ export const groupThresholds = (params) => {
   const out = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([rule, entries]) => ({
     rule,
     entries: entries.sort((a, b) => {
-      const x = thresholdOrder(a[0]);
-      const y = thresholdOrder(b[0]);
-      return (x[1] - y[1]) || (x[2] - y[2]) || a[0].localeCompare(b[0]);
+      const x = orderOf(a[0]);
+      const y = orderOf(b[0]);
+      return (x[1] - y[1]) || (x[2] - y[2]) || ((x[3] ?? 0) - (y[3] ?? 0)) || a[0].localeCompare(b[0]);
     }),
   }));
   // stage 3 (architect §6): the strategy's settings (Min channel width) after the axes, before the rules

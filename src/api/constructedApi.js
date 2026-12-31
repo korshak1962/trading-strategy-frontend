@@ -60,7 +60,7 @@ import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
 import { CONFIRM_FALLBACK, confirmPairOf, normalizeChannelConfirmMeta, rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
 import { normalizeUnpackNumbers } from '../components/strategyConstructor/unpackNumbers';
-import { hasIndicatorNumbers, rememberIndicatorTree, strategyNumbersOf } from '../components/strategyConstructor/indicatorParams';
+import { conditionSpecs, hasIndicatorNumbers, rememberIndicatorTree, strategyNumbersOf } from '../components/strategyConstructor/indicatorParams';
 import { toIndicatorParamsDTO } from '../components/strategyConstructor/strategyNumbers';
 import { channelConfirmOnLoad, normalizeUnpackConfirm, toChannelConfirmDTO } from '../components/strategyConstructor/channelConfirm';
 import {
@@ -1195,6 +1195,7 @@ const normalizeUsage = (u) => ({
 export const fromConstructedDTO = (d) => {
   if (!d) return null;
   const rules = rulesOf(d).map(fromRuleDTO);
+  const numbers = conditionSpecs(d);
   return {
     id: d.id ?? null,
     name: d.name || '',
@@ -1224,6 +1225,8 @@ export const fromConstructedDTO = (d) => {
     filterLinkStatus: (Array.isArray(d.filterLinkStatus) ? d.filterLinkStatus : []).map(normalizeFilterLinkStatus).filter(Boolean),
     // {path: [numbers]} of the conditions for every indicator number the version does not set (derived); more than one = they differ
     ...(d.conditionIndicatorParams ? { conditionIndicatorParams: d.conditionIndicatorParams } : {}),
+    // what the run form shows of the numbers inside the conditions (indicatorParams.js); absent on an older backend
+    ...(numbers.length ? { conditionNumbers: numbers } : {}),
   };
 };
 
