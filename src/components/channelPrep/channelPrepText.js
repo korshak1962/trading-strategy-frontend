@@ -51,7 +51,7 @@ export const questionTexts = (kind) => {
   const out = [];
   if (kind === PREP_KIND.OPTIMIZE) out.push('Testing the combinations takes extra time.');
   out.push('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast. '
-    + 'A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation.');
+    + 'A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other Confirm bars or another Confirm width.');
   out.push('A later start date does not make it shorter: channels always use the whole price history.');
   return out;
 };

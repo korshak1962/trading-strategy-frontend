@@ -8,9 +8,9 @@ export const CMW_ATR = 'ATR';
 export const CMW_PCT_UNIT = Object.freeze({
   unit: CMW_PCT, label: '% of price', min: 0, max: 100, maxExclusive: true, step: 1, start: 5,
 });
-/** The × ATR unit when /meta does not describe it: 5 to 20 (a channel is confirmed only from 5 ATR). */
+/** The × ATR unit when /meta does not describe it: from 1, no upper limit (`max` null). */
 export const CMW_ATR_UNIT = Object.freeze({
-  unit: CMW_ATR, label: '× ATR', min: 5, max: 20, maxExclusive: false, step: 0.5, start: 5,
+  unit: CMW_ATR, label: '× ATR', min: 1, max: null, maxExclusive: false, step: 0.5, start: 5,
 });
 export const CMW_UNITS = Object.freeze([CMW_PCT_UNIT, CMW_ATR_UNIT]);
 

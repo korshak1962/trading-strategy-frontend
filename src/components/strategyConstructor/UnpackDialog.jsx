@@ -33,6 +33,7 @@ import {
 import {
   unpackChoiceRequest, unpackSideChoosable, unpackSideText, unpackValueError,
 } from './channelMinWidth';
+import { confirmText, unpackConfirmRequest } from './channelConfirm';
 
 const sel = 'p-2 border rounded text-sm bg-white';
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -108,6 +109,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   // choice, nothing preselected; 'VALUE' = a typed number (an older side with several numbers)
   const [cmwChoice, setCmwChoice] = useState(null);
   const [cmwTyped, setCmwTyped] = useState('');
+  const [confirmChoice, setConfirmChoice] = useState(null); // Confirm bars / Confirm width: TARGET | SOURCE
   const seq = useRef(createRequestSequence());
   const abortRef = useRef(null);
 
@@ -209,13 +211,15 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
     setCmwSourceKey(sourceKey);
     setCmwChoice(null);
     setCmwTyped('');
+    setConfirmChoice(null);
   }
   const cmwRequest = unpackChoiceRequest(cmwChoice, cmwTyped);
   const cmwRequestSig = cmwRequest && !unpackValueError(cmwTyped) ? JSON.stringify(cmwRequest) : '';
   const request = useMemo(() => (source && refs !== undefined ? unpackRequestOf({
     draft, saved, source, mode, prefix: prefixSent, foldFixedAxes: fold, caseRanges: isCase && caseRanges,
     channelMinWidth: cmwRequestSig ? JSON.parse(cmwRequestSig) : null,
-  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs, cmwRequestSig]); // eslint-disable-line react-hooks/exhaustive-deps
+    channelConfirm: unpackConfirmRequest(confirmChoice),
+  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs, cmwRequestSig, confirmChoice]); // eslint-disable-line react-hooks/exhaustive-deps
   const requestSig = request ? JSON.stringify(request) : null;
 
   // ---- the preview (server unpack, latest wins) ----
@@ -286,7 +290,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const nameMissing = mode === UNPACK_MODE.NEW_STRATEGY && whereToSave && !nameValue.trim();
   const cmw = result?.channelMinWidth || null;
   const cmwMustChoose = cmw?.state === 'CHOOSE' && !cmwRequestSig;
-  const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing && !cmwMustChoose;
+  const confirm = result?.channelConfirm || null;
+  const confirmMustChoose = confirm?.state === 'CHOOSE' && !confirmChoice;
+  const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing && !cmwMustChoose && !confirmMustChoose;
   const primaryLabel = mode === UNPACK_MODE.NEW_STRATEGY && targetId != null
     ? 'Unpack into a new strategy'
     : (added.length ? `Unpack ${added.length} rule${added.length === 1 ? '' : 's'}` : 'Unpack');
@@ -482,6 +488,10 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
               <UnpackMinWidthChoice cmw={cmw} targetName={targetName} sourceName={result.source?.name || ''}
                 choice={cmwChoice} typed={cmwTyped} onChoice={setCmwChoice} onTyped={setCmwTyped} />
             )}
+            {confirm?.state === 'CHOOSE' && (
+              <UnpackConfirmChoice confirm={confirm} targetName={targetName} sourceName={result.source?.name || ''}
+                choice={confirmChoice} onChoice={setConfirmChoice} />
+            )}
             <div className="text-sm font-medium text-gray-700">Rules after unpacking</div>
             {targetRuleCount > 0 && (
               <div className="text-sm text-gray-500" data-testid="unpack-target-rules">
@@ -608,7 +618,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
 
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onClose} className="py-2 px-4 border rounded text-gray-700 hover:bg-gray-100">Cancel</button>
-          <button type="button" onClick={doUnpack} disabled={!canUnpack} title={cmwMustChoose ? 'Choose Min channel width first' : TIP.primary}
+          <button type="button" onClick={doUnpack} disabled={!canUnpack} title={cmwMustChoose ? 'Choose Min channel width first' : confirmMustChoose ? 'Choose Confirm bars and Confirm width first' : TIP.primary}
             className="py-2 px-4 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400" data-testid="unpack-apply">
             {busy && source ? 'Building…' : primaryLabel}
           </button>
@@ -657,6 +667,25 @@ function UnpackMinWidthChoice({ cmw, targetName, sourceName, choice, typed, onCh
         </label>
       )}
       {err && <div className="text-xs text-red-600" data-testid="unpack-cmw-error">{err}</div>}
+    </fieldset>
+  );
+}
+
+function UnpackConfirmChoice({ confirm, targetName, sourceName, choice, onChoice }) {
+  const sides = [
+    { key: 'TARGET', pair: confirm.target, name: targetName, effect: 'the added rules will read other channels' },
+    { key: 'SOURCE', pair: confirm.source, name: sourceName, effect: 'your existing rules will read other channels' },
+  ];
+  return (
+    <fieldset className="mb-3 p-2 border rounded border-indigo-300 bg-indigo-50 text-sm text-indigo-900" data-testid="unpack-confirm">
+      <legend className="px-1 font-medium">Confirm bars and Confirm width differ</legend>
+      {sides.map((x) => (
+        <label key={x.key} className="flex items-start gap-2">
+          <input type="radio" name="unpack-confirm" checked={choice === x.key} onChange={() => onChoice(x.key)}
+            data-testid={`unpack-confirm-${x.key.toLowerCase()}`} />
+          <span>{confirmText(x.pair)}, as in «{x.name}»: {x.effect}</span>
+        </label>
+      ))}
     </fieldset>
   );
 }

@@ -81,6 +81,10 @@ import {
 } from './constructedFormat';
 import { applyChannelToAll, channelReadsOf } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
+import ChannelConfirmField from './ChannelConfirmField';
+import {
+  confirmFieldOfPath, filterCopyConfirm, isLegacyConfirm, linkedConfirmOf, settingLeavesNoneText, startConfirm, startConfirmNote, stripLinkedConfirm,
+} from './channelConfirm';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
   changeMinWidthUnitInDraft, dropHiddenMinWidthLinks, effectiveMinWidth, minWidthLinkOf, newMinWidthAxis, setMinWidthLink, cmwUnitOf, isLegacyMinWidth, linkedFilterWidths, minWidthFieldFor, minWidthFieldOfPath, minWidthFields, minWidthFor,
@@ -184,6 +188,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [cmwNote, setCmwNote] = useState(null); // {text, kind, field, undo: draft, after: draft, returnId}
   const [cmwFocus, setCmwFocus] = useState(null); // {field, flash} | {returnId} (after Undo)
   const [cmwFlash, setCmwFlash] = useState(false);
+  const [confirmNote, setConfirmNote] = useState(null); // {text, undo: draft, after: draft} of Confirm bars / Confirm width
   const clearFocusTarget = useCallback(() => setFocusTarget(null), []);
 
   const metaReady = useRef(null); // settles with the metadata (or its fallback), never rejects
@@ -221,6 +226,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setHelperDraft(null);
     setHelperDraftError(null);
     setCmwNote(null);
+    setConfirmNote(null);
     previewSeq.current += 1;
     setPreviewBusy(false);
     resetChannelPrep();
@@ -297,7 +303,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     () => (draft ? validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
       levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
-      minWidthUnit: meta.channelMinWidth,
+      minWidthUnit: meta.channelMinWidth, channelConfirmMeta: meta.channelConfirm,
     }) : null),
     // `timeframes`: the checks read them
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -323,6 +329,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     axes: draft.axes || [],
     unit: unitOfSetting(cmwSetting),
     unitMeta: meta.channelMinWidth,
+    confirm: draft.channelConfirm ?? null, // Confirm bars / Confirm width (a linked filter group compares with it)
     valueFor: (tf) => minWidthFor(cmwEffective, cmwFields, tf),
     // "Change" in a detector block: to the field of the block's timeframe
     focusSetting: (tf) => setCmwFocus({ field: minWidthFieldFor(cmwSetting, cmwFields, tf), flash: true }),
@@ -431,9 +438,23 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setCmwFocus({ returnId: cmwNote.returnId || 'cmw-use-one' });
     setCmwNote(null);
   };
+  // an older strategy takes the numbers of a new one; Undo brings the draft back
+  const handleConfirmStart = () => {
+    const pair = startConfirm();
+    if (!pair || !isLegacyConfirm(draft)) return;
+    const next = { ...draft, channelConfirm: pair };
+    setDraft(next);
+    setConfirmNote({ text: startConfirmNote(pair), undo: draft, after: next });
+  };
+  const handleConfirmUndo = () => {
+    if (!confirmNote) return;
+    setDraft(confirmNote.undo);
+    setConfirmNote(null);
+  };
   // a server error that names the setting is shown at its field too (designer §2.6)
   const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
   const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
+  const confirmServerField = confirmFieldOfPath(cmwServerProblem?.path);
   const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
   // stage 4c-1: a LongOpen / LongBlock rule reading the trade changes nothing; PD = a rule reads the trade
@@ -756,12 +777,18 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setConvertChoice({ i, filterId, choose: plan.choose });
       return;
     }
+    // Confirm bars / Confirm width: the strategy's own numbers decide; without own channels it takes the filter's
+    const confirm = filterCopyConfirm(draft, linkedConfirmOf(rule, filterId));
+    const confirmText = confirm.note ? ` ${confirm.note}` : '';
+    const converted = convertLinkToCopy(stripLinkedConfirm(stripLinkedMinWidthAtr(rule, filterId), filterId), filterId);
+    const withConverted = {
+      ...draft, rules: draft.rules.map((r, j) => (j === i ? converted : r)), ...(confirm.setting ? { channelConfirm: confirm.setting } : {}),
+    };
     if (plan.kind !== 'none') {
       const setting = chosen || plan.setting;
-      const converted = convertLinkToCopy(stripLinkedMinWidthAtr(rule, filterId), filterId);
-      const next = { ...draft, rules: draft.rules.map((r, j) => (j === i ? converted : r)), channelMinWidth: { ...setting } };
+      const next = { ...withConverted, channelMinWidth: { ...setting } };
       setDraft(next);
-      linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.`);
+      linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${confirmText}`);
       setCmwNote({
         text: filterWidthChoiceNote(setting, plan.kind === 'choose' ? plan.choose.ownValues : [], draft.id != null),
         kind: 'filterChoice', field: 'value', undo: draft, after: next, returnId: null,
@@ -769,13 +796,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       setCmwFocus({ field: 'value', flash: true });
       return;
     }
-    setRule(i, convertLinkToCopy(stripLinkedMinWidthAtr(rule, filterId), filterId));
+    setRule(i, converted);
+    if (confirm.setting) setDraft((d) => ({ ...d, channelConfirm: confirm.setting }));
     // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
     const widths = linkedFilterWidths(rule, filterId);
     const readTf = channelReadsOf(rule.conditions.find((c) => c.fromFilter === filterId && channelReadsOf(c.condition).length)?.condition)[0]?.at?.tf;
     const mine = cmwDecides ? minWidthFor(cmwEffective, cmwFields, readTf) : null;
     const they = widths.length && mine != null ? ` They now use Min channel width ${valueText(mine, unitOfSetting(cmwSetting))}.` : '';
-    linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${they}`);
+    linkNotice(i, `The conditions of ${filterLabel(link?.name, link?.version)} in ${rule.id != null ? `R${rule.id}` : 'the rule'} are now editable; the rule no longer follows the filter. Save to keep it.${they}${confirmText}`);
   };
   const handleRemoveLink = (i, filterId) => {
     const rule = draft.rules[i];
@@ -885,7 +913,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     const v = validateDraft(draft, {
       allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, requireName: false,
       channelMeta: meta.channel, levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
-      minWidthUnit: meta.channelMinWidth,
+      minWidthUnit: meta.channelMinWidth, channelConfirmMeta: meta.channelConfirm,
     });
     if (!v.ok) { setPreviewError('Fix the rules first (see the messages above).'); return; }
     if (runTfProblem) {
@@ -1141,6 +1169,21 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             axes={draft.axes || []}
             onLink={handleCmwLink}
             onCreateLinkAxis={handleCmwCreateAxis}
+            leavesNone={validation.channelMinWidth?.value?.length ? '' : settingLeavesNoneText(cmwEffective, cmwFields, draft.channelConfirm)}
+            disabled={saving}
+          />
+          <ChannelConfirmField
+            pair={draft.channelConfirm ?? null}
+            visible={cmwFields.any && !!meta.channelConfirm}
+            errors={validation.channelConfirm}
+            showErrors={showErrors}
+            serverField={confirmServerField}
+            serverText={confirmServerField ? cmwServerProblem?.text : null}
+            onChange={(pair) => setDraft((d) => ({ ...d, channelConfirm: pair }))}
+            onUseStart={handleConfirmStart}
+            note={confirmNote && confirmNote.after === draft ? confirmNote : null}
+            onUndo={handleConfirmUndo}
+            onDismiss={() => setConfirmNote(null)}
             disabled={saving}
           />
 
@@ -1353,6 +1396,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
         <ImportFromFilterDialog
           rules={draft.rules}
           channelMinWidth={draft.channelMinWidth ?? null}
+          channelConfirm={draft.channelConfirm ?? null}
           signalTypes={meta.signalTypes}
           maxConditions={meta.maxConditions}
           currentRunTfs={runTfs}

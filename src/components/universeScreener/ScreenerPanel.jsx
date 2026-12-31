@@ -26,7 +26,8 @@ import RunResults from './RunResults';
 import DataStatusBanner from './DataStatusBanner';
 import { isLatestRun, mayRerunFilter } from './useFilterData';
 import UniversePanel from './UniversePanel';
-import { evalTfOf } from './conditionFormat';
+import { chartParamsOfFilter, evalTfOf } from './conditionFormat';
+import { confirmParams, startConfirm } from '../strategyConstructor/channelConfirmUnits';
 import RunProgress from './RunProgress';
 import useSmaPreparation from './useSmaPreparation';
 import { strategyRuns } from './strategyConditionFormat';
@@ -410,7 +411,7 @@ function ScreenerPanel({
   };
 
   const handleNew = () => openEditor({
-    id: null, name: '', note: '', startDate: meta?.defaultStartDate || DEFAULT_START_DATE, detectorParams: { ...detectorDefaults },
+    id: null, name: '', note: '', startDate: meta?.defaultStartDate || DEFAULT_START_DATE, detectorParams: { ...detectorDefaults, ...confirmParams(startConfirm()) },
     active: true, scheduleIds: [], conditions: [], version: null,
   });
 
@@ -463,7 +464,7 @@ function ScreenerPanel({
       timeframe,
       startDate: draft.startDate,
       endDate,
-      params: { ...draft.detectorParams, logPrice: true },
+      params: { ...chartParamsOfFilter(draft.detectorParams), logPrice: true },
     });
   };
 

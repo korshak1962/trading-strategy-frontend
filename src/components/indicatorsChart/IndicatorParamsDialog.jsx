@@ -13,7 +13,8 @@
 // market - KAIRI's forms - is offered everywhere); their value stays a string.
 import { isLongerTimeframe, timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import RecursiveParamsPanel, { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
+import RecursiveParamsPanel from '../channelExplorer/RecursiveParamsPanel';
+import { chartMinWidthAtrUnit } from '../channelExplorer/format';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { resolveColor } from '../../theme/theme';
 import { formatBarKey } from '../charts/workspace/bars';
@@ -23,7 +24,7 @@ import {
 } from '../../utils/volumeProfile';
 import {
   CHANNELS, LEVELS, VOLUME_PROFILE, DEFAULT_CHANNEL_PARAMS, DEFAULT_LEVEL_PARAMS, DEFAULT_VOLUME_PROFILE_PARAMS,
-  defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
+  chartDetectorErrors, chartDetectorStart, defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
   sanitizeVolumeProfileParams, volumeProfileParamErrors,
 } from './indicatorSet';
 import { INFO_ONLY_TEXT, daysLengthHint, isRateSeries } from './rateSeries';
@@ -146,7 +147,8 @@ export default function IndicatorParamsDialog({
 
   const errors = useMemo(() => {
     if (isVolumeProfile) return volumeProfileParamErrors(values);
-    if (isChannels || isLevels) return {};
+    if (isChannels) return chartDetectorErrors(values.detector);
+    if (isLevels) return {};
     const out = {};
     for (const p of descriptor?.params || []) {
       const err = paramError(p, values[p.name]);
@@ -327,10 +329,16 @@ export default function IndicatorParamsDialog({
             <RecursiveParamsPanel
               params={values.detector}
               setParam={(key, value) => setValues(s => ({ ...s, detector: { ...s.detector, [key]: value } }))}
-              onReset={() => setValues(s => ({ ...s, detector: { ...CHART_DETECTOR_DEFAULTS } }))}
+              onReset={() => setValues(s => ({ ...s, detector: chartDetectorStart() }))}
+              setConfirm={(pair) => setValues(s => ({
+                ...s, detector: { ...s.detector, confirmBars: pair?.bars, confirmWidthAtr: pair?.widthAtr },
+              }))}
+              showErrors
               constants={channelConstants}
               context="indicators"
               allowAtr
+              atrUnit={chartMinWidthAtrUnit()}
+              minWidthError={errors.minWidth || null}
             />
           </>
         )}

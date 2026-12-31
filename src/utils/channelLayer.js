@@ -14,6 +14,7 @@
 //      backend, or a payload without channelSource.
 
 import { timeframeLabel } from '../api/timeframes';
+import { confirmPairOfParams, confirmParams } from '../components/strategyConstructor/channelConfirmUnits';
 
 /** Strategy classes that read channels (ChannelSemanticsSupport.dependsOnChannels on the backend). */
 export const CHANNEL_STRATEGIES = Object.freeze(['ChannelQuartileStrategy', 'CausalChannelBreakoutStrategy']);
@@ -98,6 +99,8 @@ export const detectParamsFromSource = (src) => {
   // the strategy's Min channel width in × ATR (architect_channel_min_width_v1 §5): without it the chart would draw
   // the channels of the % width, not the ones the strategy read
   if (isNum(s.minWidthAtr)) out.minWidthAtr = s.minWidthAtr;
+  // Confirm bars / Confirm width the strategy read with (both or none): without them the server takes 10 / 5
+  Object.assign(out, confirmParams(confirmPairOfParams(s)));
   if (isNum(g.minAnnualYieldPct)) out.minAnnualYieldPct = g.minAnnualYieldPct;
   if (isNum(g.maxAnnualYieldPct)) out.maxAnnualYieldPct = g.maxAnnualYieldPct;
   return out;
@@ -113,6 +116,7 @@ export const isChannelSemanticsWarning = (w) => typeof w === 'string' && /full-r
 export const channelSourceKey = (src) => (src ? JSON.stringify([
   src.ticker, src.timeFrame, src.startDate, src.endDate,
   src.structure?.coveragePct, src.structure?.minBars, src.structure?.minWidthPct, src.structure?.minWidthAtr ?? null,
+  src.structure?.confirmBars ?? null, src.structure?.confirmWidthAtr ?? null,
   src.structure?.logPrice,
   src.gate?.minAnnualYieldPct, src.gate?.maxAnnualYieldPct,
   src.barSet || BAR_SET.STRATEGY, src.channelTimeFrame || null, src.strategyKey || null,

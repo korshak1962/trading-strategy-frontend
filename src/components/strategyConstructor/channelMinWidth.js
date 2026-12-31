@@ -21,6 +21,7 @@ import { channelReadsOf } from '../../utils/channelOperand';
 import {
   CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf,
 } from './channelMinWidthUnits';
+import { confirmMeta, effectiveConfirm } from './channelConfirmUnits';
 
 export { CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf };
 
@@ -156,7 +157,7 @@ export const newMinWidthAxis = (axes, field, value, unitMeta) => {
   let name = `$${base}`;
   for (let k = 2; names.has(name); k += 1) name = `$${base}${k}`;
   const v = numOf(value) ?? u.start;
-  const hi = u.maxExclusive ? Number((u.max - 0.1).toFixed(6)) : u.max;
+  const hi = u.max == null ? '' : u.maxExclusive ? Number((u.max - 0.1).toFixed(6)) : u.max;
   return {
     name, kind: 'CONST', value: v, min: v, max: v, step: u.step, lo: u.min, hi,
     note: `Min channel width${tf ? `, ${timeframeLabel(tf)} channels` : ''}, ${u.label}`,
@@ -256,12 +257,12 @@ const gridCount = (min, max, step) => {
 export const minWidthRangeProblem = (p, unit, { name = null, tf = null, mode = 'optimize', meta = null, bare = false } = {}) => {
   const u = cmwUnitOf(meta, unit);
   const maxGrid = numOf(meta?.maxGridValues) ?? 40;
-  const range = u.unit === CMW_ATR ? `${u.min} to ${u.max} × ATR` : `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`;
+  const range = rangeText(u);
   if (mode === 'backtest') {
     const v = numOf(p?.value);
     if (v == null || inUnitRange(v, u)) return null;
     if (bare) return `Value must be ${range}.`;
-    return name ? `${name} must be ${range}.` : `Min channel width${tf ? `, ${timeframeLabel(tf)},` : ''} must be ${rangeText(u)}.`;
+    return name ? `${name} must be ${range}.` : `Min channel width${tf ? `, ${timeframeLabel(tf)},` : ''} must be ${range}.`;
   }
   const lo = numOf(p?.min);
   const hi = numOf(p?.max);
@@ -480,13 +481,14 @@ export const wireSettingText = (w, axes = null) => {
     + ownNumbers(s).map((o) => `${ownNumbersText([o], unit)}${search(o.key)}`).join('');
 };
 
-/** "from 0 to below 100 %" / "5 to 20 × ATR. A channel is confirmed only from 5 ATR, ..." (designer §2.6). */
-const rangeText = (u) => (u.unit === CMW_ATR
-  ? `${u.min} to ${u.max} × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing`
-  : `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`);
+/** "from 0 to below 100 %" / "1 × ATR or more" (designer §2.6); an older server with a largest number: "5 to 20 × ATR". */
+const rangeText = (u) => {
+  if (u.unit !== CMW_ATR) return `from ${u.min} to ${u.maxExclusive ? 'below ' : ''}${u.max} %`;
+  return u.max == null ? `${u.min} × ATR or more` : `${u.min} to ${u.max} × ATR`;
+};
 
-/** Is `n` inside the limits of a unit. */
-export const inUnitRange = (n, u) => n != null && n >= u.min && (u.maxExclusive ? n < u.max : n <= u.max);
+/** Is `n` inside the limits of a unit (`max` null = no upper limit). */
+export const inUnitRange = (n, u) => n != null && n >= u.min && (u.max == null || (u.maxExclusive ? n < u.max : n <= u.max));
 
 /**
  * Client checks of the setting (designer §2.6, architect §8): `{value: string[], <own key>: string[]}`; an older
@@ -535,19 +537,29 @@ export const minWidthFieldOfPath = (path) => {
 // ---- the unit select (designer §2.3) ----
 
 /**
- * The unit changes: the number starts at the new unit's start value (5) and the own numbers go (one unit for all).
+ * The start of a × ATR width: the item's own Confirm width, so that it leaves out no channel at first; the unit's
+ * start value on a server without the setting or while the number is not usable.
+ */
+export const startAtrWidth = (confirm, unitMeta = null) => {
+  const u = cmwUnitOf(unitMeta, CMW_ATR);
+  const own = confirmMeta() ? effectiveConfirm(confirm).widthAtr : null;
+  return inUnitRange(own, u) ? own : u.start;
+};
+
+/**
+ * The unit changes: % starts at 5 again, × ATR at the item's own Confirm width; the own numbers go (one unit for all).
+ * `confirm` - the item's `{bars, widthAtr}` (null = an older item).
  * @returns {{setting, note: {text, kind: 'unit'}}|null} null when the unit stays
  */
-export const changeMinWidthUnit = (setting, unit, meta = null) => {
+export const changeMinWidthUnit = (setting, unit, meta = null, confirm = null) => {
   const next = unit === CMW_ATR ? CMW_ATR : CMW_PCT;
   if (!setting || unitOfSetting(setting) === next) return null;
   const u = cmwUnitOf(meta, next);
+  const start = next === CMW_ATR ? startAtrWidth(confirm, meta) : u.start;
+  const from = next === CMW_ATR && confirmMeta() ? `${String(start)}, the Confirm width` : `${String(start)} again`;
   return {
-    setting: { unit: next, value: u.start },
-    note: {
-      kind: 'unit',
-      text: `Unit changed to ${u.label}: the number starts at ${String(u.start)} again.${ownRemovedText(setting)}`,
-    },
+    setting: { unit: next, value: start },
+    note: { kind: 'unit', text: `Unit changed to ${u.label}: the number starts at ${from}.${ownRemovedText(setting)}` },
   };
 };
 
@@ -567,7 +579,7 @@ const ownRemovedText = (setting) => {
  * @returns {{draft, note: {text, kind: 'unit'}}|null}
  */
 export const changeMinWidthUnitInDraft = (draft, unit, meta = null, ruleUsage = {}) => {
-  const res = changeMinWidthUnit(draft?.channelMinWidth, unit, meta);
+  const res = changeMinWidthUnit(draft?.channelMinWidth, unit, meta, draft?.channelConfirm);
   if (!res) return null;
   const dropped = dropMinWidthLinks(draft, linkedFieldsOf(draft.channelMinWidth), ruleUsage);
   const next = { ...dropped.draft, channelMinWidth: res.setting };
@@ -1052,7 +1064,7 @@ export const unpackValueError = (typed, unitMeta = CMW_PCT_UNIT) => {
   if (blank(typed)) return '';
   const v = numOf(typed);
   const u = unitMeta || CMW_PCT_UNIT;
-  if (v == null || v < u.min || (u.maxExclusive ? v >= u.max : v > u.max)) return `Min channel width must be ${rangeText(u)}.`;
+  if (!inUnitRange(v, u)) return `Min channel width must be ${rangeText(u)}.`;
   return '';
 };
 

@@ -19,6 +19,7 @@ import { channelReadsOf } from '../utils/channelOperand'; // read at call time o
 import { withMultipleForms } from '../utils/margin';
 import { CHANNEL_DEFAULTS } from './constructedApi'; // read at call time only (the two modules import each other)
 import { CMW_ATR, CMW_ATR_UNIT } from '../components/strategyConstructor/channelMinWidthUnits';
+import { confirmPairOfParams, confirmParams, rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
 
 const API_BASE_URL = '/api/screener';
 
@@ -149,18 +150,19 @@ const CHANNEL_SPEC_KEYS = ['coveragePct', 'minBars', 'minWidthPct', 'minAgeBars'
 /**
  * The detector settings of a channel condition or of an operand that reads a channel, editor → wire. `minWidthAtr`
  * (stage 4: only a condition linked from an × ATR filter carries it) is kept when it is a number and left out
- * otherwise, so every other spec keeps its JSON; a dropped key would fail the linked snapshot check on Save.
+ * otherwise, so every other spec keeps its JSON; a dropped key would fail the linked snapshot check on Save. The same
+ * holds for `confirmBars` / `confirmWidthAtr` of a condition linked from a filter that stores them.
  */
 const toChannelSpec = (c) => {
   const out = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, numOrNull(c[k])]));
   if (isNum(c?.minWidthAtr)) out.minWidthAtr = c.minWidthAtr;
-  return out;
+  return Object.assign(out, confirmParams(confirmPairOfParams(c)));
 };
 /** Wire → editor channel spec (missing keys from `fill`), `minWidthAtr` kept when a number. */
 const fromChannelSpec = (c, fill) => {
   const out = Object.fromEntries(CHANNEL_SPEC_KEYS.map((k) => [k, c?.[k] ?? fill(k)]));
   if (isNum(c?.minWidthAtr)) out.minWidthAtr = c.minWidthAtr;
-  return out;
+  return Object.assign(out, confirmParams(confirmPairOfParams(c)));
 };
 
 // ---- stage 4d: the STRATEGY condition (screener architect_constructor_stage4d_v2.md §1.1) ----
@@ -296,20 +298,24 @@ export const fromConditionDTO = (c) => {
 /**
  * Editor detector params → DetectorParamsDTO, logPrice always true. × ATR (the key present): `minWidthAtr` as a
  * number (null while the box is empty: the client check blocks Save / Preview first); % (absent / null): no key, so
- * the JSON of every % filter stays as it was.
+ * the JSON of every % filter stays as it was. Confirm bars / Confirm width: both or none (none = a filter saved before
+ * the setting existed, it keeps its numbers).
  */
 export const toDetectorParamsDTO = (p) => {
   const out = { ...Object.fromEntries(DETECTOR_KEYS.map((k) => [k, p?.[k]])), logPrice: true };
   if (p?.[MIN_WIDTH_ATR_KEY] != null) out[MIN_WIDTH_ATR_KEY] = numOrNull(p[MIN_WIDTH_ATR_KEY]);
-  return out;
+  return Object.assign(out, confirmParams(confirmPairOfParams(p)));
 };
 
 /** DetectorParamsDTO (or a run definition's) → editor detector params over `defaults`, logPrice true. */
 export const fromDetectorParamsDTO = (src, defaults) => {
   const detectorParams = { ...defaults };
   delete detectorParams[MIN_WIDTH_ATR_KEY];
+  delete detectorParams.confirmBars;
+  delete detectorParams.confirmWidthAtr;
   DETECTOR_KEYS.forEach((k) => { if (src?.[k] != null) detectorParams[k] = src[k]; });
   if (isNum(src?.[MIN_WIDTH_ATR_KEY])) detectorParams[MIN_WIDTH_ATR_KEY] = src[MIN_WIDTH_ATR_KEY];
+  Object.assign(detectorParams, confirmParams(confirmPairOfParams(src))); // absent stays absent: an older filter
   detectorParams.logPrice = true;
   return detectorParams;
 };
@@ -590,6 +596,7 @@ export const normalizeRun = (run) => {
 export const getScreenerMeta = async () => {
   const res = await apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading screener metadata failed');
   const meta = await readJson(res);
+  rememberConfirmMeta(meta);
   setIndicatorCatalog({ indicators: meta?.indicators, operandKinds: meta?.operandKinds });
   // editor UX Stage A: operand and metric texts (absent on an old backend → the fallbacks)
   setEditorHelp({ operandHelp: meta?.operandHelp, metricHelp: meta?.metricHelp });

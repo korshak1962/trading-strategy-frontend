@@ -14,6 +14,7 @@ import useConstructedVersions from './strategyConstructor/useConstructedVersions
 import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
+import { confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -66,6 +67,7 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
   }), [results.paramsDTO, constructed, versions]);
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
+    if (isConfirmParam(p.paramName)) return confirmParamLabel(p.paramName);
     const key = constructedKeyOfRow(p, constructed);
     const texts = key ? thresholdTextsOf(versions[key]?.rules) : {};
     return (key && parseThresholdName(p.paramName, texts)?.label) || texts[p.paramName] || p.paramName;

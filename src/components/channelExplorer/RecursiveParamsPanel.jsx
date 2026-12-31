@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import './ChannelExplorer.css';
-import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, draftRuleText, minWidthAtrOf } from './format';
+import { fractionToDisplayPct, displayPctToFraction, MIN_WIDTH_ATR, draftRuleText } from './format';
+import ConfirmInputs from './ConfirmInputs';
+import { startAtrWidth } from '../strategyConstructor/channelMinWidth';
+import {
+  confirmErrors, confirmMeta, confirmPairOf, legacyConfirm, widthLeavesNoneText,
+} from '../strategyConstructor/channelConfirm';
 
 export const RECURSIVE_DEFAULT_PARAMS = {
   coveragePct: 0.95,
@@ -18,17 +23,20 @@ export const RECURSIVE_DEFAULT_PARAMS = {
 // flat defaults (no per-timeframe table) since the split point structurally can't land at an
 // edge anymore.
 //
-// `context="indicators"` (Indicators Chart): no yield limits, and one line about drafts instead of the block of
-// confirmation constants, with the numbers of `constants` (viewInfo[tf].constants of the last detection, or null
-// before one / on an older backend). The constants are fixed: channels must stay what the strategies see.
+// `context="indicators"` (Indicators Chart): no yield limits, and one line about drafts with the numbers of the
+// fields; on a backend without Confirm bars / Confirm width, those of `constants` (viewInfo[tf].constants of the last
+// detection, or null before one).
 //
-// `allowAtr` (Indicators Chart only; the Screener and Stability keep % only): Min Width gets a unit select,
-// % of price or × ATR (`params.minWidthAtr`, 5 to 20; absent = %). A unit change starts the new unit at 5.
+// Confirm bars / Confirm width (`params.confirmBars` / `confirmWidthAtr`): fields in the Indicators Chart and in a
+// Screener filter (`setConfirm(pair|null)`); the stability check keeps the fixed numbers and only shows them.
+//
+// `allowAtr` (Indicators Chart, Screener filter): Min Width gets a unit select, % of price or × ATR
+// (`params.minWidthAtr`, from 1; absent = %). A change to % starts at 5, to × ATR at Confirm width.
 const MIN_WIDTH_PCT_TOOLTIP = 'Narrowest channel in the picture, % of price. Narrower channels are not shown and are never the current channel.';
 const MIN_WIDTH_ATR_TOOLTIP = 'Narrowest channel in the picture, in ATR 14 of the channel\'s timeframe on the channel\'s last bar '
   + '(the newest channel is measured again on every bar until it is confirmed). '
-  + '5 keeps every confirmed channel, but not the same picture as 0 %: the small channels below 5 ATR that 0 % would still draw '
-  + '(mostly the deepest nested levels, and many channels with "Only the current hierarchy" off) are not shown. '
+  + 'A number up to Confirm width keeps every confirmed channel, but not the same picture as 0 %: the small channels below it '
+  + 'that 0 % would still draw (mostly the deepest nested levels, and many channels with "Only the current hierarchy" off) are not shown. '
   + 'To compare with a strategy, use the Channels layer of its Backtest chart, view B · as the strategy saw them.';
 
 /** The Indicators Chart's own detector defaults: no yield limits there (the request switches them off). */
@@ -41,9 +49,9 @@ export const CHART_DETECTOR_DEFAULTS = Object.freeze({
 
 // `context="filter"` (Screener filter editor, stage 4 - designer_channel_min_width_filters_v1 §2): the filter's
 // texts; the unit is × ATR exactly while `params.minWidthAtr` is present (also while the box holds an invalid text);
-// the Min Width box keeps what is typed and passes it on as typed (the filter's validation reports it; `minWidthError`
-// is shown under the field on leaving it or when `showErrors`), the slider follows only valid values. `atrUnit`
-// (screener meta) gives the × ATR range; `minWidthRef` / `highlight` serve the "Change" link of a value block.
+// the Min Width box (in the Indicators Chart: in × ATR) keeps what is typed and passes it on as typed (the owner's
+// validation reports it; `minWidthError` is shown under the field on leaving it or when `showErrors`), the slider
+// follows only valid values. `atrUnit` (meta) gives the × ATR range; `minWidthRef` / `highlight` serve the "Change" link of a value block.
 export const FILTER_MIN_WIDTH_TEXTS = Object.freeze({
   pctTooltip: 'The narrowest channel this filter may read, in % of price. It applies to every channel of the filter: '
     + '+ Channel metric, Channel line and Channel width. A narrower channel is not shown and is never the current channel: '
@@ -51,32 +59,49 @@ export const FILTER_MIN_WIDTH_TEXTS = Object.freeze({
     + 'To drop tickers with a narrow channel, add a condition on Channel width.',
   atrTooltip: "The narrowest channel this filter may read, as a multiple of ATR 14 of the channel's timeframe "
     + '(Day channels: daily ATR, Week channels: weekly ATR), measured once, when the channel is confirmed, and again only '
-    + 'when it is drawn anew. 5 = every confirmed channel. Useful on Day: 6 to 8, on Week: 5 to 6. '
+    + 'when it is drawn anew. A number up to Confirm width keeps every confirmed channel. '
+    + 'With Confirm bars 10 and Confirm width 5, useful numbers are 6 to 8 on Day and 5 to 6 on Week. '
     + '10 % is wide for a bond fund and narrow for a volatile stock; 7 × ATR adapts to each ticker.',
   unitTitle: '% of price or a multiple of ATR. One unit for the whole filter.',
   appliesNote: 'Min Width applies to every channel this filter reads: + Channel metric, Channel line and Channel width.',
-  unitChanged: (unit) => `Unit changed to ${unit === 'ATR' ? '× ATR' : '% of price'}: the number starts at 5 again.`,
+  unitChanged: (unit, start = null) => (unit === 'ATR' && start != null
+    ? `Unit changed to × ATR: the number starts at ${start}, the Confirm width.`
+    : `Unit changed to ${unit === 'ATR' ? '× ATR' : '% of price'}: the number starts at 5 again.`),
 });
 
 export default function RecursiveParamsPanel({
   params, setParam: setParamRaw, onReset, constants = null, allowAtr = false, context = 'chart', atrUnit = null,
   minWidthError = null, showErrors = false, minWidthRef = null, highlight = false, disabled = false,
+  setConfirm = null, legacyConfirmLine = false,
 }) {
   const inFilter = context === 'filter';
   const inIndicators = context === 'indicators';
   const atrRange = { ...MIN_WIDTH_ATR, ...(atrUnit ? { min: atrUnit.min, max: atrUnit.max, step: atrUnit.step, start: atrUnit.start } : {}) };
+  // Confirm bars / Confirm width as typed; null = a filter saved before the setting existed
+  const confirmable = !!confirmMeta() && (inFilter || inIndicators) && !!setConfirm;
+  const confirm = params.confirmBars != null || params.confirmWidthAtr != null
+    ? { bars: params.confirmBars ?? '', widthAtr: params.confirmWidthAtr ?? '' } : null;
+  // the pair in force for the texts; null while a typed number is not usable
+  const confirmErrs = confirmErrors(confirm);
+  const pairNow = !confirmable || confirmErrs.bars.length || confirmErrs.widthAtr.length ? null : confirmPairOf(confirm) || legacyConfirm();
   const [unitNote, setUnitNote] = useState(null);
   const setParam = (k, v) => { setUnitNote(null); setParamRaw(k, v); };
-  // the filter: the key decides the unit (an invalid typed text stays × ATR); the chart: a valid number
-  const atrMode = allowAtr && (inFilter ? params.minWidthAtr != null : minWidthAtrOf(params.minWidthAtr) != null);
-  const atr = atrMode ? (inFilter ? params.minWidthAtr : minWidthAtrOf(params.minWidthAtr)) : null;
+  // leaving a box while a number is wrong shows the errors of all wrong numbers, not only of that box
+  const [left, setLeft] = useState(false);
+  const anyError = !!minWidthError || confirmErrs.bars.length > 0 || confirmErrs.widthAtr.length > 0;
+  const showAll = showErrors || left;
+  // the key decides the unit (an invalid typed text stays × ATR)
+  const atrMode = allowAtr && params.minWidthAtr != null;
+  const atr = atrMode ? params.minWidthAtr : null;
+  const leavesNone = atrMode && pairNow && !minWidthError ? widthLeavesNoneText(atr, pairNow) : '';
   const setUnit = (unit) => {
-    if (unit === 'ATR') setParam('minWidthAtr', atrRange.start);
+    const start = confirmable ? startAtrWidth(pairNow, atrUnit) : atrRange.start;
+    if (unit === 'ATR') setParam('minWidthAtr', start);
     else {
       setParam('minWidthAtr', null);
       setParam('minWidthPct', 0.05);
     }
-    if (inFilter) setUnitNote(FILTER_MIN_WIDTH_TEXTS.unitChanged(unit));
+    if (inFilter) setUnitNote(FILTER_MIN_WIDTH_TEXTS.unitChanged(unit, confirmable ? start : null));
   };
   const unitSelect = allowAtr ? (
     <select className="ta-param-input ta-param-unit" value={atrMode ? 'ATR' : 'PCT'} aria-label="Min width unit"
@@ -105,7 +130,7 @@ export default function RecursiveParamsPanel({
   };
   return (
     <div className="ta-params-panel">
-      <div className="ta-params-grid">
+      <div className="ta-params-grid" onBlur={() => setLeft(anyError)}>
         <ParamInput
           label="Channel Coverage (%)"
           tooltip="Fraction of bars' highs/lows the channel envelope must contain — the rest are treated as outliers and trimmed. Lower = tighter channel, more bars poke outside it."
@@ -151,13 +176,17 @@ export default function RecursiveParamsPanel({
             }}
           />
         </div>
-        {inFilter ? (
-          <FilterMinWidthInput key={atrMode ? 'ATR' : 'PCT'} {...minWidthProps} error={minWidthError} showErrors={showErrors}
+        {inFilter || atrMode ? (
+          <TypedMinWidthInput key={atrMode ? 'ATR' : 'PCT'} {...minWidthProps} error={minWidthError} showErrors={showAll}
             inputRef={minWidthRef} highlight={highlight} disabled={disabled} />
         ) : (
           <ParamInput {...minWidthProps} />
         )}
+        {confirmable && (
+          <ConfirmInputs pair={confirm} onChange={setConfirm} legacyLine={legacyConfirmLine} showErrors={showAll} disabled={disabled} />
+        )}
       </div>
+      {leavesNone && <p className="ta-params-note" data-testid="ce-min-width-leaves-none">{leavesNone}</p>}
       {inFilter && unitNote && <p className="ta-params-note" role="status" data-testid="ce-min-width-unit-note">{unitNote}</p>}
 
       {!inIndicators && <p className="ta-params-note">
@@ -167,8 +196,9 @@ export default function RecursiveParamsPanel({
       {inFilter && <p className="ta-params-note" data-testid="ce-min-width-applies">{FILTER_MIN_WIDTH_TEXTS.appliesNote}</p>}
 
       {inIndicators
-        ? <p className="ta-params-note" data-testid="ce-draft-rule">{draftRuleText(constants)}</p>
-        : <ConfirmationConstants />}
+        ? <p className="ta-params-note" data-testid="ce-draft-rule">{draftRuleText(confirmable
+          ? pairNow && { minConfirmBars: pairNow.bars, minConfirmWidthAtr: pairNow.widthAtr } : constants)}</p>
+        : !confirmable && <ConfirmationConstants />}
 
       <div className="ta-params-footer">
         <button type="button" className="ta-params-reset" onClick={onReset}>
@@ -181,19 +211,23 @@ export default function RecursiveParamsPanel({
 
 // Read-only note on the confirmation / exit constants (no inputs - see the panel's comment).
 function ConfirmationConstants() {
+  const { bars, widthAtr } = legacyConfirm();
   return (
     <div className="ta-constants" data-testid="ce-constants">
       <div className="ta-constants-title">
         Confirmation constants (fixed, read-only)
         <span
           className="ta-tooltip-anchor"
-          data-tooltip="A channel is a draft (pencil sketch) until it is at least Min Confirm Bars long and at least Min Confirm Width ATR wide; then it is confirmed (pen) and frozen. A confirmed channel ends when a close is beyond its line by more than Exit Tolerance ATR (ATR of the previous bar). Same rule for every timeframe, in both views; not parameters."
+          data-tooltip="A channel is a draft (pencil sketch) until it is long and wide enough; then it is confirmed (pen) and frozen. A confirmed channel ends when a close is beyond its line by more than Exit Tolerance ATR (ATR of the previous bar). Same rule for every timeframe, in both views; not parameters."
         >?</span>
       </div>
-      <div className="ta-constants-empty">Shown after a detection (the backend reports them).</div>
+      <div className="ta-constants-empty">Confirmed from {bars} bars and {widthAtr} × ATR.</div>
     </div>
   );
 }
+
+// A number without an upper limit still has a slider: it ends here, the box takes more.
+const SLIDER_MAX = 20;
 
 // `toDisplay`/`fromDisplay` let a param whose underlying/wire value is a fraction (e.g.
 // minWidthPct) be shown and edited as a whole percentage without changing what's stored or
@@ -206,17 +240,17 @@ function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay
         {label}
         <span className="ta-tooltip-anchor" data-tooltip={tooltip}>?</span>
       </label>
-      <div className="ta-param-row">
+      <div className={`ta-param-row${unitSlot ? ' ta-param-row--wrap' : ''}`}>
         <input
           type="number"
           className="ta-param-input"
           value={displayValue}
           min={min}
-          max={max}
+          max={max ?? undefined}
           step={step}
           onChange={e => {
             const v = step < 1 ? parseFloat(e.target.value) : parseInt(e.target.value, 10);
-            if (!isNaN(v) && v >= min && v <= max) onChange(fromDisplay(v));
+            if (!isNaN(v) && v >= min && (max == null || v <= max)) onChange(fromDisplay(v));
           }}
         />
         {unitSlot}
@@ -225,7 +259,7 @@ function ParamInput({ label, tooltip, value, min, max, step, onChange, toDisplay
           className="ta-param-slider"
           value={displayValue}
           min={min}
-          max={max}
+          max={max ?? SLIDER_MAX}
           step={step}
           onChange={e => {
             const v = step < 1 ? parseFloat(e.target.value) : parseInt(e.target.value, 10);
@@ -243,10 +277,10 @@ const textOf = (v, toDisplay) => {
   return Number.isFinite(n) && typeof v !== 'string' ? String(Number(toDisplay(n).toFixed(6))) : String(v);
 };
 
-// The filter's Min Width (designer_channel_min_width_filters_v1 §2.4): the box keeps the typed text and hands it on
+// Min Width of a filter and, in × ATR, of the Indicators Chart (designer_channel_min_width_filters_v1 §2.4): the box keeps the typed text and hands it on
 // as typed (a number through `fromDisplay`, else the raw text, '' when empty); the slider follows valid values only.
 // The error shows on leaving the field or with `showErrors`, red border, aria-invalid, aria-describedby.
-function FilterMinWidthInput({
+function TypedMinWidthInput({
   label, tooltip, value, min, max, step, onChange, toDisplay = v => v, fromDisplay = v => v, unitSlot = null,
   error = null, showErrors = false, inputRef = null, highlight = false, disabled = false,
 }) {
@@ -258,7 +292,7 @@ function FilterMinWidthInput({
     setText(textOf(value, toDisplay));
   }
   const n = Number(value);
-  const valid = value !== '' && value != null && Number.isFinite(n) && toDisplay(n) >= min && toDisplay(n) <= max;
+  const valid = value !== '' && value != null && Number.isFinite(n) && toDisplay(n) >= min && (max == null || toDisplay(n) <= max);
   const [slider, setSlider] = useState(valid ? toDisplay(n) : min);
   if (valid && toDisplay(n) !== slider) setSlider(toDisplay(n));
   const shown = !!error && (touched || showErrors);
@@ -299,7 +333,7 @@ function FilterMinWidthInput({
           className="ta-param-slider"
           value={slider}
           min={min}
-          max={max}
+          max={max ?? SLIDER_MAX}
           step={step}
           disabled={disabled}
           aria-label="Min width slider"

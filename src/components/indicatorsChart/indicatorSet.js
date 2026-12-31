@@ -22,7 +22,9 @@
 import { isLongerTimeframe, isTimeframe, timeframeCodes } from '../../api/timeframes';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
-import { minWidthAtrOf } from '../channelExplorer/format';
+import { confirmErrors, confirmMeta, confirmPairOfParams, confirmParams, startConfirm } from '../strategyConstructor/channelConfirm';
+import { chartMinWidthAtrUnit, minWidthAtrOf } from '../channelExplorer/format';
+import { filterMinWidthError } from '../universeScreener/conditionFormat';
 import { clampChartNearestN } from '../../utils/levelZones';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
 import {
@@ -96,15 +98,47 @@ export const volumeProfileParamErrors = (values) => {
 };
 
 /**
+ * The chart's Confirm bars / Confirm width: its own usable numbers, else the start pair (also for a set remembered
+ * before the fields existed); null on a server without the setting.
+ */
+export const chartConfirmOf = (detector) => {
+  if (!confirmMeta()) return null;
+  const own = confirmPairOfParams(detector);
+  const e = confirmErrors(own);
+  return own && !e.bars.length && !e.widthAtr.length ? own : startConfirm();
+};
+
+/**
+ * The errors of the detector boxes that keep what is typed: `{minWidth?, bars?, widthAtr?}`. Min Width only in × ATR
+ * (the % box refuses a wrong number), with the Screener filter's text.
+ */
+export const chartDetectorErrors = (detector) => {
+  const { confirmBars, confirmWidthAtr, minWidthAtr } = detector || {};
+  const e = confirmErrors(confirmBars == null && confirmWidthAtr == null ? null : { bars: confirmBars, widthAtr: confirmWidthAtr });
+  const minWidth = minWidthAtr == null ? null : filterMinWidthError({ minWidthAtr }, chartMinWidthAtrUnit());
+  return {
+    ...(minWidth ? { minWidth } : {}),
+    ...(e.bars.length ? { bars: e.bars[0] } : {}),
+    ...(e.widthAtr.length ? { widthAtr: e.widthAtr[0] } : {}),
+  };
+};
+
+/** Reset of the detector fields in the chart's dialog. */
+export const chartDetectorStart = () => ({ ...CHART_DETECTOR_DEFAULTS, ...confirmParams(startConfirm()) });
+
+/**
  * Detector params as the channel endpoint takes them (logPrice always on: the chart is log). Min width in × ATR
- * (stage 2 of the strategy's Min channel width): `minWidthAtr` is sent instead of `minWidthPct`.
+ * (stage 2 of the strategy's Min channel width): `minWidthAtr` is sent instead of `minWidthPct`. Confirm bars /
+ * Confirm width always travel as numbers (the endpoint reads "absent" as the pair of older items).
  */
 export const detectorApiParams = (detector) => {
+  const confirm = chartConfirmOf(detector);
   const atr = minWidthAtrOf(detector.minWidthAtr);
   return {
     coveragePct: detector.coveragePct,
     minBars: detector.minBars,
     ...(atr != null ? { minWidthAtr: atr } : { minWidthPct: detector.minWidthPct }),
+    ...confirmParams(confirm),
     ...NO_YIELD_LIMITS,
     logPrice: true,
   };
@@ -212,6 +246,7 @@ const sanitizeDetector = (d) => {
     if (Number.isFinite(v)) out[k] = v;
   });
   out.logPrice = true;
+  Object.assign(out, confirmParams(chartConfirmOf(d)));
   // the unit of Min Width: kept with the set; a set saved before has none and opens in %
   const atr = minWidthAtrOf(d?.minWidthAtr);
   if (atr != null) out.minWidthAtr = atr;

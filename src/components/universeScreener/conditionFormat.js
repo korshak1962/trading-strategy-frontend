@@ -10,6 +10,9 @@ import { isMultiple, marginProblems, MARGIN_SIGN_SYMBOL } from '../../utils/marg
 import { channelOperandProblems, readsChannel, sameChannelSpec, channelReadsOf } from '../../utils/channelOperand';
 import { CMW_ATR, CMW_ATR_UNIT, CMW_PCT } from '../strategyConstructor/channelMinWidthUnits';
 import {
+  confirmErrors, confirmMeta, confirmPairOfParams, confirmParams, confirmText, effectiveConfirm, legacyConfirm, sameConfirm, startConfirm,
+} from '../strategyConstructor/channelConfirm';
+import {
   METRICS, OPERATORS, LEVELS, OFFSET_MIN, OFFSET_MAX, TOLERANCE_LIMIT,
 } from '../../api/screenerApi';
 import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
@@ -331,7 +334,7 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
 
 export const FILTER_MIN_WIDTH_ERRORS = Object.freeze({
   empty: 'Enter Min width.',
-  atrRange: (u = CMW_ATR_UNIT) => `Min width must be from ${u.min} to ${u.max} × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.`,
+  atrRange: (u = CMW_ATR_UNIT) => `Min width must be ${u.max == null ? `${u.min} × ATR or more` : `from ${u.min} to ${u.max} × ATR`}.`,
   pctRange: 'Min width must be in [0, 100) %',
 });
 
@@ -344,7 +347,7 @@ const blankText = (v) => v == null || (typeof v === 'string' && v.trim() === '')
 export const isAtrFilterWidth = (p) => p?.minWidthAtr != null;
 
 /**
- * The error of the filter's Min Width, or null. × ATR: `atrUnit` (screener meta) or 5..20; no step check (the server
+ * The error of the filter's Min Width, or null. × ATR: `atrUnit` (screener meta) or from 1; no step check (the server
  * has none either). %: the fraction in [0, 1).
  */
 export const filterMinWidthError = (p, atrUnit = null) => {
@@ -352,7 +355,7 @@ export const filterMinWidthError = (p, atrUnit = null) => {
     const u = atrUnit || CMW_ATR_UNIT;
     if (blankText(p.minWidthAtr)) return FILTER_MIN_WIDTH_ERRORS.empty;
     const n = Number(p.minWidthAtr);
-    return Number.isFinite(n) && n >= u.min && n <= u.max ? null : FILTER_MIN_WIDTH_ERRORS.atrRange(u);
+    return Number.isFinite(n) && n >= u.min && (u.max == null || n <= u.max) ? null : FILTER_MIN_WIDTH_ERRORS.atrRange(u);
   }
   if (blankText(p?.minWidthPct)) return FILTER_MIN_WIDTH_ERRORS.empty;
   const n = Number(p.minWidthPct);
@@ -384,6 +387,38 @@ export const runMinWidthText = (p) => {
   return valueText(Number((pct * 100).toFixed(6)), CMW_PCT);
 };
 
+// ---- the filter's Confirm bars / Confirm width (architect_channel_confirm_thresholds_v1 §3.2, §8.2) ----
+
+/** The numbers of the filter as typed, null = saved before the setting existed (it confirms with the older numbers). */
+export const filterConfirmOf = (p) => (p?.confirmBars == null && p?.confirmWidthAtr == null ? null
+  : { bars: p.confirmBars ?? '', widthAtr: p.confirmWidthAtr ?? '' });
+
+/** The detector params with these numbers; null takes them out (an older filter again). */
+export const withFilterConfirm = (p, pair) => {
+  const out = { ...p };
+  delete out.confirmBars;
+  delete out.confirmWidthAtr;
+  return Object.assign(out, confirmParams(pair));
+};
+
+/** Detector params for the Indicators Chart: there "absent" would mean the new start numbers, so the filter's own go along. */
+export const chartParamsOfFilter = (p) => (confirmMeta() ? { ...p, ...confirmParams(effectiveConfirm(confirmPairOfParams(p))) } : { ...p });
+
+/** "7 bars, 3 × ATR" when a filter (or a run's) reads channels with other numbers than the older ones; '' otherwise. */
+export const filterConfirmText = (p) => {
+  const pair = confirmMeta() ? confirmPairOfParams(p) : null;
+  return pair && !sameConfirm(pair, legacyConfirm()) ? confirmText(pair) : '';
+};
+
+/**
+ * A draft after its conditions changed: a filter without numbers starts with the new ones when it gets its first channel
+ * condition. `savedReads` - the filter as opened reads a channel: then it is an older one and keeps its numbers.
+ */
+export const withStartConfirm = (draft, savedReads) => {
+  if (savedReads || filterConfirmOf(draft.detectorParams) || !filterReadsAnyChannel(draft.conditions) || !confirmMeta()) return draft;
+  return { ...draft, detectorParams: withFilterConfirm(draft.detectorParams, startConfirm()) };
+};
+
 /**
  * F5 (BA): an operand of an older filter version saved with its own min width. `savedOwnMinWidthPct` is marked on
  * the channel by fromFilterDTO (screenerApi) when the stored number differs from the version's % Min Width. The
@@ -402,7 +437,7 @@ export const ownWidthNotice = (condition, filterWidth) => {
 };
 
 /**
- * Errors of a filter draft: `{general: string[], conditions: string[][], minWidthError}`; `ok` when both lists are
+ * Errors of a filter draft: `{general: string[], conditions: string[][], minWidthError, confirmError}`; `ok` when both lists are
  * empty. `today` = the exchange's today (YYYY-MM-DD); `atrUnit` = the × ATR unit of the screener meta (stage 4).
  */
 export const validateFilter = (draft, today, atrUnit = null) => {
@@ -418,6 +453,9 @@ export const validateFilter = (draft, today, atrUnit = null) => {
   if (!(Number.isInteger(Number(p.minBars)) && Number(p.minBars) >= 2 && Number(p.minBars) <= 1000)) general.push('Min bars must be an integer 2..1000');
   const minWidthError = filterMinWidthError(p, atrUnit);
   if (minWidthError) general.push(minWidthError);
+  const confirm = confirmErrors(filterConfirmOf(p));
+  const confirmError = confirm.bars[0] || confirm.widthAtr[0] || null;
+  general.push(...confirm.bars, ...confirm.widthAtr);
   if (!(Number.isFinite(Number(p.minAnnualYieldPct)) && Number.isFinite(Number(p.maxAnnualYieldPct))
     && Number(p.minAnnualYieldPct) <= Number(p.maxAnnualYieldPct))) general.push('Min annual yield must not exceed max annual yield');
   const conds = draft.conditions || [];
@@ -427,7 +465,7 @@ export const validateFilter = (draft, today, atrUnit = null) => {
     const errs = validateCondition(c, { today });
     return limitErrs[i] ? [...errs, limitErrs[i]] : errs;
   });
-  return { general, conditions, minWidthError, ok: general.length === 0 && conditions.every((e) => e.length === 0) };
+  return { general, conditions, minWidthError, confirmError, ok: general.length === 0 && conditions.every((e) => e.length === 0) };
 };
 
 // ---- empty rows ----

@@ -97,7 +97,8 @@ describe('B3 backend: every master regex hint is reachable by reason', () => {
       'POSITION_PERIOD_FORMING', 'POSITION_PLACEMENT', 'POSITION_X', 'POSITION_OFFSET', 'SCREENER_STAGE4', 'BENCHMARK_MARKET', 'LIMITS', 'MISSING_FIELD',
       'UNKNOWN_KIND', 'UNKNOWN_VALUE', 'LAG_RANGE', 'CHANNEL_LEVEL', 'CHANNEL_BOUNDS', 'WITHIN_BARS', 'AXIS_INVALID', 'LINK_INVALID',
       'AXIS_UNUSED', 'RULE_INVALID', 'FILTER_INVALID',
-      'CHANNEL_MIN_WIDTH_RANGE', 'CHANNEL_MIN_WIDTH_GRID', 'CHANNEL_MIN_WIDTH_TF', 'CHANNEL_MIN_WIDTH_BASE'];
+      'CHANNEL_MIN_WIDTH_RANGE', 'CHANNEL_MIN_WIDTH_GRID', 'CHANNEL_MIN_WIDTH_TF', 'CHANNEL_MIN_WIDTH_BASE',
+      'CHANNEL_CONFIRM_RANGE', 'CHANNEL_CONFIRM_GRID', 'CHANNEL_CONFIRM_OWN', 'CHANNEL_CONFIRM_UNUSED'];
     backend.forEach((r) => expect([r, Object.prototype.hasOwnProperty.call(REASON_ADVICE, r)]).toEqual([r, true]));
     // a plain LAG_RANGE message that mentions a lag gets no stray brick-offset hint
     expect(constructedErrorHint('Rule R1, condition 1, left value, lag: Only “Highest since event” and “Lowest since event” have a lag. Set it to 0. Use lag 0.', 'LAG_RANGE')).toBeNull();

@@ -40,7 +40,7 @@ describe('the new axis (designer §2.4)', () => {
       name: '$MinChannelWidth', kind: 'CONST', value: 10, min: 10, max: 10, step: 1, lo: 0, hi: 99.9, note: 'Min channel width, % of price',
     });
     expect(newMinWidthAxis([], 'week', 7, ATR)).toMatchObject({
-      name: '$MinChannelWidthWeek', value: 7, step: 0.5, lo: 5, hi: 20, note: 'Min channel width, Week channels, × ATR',
+      name: '$MinChannelWidthWeek', value: 7, step: 0.5, lo: 1, hi: '', note: 'Min channel width, Week channels, × ATR',
     });
   });
   it('always a new name, never an existing axis', () => {
@@ -85,8 +85,8 @@ describe('axes: usage and validation (architect §6, §8)', () => {
   it('Min / Max outside the unit and more than 40 values are axis errors', () => {
     const atr = linkedDraft();
     atr.channelMinWidth = { ...atr.channelMinWidth, unit: 'ATR' };
-    atr.axes = [{ ...atr.axes[0], value: 7, min: 4, max: 10, step: 1, lo: '', hi: '' }];
-    expect(validateDraft(atr, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 5 to 20 × ATR.');
+    atr.axes = [{ ...atr.axes[0], value: 7, min: 0.5, max: 10, step: 1, lo: '', hi: '' }];
+    expect(validateDraft(atr, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 1 × ATR or more.');
     // fix round 2: the axes list prefixes "<axis name>: " itself; no message repeats the name
     expect(validateDraft(atr, { minWidthUnit: META }).axes[0].filter((m) => m.includes('$MinChannelWidth'))).toEqual([]);
     const pct = linkedDraft();
@@ -110,9 +110,9 @@ describe('unit change drops the link (designer §2.3, §2.4)', () => {
   it('unlinks, removes the unused axis and says why', () => {
     const d = linkedDraft();
     const res = changeMinWidthUnitInDraft(d, 'ATR', META, axisUsage(d.rules));
-    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 5 });
+    expect(res.draft.channelMinWidth).toEqual({ unit: 'ATR', value: 3 });
     expect(res.draft.axes).toEqual([]);
-    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5 again. The link to $MinChannelWidth was removed, '
+    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 3, the Confirm width. The link to $MinChannelWidth was removed, '
       + 'because its range was in % of price.');
   });
   it('keeps an axis a rule threshold still uses', () => {
@@ -126,7 +126,7 @@ describe('unit change drops the link (designer §2.3, §2.4)', () => {
   });
   it('without a link: the stage 2 note only', () => {
     const d = { ...newDraft(), rules: [rule([row(chCond())])], channelMinWidth: { unit: 'PCT', value: 10 } };
-    expect(changeMinWidthUnitInDraft(d, 'ATR', META, {}).note.text).toBe('Unit changed to × ATR: the number starts at 5 again.');
+    expect(changeMinWidthUnitInDraft(d, 'ATR', META, {}).note.text).toBe('Unit changed to × ATR: the number starts at 3, the Confirm width.');
   });
   it('"Use as" on a linked number takes it as a fixed one', () => {
     const width = row({ type: 'CHANNEL_METRIC', tf: 'DAY', level: 0, metric: 'WIDTH_PCT', min: 15, max: '', channel: SPEC });
@@ -153,8 +153,8 @@ describe('the parameter (architect §6, designer §8)', () => {
     expect(g.map((x) => x.rule)).toEqual(['axes', 'settings', 1]);
   });
   it('range problems before the run', () => {
-    expect(minWidthRangeProblem({ min: 4, max: 10, step: 1 }, 'ATR', { name: '$MinChannelWidth' }))
-      .toBe('$MinChannelWidth: Min and Max must be 5 to 20 × ATR.');
+    expect(minWidthRangeProblem({ min: 0.5, max: 10, step: 1 }, 'ATR', { name: '$MinChannelWidth' }))
+      .toBe('$MinChannelWidth: Min and Max must be 1 × ATR or more.');
     expect(minWidthRangeProblem({ min: 0, max: 100, step: 5 }, 'PCT', {}))
       .toBe('Min channel width: Min and Max must be from 0 to below 100 %.');
     expect(minWidthRangeProblem({ min: 5, max: 20, step: 0.5 }, 'ATR', {})).toBeNull(); // 31 values
@@ -163,7 +163,7 @@ describe('the parameter (architect §6, designer §8)', () => {
     expect(minWidthRangeProblem({ min: 0, max: 39.5, step: 1 }, 'PCT', {})).toMatch(/at most 40 values/); // 41
     expect(minWidthRangeProblem({ min: 0, max: 39.4, step: 1 }, 'PCT', {})).toBeNull(); // 40
     expect(minWidthRangeProblem({ min: 5, max: 19.8, step: 0.5 }, 'ATR', {})).toBeNull(); // round(29.6)+1 = 31
-    expect(minWidthRangeProblem({ value: 3 }, 'ATR', { mode: 'backtest' })).toMatch(/^Min channel width must be 5 to 20 × ATR/);
+    expect(minWidthRangeProblem({ value: 0.5 }, 'ATR', { mode: 'backtest' })).toMatch(/^Min channel width must be 1 × ATR or more/);
     expect(minWidthRangeProblem({ value: 10 }, 'PCT', { mode: 'backtest' })).toBeNull();
   });
   it('the axes of a setting', () => {
@@ -263,19 +263,19 @@ describe('fix round 2 (stage 3)', () => {
   it('an axis range error names the axis once in the axes list', () => {
     const atr = linkedDraft();
     atr.channelMinWidth = { ...atr.channelMinWidth, unit: 'ATR' };
-    atr.axes = [{ ...atr.axes[0], value: 7, min: 4, max: 21, step: 1, lo: '', hi: '' }];
+    atr.axes = [{ ...atr.axes[0], value: 7, min: 0.5, max: 21, step: 1, lo: '', hi: '' }];
     const errs = validateDraft(atr, { minWidthUnit: META }).axes[0];
-    expect(errs).toContain('Min and Max must be 5 to 20 × ATR.');
+    expect(errs).toContain('Min and Max must be 1 × ATR or more.');
     // AxesEditor renders "<axis name>: <message>"; the message itself must not repeat the name
     const lines = errs.map((m) => `$MinChannelWidth: ${m}`);
     lines.forEach((l) => expect(l.split('$MinChannelWidth').length - 1).toBe(1));
-    const bad = { ...atr, axes: [{ ...atr.axes[0], value: 30, min: 30, max: 30 }] };
-    expect(validateDraft(bad, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 5 to 20 × ATR.');
+    const bad = { ...atr, axes: [{ ...atr.axes[0], value: 0.5, min: 0.5, max: 0.5 }] };
+    expect(validateDraft(bad, { minWidthUnit: META }).axes[0]).toContain('Min and Max must be 1 × ATR or more.');
   });
   it('a named range problem outside the axes list keeps its subject (Backtest / Optimize panels)', () => {
-    expect(minWidthRangeProblem({ value: 3 }, 'ATR', { name: '$MinChannelWidth', mode: 'backtest' }))
-      .toBe('$MinChannelWidth must be 5 to 20 × ATR.');
-    expect(minWidthRangeProblem({ value: 3 }, 'ATR', { mode: 'backtest', bare: true })).toBe('Value must be 5 to 20 × ATR.');
+    expect(minWidthRangeProblem({ value: 0.5 }, 'ATR', { name: '$MinChannelWidth', mode: 'backtest' }))
+      .toBe('$MinChannelWidth must be 1 × ATR or more.');
+    expect(minWidthRangeProblem({ value: 0.5 }, 'ATR', { mode: 'backtest', bare: true })).toBe('Value must be 1 × ATR or more.');
   });
   it('the linked chip ellipsizes on a narrow screen; its title has the full link', () => {
     const html = renderToStaticMarkup(createElement(LinkPicker, {

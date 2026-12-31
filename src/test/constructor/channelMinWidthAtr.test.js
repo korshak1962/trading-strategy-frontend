@@ -37,12 +37,15 @@ const META = normalizeMeta(null).channelMinWidth;
 describe('meta and wire', () => {
   it('meta: both units without a meta; % only when the server lists only %', () => {
     expect(META.units.map((u) => u.unit)).toEqual(['PCT', 'ATR']);
-    expect(META.atr).toMatchObject({ unit: 'ATR', label: '× ATR', min: 5, max: 20, maxExclusive: false, step: 0.5, start: 5 });
+    expect(META.atr).toMatchObject({ unit: 'ATR', label: '× ATR', min: 1, max: null, maxExclusive: false, step: 0.5, start: 5 });
     const old = normalizeMeta({ channelMinWidth: { units: [{ unit: 'PCT' }] } }).channelMinWidth;
     expect(old.units.map((u) => u.unit)).toEqual(['PCT']);
     expect(old.atr).toBeNull();
     const fromServer = normalizeMeta({ channelMinWidth: { units: [{ unit: 'PCT' }, { unit: 'ATR', min: 5, max: 20, step: 0.5, start: 5 }] } }).channelMinWidth;
-    expect(fromServer.atr).toMatchObject({ unit: 'ATR', label: '× ATR', max: 20 });
+    expect(fromServer.atr).toMatchObject({ unit: 'ATR', label: '× ATR', max: 20 }); // an older server keeps its limit
+    const noMax = normalizeMeta({ channelMinWidth: { units: [{ unit: 'PCT' }, { unit: 'ATR', min: 1, max: null, step: 0.5, start: 5 }] } }).channelMinWidth;
+    expect(noMax.atr).toMatchObject({ min: 1, max: null });
+    expect(noMax.pct.max).toBe(100);
   });
 
   it('sends unit ATR with the number in × ATR', () => {
@@ -52,26 +55,28 @@ describe('meta and wire', () => {
 });
 
 describe('unit select and validation', () => {
-  it('changing the unit starts at 5 and removes the own numbers; same unit = nothing', () => {
+  it('changing the unit starts at the Confirm width of the item (an older item: 5) and removes the own numbers; same unit = nothing', () => {
     const res = changeMinWidthUnit({ unit: 'PCT', value: 10, week: 15 }, 'ATR', META);
     expect(res.setting).toEqual({ unit: 'ATR', value: 5 });
-    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5 again. '
+    expect(res.note.text).toBe('Unit changed to × ATR: the number starts at 5, the Confirm width. '
       + 'The own number for Week channels was removed: it was in % of price.');
+    expect(changeMinWidthUnit({ unit: 'PCT', value: 10 }, 'ATR', META, { bars: 7, widthAtr: 3 }).setting).toEqual({ unit: 'ATR', value: 3 });
+    expect(changeMinWidthUnit(A7, 'PCT', META).note.text).toBe('Unit changed to % of price: the number starts at 5 again.');
     expect(changeMinWidthUnit(A7, 'PCT', META).setting).toEqual({ unit: 'PCT', value: 5 });
     expect(changeMinWidthUnit(A7, 'ATR', META)).toBeNull();
   });
 
-  it('ATR errors: 5 to 20, Week the same; % keeps its texts', () => {
+  it('ATR errors: below 1, no upper limit, Week the same; % keeps its texts', () => {
     const rules = [rule([row(chCond()), row(chCond({ tf: 'WEEK' }))])];
-    const v = validateChannelMinWidth({ rules, channelMinWidth: { unit: 'ATR', value: 4, week: 21 } }, undefined, META);
-    expect(v.value).toEqual(['Min channel width must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.']);
-    expect(v.week).toEqual(['Week channels must be 5 to 20 × ATR. A channel is confirmed only from 5 ATR, so a lower value changes nothing.']);
-    expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'ATR', value: 20, week: 5 } }, undefined, META))
+    const v = validateChannelMinWidth({ rules, channelMinWidth: { unit: 'ATR', value: 0.5, week: 0 } }, undefined, META);
+    expect(v.value).toEqual(['Min channel width must be 1 × ATR or more.']);
+    expect(v.week).toEqual(['Week channels must be 1 × ATR or more.']);
+    expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'ATR', value: 200, week: 1 } }, undefined, META))
       .toEqual({ value: [], week: [] });
     expect(validateChannelMinWidth({ rules, channelMinWidth: { unit: 'PCT', value: 100 } }, undefined, META).value)
       .toEqual(['Min channel width must be from 0 to below 100 %.']);
     // the whole draft: the error joins the list above Save, also with the old single-unit argument
-    const d = { ...newDraft(), name: 'x', rules, channelMinWidth: { unit: 'ATR', value: 3 } };
+    const d = { ...newDraft(), name: 'x', rules, channelMinWidth: { unit: 'ATR', value: 0.5 } };
     expect(validateDraft(d, { minWidthUnit: META }).ok).toBe(false);
     expect(validateDraft(d, { minWidthUnit: META.pct }).ok).toBe(false);
   });
@@ -125,10 +130,10 @@ describe('width conditions and "Use as Min channel width" in × ATR', () => {
     expect(n.offer).toEqual({ value: 10, tf: 'DAY', unit: 'ATR' });
     expect(widthNoteOf({ rc: atrWidth(6), signalType: 'LongOpen', setting: A7, fields: dayFields }).text)
       .toBe('Min channel width is already 7 × ATR, so this is true almost always. You can remove it.');
-    // above the unit's limit: the text without a button
+    // no upper limit: a wide bound is offered too
     const big = widthNoteOf({ rc: atrWidth(25), signalType: 'LongOpen', setting: A7, fields: dayFields, unitMeta: META });
-    expect(big.offer).toBeNull();
-    expect(big.text).toBe('Min channel width is 7 × ATR. While the channel is 7 to 25 × ATR wide, this rule gives no signal.');
+    expect(big.offer).toEqual({ value: 25, tf: 'DAY', unit: 'ATR' });
+    expect(big.text).toContain('Min channel width is 7 × ATR. While the channel is 7 to 25 × ATR wide, this rule gives no signal.');
   });
 
   it('a % condition under an ATR setting: checked on top, the button takes its unit', () => {
@@ -164,7 +169,8 @@ describe('Indicators Chart: Min Width in × ATR', () => {
     expect(detectorApiParams(RECURSIVE_DEFAULT_PARAMS)).toMatchObject({ minWidthPct: 0.05 });
     expect(detectorApiParams(RECURSIVE_DEFAULT_PARAMS)).not.toHaveProperty('minWidthAtr');
     expect(sanitizeChannelParams({ detector: det }).detector.minWidthAtr).toBe(7.5);
-    expect(sanitizeChannelParams({ detector: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 3 } }).detector).not.toHaveProperty('minWidthAtr');
+    expect(sanitizeChannelParams({ detector: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 3 } }).detector.minWidthAtr).toBe(3);
+    expect(sanitizeChannelParams({ detector: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 0.5 } }).detector).not.toHaveProperty('minWidthAtr');
     expect(sanitizeChannelParams({ detector: RECURSIVE_DEFAULT_PARAMS }).detector).not.toHaveProperty('minWidthAtr');
     const req = normalizeChannelsRequest({ ticker: 'SPY', from: '2024-01-01', to: '2024-06-01', params: api });
     expect(req.params.minWidthAtr).toBe(7.5);
@@ -176,9 +182,10 @@ describe('Indicators Chart: Min Width in × ATR', () => {
     }));
     expect(atr).toContain('Min Width (× ATR)');
     expect(atr).toContain('data-testid="ce-min-width-unit"');
-    expect(atr).toContain('min="5" max="20" step="0.5"');
+    expect(atr).toMatch(/type="text"[^>]*aria-label="Min width"[^>]*value="7"/); // keeps what is typed, no maximum
+    expect(atr).toMatch(/type="range"[^>]*min="1" max="20" step="0.5"/);
     expect(atr).toContain('To compare with a strategy, use the Channels layer of its Backtest chart, view B');
-    expect(atr).toContain('5 keeps every confirmed channel, but not the same picture as 0 %');
+    expect(atr).toContain('A number up to Confirm width keeps every confirmed channel, but not the same picture as 0 %');
     const screener = renderToStaticMarkup(createElement(RecursiveParamsPanel, {
       params: { ...RECURSIVE_DEFAULT_PARAMS, minWidthAtr: 7 }, setParam: () => {}, onReset: () => {},
     }));

@@ -27,7 +27,8 @@ export const CMW_TEXTS = Object.freeze({
   useOne: 'Use one for the whole strategy',
   linkTooltip: 'Give this number a search range for Optimize.',
   atrTooltip: 'A multiple of ATR 14 on the channel\'s own timeframe, measured on the channel\'s last bar; the newest channel until it is confirmed. '
-    + '5 = every confirmed channel; useful numbers are 5 to 8, the smaller ones for longer timeframes.',
+    + 'A number up to Confirm width leaves out no channel. With Confirm bars 10 and Confirm width 5, useful numbers are 5 to 8, '
+    + 'the smaller ones for longer timeframes.',
 });
 
 const num = 'p-1 border rounded text-sm w-20';
@@ -62,6 +63,7 @@ const num = 'p-1 border rounded text-sm w-20';
  * @param {(field: string, terms: Array|null) => void} [props.onLink] stage 3: link / unlink a number
  * @param {(field: string) => string|null} [props.onCreateLinkAxis] stage 3: create the new axis of a number
  *   (and link it); returns its name, null when it cannot (the caller says why)
+ * @param {string} [props.leavesNone] a grey line: the × ATR number is not above Confirm width
  * @param {boolean} props.disabled
  */
 export default function ChannelMinWidthField({
@@ -69,6 +71,7 @@ export default function ChannelMinWidthField({
   onChange, onUseOne, note = null, onUndo, onDismiss, highlight = false, inputRef, useOneRef,
   ownRefs = null, addRef = null, undoRef = null, meta = null, onAddOwn = null, onRemoveOwn = null, onOnly = null,
   units = null, onUnitChange = null, disabled = false, axes = [], onLink = null, onCreateLinkAxis = null,
+  leavesNone = '',
 }) {
   const [touched, setTouched] = useState({});
   if (!fields?.any) return null;
@@ -186,6 +189,7 @@ export default function ChannelMinWidthField({
         {scope}{CMW_TEXTS.note}
         {fields.run && hasOwnNumber && <><br />{CMW_TEXTS.runNote}</>}
       </p>
+      {leavesNone && <p className="mt-1 mb-0 text-xs text-gray-500" data-testid="cmw-leaves-none">{leavesNone}</p>}
       {note && <Note note={note} onUndo={onUndo} onDismiss={onDismiss} onOnly={onOnly} undoRef={undoRef} />}
     </div>
   );

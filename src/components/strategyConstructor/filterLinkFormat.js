@@ -17,6 +17,7 @@ import {
   FILTER_MODE, FILTER_LINK_STATUS, LINK_BLOCK_REASONS, MAX_CONDITIONS, isLinkedCondition, isStrategySkip,
 } from '../../api/constructedApi';
 import { filterCopyWidth } from './channelMinWidth';
+import { filterCopyConfirm } from './channelConfirm';
 
 /** The longest rule note the backend keeps (architect §4.2: the COPY note is cut to it). */
 export const NOTE_MAX = 200;
@@ -338,6 +339,10 @@ export const applyFilterImport = (draft, { ruleIndex = null, signalType = 'LongO
   const out = { ...draft, rules: next };
   if (width.setting) out.channelMinWidth = width.setting;
   else if (!isLink && width.choose && minWidth?.setting) out.channelMinWidth = { ...minWidth.setting };
+  // COPY: Confirm bars / Confirm width - the strategy's numbers stay, one without own channels takes the filter's
+  const confirm = !isLink ? filterCopyConfirm(draft, dto?.channelConfirm) : null;
+  if (confirm?.setting) out.channelConfirm = confirm.setting;
+  if (confirm?.note) message += ` ${confirm.note}`;
   return { draft: out, ruleIndex: at, message, tone };
 };
 

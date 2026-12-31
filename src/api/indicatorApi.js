@@ -14,6 +14,7 @@
 
 import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { fmtDt } from './channelApi';
+import { rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
 
 const BASE = '/api/indicators';
 
@@ -54,7 +55,9 @@ export const fetchIndicatorMeta = async (ticker, timeframe, { signal } = {}) => 
   if (timeframe) q.set('timeframe', timeframe);
   const qs = q.toString();
   const res = await apiRequest(`${BASE}/meta${qs ? `?${qs}` : ''}`, { signal }, 'Indicator meta');
-  return readJson(res);
+  const meta = await readJson(res);
+  rememberConfirmMeta(meta); // the start numbers and lower limits of Confirm bars / Confirm width
+  return meta;
 };
 
 const fetchSeriesBatch = async (ticker, timeframe, from, to, specs, signal) => {

@@ -39,9 +39,10 @@ import { useIndicatorSet } from './useIndicatorSet';
 import { useChannelsOverlay } from './useChannelsOverlay';
 import { intervalsChipState, useIntervalsOverlay } from './useIntervalsOverlay';
 import {
-  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, detectorApiParams,
+  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, chartConfirmOf, detectorApiParams,
   effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
+import { confirmParams } from '../strategyConstructor/channelConfirmUnits';
 import {
   INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, nextDisplaySeries, otherMarketNote, rateChipState,
 } from './rateSeries';
@@ -251,7 +252,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       set.setChannels({
         coarserTfs: request.timeframes.filter(t => t !== chartTf),
         lastActualChannelsOnly: request.lastActualChannelsOnly,
-        detector: { ...request.params },
+        detector: { ...request.params, ...confirmParams(chartConfirmOf(request.params)) },
       });
     }
     // `ch=0` only means "the link adds no channels": the viewer's saved Channels item stays (m8).

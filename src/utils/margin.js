@@ -68,7 +68,7 @@ export const newMargin = (c, { allowRun = false } = {}) => {
 
 /** The pseudo-source of the form in the Source menu; never an operand kind. */
 export const MULTIPLE_SOURCE = 'MULTIPLE';
-/** The multiple of a Channel width the form starts from (a confirmed channel is at least 5 ATR wide). */
+/** The multiple of a Channel width the form starts from (above the width from which a channel is confirmed). */
 const CHANNEL_WIDTH_K = 7;
 
 /** Is the comparison shown as "k × indicator"? */

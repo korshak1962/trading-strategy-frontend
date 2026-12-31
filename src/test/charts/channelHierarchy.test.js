@@ -131,7 +131,8 @@ describe('channel params of the Indicators Chart', () => {
     const { items, dropped } = sanitizeItems([{ id: 'c', kind: 'CHANNELS', params: old }], []);
     expect(dropped).toEqual([]);
     expect(items[0].params).toEqual({
-      coarserTfs: ['WEEK'], lastActualChannelsOnly: true, detector: { coveragePct: 0.95, minBars: 7, minWidthPct: 0.05, logPrice: true },
+      coarserTfs: ['WEEK'], lastActualChannelsOnly: true,
+      detector: { coveragePct: 0.95, minBars: 7, minWidthPct: 0.05, logPrice: true, confirmBars: 7, confirmWidthAtr: 3 },
     });
     expect(detectorApiParams(items[0].params.detector)).toMatchObject({ minBars: 7, minAnnualYieldPct: -5, maxAnnualYieldPct: 1e9 });
   });
@@ -152,9 +153,9 @@ describe('channel params of the Indicators Chart', () => {
   const panel = (props) => renderToStaticMarkup(createElement(RecursiveParamsPanel, { params: RECURSIVE_DEFAULT_PARAMS, setParam: () => {}, onReset: () => {}, ...props }));
   it('the dialog says the draft rule in one line, with numbers when known', () => {
     const html = panel({ context: 'indicators', constants: { minConfirmBars: 10, minConfirmWidthAtr: 5, exitToleranceAtr: 0.5 } });
-    expect(html).toContain('A new channel is a dashed draft until it is at least 10 bars long and 5 ATR wide. This rule is fixed, also in strategies: their Min channel width can only ask for more.');
+    expect(html).toContain('A new channel is a dashed draft until it is at least 10 bars long and 5 ATR wide.</p>');
     expect(html).not.toMatch(/Annual Yield|Confirmation constants/);
-    expect(panel({ context: 'indicators' })).toContain('until it is long and wide enough. This rule is fixed');
+    expect(panel({ context: 'indicators' })).toContain('until it is long and wide enough.</p>');
   });
   it('the Screener filter and Stability keep the yield fields and the constants block', () => {
     for (const context of ['filter', undefined]) {
@@ -162,7 +163,7 @@ describe('channel params of the Indicators Chart', () => {
       expect(html).toContain('Min Annual Yield (%)');
       expect(html).toContain('Max Annual Yield (%)');
       expect(html).toContain('Confirmation constants (fixed, read-only)');
-      expect(html).toContain('Shown after a detection (the backend reports them).');
+      expect(html).toContain('Confirmed from 10 bars and 5 × ATR.');
     }
   });
 });

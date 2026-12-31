@@ -28,6 +28,7 @@ import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
+import { confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
@@ -448,17 +449,19 @@ export const axisHintFor = (suffix, condition = null) => {
 
 /**
  * Params of one constructed strategy grouped: axes first (`{rule: 'axes'}`, in the order the
- * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width), then by rule (`{rule: <id>}`), others last
+ * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width, then Confirm bars and Confirm width), then by rule (`{rule: <id>}`), others last
  * (`{rule: null}`).
  */
 export const groupThresholds = (params) => {
   const groups = new Map();
   const axes = [];
   const settings = [];
+  const confirm = [];
   const other = [];
   Object.entries(params || {}).forEach(([name, p]) => {
     if (isAxisName(name)) { axes.push([name, p]); return; }
     if (isMinWidthParam(name)) { settings.push([name, p]); return; }
+    if (isConfirmParam(name)) { confirm.push([name, p]); return; }
     const t = parseThresholdName(name);
     if (!t) { other.push([name, p]); return; }
     if (!groups.has(t.rule)) groups.set(t.rule, []);
@@ -473,6 +476,7 @@ export const groupThresholds = (params) => {
     }),
   }));
   // stage 3 (architect §6): the strategy's settings (Min channel width) after the axes, before the rules
+  settings.push(...confirm.sort((a, b) => b[0].localeCompare(a[0]))); // bars, then width
   if (settings.length) out.unshift({ rule: 'settings', entries: settings });
   if (axes.length) out.unshift({ rule: 'axes', entries: axes });
   if (other.length) out.push({ rule: null, entries: other });
@@ -1737,7 +1741,7 @@ export const validateStagedCondition = (c, ctx = {}) => {
  */
 export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = MAX_RULES, maxConditions = MAX_CONDITIONS,
   requireName = true, channelMeta = null, levelsMeta = null, bricksMeta = null, positionMeta = null, maxAxes = MAX_AXES,
-  minWidthUnit = undefined } = {}) => {
+  minWidthUnit = undefined, channelConfirmMeta = undefined } = {}) => {
   const general = [];
   const name = (draft.name || '').trim();
   if (requireName && !name) general.push('Name is required');
@@ -1761,6 +1765,8 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   // the strategy's Min channel width (designer_channel_min_width_v1 §2.6): at the field and in the list above Save
   const minWidth = validateChannelMinWidth(draft, undefined, minWidthUnit);
   general.push(...Object.values(minWidth).flat());
+  const confirm = validateChannelConfirm(draft, channelConfirmMeta);
+  general.push(...confirm.bars, ...confirm.widthAtr);
   const boundWarnings = [];
   let trailProblemMemo;
   const trailProblem = () => {
@@ -1816,6 +1822,7 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     axes: axisCheck.errors,
     constraints: constraintCheck.errors,
     channelMinWidth: minWidth,
+    channelConfirm: confirm,
     // stage 4a: channel min > max on a sweep point is shown with the constraint warnings (same consequence)
     constraintWarnings: [...constraintCheck.warnings, ...boundWarnings],
     rules: ruleErrors,
@@ -1913,6 +1920,11 @@ export const REASON_ADVICE = Object.freeze({
   CHANNEL_MIN_WIDTH_GRID: null,
   CHANNEL_MIN_WIDTH_TF: null,
   CHANNEL_MIN_WIDTH_BASE: null,
+  // Confirm bars / Confirm width: the same
+  CHANNEL_CONFIRM_RANGE: null,
+  CHANNEL_CONFIRM_GRID: null,
+  CHANNEL_CONFIRM_OWN: null,
+  CHANNEL_CONFIRM_UNUSED: null,
   POSITION_SHORT_CLOSE: HINT.positionShortClose,
   POSITION_PLACEMENT: HINT.positionPlacement,
   POSITION_X: HINT.positionX,
@@ -2050,6 +2062,7 @@ export const newRule = (signalType = 'LongOpen') => ({ id: null, signalType, not
 // F8 (owner 2026-11-28): a new strategy starts with no rules; "+ Rule" adds the starter rule (newRule()).
 export const newDraft = () => ({
   id: null, name: '', note: '', version: null, key: null, rules: [], axes: [], constraints: [], channelMinWidth: newChannelMinWidth(),
+  channelConfirm: newChannelConfirm(),
 });
 
 // "k × indicator" is a way to show 0 + a margin (utils/margin.js), not a part of the definition
@@ -2059,9 +2072,11 @@ const signatureJson = (x) => JSON.stringify(x, (key, v) => (key === 'asMultiple'
  * Comparable form of the definition (rule ids, types, conditions, links; axes when given) - equal
  * = the same definition, i.e. saving creates no new version.
  */
-export const rulesSignature = (rules, axes = [], constraints = [], channelMinWidth = null) => signatureJson({
+export const rulesSignature = (rules, axes = [], constraints = [], channelMinWidth = null, channelConfirm = null) => signatureJson({
   // the strategy's Min channel width, only while it is shown (a hidden number is not saved)
   ...(minWidthSignature(channelMinWidth, rules) ? { w: minWidthSignature(channelMinWidth, rules) } : {}),
+  // Confirm bars / Confirm width; the numbers of an older strategy, stored or not, add nothing
+  ...(confirmSignature(channelConfirm, rules) ? { f: confirmSignature(channelConfirm, rules) } : {}),
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,
@@ -2077,7 +2092,7 @@ export const rulesSignature = (rules, axes = [], constraints = [], channelMinWid
 });
 
 /** rulesSignature of a draft / DTO `{rules, axes, constraints}`. */
-export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints, d?.channelMinWidth);
+export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints, d?.channelMinWidth, d?.channelConfirm);
 
 /** Linked value of a threshold of a condition (for the editor), null when not linked. */
 export const linkedThresholdValue = (rc, suffix, axes) => {

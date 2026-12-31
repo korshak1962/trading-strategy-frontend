@@ -29,6 +29,7 @@
 import { isTimeframe } from '../api/timeframes';
 import { CHART_DETECTOR_DEFAULTS } from '../components/channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../components/channelExplorer/format';
+import { confirmPairOfParams, confirmParams } from '../components/strategyConstructor/channelConfirmUnits';
 
 export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloader', 'watchlist'];
 export const DEFAULT_TAB = 'backtest';
@@ -69,6 +70,8 @@ export const normalizeChannelsRequest = (req) => {
   params.logPrice = true;
   const atr = minWidthAtrOf(req.params?.minWidthAtr); // Min width in × ATR (Indicators Chart), else in %
   if (atr != null) params.minWidthAtr = atr;
+  // Confirm bars / Confirm width: both or none (none = the chart's start numbers)
+  Object.assign(params, confirmParams(confirmPairOfParams(req.params)));
   return {
     ticker,
     from,
@@ -98,7 +101,8 @@ export const channelsRequestFromScreener = (req) => normalizeChannelsRequest({
 export const channelsRequestKey = (req) => {
   const r = normalizeChannelsRequest(req);
   if (!r) return null;
-  const params = DETECTOR_PARAM_KEYS.map((k) => `${k}=${r.params[k]}`).join(',');
+  const params = [...DETECTOR_PARAM_KEYS, 'minWidthAtr', 'confirmBars', 'confirmWidthAtr'].filter((k) => r.params[k] != null)
+    .map((k) => `${k}=${r.params[k]}`).join(',');
   return [r.ticker, r.timeframes.join(','), r.from, r.to, r.lastActualChannelsOnly ? 1 : 0, params,
     r.withChannels ? 'ch' : 'noch'].join('|');
 };
