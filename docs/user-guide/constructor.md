@@ -2,7 +2,7 @@
 
 The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
 
-Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Min channel width](#min-channel-width) · [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Min channel width](#min-channel-width) · [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) · [Indicator settings](#indicator-settings) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
 
 ---
 
@@ -88,7 +88,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on Day and Week.** — the run timeframes the rules allow, the question **Why not 5 Min, Hour, Month?** (press it for the reasons, see [Where a strategy can run](#where-a-strategy-can-run)) and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
 2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
 3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
-4. **Min channel width**, and under it **Confirm bars** and **Confirm width** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width) and [Confirm bars and Confirm width](#confirm-bars-and-confirm-width)).
+4. **Min channel width**, under it **Confirm bars** and **Confirm width**, and then **Coverage, %**, **Min channel length, bars** and **Min age, bars** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width), [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) and [Indicator settings](#indicator-settings)).
 5. **Rules** — the rule cards (see [Rules](#rules)).
 6. Notes under the rules: the Levels legend, warnings (Levels take-profit, position operands, channel blocks).
 7. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
@@ -455,6 +455,34 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 
 ---
 
+## Indicator settings
+
+**Purpose.** Give the whole strategy one **Coverage, %**, **Min channel length, bars** or **Min age, bars**, instead of setting the number in every condition.
+
+**Where.** Under **Confirm bars** and **Confirm width**, only while the strategy's own rules read a channel.
+
+| Label | Meaning | Values |
+|---|---|---|
+| **Coverage, %** | The share of the bars' highs and lows a channel must contain. Lower gives narrower channels with more bars sticking out. It is very sensitive: one percent more or less gives another current channel on about one daily bar in seven. | above 50, up to 100 |
+| **Min channel length, bars** | The shortest channel. With usual settings it changes almost nothing, because a channel must first be confirmed. Searching it is rarely useful. | whole number, 2 to 1000 |
+| **Min age, bars** | A younger channel is skipped and the wider one around it is read. | whole number, 0 to 500 |
+
+**How to**
+- *An empty box* means that every condition uses its own number. The grey line under it names them: "95 %, from the conditions." or "80 % and 95 %, set in each condition. A number here is used for all of them."
+- *Set one number for the strategy.* Type it and leave the box. When a condition has another number, the line says "Used for all conditions instead of 80 % and 95 %."
+- *Return to the conditions' numbers.* Clear the box. The conditions keep their own numbers all the time.
+- *In a condition* the number the strategy sets is grey in the **Channel detector** block, with "set by the strategy". **Change** takes you to the box above the rules. The closed block reads, for example, "Channel detector: Coverage 90 % (strategy)".
+- *Search a number.* Press **link** next to it. A new axis (**$Coverage**, **$MinChannelLength** or **$MinAge**) appears in the [Axes](#axes) table, fixed at the current number. Set its **Min** and **Max** there. If the conditions have different numbers, type one for the strategy first. **unlink** keeps the number. When you remove the last channel condition, the link goes too, with its axis if nothing else uses it; a note says so.
+- A wrong number shows a red line, for example "Coverage must be above 50 and at most 100 %.", and the strategy is not saved and not previewed until you correct it.
+
+**Behavior**
+- **Which number is used.** The number of a run, else the strategy's, else the condition's own. For one run only, change it in **Strategy settings** of the [Backtest](backtest.md#251-indicator-settings-coverage-min-channel-length-min-age) form.
+- **Nothing is written by itself here.** Opening and saving a strategy with empty boxes does not change its numbers or its results. A number you set, change or clear is a change of the strategy: **Save** creates a new version.
+- **Conditions of a linked filter** keep the filter's own numbers, so nothing turns grey there. When they differ, the open block says, for example, "Coverage 95 %, from the filter: linked conditions keep the filter's numbers. This strategy's own rules: Coverage 90 %."
+- **Do not trust a single best value.** Neighbouring values can give quite different trades. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
+
+---
+
 <a id="channel"></a>
 ## Channel conditions
 
@@ -478,7 +506,7 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - **Time.** On short timeframes finding the channels takes a while the first time: a few seconds for a long Hour history, about one to one and a half minutes for a long 5 Min history, depending on the computer, and again after a restart of the app. When the app estimates more than a minute, it asks you first: see [backtest.md](backtest.md#27-when-finding-the-channels-takes-long).
 - **No channel → fails.** If there is no channel at the chosen depth, the condition fails ("no current (confirmed, visible) channel"). Except **Channel exists**, which is never "not evaluated": it is 0.
 - **Blocking with channels.** A **Block long entry** rule with a channel condition blocks only while a channel exists; with no channel, entries are allowed. To also block when there is no channel, add a one-condition rule "Channel exists between 0 and 0 → Block long entry" with the same timeframe, depth and detector settings. The editor warns: "R3 blocks only while a channel exists: with no channel entries are allowed. Add a one-condition rule … EXISTS in [0, 0] → LongBlock (same channel params)."
-- Detector settings are not thresholds: they are fixed per condition and never swept by Optimize. Different settings mean a separate channel calculation.
+- Detector settings are not thresholds of a condition. A coverage, min length or min age set for the whole strategy or for a run is used instead of the condition's, and can be searched in Optimize (see [Indicator settings](#indicator-settings)). Different settings mean a separate channel calculation.
 - Touch counts of channel lines (available in the screener) are not available in strategies.
 - On the Backtest result chart, a click on a signal or a candle draws the channel the conditions read on that bar, with the rule checklist under the chart (on the Preview chart a candle click gives the checklist only, without the channel); **Trade channels** draws the channel each trade's channel condition read, with its values, and the **Channels** layer in **B** shows the same channel history the conditions read. See [backtest.md](backtest.md#41-chart).
 - How the channels themselves are detected is described in [indicators-chart.md](indicators-chart.md) (what each detector setting changes).

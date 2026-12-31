@@ -22,6 +22,7 @@ import {
   CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf,
 } from './channelMinWidthUnits';
 import { confirmAtAxes, confirmAxisUsage, confirmMeta, effectiveConfirm } from './channelConfirmUnits';
+import { numberAxisUsage } from './indicatorParams';
 
 export { CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf };
 
@@ -818,7 +819,7 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs, meta = null) => {
   // a linked field takes the number as a fixed one: its link goes (the axis too when nothing else uses it)
   let base = draft;
   if (before?.links) {
-    const ruleUsage = confirmAxisUsage(draft.channelConfirm);
+    const ruleUsage = { ...numberAxisUsage(draft.indicatorParams), ...confirmAxisUsage(draft.channelConfirm) };
     (draft.rules || []).forEach((r, j) => (r.conditions || []).forEach((x, k) => {
       if (j === ri && k === ci) return;
       Object.values(x.links || {}).forEach((terms) => (terms || []).forEach((t) => { ruleUsage[t.axis] = (ruleUsage[t.axis] || 0) + 1; }));

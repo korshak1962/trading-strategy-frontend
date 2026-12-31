@@ -7,7 +7,7 @@
 import { minWidthAxesOf, minWidthParamLabel, minWidthParamOf, minWidthRangeProblem } from './channelMinWidth';
 import { confirmAxesOf, confirmParamLabel, confirmParamOf, confirmRangeProblem } from './channelConfirm';
 import { parseThresholdName, thresholdTextsOf } from './constructedFormat';
-import { indicatorParamLabel, indicatorParamProblem } from './indicatorParams';
+import { indicatorParamLabel, indicatorParamProblem, numbersOfAxis } from './indicatorParams';
 import { fieldProblem, paramsWithFields, runWidthModel, widthFieldOf } from './runMinWidth';
 
 const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -23,14 +23,20 @@ export const plainRangeProblem = (label, p) => {
 /** What the check needs to know about a strategy; `dto` = its version (a constructed one), null while not loaded. */
 export const rangeContext = (dto, model) => ({
   model, confirmAxes: confirmAxesOf(dto?.channelConfirm), minWidthAxes: minWidthAxesOf(dto?.channelMinWidth), texts: thresholdTextsOf(dto?.rules),
+  numbers: dto?.indicatorParams ?? null,
 });
 
+/** The problem of an axis that sets indicator numbers (their limits), null when fine or no such axis. */
+export const numberAxisProblem = (numbers, name, p, mode) => numbersOfAxis(numbers, name)
+  .map((path) => indicatorParamProblem(path, p, mode)).find(Boolean) || null;
+
 /** The red text of one parameter's range in Optimize, null when fine. */
-export const rangeProblem = ({ model, confirmAxes, minWidthAxes, texts }, params, name, p = params?.[name]) => {
+export const rangeProblem = ({ model, confirmAxes, minWidthAxes, texts, numbers }, params, name, p = params?.[name]) => {
   const confirm = confirmParamOf(name) || confirmAxes[name];
   const width = minWidthParamOf(name) || minWidthAxes[name];
   const label = indicatorParamLabel(name) || minWidthParamLabel(name) || confirmParamLabel(name) || parseThresholdName(name, texts)?.label || name;
   return indicatorParamProblem(name, p, 'optimize')
+    || numberAxisProblem(numbers, name, p, 'optimize')
     || (confirm && confirmRangeProblem(confirm, p)) // an axis can carry both settings
     || plainRangeProblem(label, p)
     || (widthFieldOf(model, name) ? fieldProblem(model, params, name, 'optimize')

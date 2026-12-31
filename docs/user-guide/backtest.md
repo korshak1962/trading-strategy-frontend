@@ -124,7 +124,7 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 - **Step**: "Increment between successive values tried within the Min–Max range."
 - **Min = Max** fixes the parameter: it is not swept. This is how you exclude a parameter from the search.
 - A fixed parameter is one number: change its value in Backtest, and in Optimize its **Min** and **Max** are that number too. A range (**Min** below **Max**) stays as it is when you change the value, also when **Apply params** or **Apply as Backtest values** changes it.
-- In Optimize, **Min** above **Max**, a **Step** of 0 or below in a range, or a number outside its limits shows a red line at the parameter. **Run Optimization** and **Screen parameters** do not start until it is corrected.
+- In Optimize, **Min** above **Max**, or a **Step** of 0 or below in a range, shows a red line at the parameter. So does a number outside its limits, but only for the [indicator settings](#251-indicator-settings-coverage-min-channel-length-min-age), **Confirm bars**, **Confirm width** and **Min channel width**, or for an axis that sets one of them. The limits of other parameters are not checked here. **Run Optimization** and **Screen parameters** do not start until it is corrected.
 
 **Built-in strategies** (the list comes from the server; descriptions are those of the parameter tooltips):
 
@@ -225,7 +225,7 @@ Errors shown under the button (and the previous result is cleared):
 |---|---|
 | **Ticker is required** | Enter a ticker. |
 | **Start date must be on or before end date** | Fix the dates. |
-| **…: Min must not be above Max.** (for **Confirm bars** and **Confirm width**: **…: Max must not be below Min.**) / **…: Step must be above 0.** / a number outside its limits | Optimize only. The search does not start; the text names the parameter. The same red line stands at the parameter, and its strategy and **fixed thresholds (n)** open if it was hidden there. Correct the number and start again. A fixed parameter (**Min** = **Max**) may have any **Step**. |
+| **…: Min must not be above Max.** (for **Confirm bars** and **Confirm width**: **…: Max must not be below Min.**) / **…: Step must be above 0.** / a number outside the limits of an indicator setting, **Confirm bars**, **Confirm width** or **Min channel width** | Optimize only. The search does not start; the text names the parameter. The same red line stands at the parameter, and its strategy and **fixed thresholds (n)** open if it was hidden there. Correct the number and start again. A fixed parameter (**Min** = **Max**) may have any **Step**. |
 | **Trade start must be inside the date range** | Move the trade start or press **Reset**. |
 | **channel timeframe must not be coarser than the strategy timeframe** | In **Parameter stability by channel**, pick a channel time frame equal to or finer than the run's. |
 | **Backtest failed: …** / **Signals failed: …** / **Optimization failed: …** | The server refused or failed the run; the text says why (for example missing price data, a trade start with no bars after it: "no price bars in the trading window", a removed strategy, an invalid constructed-strategy value). For constructed strategies an extra hint line explains the fix. |

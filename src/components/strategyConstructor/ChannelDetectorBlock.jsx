@@ -1,14 +1,17 @@
 // src/components/strategyConstructor/ChannelDetectorBlock.jsx
 //
 // The collapsed "Channel detector" block (coverage, min length, min width, min age) of a + Channel condition and of
-// an operand that reads a channel (Channel line). The settings are fixed, never linked to an axis.
+// an operand that reads a channel (Channel line). The settings are fixed, never linked to an axis. A number
+// the strategy sets itself is shown grey here: the condition keeps its own, which counts again when the strategy's is cleared.
 import { useState } from 'react';
 import { DEFAULT_CHANNEL_META, CHANNEL_KEYS } from '../../api/constructedApi';
 import { CHANNEL_HELP, FILTER_CHANNEL_TEXTS } from '../../api/editorTexts';
 import ParamBlock from '../common/ParamBlock';
+import { fieldError } from '../common/paramBlockFormat';
 import { channelSpecOf } from './constructedFormat';
 import { useChannelMinWidth } from './ChannelMinWidthContext';
 import { strategyMinWidthText } from './channelMinWidth';
+import { decidedFields, numberFieldId } from './strategyNumbers';
 
 const num = 'p-1 border rounded text-sm w-20';
 
@@ -26,6 +29,13 @@ const DETECTOR_FIELDS = Object.freeze({
   minWidthPct: { summaryLabel: 'Min width', percent: true, unitSuffix: ' %', aria: 'channel min width %' },
   minAgeBars: { summaryLabel: 'Min age', unitSuffix: ' bars', aria: 'channel min age bars' },
 });
+
+/** "Change" at a number the strategy decides: to its box (or link) above the rules. */
+const focusStrategyNumber = (path) => {
+  const el = document.getElementById(numberFieldId(path));
+  el?.scrollIntoView?.({ block: 'center' });
+  el?.querySelector('input, button')?.focus();
+};
 
 /** The closed line of a filter's value block: "min width 7 × ATR (filter)"; null outside a filter. */
 const filterTail = (w) => {
@@ -78,6 +88,7 @@ export default function ChannelDetectorBlock({
   // a screener filter (stage 4, designer_channel_min_width_filters_v1 §3): the filter's Min Width, read-only here
   const filterWidth = inFilter && minWidth?.source === 'filter' ? minWidth : null;
   const sharedWidth = !!strategyText || !!filterWidth;
+  const decided = inFilter ? {} : decidedFields('CHANNEL', minWidth?.numbers);
   const meta = channelMeta || DEFAULT_CHANNEL_META;
   const help = meta.help || CHANNEL_HELP;
   const ch = channel || {};
@@ -99,7 +110,7 @@ export default function ChannelDetectorBlock({
       <input type="number" step="1" min="0" className={num} value={ch[k] ?? spec[k]} disabled={disabled}
         onChange={(e) => setSpec(k, e.target.value)} aria-label={ariaOf(d.aria)} data-testid={idOf(`channel-${k}`)} />
     );
-    return {
+    const field = {
       key: k,
       label: help[`field.${k}`] || k,
       summaryLabel: d.summaryLabel,
@@ -117,6 +128,27 @@ export default function ChannelDetectorBlock({
       link: null,
       render: () => control,
       reset: () => setSpec(k, meta.defaults?.[k]),
+    };
+    const by = decided[k];
+    if (!by || fieldError(field)) return field; // a wrong own number stays editable: it must be corrected to save
+    const own = `${d.percent ? pctText(field.value) : field.value}${d.unitSuffix}`;
+    return {
+      ...field,
+      value: by.value,
+      unitSuffix: `${d.unitSuffix} (strategy)`,
+      min: undefined, // checked at the strategy's own field
+      max: undefined,
+      integer: false,
+      reset: undefined,
+      render: () => (
+        <span className="inline-flex flex-wrap items-center gap-1 text-gray-500" data-testid={idOf(`channel-${k}-by-strategy`)}
+          title={`This condition's own number is ${own}. It is used when the strategy sets none.`}>
+          <input type="text" className={`${num} bg-gray-100 text-gray-500`} value={by.text} disabled aria-label={ariaOf(d.aria)} />
+          set by the strategy
+          <button type="button" className="text-xs text-blue-700 hover:underline" onClick={() => focusStrategyNumber(by.path)}
+            aria-label={`Change ${d.summaryLabel} of the strategy`}>Change</button>
+        </span>
+      ),
     };
   });
 
@@ -161,7 +193,8 @@ export default function ChannelDetectorBlock({
         <span className="text-xs text-gray-500">
           {inFilter ? FILTER_CHANNEL_TEXTS.footer : (
             <>
-              Not a threshold: these params are fixed, never swept. Bar t sees the channel tree built up to bar t−1, replayed from
+              Not a threshold: these params are fixed in the condition; a number set for the whole strategy or for a run is used
+              instead. Bar t sees the channel tree built up to bar t−1, replayed from
               the ticker&apos;s first bar, so the strategy may show other channels than the Indicators Chart over a short window.
             </>
           )}

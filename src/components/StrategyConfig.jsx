@@ -22,7 +22,7 @@ import IndicatorParamField from './strategyConstructor/IndicatorParamField';
 import {
   commitIndicatorParam, indicatorParamLabel, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
 } from './strategyConstructor/indicatorParams';
-import { rangeContext, rangeProblem } from './strategyConstructor/runRanges';
+import { numberAxisProblem, rangeContext, rangeProblem } from './strategyConstructor/runRanges';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
   EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, fieldLine, fieldProblem,
@@ -392,7 +392,8 @@ const StrategyConfig = ({
       ? (confirm ? confirmNumberError(confirm, '') : EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName)))
       : mode === 'optimize' ? rangeProblem(rangeContext(versions[strategyName], model), params, paramName, shownParam)
       : field ? fieldProblem(model, params, paramName, runMode)
-        : (confirm && confirmNumberError(confirm, shownParam?.value)) || minWidthProblem(strategyName, paramName, shownParam); // an axis can carry both settings
+        : (confirm && confirmNumberError(confirm, shownParam?.value)) || minWidthProblem(strategyName, paramName, shownParam)
+          || numberAxisProblem(versions[strategyName]?.indicatorParams, paramName, shownParam, runMode); // an axis can carry both settings
     const refusal = refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null;
     const scope = scopeText(model, params, paramName, runMode);
     const unused = isLastField ? unusedText(model, params, runMode) : '';

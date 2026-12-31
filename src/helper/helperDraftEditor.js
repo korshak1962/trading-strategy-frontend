@@ -9,6 +9,7 @@
 //     draft's ("definition changed: saving creates vN+1").
 
 import { fromConstructedDTO } from '../api/constructedApi';
+import { keptNumbers } from '../components/strategyConstructor/strategyNumbers';
 import { timeframeLabel } from '../api/timeframes';
 
 const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
@@ -27,8 +28,11 @@ export const helperDraftEditorState = (dto, baseSaved = null) => {
   };
   const base = dto?.base && dto.base.strategyId != null ? dto.base : null;
   const draft = base && baseSaved
-    ? { ...baseSaved, ...body }
-    : { id: null, version: null, key: null, name, note: def.note || dto?.note || '', ...body };
+    // a draft without indicator numbers keeps the strategy's, as the server does on a save without the field
+    ? { ...baseSaved, ...body, ...(def.indicatorParams || baseSaved.indicatorParams
+      ? { indicatorParams: def.indicatorParams ?? keptNumbers(baseSaved.indicatorParams, def.axes) } : {}) }
+    : { id: null, version: null, key: null, name, note: def.note || dto?.note || '', ...body,
+      ...(def.indicatorParams ? { indicatorParams: def.indicatorParams } : {}) };
   const lp = dto?.lastPreview;
   const previewForm = lp && lp.ticker && lp.timeframe ? {
     ticker: lp.ticker,

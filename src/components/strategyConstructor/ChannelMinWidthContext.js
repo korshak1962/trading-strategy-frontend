@@ -5,7 +5,7 @@
 // StrategyConstructorPanel; null outside the Constructor editor (the Screener), where everything stays as it was.
 //
 // Value: {setting, fields, decides, legacy, axes, unit ('PCT' | 'ATR'), unitMeta (meta.channelMinWidth),
-//   valueFor(tf) (the number in `unit`), focusSetting(tf), useAs(ruleIndex, condIndex, returnId)}
+//   numbers (`{path: number}`: the strategy's other indicator numbers, strategyNumbers.js), valueFor(tf) (the number in `unit`), focusSetting(tf), useAs(ruleIndex, condIndex, returnId)}
 import { createContext, useContext } from 'react';
 
 export const ChannelMinWidthContext = createContext(null);

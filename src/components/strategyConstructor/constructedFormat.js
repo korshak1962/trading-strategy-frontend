@@ -28,7 +28,8 @@ import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
-import { inSpecOrder, isIndicatorParam } from './indicatorParams';
+import { inSpecOrder, isIndicatorParam, numberAxisUsage } from './indicatorParams';
+import { numberAxisErrors, numbersSignature, validateNumbers } from './strategyNumbers';
 import { confirmAxisErrors, confirmAxisUsage, confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
@@ -395,12 +396,12 @@ export const linkNotes = (links, axes) => {
   return parts.join(', ');
 };
 
-/** How many links of the draft use each axis: `{$Gap: 2}`; `channelMinWidth` (stage 3) - the strategy's Min channel width links count too, and those of Confirm bars / Confirm width (`channelConfirm`). */
-export const axisUsage = (rules, channelMinWidth = null, channelConfirm = null) => {
+/** How many links of the draft use each axis: `{$Gap: 2}`; `channelMinWidth` (stage 3) - the strategy's Min channel width links count too, those of Confirm bars / Confirm width (`channelConfirm`) and of the indicator numbers (`indicatorParams`). */
+export const axisUsage = (rules, channelMinWidth = null, channelConfirm = null, indicatorParams = null) => {
   const n = {};
   (rules || []).forEach((r) => (r.conditions || []).forEach((c) => Object.values(c.links || {})
     .forEach((terms) => (terms || []).forEach((t) => { n[t.axis] = (n[t.axis] || 0) + 1; }))));
-  [minWidthAxisUsage(channelMinWidth), confirmAxisUsage(channelConfirm)]
+  [minWidthAxisUsage(channelMinWidth), confirmAxisUsage(channelConfirm), numberAxisUsage(indicatorParams)]
     .forEach((u) => Object.entries(u).forEach(([a, k]) => { n[a] = (n[a] || 0) + k; }));
   return n;
 };
@@ -1160,7 +1161,7 @@ export const syncTrailAxis = (prev, next, { maxAxes = MAX_AXES, meta = TRAIL_ATR
       return changed ? { ...r, conditions } : r;
     });
     if (!dropped.size) return { draft: next, note: null };
-    const used = axisUsage(rules, next.channelMinWidth, next.channelConfirm);
+    const used = axisUsage(rules, next.channelMinWidth, next.channelConfirm, next.indicatorParams);
     const gone = new Set([...dropped].filter((n) => !used[n]));
     const draft = {
       ...next,
@@ -1756,9 +1757,10 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   const axes = draft.axes || [];
   if (rules.length === 0) general.push('Add at least one rule');
   if (rules.length > maxRules) general.push(`At most ${maxRules} rules`);
-  const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth, draft.channelConfirm), maxAxes);
+  const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth, draft.channelConfirm, draft.indicatorParams), maxAxes);
   // stage 3: an axis of the Min channel width - kind, limits of the unit, at most 40 values (architect §8)
-  const settingAxisErrors = [minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit), confirmAxisErrors(draft.channelConfirm, axes, channelConfirmMeta)];
+  const settingAxisErrors = [minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit), confirmAxisErrors(draft.channelConfirm, axes, channelConfirmMeta),
+    numberAxisErrors(draft)];
   axes.forEach((a, i) => settingAxisErrors.forEach((byName) => { if (byName[a.name]) axisCheck.errors[i] = [...axisCheck.errors[i], ...byName[a.name]]; }));
   const stagedOpts = {
     levelsParams: levelsMeta?.params || LEVELS_PARAMS,
@@ -1773,6 +1775,8 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   general.push(...Object.values(minWidth).flat());
   const confirm = validateChannelConfirm(draft, channelConfirmMeta);
   general.push(...confirm.bars, ...confirm.widthAtr);
+  const numbers = validateNumbers(draft);
+  general.push(...Object.values(numbers));
   const boundWarnings = [];
   let trailProblemMemo;
   const trailProblem = () => {
@@ -1829,6 +1833,7 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     constraints: constraintCheck.errors,
     channelMinWidth: minWidth,
     channelConfirm: confirm,
+    indicatorParams: numbers,
     // stage 4a: channel min > max on a sweep point is shown with the constraint warnings (same consequence)
     constraintWarnings: [...constraintCheck.warnings, ...boundWarnings],
     rules: ruleErrors,
@@ -2078,11 +2083,13 @@ const signatureJson = (x) => JSON.stringify(x, (key, v) => (key === 'asMultiple'
  * Comparable form of the definition (rule ids, types, conditions, links; axes when given) - equal
  * = the same definition, i.e. saving creates no new version.
  */
-export const rulesSignature = (rules, axes = [], constraints = [], channelMinWidth = null, channelConfirm = null) => signatureJson({
+export const rulesSignature = (rules, axes = [], constraints = [], channelMinWidth = null, channelConfirm = null, indicatorParams = null) => signatureJson({
   // the strategy's Min channel width, only while it is shown (a hidden number is not saved)
   ...(minWidthSignature(channelMinWidth, rules) ? { w: minWidthSignature(channelMinWidth, rules) } : {}),
   // Confirm bars / Confirm width; the numbers of an older strategy, stored or not, add nothing
   ...(confirmSignature(channelConfirm, rules) ? { f: confirmSignature(channelConfirm, rules) } : {}),
+  // the strategy's indicator numbers; none = nothing added
+  ...(numbersSignature(indicatorParams, rules) ? { n: numbersSignature(indicatorParams, rules) } : {}),
   r: (rules || []).map((r) => ({
     id: r.id ?? null,
     t: r.signalType,
@@ -2098,7 +2105,7 @@ export const rulesSignature = (rules, axes = [], constraints = [], channelMinWid
 });
 
 /** rulesSignature of a draft / DTO `{rules, axes, constraints}`. */
-export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints, d?.channelMinWidth, d?.channelConfirm);
+export const definitionSignature = (d) => rulesSignature(d?.rules, d?.axes, d?.constraints, d?.channelMinWidth, d?.channelConfirm, d?.indicatorParams);
 
 /** Linked value of a threshold of a condition (for the editor), null when not linked. */
 export const linkedThresholdValue = (rc, suffix, axes) => {

@@ -370,6 +370,7 @@ export const applyUnpack = ({ draft, saved, dto, mode, name = null, dirty = fals
   // and the merged Confirm bars / Confirm width (null = the numbers of older strategies)
   const parts = {
     rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth ?? null, channelConfirm: def.channelConfirm ?? null,
+    ...(def.indicatorParams || draft.indicatorParams ? { indicatorParams: def.indicatorParams ?? null } : {}),
   };
   if (mode === UNPACK_MODE.NEW_VERSION && draft.id != null) {
     return {
