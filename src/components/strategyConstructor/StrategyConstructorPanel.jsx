@@ -85,7 +85,7 @@ import ChannelConfirmField from './ChannelConfirmField';
 import StrategyNumbersField from './StrategyNumbersField';
 import { linkNumber, numberAxis, numbersAtAxes, setNumber } from './indicatorParams';
 import {
-  decidedFields, decidedNumbers, dropHiddenNumberLinks, newNumberAxis, numberOfPath, numberToLink, renameNumberAxis, unlinkNumberAxis,
+  decidedFields, decidedNumbers, dropHiddenNumberLinks, filterCopyNumbers, newNumberAxis, numberOfPath, numberToLink, renameNumberAxis, unlinkNumberAxis,
 } from './strategyNumbers';
 import {
   confirmAtAxes, confirmAxisName, confirmFieldOfPath, dropHiddenConfirmLinks, effectiveConfirm, filterCopyConfirm, lowestConfirm, newConfirmAxis,
@@ -850,10 +850,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     }
     // Confirm bars / Confirm width: the strategy's own numbers decide; without own channels it takes the filter's
     const confirm = filterCopyConfirm(draft, linkedConfirmOf(rule, filterId));
-    const confirmText = confirm.note ? ` ${confirm.note}` : '';
+    // Coverage, …: the same rule
+    const numbers = filterCopyNumbers(draft, rule.conditions.filter((c) => c.fromFilter === filterId));
+    const numbersSet = numbers.numbers !== (draft.indicatorParams ?? null);
+    const confirmText = [confirm.note, numbers.note].filter(Boolean).map((t) => ` ${t}`).join('');
     const converted = convertLinkToCopy(stripLinkedConfirm(stripLinkedMinWidthAtr(rule, filterId), filterId), filterId);
     const withConverted = {
       ...draft, rules: draft.rules.map((r, j) => (j === i ? converted : r)), ...(confirm.setting ? { channelConfirm: confirm.setting } : {}),
+      ...(numbersSet ? { indicatorParams: numbers.numbers } : {}),
     };
     if (plan.kind !== 'none') {
       const setting = chosen || plan.setting;
@@ -869,6 +873,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     }
     setRule(i, converted);
     if (confirm.setting) setDraft((d) => ({ ...d, channelConfirm: confirm.setting }));
+    if (numbersSet) setDraft((d) => ({ ...d, indicatorParams: numbers.numbers }));
     // one Min channel width per strategy: the conditions now use the strategy's number (designer §6)
     const widths = linkedFilterWidths(rule, filterId);
     const readTf = channelReadsOf(rule.conditions.find((c) => c.fromFilter === filterId && channelReadsOf(c.condition).length)?.condition)[0]?.at?.tf;
@@ -1484,6 +1489,8 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           rules={draft.rules}
           channelMinWidth={draft.channelMinWidth ?? null}
           channelConfirm={confirmAtAxes(draft.channelConfirm, draft.axes)}
+          indicatorParams={draft.indicatorParams ?? null}
+          axes={draft.axes}
           signalTypes={meta.signalTypes}
           maxConditions={meta.maxConditions}
           currentRunTfs={runTfs}

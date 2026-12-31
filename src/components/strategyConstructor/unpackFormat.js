@@ -8,6 +8,7 @@
 import { timeframesText, timeframeLabel } from '../../api/timeframes';
 import { UNPACK_MODE, UNPACK_PREFIX_RE, referenceCount } from '../../api/constructedApi';
 import { isConstructedKey, parseConstructedKey } from './constructedFormat';
+import { keptBothText } from './unpackNumbers';
 import { channelReadsOf } from '../../utils/channelOperand';
 
 /** Axis names are at most 32 characters after `$` (architect §2.4). */
@@ -365,7 +366,7 @@ export const applyUnpack = ({ draft, saved, dto, mode, name = null, dirty = fals
   const src = dto.source.kind === 'CASE'
     ? `case #${dto.source.caseId}${dto.source.name ? ` («${dto.source.name}» v${dto.source.version})` : ''}`
     : `«${dto.source.name}»${dto.source.version != null ? ` v${dto.source.version}` : ''}`;
-  const what = `Unpacked ${plural(dto.rules?.length || added, 'rule')} from ${src}.`;
+  const what = `Unpacked ${plural(dto.rules?.length || added, 'rule')} from ${src}.${keptBothText(dto)}`;
   // the merged Min channel width (architect_channel_min_width_v1 §4.1): the one the user chose, or the side that has it
   // and the merged Confirm bars / Confirm width (null = the numbers of older strategies)
   const parts = {

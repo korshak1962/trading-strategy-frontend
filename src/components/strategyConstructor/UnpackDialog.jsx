@@ -33,6 +33,10 @@ import {
 import {
   unpackChoiceRequest, unpackSideChoosable, unpackSideText, unpackValueError,
 } from './channelMinWidth';
+import { decidedFields, decidedNumbers } from './strategyNumbers';
+import {
+  KEEP_BOTH, numbersIntoTarget, unpackNumberQuestions, unpackNumbersFromSource, unpackNumbersRequest,
+} from './unpackNumbers';
 import { confirmText, unpackConfirmRequest } from './channelConfirm';
 
 const sel = 'p-2 border rounded text-sm bg-white';
@@ -110,6 +114,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const [cmwChoice, setCmwChoice] = useState(null);
   const [cmwTyped, setCmwTyped] = useState('');
   const [confirmChoice, setConfirmChoice] = useState(null); // Confirm bars / Confirm width: TARGET | SOURCE
+  const [numberChoices, setNumberChoices] = useState({}); // {path: OWN | TARGET | SOURCE}; none = both are kept
   const seq = useRef(createRequestSequence());
   const abortRef = useRef(null);
 
@@ -212,6 +217,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
     setCmwChoice(null);
     setCmwTyped('');
     setConfirmChoice(null);
+    setNumberChoices({});
   }
   const cmwRequest = unpackChoiceRequest(cmwChoice, cmwTyped);
   const cmwRequestSig = cmwRequest && !unpackValueError(cmwTyped) ? JSON.stringify(cmwRequest) : '';
@@ -219,7 +225,8 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
     draft, saved, source, mode, prefix: prefixSent, foldFixedAxes: fold, caseRanges: isCase && caseRanges,
     channelMinWidth: cmwRequestSig ? JSON.parse(cmwRequestSig) : null,
     channelConfirm: unpackConfirmRequest(confirmChoice),
-  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs, cmwRequestSig, confirmChoice]); // eslint-disable-line react-hooks/exhaustive-deps
+    indicatorParams: unpackNumbersRequest(numberChoices),
+  }) : null), [draft, saved, source?.key, source?.caseId, source?.strategyKey, mode, prefixSent, fold, caseRanges, isCase, refs, cmwRequestSig, confirmChoice, numberChoices]); // eslint-disable-line react-hooks/exhaustive-deps
   const requestSig = request ? JSON.stringify(request) : null;
 
   // ---- the preview (server unpack, latest wins) ----
@@ -268,7 +275,9 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const mergedAxes = result?.definition?.axes || EMPTY;
   const added = useMemo(() => (result ? addedRulesOf(result, targetRuleCount) : []), [result, targetRuleCount]);
   const allForCaptions = useMemo(() => [...mergedRules.slice(0, targetRuleCount), ...added], [mergedRules, targetRuleCount, added]);
-  const dOpts = useMemo(() => displayOpts(allForCaptions, mergedAxes, EDITOR_MODE), [allForCaptions, mergedAxes]);
+  const dOpts = useMemo(() => displayOpts(allForCaptions, mergedAxes, EDITOR_MODE, {
+    strategyKeys: Object.keys(decidedFields('CHANNEL', decidedNumbers(result?.definition))), // not a condition's own number
+  }), [allForCaptions, mergedAxes, result]);
   const capOpts = useMemo(() => levelsCaptionOpts(allForCaptions, mergedAxes), [allForCaptions, mergedAxes]);
   const facts = sourceDef ? sourceFacts(sourceDef) : null;
   const sourceTfs = sourceDef ? runTfsOf(sourceDef.rules) : null;
@@ -292,6 +301,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
   const cmwMustChoose = cmw?.state === 'CHOOSE' && !cmwRequestSig;
   const confirm = result?.channelConfirm || null;
   const confirmMustChoose = confirm?.state === 'CHOOSE' && !confirmChoice;
+  const intoTarget = numbersIntoTarget(result);
   const canUnpack = fresh && !localPrefixProblem && added.length > 0 && !nameMissing && !cmwMustChoose && !confirmMustChoose;
   const primaryLabel = mode === UNPACK_MODE.NEW_STRATEGY && targetId != null
     ? 'Unpack into a new strategy'
@@ -492,10 +502,14 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
               <UnpackConfirmChoice confirm={confirm} targetName={targetName} sourceName={result.source?.name || ''}
                 choice={confirmChoice} onChoice={setConfirmChoice} />
             )}
+            {unpackNumberQuestions(result.indicatorParams, targetName, result.source?.name || '').map((q) => (
+              <UnpackNumberChoice key={q.path} question={q} choice={numberChoices[q.path] ?? KEEP_BOTH}
+                onChoice={(c) => setNumberChoices((x) => ({ ...x, [q.path]: c }))} />
+            ))}
             <div className="text-sm font-medium text-gray-700">Rules after unpacking</div>
             {targetRuleCount > 0 && (
               <div className="text-sm text-gray-500" data-testid="unpack-target-rules">
-                {targetRuleRange(mergedRules.slice(0, targetRuleCount))} of «{targetName}»: unchanged
+                {targetRuleRange(mergedRules.slice(0, targetRuleCount))} of «{targetName}»: unchanged{intoTarget ? `, ${intoTarget} written into the conditions` : ''}
                 <button type="button" className={LINK_BTN} onClick={() => setShowTargetRules((x) => !x)}>
                   {showTargetRules ? 'hide' : 'show'}
                 </button>
@@ -576,6 +590,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
               {(cmw?.state === 'FROM_SOURCE' || cmw?.state === 'SAME') && unpackSideText(cmw.source) && (
                 <span data-testid="unpack-cmw-from-source">{` · Min channel width ${unpackSideText(cmw.source)}, from the source`}</span>
               )}
+              <span data-testid="unpack-numbers-from-source">{unpackNumbersFromSource(result.indicatorParams)}</span>
               {/* F7: "right" (the bubble opens leftwards) - the line ends near the box edge; "left" overflowed it by 60-90 px at 900 px */}
               <InfoTooltip text={TIP.counts} editor align="right" />
             </div>
@@ -667,6 +682,22 @@ function UnpackMinWidthChoice({ cmw, targetName, sourceName, choice, typed, onCh
         </label>
       )}
       {err && <div className="text-xs text-red-600" data-testid="unpack-cmw-error">{err}</div>}
+    </fieldset>
+  );
+}
+
+/** "Coverage differs": both numbers are kept unless the user takes one for all rules. */
+export function UnpackNumberChoice({ question: { path, name, options }, choice, onChoice }) {
+  return (
+    <fieldset className="mb-3 p-2 border rounded border-indigo-300 bg-indigo-50 text-sm text-indigo-900" data-testid={`unpack-number-${path}`}>
+      <legend className="px-1 font-medium">{name} differs</legend>
+      {options.map((o) => (
+        <label key={o.key} className="flex items-start gap-2">
+          <input type="radio" name={`unpack-number-${path}`} checked={choice === o.key} onChange={() => onChoice(o.key)}
+            data-testid={`unpack-number-${path}-${o.key.toLowerCase()}`} />
+          <span>{o.text}{o.hint && <span className="block text-xs">{o.hint}</span>}</span>
+        </label>
+      ))}
     </fieldset>
   );
 }

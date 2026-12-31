@@ -1,7 +1,8 @@
 // src/components/strategyConstructor/StrategyNumbersField.jsx
 //
 // The strategy's own numbers of the indicators its rules read, under Confirm bars and Confirm width: one box each, drawn
-// from the server's description (indicatorParams.js). Empty = every condition uses its own number, and nothing is stored.
+// from the server's description (indicatorParams.js). Empty = every condition uses its own number; the server
+// fills Coverage and Min channel length on Save when the conditions agree.
 import CommitNumberInput from '../common/CommitNumberInput';
 import FieldLabel from '../common/FieldLabel';
 import LinkPicker from './LinkPicker';

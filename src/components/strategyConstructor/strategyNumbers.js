@@ -7,7 +7,7 @@
 import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
 import { channelReadsOf } from '../../utils/channelOperand';
 import {
-  indicatorParamOf, linkNumber, numberAxis, numberAxisUsage, numbersAtAxes, numbersOfAxis, numberText, setNumber, strategyNumberProblem, strategyNumbersOf,
+  indicatorParamOf, linkNumber, listText, numberAxis, numberAxisUsage, numbersAtAxes, numbersOfAxis, numberText, setNumber, strategyNumberProblem, strategyNumbersOf,
 } from './indicatorParams';
 
 const numOf = (v) => (v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -64,6 +64,17 @@ export const decidedNumbers = (draft) => numbersAtAxes(liveNumbers(draft?.indica
 export const decidedFields = (name, decided) => Object.fromEntries(Object.entries(OWNERS[name]?.fields || {})
   .filter(([path]) => decided?.[path] != null)
   .map(([path, f]) => [f.key, { path, value: Number((decided[path] / f.scale).toFixed(10)), text: numberText(path, decided[path]) }]));
+
+/**
+ * The numbers one run gives the strategy's own conditions, as decidedFields: the run's (`{name: number}`, a linked one
+ * under its axis), else the strategy's. The conditions' own numbers count for the rest.
+ */
+export const runFields = (name, definition, runParams) => {
+  const stored = definition?.indicatorParams;
+  const run = Object.fromEntries(Object.keys(OWNERS[name]?.fields || {})
+    .map((path) => [path, numOf(runParams?.[numberAxis(stored, path) ?? path]) ?? numOf(stored?.values?.[path])]));
+  return decidedFields(name, run);
+};
 
 // ---- checks ----
 
@@ -181,11 +192,43 @@ export const numbersSignature = (numbers, rules) => {
 
 // ---- linked filters ----
 
+const namedNumber = (path, v) => `${indicatorParamOf(path)?.name ?? path} ${numberText(path, v)}`;
+
+/** The decided numbers `conditions` have differently: `[{path, v, own: number[]}]`. */
+const differing = (conditions, decided) => Object.entries(decided || {}).map(([path, v]) => ({ path, v, own: numbersIn(conditions, path) }))
+  .filter(({ v, own }) => own.length && !(own.length === 1 && own[0] === Number(v)));
+
+/** The Link mode note of the import dialog; '' when the numbers agree or the strategy sets none. */
+export const filterLinkNumbersNote = (draft, conditions) => {
+  const rows = differing(conditions, decidedNumbers(draft));
+  return rows.length ? `The linked conditions keep the filter's ${listText(rows.map((r) => r.own.map((x) => namedNumber(r.path, x)).join(' / ')))}. `
+    + `This strategy's own rules use ${listText(rows.map((r) => namedNumber(r.path, r.v)))}.` : '';
+};
+
+/**
+ * Filter conditions become the strategy's own ones (Copy, "Turn into editable conditions"): the strategy's numbers are
+ * used for them too. A strategy that does not read the indicator yet takes the filter's (`filterNumbers`, the server's);
+ * a number left from conditions it no longer has would change them, so it goes.
+ * @returns {{note: string, numbers: Object|null}} numbers = the draft's `indicatorParams` afterwards
+ */
+export const filterCopyNumbers = (draft, conditions, filterNumbers = null) => {
+  const paths = Object.values(OWNERS).flatMap((o) => Object.keys(o.fields)).filter((p) => numbersIn(conditions, p).length);
+  const fresh = paths.filter((p) => !isRead(draft?.rules, p));
+  const taken = fresh.filter((p) => numOf(filterNumbers?.values?.[p]) != null);
+  const numbers = fresh.reduce((n, p) => setNumber(n, p, numOf(filterNumbers?.values?.[p])), draft?.indicatorParams ?? null);
+  const rows = differing(conditions, decidedNumbers(draft));
+  const note = [
+    taken.length && `This strategy takes ${listText(taken.map((p) => namedNumber(p, filterNumbers.values[p])))} from the filter.`,
+    rows.length && `The filter uses ${listText(rows.map((r) => r.own.map((x) => namedNumber(r.path, x)).join(' / ')))}, `
+      + `this strategy ${listText(rows.map((r) => namedNumber(r.path, r.v)))}. The copied conditions will use the strategy's.`,
+  ].filter(Boolean).join(' ');
+  return { note, numbers };
+};
+
 /** The line of a linked filter whose conditions keep other numbers than the strategy sets; '' otherwise. */
 export const linkedNumbersText = (rule, filterId, decided) => {
   const theirs = (rule?.conditions || []).filter((rc) => rc.fromFilter === filterId);
-  const rows = Object.entries(decided || {}).map(([path, v]) => ({ path, v, own: numbersIn(theirs, path) }))
-    .filter(({ v, own }) => own.length && !(own.length === 1 && own[0] === Number(v)));
+  const rows = differing(theirs, decided);
   if (!rows.length) return '';
   const say = (of) => rows.map((r) => `${indicatorParamOf(r.path)?.name ?? r.path} ${of(r)}`).join(', ');
   return `${say((r) => r.own.map((x) => numberText(r.path, x)).join(' / '))}, from the filter: linked conditions keep the filter's numbers. `

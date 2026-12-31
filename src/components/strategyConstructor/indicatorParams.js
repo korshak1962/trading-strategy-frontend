@@ -49,6 +49,8 @@ export const useIndicatorSpecs = () => useSyncExternalStore(subscribe, current, 
 
 /** The description of a run parameter, null when it is not a number of an indicator. */
 export const indicatorParamOf = (name) => specs.find((s) => s.path === name) ?? null;
+/** Does the server know numbers of a strategy at all. */
+export const hasIndicatorNumbers = () => specs.length > 0;
 export const isIndicatorParam = (name) => indicatorParamOf(name) != null;
 export const indicatorParamLabel = (name) => indicatorParamOf(name)?.label ?? null;
 export const indicatorParamTooltip = (name) => {
@@ -114,7 +116,8 @@ export const strategyNumberProblem = (path, v) => { const s = indicatorParamOf(p
 
 /** "95 %" */
 export const numberText = (path, v) => `${plain(Number(v))}${indicatorParamOf(path)?.unit ?? ''}`;
-const listText = (texts) => (texts.length < 2 ? texts.join('') : `${texts.slice(0, -1).join(', ')} and ${texts[texts.length - 1]}`);
+/** "a, b and c" */
+export const listText = (texts) => (texts.length < 2 ? texts.join('') : `${texts.slice(0, -1).join(', ')} and ${texts[texts.length - 1]}`);
 
 /** The grey line under a strategy's number; `own` = the different numbers of its conditions. */
 export const strategyNumberLine = (path, v, own) => {
