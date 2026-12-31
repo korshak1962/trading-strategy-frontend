@@ -97,6 +97,18 @@ export const directChannelsRequest = (req) => {
 };
 
 /**
+ * The route of a click on a tab, the open one included: what the tab showed last (`last`: {screener, channels,
+ * constructed}), the Indicators Chart with the user's own pair. For a chart that has no filter's pair this is the
+ * entry already shown, so a click on the open tab moves nowhere (useHashRoute).
+ */
+export const tabClickRoute = (tab, last) => {
+  if (tab === 'screener') return { tab, screener: last.screener };
+  if (tab === 'channels') return { tab, channels: directChannelsRequest(last.channels) };
+  if (tab === 'constructor') return { tab, constructed: last.constructed };
+  return { tab };
+};
+
+/**
  * The Screener's "open in Channels" request {ticker, timeframe, startDate, endDate, params}
  * as an Explorer request. The end runs through the END of the basis day: DAY bars are stamped
  * 09:00 and a bare date is sent as T00:00:00, which would drop the basis bar itself.

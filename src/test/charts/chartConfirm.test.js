@@ -10,7 +10,7 @@ import {
 } from '../../components/indicatorsChart/indicatorSet';
 import { rememberConfirmMeta } from '../../components/strategyConstructor/channelConfirmUnits';
 import {
-  channelsRequestFromScreener, channelsRequestKey, directChannelsRequest, normalizeChannelsRequest, parseHash, formatHash, routeState,
+  channelsRequestFromScreener, channelsRequestKey, directChannelsRequest, normalizeChannelsRequest, parseHash, formatHash, routeState, tabClickRoute,
 } from '../../navigation/route';
 import { barChannelSources, readsFromDefinition } from '../../utils/barChannels';
 import { channelSourceKey, detectParamsFromSource } from '../../utils/channelLayer';
@@ -115,6 +115,20 @@ describe('the pair of a Screener filter belongs to its view only', () => {
     const typed = normalizeChannelsRequest({ ...screener, viewConfirm: false });
     expect(directChannelsRequest(typed)).toBe(typed);
     expect(directChannelsRequest(null)).toBeNull();
+  });
+  it('a click on the tab already open: another entry for a filter\'s chart, the entry shown for any other', () => {
+    const last = { screener: { view: 'results', filterId: 2, runId: 20 }, channels: screener, constructed: { id: 5 } };
+    const click = tabClickRoute('channels', last);
+    expect(formatHash(click)).toBe(formatHash({ tab: 'channels', channels: screener })); // same ticker, timeframe, dates
+    expect(channelsRequestKey(click.channels)).not.toBe(channelsRequestKey(screener));
+    expect(click.channels.params).not.toHaveProperty('confirmBars');
+    // the chart writes its own pair into the new entry: the next click stays there
+    const own = normalizeChannelsRequest({ ...click.channels, params: { ...click.channels.params, ...MINE } });
+    expect(tabClickRoute('channels', { ...last, channels: own })).toEqual({ tab: 'channels', channels: own });
+    expect(tabClickRoute('channels', { ...last, channels: null })).toEqual({ tab: 'channels', channels: null });
+    expect(tabClickRoute('screener', last)).toEqual({ tab: 'screener', screener: last.screener });
+    expect(tabClickRoute('constructor', last)).toEqual({ tab: 'constructor', constructed: { id: 5 } });
+    expect(tabClickRoute('watchlist', last)).toEqual({ tab: 'watchlist' });
   });
 });
 

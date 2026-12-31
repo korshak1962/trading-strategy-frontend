@@ -10,7 +10,7 @@ import './ChartFullscreen.css';
 import './ResultsTabs.css';
 import Header from './components/Header';
 import TabPane from './components/TabPane';
-import { channelsRequestFromScreener, directChannelsRequest } from './navigation/route';
+import { channelsRequestFromScreener, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
@@ -169,14 +169,10 @@ const App = () => {
     if (route.tab === 'channels' && route.channels) lastChannelsRequest.current = route.channels;
   }, [route]);
   const changeTab = useCallback((tab) => {
-    if (tab === 'screener') navigate({ tab, screener: lastScreenerRoute.current });
-    else if (tab === 'channels') {
-      // Already there: the click changes nothing
-      const last = lastChannelsRequest.current;
-      navigate({ tab, channels: activeTabRef.current === 'channels' ? last : directChannelsRequest(last) });
-    }
-    else if (tab === 'constructor') navigate({ tab, constructed: lastConstructorRoute.current });
-    else navigate({ tab });
+    // A click on the tab already open too: the same route is no move, a filter's chart becomes the user's own
+    navigate(tabClickRoute(tab, {
+      screener: lastScreenerRoute.current, channels: lastChannelsRequest.current, constructed: lastConstructorRoute.current,
+    }));
   }, [navigate]);
   const openWatchlistTab = useCallback(() => navigate({ tab: 'watchlist' }), [navigate]);
 
