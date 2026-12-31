@@ -170,6 +170,11 @@ describe('a click on a candle: a run with another pair than the strategy stores'
     const [s] = barChannelSources([source], 0, runAt(12, 6), best);
     expect(readsFromDefinition(definition, s)).toEqual([{ level: 1, minAge: 30 }]);
   });
+  it('a number linked to an axis: the run sends the axis', () => {
+    const linked = { ...definition, channelConfirm: { bars: 10, widthAtr: 3, links: { bars: [{ sign: 1, axis: '$ConfirmBars' }] } } };
+    const [s] = barChannelSources([source], 0, { strategyNameToParams: { 'Constructed:63@4': { $ConfirmBars: { value: 7, min: 5, max: 15, step: 1 } } } });
+    expect(readsFromDefinition(linked, s)).toEqual([{ level: 1, minAge: 30 }]);
+  });
   it('a linked condition is still matched by the filter\'s pair', () => {
     const linked = { rules: [{ id: 1, conditions: [metric(1, 0.05, { fromFilter: 4 }), metric(2, 0.1)] }] };
     const own = { ...source, structure: { ...source.structure, confirmBars: 10, confirmWidthAtr: 5 } };

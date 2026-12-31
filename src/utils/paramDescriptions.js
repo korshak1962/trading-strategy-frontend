@@ -7,7 +7,7 @@ import { sideParamOf } from '../api/constructedApi';
 import { CHANNEL_METRIC_TEXTS } from '../api/editorTexts';
 import { numberParamByName } from '../api/indicatorCatalog';
 import { minWidthParamOf, ownWidthTooltip, MIN_WIDTH_PARAM_TOOLTIP } from '../components/strategyConstructor/channelMinWidth';
-import { confirmParamTooltip } from '../components/strategyConstructor/channelConfirm';
+import { CONFIRM_SEARCH_TOOLTIP, confirmParamTooltip } from '../components/strategyConstructor/channelConfirm';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
   CausalChannelBreakoutStrategy: {
@@ -116,7 +116,7 @@ export function getParamDescription(strategyName, paramName, note = null, metric
   const width = minWidthParamOf(paramName);
   if (width) return width.tf ? `${ownWidthTooltip(width.tf)} ${MIN_WIDTH_PARAM_TOOLTIP}` : MIN_WIDTH_PARAM_TOOLTIP;
   const confirm = confirmParamTooltip(paramName); // channelConfirm.bars / channelConfirm.atr
-  if (confirm) return `${confirm} One number for a whole Optimize search.`;
+  if (confirm) return `${confirm} ${CONFIRM_SEARCH_TOOLTIP}`;
   if (AXIS_RE.test(paramName || '')) return dailyLengths?.has(paramName) ? `${AXIS_DESCRIPTION} Its values are days, not bars.` : AXIS_DESCRIPTION;
   const threshold = THRESHOLD_NAME_RE.exec(paramName || '');
   if (threshold) {

@@ -3,6 +3,7 @@
 import { COMPACT_CHART_QUERY, decodeResult } from './compactChart';
 import { intervalsQuery } from '../utils/intervals';
 import { problemOf } from './httpClient';
+import { normalizePrepAnswer } from './channelPrepApi';
 import { recordProblem } from '../helper/helperContextStore';
 import { withoutEmptyWidths } from '../components/strategyConstructor/runMinWidth';
 
@@ -132,15 +133,22 @@ const jobHttpError = async (res, what) => {
 const logSinceQuery = (logSince) =>
   (logSince === undefined || logSince === null) ? '' : `?${new URLSearchParams({ logSince: String(logSince) })}`;
 
+// The user's yes to the question before a long search: for this start only, never part of a body.
+const confirmQuery = (confirm) => (confirm ? '?confirm=true' : '');
+
+/** 428: the start needs the user's yes → `{question}` (channelPrepApi normalizePrepAnswer); null = another answer. */
+const questionOf = async (res) => (res.status === 428 ? { question: normalizePrepAnswer(await res.json().catch(() => null)) } : null);
+
 /**
  * POST /optimize-jobs.
  * @param {Object} config the StrategiesConfigDTO body (formatStrategyConfig)
+ * @param {{confirm?: boolean}} [opts] confirm: the user agreed to a search with many pairs / a long calculation
  * @returns {Promise<{jobId: string, total: number} | {conflict: true, jobId: string|null, error: string|null}>}
- *   202 → `{ jobId, total }`; 409 → `{ conflict: true, jobId, error }` (jobId = the running job).
+ *   202 → `{ jobId, total }`; 409 → `{ conflict: true, jobId, error }` (jobId = the running job); 428 → `{ question }`.
  *   400 and other failures throw with the backend message.
  */
-export const startOptimization = async (config) => {
-  const res = await fetch(`${API_BASE_URL}/optimize-jobs`, {
+export const startOptimization = async (config, { confirm = false } = {}) => {
+  const res = await fetch(`${API_BASE_URL}/optimize-jobs${confirmQuery(confirm)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
@@ -149,6 +157,8 @@ export const startOptimization = async (config) => {
     const data = await res.json().catch(() => null);
     return { conflict: true, jobId: data?.jobId ?? null, error: data?.error || data?.message || null };
   }
+  const asked = await questionOf(res);
+  if (asked) return asked;
   if (!res.ok) throw await jobHttpError(res, 'Optimization failed to start');
   return res.json();
 };
@@ -260,15 +270,17 @@ const PROFILES_URL = `${API_BASE_URL}/param-profiles`;
  * POST /screening-jobs with a ScreeningRequestDTO {config, channels?, objective, sampleCount?,
  * maxSamples?, seed, minTrades}.
  * @returns {Promise<{jobId: string, total: number} | {conflict: true, jobId: string|null, error: string|null}>}
- *   202 → `{ jobId, total }`; 409 (any job running, shared slot) → `{ conflict: true, jobId, error }`.
+ *   202 → `{ jobId, total }`; 409 (any job running, shared slot) → `{ conflict: true, jobId, error }`; 428 → `{ question }`.
  *   400 and other failures throw with the backend message.
  */
-export const startScreening = async (req) => {
-  const res = await postJson(SCREENING_URL, req);
+export const startScreening = async (req, { confirm = false } = {}) => {
+  const res = await postJson(`${SCREENING_URL}${confirmQuery(confirm)}`, req);
   if (res.status === 409) {
     const data = await res.json().catch(() => null);
     return { conflict: true, jobId: data?.jobId ?? null, error: data?.error || data?.message || null };
   }
+  const asked = await questionOf(res);
+  if (asked) return asked;
   if (!res.ok) throw await jobHttpError(res, 'Screening failed to start');
   return res.json();
 };

@@ -439,7 +439,9 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 **How to**
 - Type the numbers. There is no upper limit; a number no channel reaches means that no channel is confirmed, so the rules read none. Errors appear when you leave the field or press **Save** / **Preview**: "Enter Confirm bars.", "Confirm bars must be a whole number, 5 or more.", "Enter Confirm width.", "Confirm width must be 1 × ATR or more."
 - Changed numbers are a change of the strategy: **Save** creates a new version, and the earlier version keeps its own.
-- *For one run only*, change them in **Strategy settings** of the [Backtest](backtest.md) form; the saved strategy stays as it is. They are single numbers there: Optimize does not search them.
+- *For one run only*, change them in **Strategy settings** of the [Backtest](backtest.md) form; the saved strategy stays as it is. In Optimize you can also give them a range there.
+- *Search a number.* Press **link** next to it. A new axis **$ConfirmBars** (step 1) or **$ConfirmWidth** (step 0.5) appears in the [Axes](#axes) table, of kind constant, fixed at the current number. A green note says "$ConfirmBars added to the axes below, fixed at 7. Set its Min and Max there to search a range in Optimize." with **Undo** and ✕. The number becomes an indigo box with the chip "= $ConfirmBars"; click the chip to pick another constant axis, **unlink** (the number keeps its value) or **done**. You can link one number and keep the other fixed. An axis of **Confirm bars** takes whole numbers from 5, one of **Confirm width** numbers from 1. When you remove the last channel condition, the link goes too, with its axis if nothing else uses it; a note says so.
+- *What a search costs.* Every pair of the two numbers is a separate channel calculation: 11 values of **Confirm bars** and 9 of **Confirm width** are 99 of them. More than 100 pairs start only after you agree. See [Searching Confirm bars and Confirm width](backtest.md#321-searching-confirm-bars-and-confirm-width).
 - *An older strategy.* It shows 10 and 5 with the line "Saved before this setting existed: 10 bars, 5 × ATR." and the button **Use 7 bars, 3 × ATR**. After the click a note says "Confirm bars is now 7 and Confirm width 3 × ATR. Entries and exits will change." with **Undo** and ✕.
 
 **Behavior**
@@ -449,7 +451,7 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - **Older strategies and filters.** New ones start with 7 bars and 3 × ATR. Those saved before this setting existed use 10 bars and 5 × ATR and keep their results; opening and saving them does not change that. A strategy with 3 × ATR reads other channels than one with 5 × ATR, so compare them in Backtest before you switch.
 - **A linked filter** keeps its own numbers, also when the strategy uses others.
 - *Ready-made channel strategies* (**ChannelQuartileStrategy**, **CausalChannelBreakoutStrategy**) always use 10 bars and 5 × ATR.
-- **Do not tune them to one ticker.** These numbers define what a channel is. If a small change turns a good result into a bad one, the result was luck.
+- **Do not tune them to one ticker.** These numbers define what a channel is. A search always finds a best pair for the history it was given, and the more pairs you try, the more of that is chance. Look for a wide area of pairs with similar results, and check the pair on another period and other tickers. If a small change turns a good result into a bad one, the result was luck.
 
 ---
 

@@ -33,6 +33,7 @@ import { adaptNextTriggers, chartTriggers } from './components/nextTriggers/next
 import OptimizationProgress from './components/OptimizationProgress';
 import ChannelPrepPanel from './components/channelPrep/ChannelPrepPanel';
 import { useChannelPrep, useReturnFocus } from './components/channelPrep/useChannelPrep';
+import { CONFIRMED, startWithQuestion } from './components/channelPrep/channelPrepFlow';
 import SaveCaseControl from './components/SaveCaseControl';
 import SavedCasesPanel from './components/SavedCasesPanel';
 import TickerCombobox from './components/TickerCombobox';
@@ -749,7 +750,10 @@ const App = () => {
     setScreeningView(null);
     optConfigRef.current = null;
     try {
-      const res = await startOptimization(config);
+      // More pairs of Confirm bars and Confirm width than run without a question: the server asks, unless the user said yes above
+      const res = await startWithQuestion((opts) => startOptimization(config, opts),
+        (question) => channelPrep.ask({ kind: 'optimize', question }), go === CONFIRMED);
+      if (!res) { setLoading(false); return; }
       if (res.conflict) {
         if (!res.jobId) throw new Error(res.error || 'An optimization is already running');
         // Another job (its request is not ours): optConfigRef stays null. The slot is shared with
@@ -921,7 +925,9 @@ const App = () => {
     setOptLost(false);
     optConfigRef.current = null;
     try {
-      const res = await startScreening(req);
+      const res = await startWithQuestion((opts) => startScreening(req, opts),
+        (question) => channelPrep.ask({ kind: 'screening', question }));
+      if (!res) { setLoading(false); return; }
       if (res.conflict) {
         if (!res.jobId) throw new Error(res.error || 'A job is already running');
         attachOptimizationJob({ jobId: res.jobId, status: 'RUNNING' },

@@ -1024,7 +1024,7 @@ export const toDefinitionRequest = (draft) => {
   const cmw = toChannelMinWidthDTO(draft.channelMinWidth, draft.rules, undefined, draft.axes || []);
   if (cmw) out.channelMinWidth = cmw;
   // Confirm bars / Confirm width: an older strategy (null) sends nothing, so it keeps its numbers
-  const confirm = toChannelConfirmDTO(draft.channelConfirm, draft.rules);
+  const confirm = toChannelConfirmDTO(draft.channelConfirm, draft.rules, draft.axes || []);
   if (confirm) out.channelConfirm = confirm;
   return out;
 };

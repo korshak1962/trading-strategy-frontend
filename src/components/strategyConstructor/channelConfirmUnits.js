@@ -9,7 +9,7 @@
 export const CONFIRM_FALLBACK = Object.freeze({
   start: Object.freeze({ bars: 7, widthAtr: 3 }),
   legacy: Object.freeze({ bars: 10, widthAtr: 5 }),
-  minBars: 5, minWidthAtr: 1, barsStep: 1, widthStep: 0.5,
+  minBars: 5, minWidthAtr: 1, barsStep: 1, widthStep: 0.5, maxPairs: 100,
 });
 
 const num = (v) => (v === '' || v == null || typeof v === 'boolean' || (typeof v === 'string' && v.trim() === '')
@@ -27,16 +27,55 @@ export const confirmPairOfParams = (p) => confirmPairOf({ bars: p?.confirmBars, 
 /** The pair as detector params; `{}` without a pair. */
 export const confirmParams = (pair) => (pair ? { confirmBars: pair.bars, confirmWidthAtr: pair.widthAtr } : {});
 
+// ---- links: a number that an axis sets (`links: {bars: [{sign, axis}], widthAtr: …}`, wire `{terms: […]}`) ----
+
+/** The two fields of the pair, in the order of the screen. */
+export const CONFIRM_FIELDS = Object.freeze(['bars', 'widthAtr']);
+
+/** The axis name a field is linked to, null when it is a plain number. */
+export const confirmAxisName = (setting, field) => {
+  const link = setting?.links?.[field];
+  const axis = (Array.isArray(link) ? link : link?.terms)?.[0]?.axis;
+  return typeof axis === 'string' && axis ? axis : null;
+};
+
+/** The setting with a field linked to `axis` (null = a plain number). A copy. */
+export const setConfirmLink = (setting, field, axis) => {
+  const { links: before, ...rest } = setting;
+  const links = { ...(before || {}) };
+  if (axis) links[field] = [{ sign: 1, axis }];
+  else delete links[field];
+  return Object.keys(links).length ? { ...rest, links } : rest;
+};
+
+/** How many links of the setting use each axis: `{$ConfirmBars: 1}`. */
+export const confirmAxisUsage = (setting) => {
+  const n = {};
+  CONFIRM_FIELDS.forEach((f) => { const a = confirmAxisName(setting, f); if (a) n[a] = (n[a] || 0) + 1; });
+  return n;
+};
+
+/** The setting with every linked number at its axis' value (a missing axis keeps the number); null stays null. */
+export const confirmAtAxes = (setting, axes) => {
+  if (!setting?.links) return setting ?? null;
+  const out = { ...setting };
+  CONFIRM_FIELDS.forEach((f) => {
+    const name = confirmAxisName(setting, f);
+    const v = name ? num((axes || []).find((a) => a.name === name)?.value) : null;
+    if (v != null) out[f] = v;
+  });
+  return out;
+};
+
 /**
- * The pair a run's own rules read with: the run's parameters (`{name: number}`) over the version's stored setting.
- * @param {{bars, widthAtr}|null} setting `channelConfirm` of the definition
+ * The pair a run's own rules read with: the run's parameters (`{name: number}`, the axis of a linked number) over the
+ * version's stored setting.
+ * @param {{bars, widthAtr, links?}|null} setting `channelConfirm` of the definition
  */
 export const runConfirmOf = (setting, runParams) => {
   const stored = effectiveConfirm(setting);
-  return {
-    bars: num(runParams?.['channelConfirm.bars']) ?? stored.bars,
-    widthAtr: num(runParams?.['channelConfirm.atr']) ?? stored.widthAtr,
-  };
+  const of = (field, param) => num(runParams?.[confirmAxisName(setting, field) || param]) ?? stored[field];
+  return { bars: of('bars', 'channelConfirm.bars'), widthAtr: of('widthAtr', 'channelConfirm.atr') };
 };
 
 export const sameConfirm = (a, b) => Number(a?.bars) === Number(b?.bars) && Number(a?.widthAtr) === Number(b?.widthAtr);
@@ -52,6 +91,7 @@ export const normalizeChannelConfirmMeta = (m) => {
     minWidthAtr: num(m.minWidthAtr) ?? d.minWidthAtr,
     barsStep: num(m.barsStep) ?? d.barsStep,
     widthStep: num(m.widthStep) ?? d.widthStep,
+    maxPairs: num(m.maxPairs) ?? d.maxPairs,
   };
 };
 

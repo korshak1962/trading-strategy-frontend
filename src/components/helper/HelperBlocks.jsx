@@ -250,8 +250,8 @@ function DraftCard({ data, ctx }) {
             {wireSettingText(data.channelMinWidth ?? data.definition?.channelMinWidth, data.axes ?? data.definition?.axes)}
           </div>
         )}
-        {wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm) && (
-          <div className="helper-card-sub" data-testid="helper-draft-confirm">{wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm)}</div>
+        {wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm, data.axes ?? data.definition?.axes) && (
+          <div className="helper-card-sub" data-testid="helper-draft-confirm">{wireConfirmText(data.channelConfirm ?? data.definition?.channelConfirm, data.axes ?? data.definition?.axes)}</div>
         )}
         {(data.longOnly || (Array.isArray(data.runTimeframes) && data.runTimeframes.length > 0)) && (
           <div className="helper-card-sub">

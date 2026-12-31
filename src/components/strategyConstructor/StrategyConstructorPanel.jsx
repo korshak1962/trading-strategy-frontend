@@ -83,7 +83,9 @@ import { applyChannelToAll, channelReadsOf } from '../../utils/channelOperand';
 import ChannelMinWidthField from './ChannelMinWidthField';
 import ChannelConfirmField from './ChannelConfirmField';
 import {
-  confirmFieldOfPath, filterCopyConfirm, isLegacyConfirm, linkedConfirmOf, settingLeavesNoneText, startConfirm, startConfirmNote, stripLinkedConfirm,
+  confirmAtAxes, confirmAxisName, confirmFieldOfPath, dropHiddenConfirmLinks, effectiveConfirm, filterCopyConfirm, lowestConfirm, newConfirmAxis,
+  renameConfirmAxis, setConfirmLink, unlinkConfirm,
+  isLegacyConfirm, linkedConfirmOf, settingLeavesNoneText, startConfirm, startConfirmNote, stripLinkedConfirm,
 } from './channelConfirm';
 import { ChannelMinWidthContext } from './ChannelMinWidthContext';
 import {
@@ -329,7 +331,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     axes: draft.axes || [],
     unit: unitOfSetting(cmwSetting),
     unitMeta: meta.channelMinWidth,
-    confirm: draft.channelConfirm ?? null, // Confirm bars / Confirm width (a linked filter group compares with it)
+    confirm: confirmAtAxes(draft.channelConfirm, draft.axes), // Confirm bars / Confirm width (a linked filter group compares with it)
     valueFor: (tf) => minWidthFor(cmwEffective, cmwFields, tf),
     // "Change" in a detector block: to the field of the block's timeframe
     focusSetting: (tf) => setCmwFocus({ field: minWidthFieldFor(cmwSetting, cmwFields, tf), flash: true }),
@@ -373,7 +375,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   // the unit select (designer §2.3): the number starts at the new unit's start value, the own numbers go; Undo
   // stage 3: a linked number is unlinked (its axis removed when nothing else uses it): one unit per sweep
   const handleCmwUnit = (unit) => {
-    const res = changeMinWidthUnitInDraft(draft, unit, meta.channelMinWidth, axisUsage(draft.rules));
+    const res = changeMinWidthUnitInDraft(draft, unit, meta.channelMinWidth, axisUsage(draft.rules, null, draft.channelConfirm));
     if (!res) return;
     const next = res.draft;
     setDraft(next);
@@ -421,7 +423,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setCmwFocus({ field: ownKeyOf(tf), flash: false });
   };
   const handleCmwRemoveOwn = (key) => {
-    setDraft((d) => removeOwnMinWidth(d, key, axisUsage(d.rules)));
+    setDraft((d) => removeOwnMinWidth(d, key, axisUsage(d.rules, null, d.channelConfirm)));
     setCmwFocus({ returnId: CMW_ADD });
   };
   // "Change only Hour" in the note of "Use as": Undo still goes back to before the whole click
@@ -451,11 +453,35 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setDraft(confirmNote.undo);
     setConfirmNote(null);
   };
+  // "link" at Confirm bars / Confirm width: a new fixed axis from the number, linked, with a note
+  const handleConfirmCreateAxis = (field) => {
+    if ((draft?.axes || []).length >= meta.maxAxes) {
+      setNotice(`At most ${meta.maxAxes} axes per strategy: remove an axis, or link this threshold to an existing one.`);
+      return null;
+    }
+    // an older strategy gets its 10 and 5 as its own numbers with the first link
+    const setting = draft.channelConfirm ?? effectiveConfirm(null);
+    const axis = newConfirmAxis(draft.axes, field, setting[field], meta.channelConfirm);
+    const next = { ...draft, axes: [...(draft.axes || []), axis], channelConfirm: setConfirmLink(setting, field, axis.name) };
+    setDraft(next);
+    setConfirmNote({
+      text: `${axis.name} added to the axes below, fixed at ${axis.value}. Set its Min and Max there to search a range in Optimize.`,
+      undo: draft, after: next,
+    });
+    return axis.name;
+  };
+  // the open link editor: another constant axis, or unlink (the number keeps the value it had through the link)
+  const handleConfirmLink = (field, axis) => setDraft((d) => {
+    const s = d.channelConfirm;
+    if (!s || confirmAxisName(s, field) === axis) return d;
+    if (axis) return { ...d, channelConfirm: setConfirmLink(s, field, axis) };
+    return { ...d, channelConfirm: { ...setConfirmLink(s, field, null), [field]: confirmAtAxes(s, d.axes)[field] } };
+  });
   // a server error that names the setting is shown at its field too (designer §2.6)
   const cmwServerProblem = saveProblem?.path ? saveProblem : previewProblem?.path ? previewProblem : null;
   const cmwServerField = minWidthFieldOfPath(cmwServerProblem?.path);
   const confirmServerField = confirmFieldOfPath(cmwServerProblem?.path);
-  const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth), [draft]);
+  const usage = useMemo(() => axisUsage(draft?.rules, draft?.channelMinWidth, draft?.channelConfirm), [draft]);
   const channelWarnings = useMemo(() => channelBlockWarnings(draft?.rules), [draft]);
   // stage 4c-1: a LongOpen / LongBlock rule reading the trade changes nothing; PD = a rule reads the trade
   const positionWarnings = useMemo(() => positionRuleWarnings(draft?.rules), [draft]);
@@ -617,8 +643,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     // fix round 1 (stage 3): a Min channel width link whose field disappears goes with its unused axis (AXIS_UNUSED)
     const edit = (d) => {
       const t = syncTrailAxis(d, fn(d), { maxAxes: meta.maxAxes, meta: meta.position?.trailAtr });
-      const c = dropHiddenMinWidthLinks(t.draft, axisUsage(t.draft.rules));
-      return { draft: c.draft, note: [t.note, c.note].filter(Boolean).join(' ') || null };
+      const c = dropHiddenMinWidthLinks(t.draft, axisUsage(t.draft.rules, null, t.draft.channelConfirm));
+      const f = dropHiddenConfirmLinks(c.draft, axisUsage(c.draft.rules, c.draft.channelMinWidth));
+      return { draft: f.draft, note: [t.note, c.note, f.note].filter(Boolean).join(' ') || null };
     };
     // from the latest draft: "link" adds the new axis and links the threshold in one click
     setDraft((d) => (d ? edit(d).draft : d));
@@ -658,6 +685,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       if (minWidthLinkOf(cmw, f)?.[0]?.axis === old.name) cmw = setMinWidthLink(cmw, f, [{ sign: 1, axis: patch.name }]);
     });
     next.channelMinWidth = cmw;
+    next.channelConfirm = renameConfirmAxis(d.channelConfirm, old.name, patch.name);
     return mapConditions(next, (c) => ({
       ...c,
       links: Object.fromEntries(Object.entries(c.links || {}).map(([sfx, terms]) => [sfx,
@@ -694,6 +722,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       return {
         ...kept,
         channelMinWidth: cmw,
+        channelConfirm: unlinkConfirm(d.channelConfirm, axis.name, d.axes),
         axes: kept.axes.filter((_, j) => j !== i),
         constraints: (kept.constraints || []).filter((c) => c.left !== axis.name && c.right !== axis.name),
       };
@@ -1169,7 +1198,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             axes={draft.axes || []}
             onLink={handleCmwLink}
             onCreateLinkAxis={handleCmwCreateAxis}
-            leavesNone={validation.channelMinWidth?.value?.length ? '' : settingLeavesNoneText(cmwEffective, cmwFields, draft.channelConfirm)}
+            leavesNone={validation.channelMinWidth?.value?.length ? '' : settingLeavesNoneText(cmwEffective, cmwFields, lowestConfirm(draft.channelConfirm, draft.axes))}
             disabled={saving}
           />
           <ChannelConfirmField
@@ -1184,6 +1213,9 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
             note={confirmNote && confirmNote.after === draft ? confirmNote : null}
             onUndo={handleConfirmUndo}
             onDismiss={() => setConfirmNote(null)}
+            axes={draft.axes || []}
+            onLink={handleConfirmLink}
+            onCreateLinkAxis={handleConfirmCreateAxis}
             disabled={saving}
           />
 
@@ -1396,7 +1428,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
         <ImportFromFilterDialog
           rules={draft.rules}
           channelMinWidth={draft.channelMinWidth ?? null}
-          channelConfirm={draft.channelConfirm ?? null}
+          channelConfirm={confirmAtAxes(draft.channelConfirm, draft.axes)}
           signalTypes={meta.signalTypes}
           maxConditions={meta.maxConditions}
           currentRunTfs={runTfs}

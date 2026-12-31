@@ -10,7 +10,8 @@ import StrategyConfig from '../../components/StrategyConfig';
 import ChannelConfirmField from '../../components/strategyConstructor/ChannelConfirmField';
 import {
   confirmErrors, confirmParamLabel, confirmParamOf, linkedConfirmText, settingLeavesNoneText, startConfirmNote, stripLinkedConfirm,
-  confirmFieldOfPath, wireConfirmText,
+  confirmAxesOf, confirmFieldOfPath, confirmParamAfter, confirmRangeProblem, dropHiddenConfirmLinks, lowestConfirm, newConfirmAxis, renameConfirmAxis, setConfirmLink,
+  unlinkConfirm, wireConfirmText,
 } from '../../components/strategyConstructor/channelConfirm';
 import { rememberConfirmMeta } from '../../components/strategyConstructor/channelConfirmUnits';
 import { definitionSignature, groupThresholds, newDraft, validateDraft } from '../../components/strategyConstructor/constructedFormat';
@@ -215,24 +216,116 @@ describe('run parameters', () => {
     expect(form('backtest', { ...PARAMS, 'channelConfirm.bars': fixed(4) })).toContain('Confirm bars must be a whole number, 5 or more.');
   });
 
-  it('Optimize: a fixed number without Min / Max / Step', () => {
+  it('Optimize: Min, Max and Step; fixed by default, a range stands outside the fixed thresholds', () => {
     const h = form('optimize', PARAMS, { strategyName: KEY, paramName: 'channelConfirm.bars', text: 'REFUSED' });
     const list = h.slice(h.indexOf('data-testid="fixed-thresholds-list"'));
     expect(list).toContain('REFUSED');
-    expect(list).toContain('Confirm bars');
-    expect(list).toContain('>Value<');
-    expect(list).not.toMatch(/>Min<|>Max<|>Step</);
+    expect(list).toContain('Confirm bars, Min');
+    expect(list).toContain('Confirm width (× ATR), Step');
+    const ranged = form('optimize', { ...PARAMS, 'channelConfirm.bars': { value: 7, min: 5, max: 15, step: 1 } });
+    expect(ranged.indexOf('Confirm bars, Max')).toBeGreaterThan(-1);
+    expect(ranged.indexOf('Confirm bars, Max')).toBeLessThan(ranged.indexOf('data-testid="fixed-thresholds"'));
+    expect(form('optimize', { ...PARAMS, 'channelConfirm.bars': { value: 7, min: 4, max: 15, step: 1 } }))
+      .toContain('Confirm bars: Min and Max must be whole numbers, 5 or more.');
   });
 
-  it('a run never sends a range for them', () => {
-    const sent = paramsToRun({ [KEY]: { 'channelConfirm.bars': { value: 8, min: 7, max: 12, step: 1 }, R: fixed(1) } }, {}, 'DAY', 'optimize');
-    expect(sent[KEY]['channelConfirm.bars']).toEqual({ value: 8, min: 8, max: 8, step: 1 });
-    const same = { [KEY]: PARAMS };
-    expect(paramsToRun(same, {}, 'DAY', 'backtest')[KEY]).toEqual(PARAMS);
+  it('a range is sent as typed', () => {
+    const given = { [KEY]: { 'channelConfirm.bars': { value: 8, min: 7, max: 12, step: 1 }, R: fixed(1) } };
+    expect(paramsToRun(given, {}, 'DAY', 'optimize')).toEqual(given);
+  });
+
+  it('a fixed number stays one number, a range and its Value do not touch each other', () => {
+    expect(confirmParamAfter(fixed(7), 'value', 9)).toEqual(fixed(9));
+    expect(confirmParamAfter(fixed(7), 'max', 12)).toEqual({ value: 7, min: 7, max: 12, step: 1 });
+    expect(confirmParamAfter({ value: 7, min: 5, max: 12, step: 1 }, 'value', 9)).toEqual({ value: 9, min: 5, max: 12, step: 1 });
+    expect(confirmParamAfter({ value: 7, min: 5, max: 12, step: 1 }, 'min', 12)).toEqual(fixed(12));
+  });
+
+  it('what a range may be', () => {
+    const p = (min, max, step = 1) => ({ min, max, step });
+    expect(confirmRangeProblem('bars', p(5, 15))).toBe('');
+    expect(confirmRangeProblem('bars', p(5, 15, 0.5))).toBe('Confirm bars: Step must be a whole number.');
+    expect(confirmRangeProblem('bars', p(9, 7))).toBe('Confirm bars: Max must not be below Min.');
+    expect(confirmRangeProblem('widthAtr', p(1, 5, 0.5))).toBe('');
+    expect(confirmRangeProblem('widthAtr', p(0.5, 5))).toBe('Confirm width: Min must be 1 × ATR or more.');
+    expect(confirmRangeProblem('widthAtr', p(1, 5, 0))).toBe('Confirm width: Step must be above 0.');
   });
 
   it('a refused number is marked in its row', () => {
     expect(refusedParam({ path: 'channelConfirm.atr', text: 'Backtest failed: too low' }, { [KEY]: PARAMS }))
       .toEqual({ strategyName: KEY, paramName: 'channelConfirm.atr', text: 'too low' });
+  });
+});
+
+describe('a number linked to an axis', () => {
+  const BARS = { name: '$ConfirmBars', kind: 'CONST', value: 9, min: 5, max: 15, step: 1, lo: 5, hi: '', note: '' };
+  const LINKS = { bars: { terms: [{ sign: 1, axis: '$ConfirmBars' }] } };
+  const linked = (over = {}) => fromConstructedDTO({ ...dto(), axes: [BARS], channelConfirm: { bars: 7, widthAtr: 3, links: LINKS }, ...over });
+
+  it('open and save: the link stays, the number sent is the axis value; opening is no change', () => {
+    const d = linked();
+    expect(d.channelConfirm).toEqual({ bars: 7, widthAtr: 3, links: { bars: [{ sign: 1, axis: '$ConfirmBars' }] } });
+    expect(toConstructedRequest(d).channelConfirm).toEqual({ bars: 9, widthAtr: 3, links: LINKS });
+    expect(definitionSignature(linked())).toBe(definitionSignature(d));
+    expect(definitionSignature({ ...d, channelConfirm: unlinkConfirm(d.channelConfirm, null, d.axes) })).not.toBe(definitionSignature(d));
+    expect(toConstructedRequest({ ...d, channelConfirm: unlinkConfirm(d.channelConfirm, null, d.axes) }).channelConfirm).toEqual({ bars: 9, widthAtr: 3 });
+  });
+
+  it('one axis may carry both numbers', () => {
+    const both = setConfirmLink(linked().channelConfirm, 'widthAtr', '$ConfirmBars');
+    expect(confirmAxesOf(both)).toEqual({ $ConfirmBars: 'bars' }); // whole numbers from 5 fit both
+    expect(toConstructedRequest({ ...linked(), channelConfirm: both }).channelConfirm)
+      .toEqual({ bars: 9, widthAtr: 9, links: { bars: LINKS.bars, widthAtr: LINKS.bars } });
+  });
+
+  it('a link of an older strategy makes 10 and 5 its own numbers', () => {
+    expect(definitionSignature({ ...linked(), channelConfirm: { bars: 10, widthAtr: 5 } }))
+      .not.toBe(definitionSignature({ ...linked(), channelConfirm: setConfirmLink({ bars: 10, widthAtr: 5 }, 'bars', '$ConfirmBars') }));
+  });
+
+  it('a new axis: a free name, fixed at the number', () => {
+    expect(newConfirmAxis([], 'bars', 7)).toMatchObject({ name: '$ConfirmBars', kind: 'CONST', value: 7, min: 7, max: 7, step: 1, lo: 5 });
+    expect(newConfirmAxis([{ name: '$ConfirmWidth' }], 'widthAtr', '3')).toMatchObject({ name: '$ConfirmWidth2', value: 3, step: 0.5, lo: 1 });
+  });
+
+  it('the axis counts as used and is checked for the number it carries', () => {
+    const errorsOf = (axis, d = linked()) => validateDraft({ ...d, name: 'A', axes: [{ ...BARS, ...axis }] }).axes[0];
+    expect(errorsOf({})).toEqual([]);
+    expect(errorsOf({ step: 0.5 })).toEqual(['Confirm bars: Step must be a whole number.']);
+    expect(errorsOf({ value: 7.5 })).toEqual(['Confirm bars must be a whole number, 5 or more.']);
+    expect(errorsOf({ kind: 'LENGTH' })).toContain('Confirm bars takes one axis of kind constant, without a sign.');
+    expect(validateDraft({ ...linked(), name: 'A', axes: [] }).channelConfirm.bars).toEqual(['Confirm bars is linked to $ConfirmBars, which is not in the axes.']);
+  });
+
+  it('a renamed axis is followed; without an own channel condition the link goes with its axis', () => {
+    expect(renameConfirmAxis(linked().channelConfirm, '$ConfirmBars', '$B').links.bars[0].axis).toBe('$B');
+    const d = linked();
+    expect(dropHiddenConfirmLinks(d, {})).toEqual({ draft: d, note: null });
+    const hidden = { ...d, rules: fromConstructedDTO(withoutChannel()).rules };
+    const res = dropHiddenConfirmLinks(hidden, {});
+    expect(res.draft).toMatchObject({ axes: [], channelConfirm: { bars: 9, widthAtr: 3 } });
+    expect(res.draft.channelConfirm).not.toHaveProperty('links');
+    expect(res.note).toBe('Confirm bars and Confirm width are no longer used, so the link to $ConfirmBars was removed, and $ConfirmBars with it.');
+    expect(dropHiddenConfirmLinks(hidden, { $ConfirmBars: 1 }).draft.axes).toHaveLength(1);
+  });
+
+  it('the field shows the axis value and a link per number; texts of a definition name the range', () => {
+    const h = renderToStaticMarkup(createElement(ChannelConfirmField, {
+      pair: linked().channelConfirm, visible: true, axes: [BARS], onChange: () => {}, onLink: () => {}, onCreateLinkAxis: () => null,
+    }));
+    expect(h).toMatch(/data-testid="confirm-bars-linked"[^>]*>9</);
+    expect(h).toContain('data-testid="confirm-widthAtr"');
+    expect(wireConfirmText({ bars: 9, widthAtr: 3, links: LINKS }, [BARS])).toBe('Confirm bars 9, search 5 to 15, step 1, Confirm width 3 × ATR');
+  });
+
+  it('of a searched Confirm width the smallest value counts', () => {
+    const s = setConfirmLink({ bars: 7, widthAtr: 3 }, 'widthAtr', '$W');
+    expect(lowestConfirm(s, [{ name: '$W', value: 3, min: 2, max: 5 }])).toMatchObject({ bars: 7, widthAtr: 2 });
+    expect(lowestConfirm(null, [])).toBeNull();
+  });
+
+  it('a range the server refused is marked at the axis row', () => {
+    expect(refusedParam({ path: '$ConfirmBars', reason: 'CHANNEL_CONFIRM_RANGE', text: 'Optimization failed: whole numbers' }, { K: { $ConfirmBars: BARS } }))
+      .toEqual({ strategyName: 'K', paramName: '$ConfirmBars', text: 'whole numbers' });
   });
 });
