@@ -16,6 +16,7 @@ export function useChannelPrep() {
   }, []);
   const actions = useMemo(() => ({
     start: (req) => (flow.current ? flow.current.start(req) : Promise.resolve(true)),
+    ask: (req) => (flow.current ? flow.current.ask(req) : Promise.resolve(null)),
     finish: (ok) => flow.current?.finish(ok),
     cancel: () => flow.current?.cancel(),
     decide: (yes) => flow.current?.decide(yes),

@@ -547,23 +547,12 @@ export const withoutEmptyWidths = (strategyNameToParams) => Object.fromEntries(O
     return [key, empty.length ? empty.reduce(removeParam, params) : params];
   }));
 
-/** Confirm bars / Confirm width are never searched: their range is the number itself (an older saved form may differ). */
-const withFixedConfirm = (params) => {
-  const loose = Object.keys(params || {}).filter((n) => {
-    const p = isConfirmParam(n) ? params[n] : null;
-    return p && numOf(p.value) != null && (numOf(p.min) !== numOf(p.value) || numOf(p.max) !== numOf(p.value));
-  });
-  if (!loose.length) return params;
-  return { ...params, ...Object.fromEntries(loose.map((n) => [n, { ...params[n], min: params[n].value, max: params[n].value }])) };
-};
-
 /**
  * What a run sends: no width without a number, and in Optimize a number this run does not use goes fixed (its range would
  * repeat equal results). `versions` = `{key: version}`; a strategy whose version is not loaded stays as it is.
  */
 export const paramsToRun = (strategyNameToParams, versions, timeFrame, mode) => Object.fromEntries(
-  Object.entries(withoutEmptyWidths(strategyNameToParams)).map(([key, given]) => {
-    const params = withFixedConfirm(given);
+  Object.entries(withoutEmptyWidths(strategyNameToParams)).map(([key, params]) => {
     const model = mode === OPTIMIZE ? runWidthModel(versions?.[key], params, timeFrame) : null;
     const idle = (model?.fields || []).filter((f) => !f.axis && params[f.name] && isRanged(rangeOfParam(params[f.name], OPTIMIZE))
       && servedBy(model, params, f, OPTIMIZE).length === 0);
@@ -772,7 +761,8 @@ export const fieldLine = (model, params, name, mode = 'backtest') => {
  * parameter in `path` (`channelMinWidth.hour.pct`), not the strategy: with several candidates no row is marked.
  */
 export const refusedParam = (problem, selected) => {
-  if (!minWidthParamOf(problem?.path) && !isConfirmParam(problem?.path)) return null;
+  // Confirm bars / Confirm width: the parameter, or the axis that carries the number
+  if (!minWidthParamOf(problem?.path) && !isConfirmParam(problem?.path) && !(problem?.reason === 'CHANNEL_CONFIRM_RANGE' && problem.path)) return null;
   const names = Object.keys(selected || {}).filter((name) => selected[name]?.[problem.path]);
   if (names.length !== 1) return null;
   return { strategyName: names[0], paramName: problem.path, text: problem.text.replace(/^(Backtest|Signals|Optimization|Screening) failed: /, '') };

@@ -272,6 +272,7 @@ This is the only action on this tab that writes data.
 - The list of chips (indicators with their parameters, colours and hidden state, plus the Channels, Levels, Volume profile and Yield intervals overlays with their settings) is saved automatically in this browser after every change. It comes back after a reload and applies to whatever ticker you load next.
 - There is one set per browser; it is not shared with other users or devices and is not stored on the server. A private window or blocked site storage keeps it only for the current page.
 - When a saved indicator no longer exists in the app, it is dropped on restore with a notice: "Removed from the saved indicator set: <name> (no longer in the indicator registry)." Close it with **×**. A saved parameter that is out of the allowed range is reset to the default.
+- One exception: **Confirm bars** and **Confirm width** that came from a Screener filter are not saved, only the numbers you typed.
 - The **Log** / linear choice is also remembered in this browser.
 
 There are no named sets: to switch between setups, add or hide chips.
@@ -314,7 +315,7 @@ To change them later: **✎** on the **Channels** chip.
 
 **When a channel is a draft.** The line under the parameters says it: "A new channel is a dashed draft until it is at least 7 bars long and 3 ATR wide." The numbers are **Confirm bars** and **Confirm width**. When the channel is that long and wide it is *confirmed*: its lines stay as they are until the price leaves it. One pair of numbers serves all timeframes of the chart. It is not the same as **Min Bars** and **Min Width**: those set what may be drawn at all, **Confirm bars** and **Confirm width** say from when a drawn channel is final.
 
-**Why the chart and a strategy can differ.** The chart starts with 7 bars and 3 × ATR, also for a set your browser kept from before these fields existed. Strategies and filters saved before that use 10 bars and 5 × ATR. A chart opened from a Screener filter takes the filter's numbers. To see the channels of a strategy, type its numbers here, or use the **Channels** layer of its Backtest chart.
+**Why the chart and a strategy can differ.** The chart starts with 7 bars and 3 × ATR, also for a set your browser kept from before these fields existed. Strategies and filters saved before that use 10 bars and 5 × ATR. A chart opened from a Screener filter uses the filter's numbers, for that chart only: they are not remembered. When you open the tab yourself later, it shows the last numbers you typed, or 7 and 3 × ATR if you never typed any. Numbers you type are remembered, also in a chart that was opened from a filter. The filter's other channel settings (coverage, Min Bars, Min Width) stay in your saved set. To see the channels of a strategy, type its numbers here, or use the **Channels** layer of its Backtest chart.
 
 **When a channel ends.** A confirmed channel ends when a close is beyond its line by more than the *exit tolerance*, 0.5 ATR (ATR of the previous bar). This number is fixed.
 

@@ -5,7 +5,7 @@
 // dropped with a visible notice), saved on every change.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CHANNELS, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
+  CHANNELS, channelParamsOfRequest, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
 } from './indicatorSet';
 
 /**
@@ -50,11 +50,11 @@ export function useIndicatorSet(descriptors) {
     setItems((prev) => prev.map((it) => (it.id === id ? { ...it, hidden: !it.hidden } : it)));
   }, []);
 
-  /** Puts the channels overlay in with these params (a deep link), or removes it (params null). */
-  const setChannels = useCallback((params) => {
+  /** Puts the channels overlay in as a request asks: {coarserTfs, lastActualChannelsOnly, params: detector}. */
+  const setChannels = useCallback((request) => {
     setItems((prev) => {
       const existing = prev.find((it) => it.kind === CHANNELS);
-      if (!params) return existing ? prev.filter((it) => it.kind !== CHANNELS) : prev;
+      const params = channelParamsOfRequest(existing?.params, request);
       if (existing) return prev.map((it) => (it.kind === CHANNELS ? { ...it, params, hidden: false } : it));
       return [...prev, { id: newItemId(), kind: CHANNELS, params, hidden: false }];
     });

@@ -6,12 +6,13 @@ import FX from '../fixtures/channel_prep/channel_prep.json';
 import {
   askChannelPrep, cancelChannelPrep, fetchChannelPrep, normalizePrepAnswer, normalizePrepJob,
 } from '../../api/channelPrepApi';
-import { createChannelPrep, IDLE_STATE, PHASE } from '../../components/channelPrep/channelPrepFlow';
+import { CONFIRMED, createChannelPrep, IDLE_STATE, PHASE, startWithQuestion } from '../../components/channelPrep/channelPrepFlow';
 import {
   aboutTime, clockTime, findingTitle, optimizeChannelsText, prepPercent, questionTexts, questionTitle,
 } from '../../components/channelPrep/channelPrepText';
 import ChannelPrepDialog from '../../components/channelPrep/ChannelPrepDialog';
 import { ChannelPrepCard, ChannelPrepNotice } from '../../components/channelPrep/ChannelPrepPanel';
+import { startOptimization, startScreening } from '../../api/strategyApi';
 import OptimizationProgress from '../../components/OptimizationProgress';
 
 const httpErr = (status, message = `HTTP ${status}`) => Object.assign(new Error(message), { status, detail: message });
@@ -135,7 +136,7 @@ describe('the question', () => {
     expect(api.ask).toHaveBeenCalledWith(BODY, { confirm: false, optimize: true });
     flow.decide(true);
     await tick(5000);
-    expect(go.value).toBe(true);
+    expect(go.value).toBe(CONFIRMED);
     expect(api.ask).toHaveBeenCalledTimes(1);
     expect(api.job).not.toHaveBeenCalled();
     expect(now().shown).toBe(false);
@@ -428,5 +429,89 @@ describe('texts', () => {
     expect(o({ ...FX.optimizeJob, channels: undefined, phase: 'GRID', done: 5 })).toContain('Stop — keep best so far');
     expect(o({ ...FX.optimizeJob, channels: undefined })).toContain('Loading prices and preparing the grid…');
     expect(optimizeChannelsText({ ...FX.optimizeJob.channels, index: 1, count: 1 })).toBe('Finding channels on Hour bars…');
+  });
+});
+
+describe('more than 100 pairs of Confirm bars and Confirm width', () => {
+  const RAW = { status: 'CONFIRM', estimateSeconds: 420, pairs: 1231, maxPairs: 100, items: [{ ticker: 'SPY', timeframe: 'HOUR', bars: 12043, widths: 1231 }] };
+  const REFUSED = { error: 'CHANNEL_CONFIRM_PAIRS', message: 'This search has 1231 pairs', ...RAW };
+  const dialog = (raw, kind = 'optimize') => renderToStaticMarkup(createElement(ChannelPrepDialog, { question: normalizePrepAnswer(raw), kind, onDecide: () => {} }));
+
+  it('one dialog: the pairs, the time, run them all or go back', () => {
+    const h = dialog(RAW);
+    expect(h).toContain('This search has 1,231 pairs of Confirm bars and Confirm width');
+    expect(h).toContain('about 7 min together');
+    expect(h).toContain('Up to 100 pairs start without this question.');
+    expect(h).toContain('12,043 bars · 1,231 calculations');
+    expect(h).toContain('Run all 1,231 pairs');
+    expect(h).toContain('Change the ranges');
+    expect(h).toContain('Testing the combinations takes extra time.');
+  });
+  it('the limit is the server\'s; up to it the dialog is the one about the time', () => {
+    for (const raw of [{ ...RAW, pairs: 100 }, { ...RAW, maxPairs: 2000 }, { ...RAW, pairs: 100, maxPairs: undefined }, { ...RAW, pairs: undefined, maxPairs: undefined }]) {
+      const h = dialog(raw);
+      expect(h).toContain('Finding channels will take about 7 min');
+      expect(h).toContain('Calculate and optimize');
+      expect(h).not.toContain('Run all');
+    }
+  });
+
+  const server = (...answers) => {
+    const f = vi.fn(async () => {
+      const [status, body] = answers[Math.min(f.mock.calls.length, answers.length) - 1];
+      return { status, ok: status < 300, json: async () => body };
+    });
+    vi.stubGlobal('fetch', f);
+    return f;
+  };
+  const urls = (f) => f.mock.calls.map((c) => c[0]);
+
+  it('agreed before the start: one start with confirm, no second question, the body does not carry it', async () => {
+    const f = server([202, { jobId: 'o1', total: 5 }]);
+    const ask = vi.fn();
+    expect(await startWithQuestion((o) => startOptimization(BODY, o), ask, true)).toEqual({ jobId: 'o1', total: 5 });
+    expect(urls(f)).toEqual(['/api/strategy/optimize-jobs?confirm=true']);
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual(BODY);
+    expect(ask).not.toHaveBeenCalled();
+  });
+  it('the start asks by itself (428): asked once, then started with confirm', async () => {
+    const f = server([428, REFUSED], [202, { jobId: 's1', total: 5 }]);
+    const ask = vi.fn(async () => true);
+    expect(await startWithQuestion((o) => startScreening(BODY, o), ask)).toEqual({ jobId: 's1', total: 5 });
+    expect(urls(f)).toEqual(['/api/strategy/screening-jobs', '/api/strategy/screening-jobs?confirm=true']);
+    expect(ask.mock.calls).toEqual([[normalizePrepAnswer(RAW)]]);
+  });
+  it('go back: nothing is started; the next start asks again', async () => {
+    const f = server([428, REFUSED]);
+    const ask = vi.fn(async () => false);
+    expect(await startWithQuestion((o) => startOptimization(BODY, o), ask)).toBeNull();
+    expect(await startWithQuestion((o) => startOptimization(BODY, o), ask)).toBeNull();
+    expect(urls(f)).toEqual(['/api/strategy/optimize-jobs', '/api/strategy/optimize-jobs']);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+  it('a server that keeps asking ends in an error, not in a loop', async () => {
+    server([428, REFUSED]);
+    await expect(startWithQuestion((o) => startOptimization(BODY, o), async () => true)).rejects.toThrow('did not accept');
+  });
+
+  it('the flow shows a question of the start and gives the answer back', async () => {
+    const { api, flow, now } = setup({ ask: [answer('ready')] });
+    const answers = [];
+    flow.ask({ kind: 'screening', question: normalizePrepAnswer(RAW) }).then((v) => answers.push(v));
+    await tick();
+    expect(now()).toMatchObject({ phase: PHASE.ASKING, kind: 'screening', question: { pairs: 1231 } });
+    flow.decide(true);
+    await tick();
+    expect(now()).toEqual({ ...IDLE_STATE, kind: 'screening' });
+    flow.ask({ kind: 'screening', question: normalizePrepAnswer(RAW) }).then((v) => answers.push(v));
+    await tick();
+    flow.decide(false);
+    await tick();
+    flow.ask({ kind: 'screening', question: normalizePrepAnswer(RAW) }).then((v) => answers.push(v));
+    await tick();
+    flow.reset();
+    await tick();
+    expect(answers).toEqual([true, false, null]);
+    expect(api.ask).not.toHaveBeenCalled();
   });
 });

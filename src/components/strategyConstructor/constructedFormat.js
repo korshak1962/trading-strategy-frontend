@@ -28,7 +28,7 @@ import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
-import { confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
+import { confirmAxisErrors, confirmAxisUsage, confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
@@ -394,12 +394,13 @@ export const linkNotes = (links, axes) => {
   return parts.join(', ');
 };
 
-/** How many links of the draft use each axis: `{$Gap: 2}`; `channelMinWidth` (stage 3) - the strategy's Min channel width links count too. */
-export const axisUsage = (rules, channelMinWidth = null) => {
+/** How many links of the draft use each axis: `{$Gap: 2}`; `channelMinWidth` (stage 3) - the strategy's Min channel width links count too, and those of Confirm bars / Confirm width (`channelConfirm`). */
+export const axisUsage = (rules, channelMinWidth = null, channelConfirm = null) => {
   const n = {};
   (rules || []).forEach((r) => (r.conditions || []).forEach((c) => Object.values(c.links || {})
     .forEach((terms) => (terms || []).forEach((t) => { n[t.axis] = (n[t.axis] || 0) + 1; }))));
-  Object.entries(minWidthAxisUsage(channelMinWidth)).forEach(([a, k]) => { n[a] = (n[a] || 0) + k; });
+  [minWidthAxisUsage(channelMinWidth), confirmAxisUsage(channelConfirm)]
+    .forEach((u) => Object.entries(u).forEach(([a, k]) => { n[a] = (n[a] || 0) + k; }));
   return n;
 };
 
@@ -1154,7 +1155,7 @@ export const syncTrailAxis = (prev, next, { maxAxes = MAX_AXES, meta = TRAIL_ATR
       return changed ? { ...r, conditions } : r;
     });
     if (!dropped.size) return { draft: next, note: null };
-    const used = axisUsage(rules, next.channelMinWidth);
+    const used = axisUsage(rules, next.channelMinWidth, next.channelConfirm);
     const gone = new Set([...dropped].filter((n) => !used[n]));
     const draft = {
       ...next,
@@ -1750,10 +1751,10 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
   const axes = draft.axes || [];
   if (rules.length === 0) general.push('Add at least one rule');
   if (rules.length > maxRules) general.push(`At most ${maxRules} rules`);
-  const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth), maxAxes);
+  const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth, draft.channelConfirm), maxAxes);
   // stage 3: an axis of the Min channel width - kind, limits of the unit, at most 40 values (architect §8)
-  const cmwAxisErrors = minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit);
-  axes.forEach((a, i) => { if (cmwAxisErrors[a.name]) axisCheck.errors[i] = [...axisCheck.errors[i], ...cmwAxisErrors[a.name]]; });
+  const settingAxisErrors = [minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit), confirmAxisErrors(draft.channelConfirm, axes, channelConfirmMeta)];
+  axes.forEach((a, i) => settingAxisErrors.forEach((byName) => { if (byName[a.name]) axisCheck.errors[i] = [...axisCheck.errors[i], ...byName[a.name]]; }));
   const stagedOpts = {
     levelsParams: levelsMeta?.params || LEVELS_PARAMS,
     strengthMax: levelsMeta?.strengthMax ?? 50,

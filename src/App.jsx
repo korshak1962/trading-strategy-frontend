@@ -10,7 +10,7 @@ import './ChartFullscreen.css';
 import './ResultsTabs.css';
 import Header from './components/Header';
 import TabPane from './components/TabPane';
-import { channelsRequestFromScreener } from './navigation/route';
+import { channelsRequestFromScreener, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
@@ -33,6 +33,7 @@ import { adaptNextTriggers, chartTriggers } from './components/nextTriggers/next
 import OptimizationProgress from './components/OptimizationProgress';
 import ChannelPrepPanel from './components/channelPrep/ChannelPrepPanel';
 import { useChannelPrep, useReturnFocus } from './components/channelPrep/useChannelPrep';
+import { CONFIRMED, startWithQuestion } from './components/channelPrep/channelPrepFlow';
 import SaveCaseControl from './components/SaveCaseControl';
 import SavedCasesPanel from './components/SavedCasesPanel';
 import TickerCombobox from './components/TickerCombobox';
@@ -168,10 +169,10 @@ const App = () => {
     if (route.tab === 'channels' && route.channels) lastChannelsRequest.current = route.channels;
   }, [route]);
   const changeTab = useCallback((tab) => {
-    if (tab === 'screener') navigate({ tab, screener: lastScreenerRoute.current });
-    else if (tab === 'channels') navigate({ tab, channels: lastChannelsRequest.current });
-    else if (tab === 'constructor') navigate({ tab, constructed: lastConstructorRoute.current });
-    else navigate({ tab });
+    // A click on the tab already open too: the same route is no move, a filter's chart becomes the user's own
+    navigate(tabClickRoute(tab, {
+      screener: lastScreenerRoute.current, channels: lastChannelsRequest.current, constructed: lastConstructorRoute.current,
+    }));
   }, [navigate]);
   const openWatchlistTab = useCallback(() => navigate({ tab: 'watchlist' }), [navigate]);
 
@@ -745,7 +746,10 @@ const App = () => {
     setScreeningView(null);
     optConfigRef.current = null;
     try {
-      const res = await startOptimization(config);
+      // More pairs of Confirm bars and Confirm width than run without a question: the server asks, unless the user said yes above
+      const res = await startWithQuestion((opts) => startOptimization(config, opts),
+        (question) => channelPrep.ask({ kind: 'optimize', question }), go === CONFIRMED);
+      if (!res) { setLoading(false); return; }
       if (res.conflict) {
         if (!res.jobId) throw new Error(res.error || 'An optimization is already running');
         // Another job (its request is not ours): optConfigRef stays null. The slot is shared with
@@ -917,7 +921,9 @@ const App = () => {
     setOptLost(false);
     optConfigRef.current = null;
     try {
-      const res = await startScreening(req);
+      const res = await startWithQuestion((opts) => startScreening(req, opts),
+        (question) => channelPrep.ask({ kind: 'screening', question }));
+      if (!res) { setLoading(false); return; }
       if (res.conflict) {
         if (!res.jobId) throw new Error(res.error || 'A job is already running');
         attachOptimizationJob({ jobId: res.jobId, status: 'RUNNING' },

@@ -6,8 +6,9 @@
 // "Use 7 bars, 3 × ATR"; nothing changes until the user types a number or presses it.
 import { useState } from 'react';
 import FieldLabel from '../common/FieldLabel';
+import LinkPicker from './LinkPicker';
 import {
-  CONFIRM_TEXTS, confirmMeta, effectiveConfirm, legacyConfirmText, startButtonText,
+  CONFIRM_TEXTS, confirmAtAxes, confirmAxisName, confirmMeta, effectiveConfirm, legacyConfirmText, startButtonText,
 } from './channelConfirm';
 
 const num = 'p-1 border rounded text-sm w-20';
@@ -25,31 +26,44 @@ const num = 'p-1 border rounded text-sm w-20';
  * @param {{text: string}|null} props.note the green note under the fields
  * @param {() => void} props.onUndo
  * @param {() => void} props.onDismiss
+ * @param {Array} [props.axes] the draft's axes (a linked number shows its axis' value)
+ * @param {(field: string, axis: string|null) => void} [props.onLink] link a number to an axis / unlink it
+ * @param {(field: string) => string|null} [props.onCreateLinkAxis] creates and links a new axis; its name, null when it cannot
  * @param {boolean} props.disabled
  */
 export default function ChannelConfirmField({
   pair, visible, errors = null, showErrors = false, serverField = null, serverText = null, onChange, onUseStart,
-  note = null, onUndo, onDismiss, disabled = false,
+  note = null, onUndo, onDismiss, axes = [], onLink = null, onCreateLinkAxis = null, disabled = false,
 }) {
   const [touched, setTouched] = useState({});
   if (!visible || !confirmMeta()) return null;
   const shown = pair || effectiveConfirm(null);
+  const atAxes = confirmAtAxes(shown, axes);
   const errOf = (f) => {
     if (serverField === f && serverText) return serverText;
     return (showErrors || touched[f]) && errors?.[f]?.length ? errors[f][0] : null;
   };
   const field = (f, label, tooltip, unit) => {
     const err = errOf(f);
+    const axis = confirmAxisName(pair, f);
     return (
       <div className="flex flex-col min-w-0 max-w-full">
         <FieldLabel label={label} tooltip={tooltip} testId={`info-confirm-${f}`} className="max-w-full min-w-0">
-          <span className="inline-flex items-center gap-1 text-sm text-gray-700">
-            <input type="text" inputMode="decimal" className={`${num} ${err ? 'border-red-600' : ''}`} value={shown[f] ?? ''} disabled={disabled}
+          <span className="inline-flex flex-wrap items-center gap-1 max-w-full min-w-0 text-sm text-gray-700">
+            {axis ? (
+              <span className="px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono"
+                title="Linked: the number comes from the axes" aria-label={label} data-testid={`confirm-${f}-linked`}>{String(atAxes[f] ?? '')}</span>
+            ) : <input type="text" inputMode="decimal" className={`${num} ${err ? 'border-red-600' : ''}`} value={shown[f] ?? ''} disabled={disabled}
               aria-label={label} aria-invalid={err ? 'true' : undefined}
               aria-describedby={['confirm-help', err ? `confirm-${f}-error` : null].filter(Boolean).join(' ')}
               onChange={(e) => onChange({ ...shown, [f]: e.target.value })} onBlur={() => setTouched((t) => ({ ...t, [f]: true }))}
-              data-testid={`confirm-${f}`} />
+              data-testid={`confirm-${f}`} />}
             {unit && <span>{unit}</span>}
+            {onLink && (
+              <LinkPicker suffix={`channelConfirm.${f}`} kind="CONST" terms={axis ? [{ sign: 1, axis }] : null} axes={axes} createNewFirst single
+                title="Give this number a search range for Optimize." testId={`confirm-${f}`} disabled={disabled}
+                onChange={(terms) => onLink(f, terms?.[0]?.axis ?? null)} onCreateAxis={() => onCreateLinkAxis?.(f) ?? null} />
+            )}
           </span>
         </FieldLabel>
         {err && <span id={`confirm-${f}-error`} className="text-xs text-red-600" data-testid={`confirm-${f}-error`}>{err}</span>}

@@ -4,7 +4,9 @@
 //   POST /api/strategy/channel-prep: the body of the run (Backtest / Signals / Optimize config, or the
 //     Preview request) + `confirm`; Optimize also sends `mode: 'OPTIMIZE'`, which only estimates.
 //     200 {status: READY} | 202 {status: RUNNING, jobId, estimateSeconds}
-//     | 200 {status: CONFIRM, estimateSeconds, items: [{ticker, timeframe, bars, widths}]} (widths = number of calculations)
+//     | 200 {status: CONFIRM, estimateSeconds, pairs?, maxPairs?, items: [{ticker, timeframe, bars, widths}]} (widths =
+//       number of calculations; pairs = searched pairs of Confirm bars and Confirm width, asked about above maxPairs)
+//   The start of an Optimize / Screening job answers 428 with the same question (strategyApi.js).
 //   GET  …/{jobId}: {status: QUEUED | RUNNING | DONE | CANCELLED | FAILED, ticker, timeframe, done, total,
 //     elapsedSeconds, secondsLeft?, reason?}, 404 = unknown job
 //   POST …/{jobId}/cancel
@@ -26,6 +28,8 @@ export const normalizePrepAnswer = (raw) => {
     status,
     jobId: status === PREP_STATUS.RUNNING ? raw.jobId : null,
     estimateSeconds: num(raw?.estimateSeconds),
+    pairs: num(raw?.pairs),
+    maxPairs: num(raw?.maxPairs),
     items: (Array.isArray(raw?.items) ? raw.items : []).filter((i) => i && i.timeframe)
       .map((i) => ({ ticker: str(i.ticker), timeframe: i.timeframe, bars: num(i.bars), widths: num(i.widths) ?? 1 })),
   };

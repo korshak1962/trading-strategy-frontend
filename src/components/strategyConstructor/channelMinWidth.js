@@ -21,7 +21,7 @@ import { channelReadsOf } from '../../utils/channelOperand';
 import {
   CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf,
 } from './channelMinWidthUnits';
-import { confirmMeta, effectiveConfirm } from './channelConfirmUnits';
+import { confirmAtAxes, confirmAxisUsage, confirmMeta, effectiveConfirm } from './channelConfirmUnits';
 
 export { CMW_ATR, CMW_ATR_UNIT, CMW_PCT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitOf };
 
@@ -579,7 +579,7 @@ const ownRemovedText = (setting) => {
  * @returns {{draft, note: {text, kind: 'unit'}}|null}
  */
 export const changeMinWidthUnitInDraft = (draft, unit, meta = null, ruleUsage = {}) => {
-  const res = changeMinWidthUnit(draft?.channelMinWidth, unit, meta, draft?.channelConfirm);
+  const res = changeMinWidthUnit(draft?.channelMinWidth, unit, meta, confirmAtAxes(draft?.channelConfirm, draft?.axes));
   if (!res) return null;
   const dropped = dropMinWidthLinks(draft, linkedFieldsOf(draft.channelMinWidth), ruleUsage);
   const next = { ...dropped.draft, channelMinWidth: res.setting };
@@ -818,7 +818,7 @@ export const takeAsMinWidth = (draft, ri, ci, runTfs, meta = null) => {
   // a linked field takes the number as a fixed one: its link goes (the axis too when nothing else uses it)
   let base = draft;
   if (before?.links) {
-    const ruleUsage = {};
+    const ruleUsage = confirmAxisUsage(draft.channelConfirm);
     (draft.rules || []).forEach((r, j) => (r.conditions || []).forEach((x, k) => {
       if (j === ri && k === ci) return;
       Object.values(x.links || {}).forEach((terms) => (terms || []).forEach((t) => { ruleUsage[t.axis] = (ruleUsage[t.axis] || 0) + 1; }));

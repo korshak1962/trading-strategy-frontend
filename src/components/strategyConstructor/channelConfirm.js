@@ -5,19 +5,21 @@
 //
 // Wire: `channelConfirm: {bars: 7, widthAtr: 3}` of a definition, absent in a strategy saved before the setting existed.
 // Editor draft: the same shape (strings while typed), or null = such an older strategy: the fields show 10 and 5, and
-// nothing is sent until the user changes a number. Only the strategy's own conditions count; the conditions of a linked
+// nothing is sent until the user changes a number. A number can be linked to an axis (`links`, one term, kind CONST);
+// the number sent is then the axis' value. Only the strategy's own conditions count; the conditions of a linked
 // filter carry the filter's pair in `channel.confirmBars` / `confirmWidthAtr` (absent = 10 and 5).
 //
 // Pure logic: no React, nothing from constructedFormat.js (that module imports this one).
 import { channelReadsOf } from '../../utils/channelOperand';
 import { CMW_ATR, ownChannelReads, shownOwnKeys, unitOfSetting } from './channelMinWidth';
 import {
-  confirmMeta, confirmPairOf, confirmPairOfParams, effectiveConfirm, legacyConfirm, sameConfirm, startConfirm,
+  CONFIRM_FIELDS, confirmAtAxes, confirmAxisName, confirmAxisUsage, confirmMeta, confirmPairOf, confirmPairOfParams, effectiveConfirm, legacyConfirm, sameConfirm,
+  setConfirmLink, startConfirm,
 } from './channelConfirmUnits';
 
 export {
-  confirmMeta, confirmPairOf, confirmPairOfParams, confirmParams, effectiveConfirm, legacyConfirm, normalizeChannelConfirmMeta,
-  rememberConfirmMeta, sameConfirm, startConfirm,
+  confirmAtAxes, confirmAxisName, confirmAxisUsage, confirmMeta, confirmPairOf, confirmPairOfParams, confirmParams, effectiveConfirm, legacyConfirm,
+  normalizeChannelConfirmMeta, rememberConfirmMeta, sameConfirm, setConfirmLink, startConfirm,
 } from './channelConfirmUnits';
 
 const blank = (v) => v == null || String(v).trim() === '';
@@ -39,6 +41,12 @@ export const CONFIRM_TEXTS = Object.freeze({
   help: 'Rules read a new channel only when it is this long and this wide.',
 });
 
+/** The axis of a linked field, null when not linked / missing. */
+const confirmAxisOf = (setting, field, axes) => {
+  const name = confirmAxisName(setting, field);
+  return name ? (axes || []).find((a) => a.name === name) || null : null;
+};
+
 // ---- texts ----
 
 /** "7 bars, 3 × ATR" */
@@ -47,10 +55,16 @@ export const confirmText = (pair) => `${plain(pair.bars)} bars, ${plain(pair.wid
 export const legacyConfirmText = () => `Saved before this setting existed: ${confirmText(legacyConfirm())}.`;
 /** "Use 7 bars, 3 × ATR" */
 export const startButtonText = () => { const s = startConfirm(); return s ? `Use ${confirmText(s)}` : ''; };
-/** "Confirm bars 7, Confirm width 3 × ATR" of a stored definition (wire shape); '' when absent. */
-export const wireConfirmText = (w) => {
+/** "Confirm bars 7, search 5 to 15, step 1, Confirm width 3 × ATR" of a stored definition (wire shape); '' when absent. */
+export const wireConfirmText = (w, axes = null) => {
   const p = confirmPairOf(w);
-  return p ? `Confirm bars ${plain(p.bars)}, Confirm width ${plain(p.widthAtr)} × ATR` : '';
+  if (!p) return '';
+  const search = (f) => {
+    const a = confirmAxisOf(w, f, axes);
+    if (!(numOf(a?.max) > numOf(a?.min))) return '';
+    return `, search ${plain(a.min)} to ${plain(a.max)}${numOf(a.step) != null ? `, step ${plain(a.step)}` : ''}`;
+  };
+  return `Confirm bars ${plain(p.bars)}${search(CONFIRM_BARS)}, Confirm width ${plain(p.widthAtr)} × ATR${search(CONFIRM_WIDTH)}`;
 };
 
 // ---- checks ----
@@ -74,10 +88,123 @@ export const confirmErrors = (pair, meta = confirmMeta()) => {
   return { bars: of(CONFIRM_BARS), widthAtr: of(CONFIRM_WIDTH) };
 };
 
-/** The errors of a draft; none while no own rule reads a channel (the numbers are not shown and not sent). */
-export const validateChannelConfirm = (draft, meta = confirmMeta()) => confirmErrors(
-  ownChannelReads(draft?.rules).length ? draft?.channelConfirm : null, meta,
-);
+/**
+ * The errors of a draft; none while no own rule reads a channel (the numbers are not shown and not sent). A linked
+ * number is checked at its axis (confirmAxisErrors); here only a link to a missing axis.
+ */
+export const validateChannelConfirm = (draft, meta = confirmMeta()) => {
+  const setting = ownChannelReads(draft?.rules).length ? draft?.channelConfirm : null;
+  const out = confirmErrors(setting, meta);
+  CONFIRM_FIELDS.forEach((f) => {
+    const name = confirmAxisName(setting, f);
+    if (!name) return;
+    out[f] = confirmAxisOf(setting, f, draft.axes) ? [] : [`${labelOf(f)} is linked to ${name}, which is not in the axes.`];
+  });
+  return out;
+};
+
+const labelOf = (field) => (field === CONFIRM_BARS ? CONFIRM_TEXTS.barsLabel : CONFIRM_TEXTS.widthLabel);
+const isWhole = (v) => v == null || Number.isInteger(v);
+
+/**
+ * The problem of a searched range (a run parameter or an axis) of one number, '' when fine or not complete.
+ * @param {{min?, max?, step?}} p
+ */
+export const confirmRangeProblem = (field, p, meta = confirmMeta()) => {
+  const [lo, hi, step] = [numOf(p?.min), numOf(p?.max), numOf(p?.step)];
+  if (lo == null || hi == null) return '';
+  const label = labelOf(field);
+  if (hi < lo) return `${label}: Max must not be below Min.`;
+  const ranged = hi > lo;
+  if (ranged && !(step > 0)) return `${label}: Step must be above 0.`;
+  if (field === CONFIRM_BARS) {
+    const min = meta?.minBars ?? 1;
+    if (!isWhole(lo) || !isWhole(hi) || lo < min) return `${label}: Min and Max must be whole numbers, ${min} or more.`;
+    return ranged && !isWhole(step) ? `${label}: Step must be a whole number.` : '';
+  }
+  const min = meta?.minWidthAtr ?? 0;
+  return lo < min ? `${label}: Min must be ${plain(min)} × ATR or more.` : '';
+};
+
+/** `{axisName: string[]}`: the axes of the linked numbers - kind constant, Value and range allowed for the number. */
+export const confirmAxisErrors = (setting, axes, meta = confirmMeta()) => {
+  const out = {};
+  CONFIRM_FIELDS.forEach((f) => {
+    const a = confirmAxisOf(setting, f, axes);
+    if (!a) return;
+    const e = [];
+    if (a.kind !== 'CONST') e.push(`${labelOf(f)} takes one axis of kind constant, without a sign.`);
+    // an axis with Min > Max or without a step is reported by the axes list itself
+    const text = (numOf(a.value) != null && confirmNumberError(f, a.value, meta))
+      || (numOf(a.max) >= numOf(a.min) && (numOf(a.max) === numOf(a.min) || numOf(a.step) > 0) && confirmRangeProblem(f, a, meta));
+    if (text) e.push(text);
+    if (e.length) out[a.name] = [...(out[a.name] || []), ...e];
+  });
+  return out;
+};
+
+// ---- links to an axis ----
+
+const AXIS_BASE = Object.freeze({ bars: 'ConfirmBars', widthAtr: 'ConfirmWidth' });
+
+/** A new axis for a number: `$ConfirmBars` / `$ConfirmWidth` (a free name), constant, fixed at the current number. */
+export const newConfirmAxis = (axes, field, value, meta = confirmMeta()) => {
+  const names = new Set((axes || []).map((a) => a.name));
+  let name = `$${AXIS_BASE[field]}`;
+  for (let k = 2; names.has(name); k += 1) name = `$${AXIS_BASE[field]}${k}`;
+  const bars = field === CONFIRM_BARS;
+  const v = numOf(value) ?? effectiveConfirm(null)[field];
+  return {
+    name, kind: 'CONST', value: v, min: v, max: v, step: (bars ? meta?.barsStep : meta?.widthStep) ?? 1,
+    lo: (bars ? meta?.minBars : meta?.minWidthAtr) ?? '', hi: '', note: bars ? 'Confirm bars' : 'Confirm width, × ATR',
+  };
+};
+
+/** `{axisName: field}` of the linked numbers (rows of the run form, Best Parameters); one axis for both: bars, the stricter one. */
+export const confirmAxesOf = (setting) => Object.fromEntries([...CONFIRM_FIELDS].reverse().map((f) => [confirmAxisName(setting, f), f]).filter(([a]) => a));
+
+/** The setting after an axis got another name. */
+export const renameConfirmAxis = (setting, from, to) => CONFIRM_FIELDS
+  .reduce((s, f) => (confirmAxisName(s, f) === from ? setConfirmLink(s, f, to) : s), setting);
+
+/** The setting without the links to `axis` (null = all links); each number stays at the value it had through the link. */
+export const unlinkConfirm = (setting, axis, axes) => {
+  const eff = confirmAtAxes(setting, axes);
+  return CONFIRM_FIELDS.reduce((s, f) => {
+    const name = confirmAxisName(s, f);
+    return name && (axis == null || name === axis) ? { ...setConfirmLink(s, f, null), [f]: eff[f] } : s;
+  }, setting);
+};
+
+/**
+ * After a rule edit: while no own rule reads a channel the numbers are not sent, and the server would refuse their axes as
+ * unused. So the links go, with every axis nothing else uses. `otherUsage`: the uses by the rules and Min channel width.
+ * @returns {{draft, note: string|null}}
+ */
+export const dropHiddenConfirmLinks = (draft, otherUsage = {}) => {
+  const s = draft?.channelConfirm;
+  const names = Object.keys(confirmAxisUsage(s));
+  if (!names.length || ownChannelReads(draft.rules).length) return { draft, note: null };
+  const gone = names.filter((n) => !otherUsage[n]);
+  const what = names.length > 1 ? 'links' : 'link';
+  return {
+    draft: {
+      ...draft,
+      channelConfirm: unlinkConfirm(s, null, draft.axes),
+      axes: (draft.axes || []).filter((a) => !gone.includes(a.name)),
+      constraints: (draft.constraints || []).filter((c) => !gone.includes(c.left) && !gone.includes(c.right)),
+    },
+    note: `Confirm bars and Confirm width are no longer used, so the ${what} to ${names.join(' and ')} ${names.length > 1 ? 'were' : 'was'} removed`
+      + `${gone.length ? `, and ${gone.join(' and ')} with ${names.length > 1 ? 'them' : 'it'}` : ''}.`,
+  };
+};
+
+/** The pair the "leaves out none" line compares with: of a searched Confirm width its smallest value counts. */
+export const lowestConfirm = (setting, axes) => {
+  const at = confirmAtAxes(setting, axes);
+  const min = numOf(confirmAxisOf(setting, CONFIRM_WIDTH, axes)?.min);
+  return at && min != null && min < numOf(at.widthAtr) ? { ...at, widthAtr: min } : at;
+};
 
 /** The server path of an error → the field (`bars` / `widthAtr`), else null. */
 export const confirmFieldOfPath = (path) => {
@@ -108,14 +235,27 @@ export const settingLeavesNoneText = (setting, fields, confirm) => {
 /** The pair of a new strategy. */
 export const newChannelConfirm = () => startConfirm();
 
+/** `pair` with the links of `w` (wire or editor shape) in the editor's shape; null stays null. */
+const withLinksOf = (pair, w) => pair && CONFIRM_FIELDS.reduce((s, f) => {
+  const name = confirmAxisName(w, f);
+  return name ? setConfirmLink(s, f, name) : s;
+}, pair);
+
 /**
  * The editor's pair of an opened strategy: the stored one; absent and own conditions read a channel → null (an older
  * strategy); absent and no own channel → the start pair (the server keeps no pair for a strategy without channels).
  */
-export const channelConfirmOnLoad = (w, rules) => confirmPairOf(w) ?? (ownChannelReads(rules).length ? null : newChannelConfirm());
+export const channelConfirmOnLoad = (w, rules) => withLinksOf(confirmPairOf(w), w) ?? (ownChannelReads(rules).length ? null : newChannelConfirm());
 
 /** The wire field of a draft: only when set and an own rule reads a channel. */
-export const toChannelConfirmDTO = (pair, rules) => (confirmMeta() && ownChannelReads(rules).length ? confirmPairOf(pair) : null);
+export const toChannelConfirmDTO = (pair, rules, axes = null) => {
+  if (!confirmMeta() || !ownChannelReads(rules).length) return null;
+  const out = confirmPairOf(confirmAtAxes(pair, axes));
+  if (!out) return null;
+  const links = {};
+  CONFIRM_FIELDS.forEach((f) => { const axis = confirmAxisName(pair, f); if (axis) links[f] = { terms: [{ sign: 1, axis }] }; });
+  return Object.keys(links).length ? { ...out, links } : out;
+};
 
 /** Was the strategy saved before the setting existed (the grey line and the button). */
 export const isLegacyConfirm = (draft) => !!draft && draft.channelConfirm == null && ownChannelReads(draft.rules).length > 0;
@@ -127,8 +267,10 @@ export const isLegacyConfirm = (draft) => !!draft && draft.channelConfirm == nul
 export const confirmSignature = (pair, rules) => {
   if (pair == null || !ownChannelReads(rules).length) return null;
   const legacy = legacyConfirm();
-  const same = numOf(pair.bars) === legacy.bars && numOf(pair.widthAtr) === legacy.widthAtr;
-  return same ? null : ['bars', 'widthAtr'].map((k) => (numOf(pair[k]) == null ? String(pair[k] ?? '').trim() : numOf(pair[k])));
+  const same = !pair.links && numOf(pair.bars) === legacy.bars && numOf(pair.widthAtr) === legacy.widthAtr;
+  // a linked number is its axis (the axes have a signature of their own)
+  return same ? null : CONFIRM_FIELDS.map((k) => confirmAxisName(pair, k)
+    || (numOf(pair[k]) == null ? String(pair[k] ?? '').trim() : numOf(pair[k])));
 };
 
 /** "Confirm bars is now 7 and Confirm width 3 × ATR. Entries and exits will change." */
@@ -156,7 +298,7 @@ export const linkedConfirmText = (rule, filterId, strategyPair) => {
 export const filterLinkConfirmNote = (draft, filterPair) => {
   const theirs = confirmPairOf(filterPair);
   if (!confirmMeta() || !theirs || !ownChannelReads(draft?.rules).length) return '';
-  const mine = effectiveConfirm(draft.channelConfirm);
+  const mine = effectiveConfirm(confirmAtAxes(draft.channelConfirm, draft.axes));
   return sameConfirm(theirs, mine) ? ''
     : `The linked conditions keep the filter's channels, confirmed from ${confirmText(theirs)}. This strategy's own rules read them from ${confirmText(mine)}.`;
 };
@@ -174,7 +316,7 @@ export const filterCopyConfirm = (draft, filterPair) => {
       : `Confirm bars and Confirm width of this strategy become ${confirmText(theirs)}, as in the filter.`;
     return { note, setting: theirs };
   }
-  const mine = effectiveConfirm(draft.channelConfirm);
+  const mine = effectiveConfirm(confirmAtAxes(draft.channelConfirm, draft.axes));
   return {
     note: sameConfirm(theirs, mine) ? ''
       : `The filter confirms channels from ${confirmText(theirs)}, this strategy from ${confirmText(mine)}. The copied conditions will use ${confirmText(mine)}.`,
@@ -214,9 +356,25 @@ export const unpackConfirmRequest = (choice) => (choice === 'TARGET' || choice =
 
 const PARAM_FIELDS = Object.freeze({ 'channelConfirm.bars': CONFIRM_BARS, 'channelConfirm.atr': CONFIRM_WIDTH });
 
+/** Added to the tooltips in a run. */
+export const CONFIRM_SEARCH_TOOLTIP = 'In Optimize a range is searched; every pair of Confirm bars and Confirm width needs its own channel calculation.';
+
+/** The grey line under Best Parameters when a number was searched. */
+export const CONFIRM_SEARCHED_TEXT = 'Confirm bars or Confirm width was searched. The best pair fits this one history. Before you trust it, run Backtest '
+  + 'with the pairs next to it, on another period and on other tickers. If the results are very different, the best pair is not reliable.';
+
 /** The field of a run parameter (`channelConfirm.bars` → bars, `channelConfirm.atr` → widthAtr), else null. */
 export const confirmParamOf = (name) => (Object.hasOwn(PARAM_FIELDS, String(name)) ? PARAM_FIELDS[name] : null);
 export const isConfirmParam = (name) => confirmParamOf(name) != null;
+/** A Confirm bars / Confirm width parameter after `field` (value / min / max / step) got the number `x`. */
+export const confirmParamAfter = (p, field, x) => {
+  const fixed = !(numOf(p?.max) > numOf(p?.min));
+  const next = { ...p, [field]: x };
+  if (field === 'value' && fixed) return { ...next, min: x, max: x };
+  if ((field === 'min' || field === 'max') && Number(next.min) === Number(next.max)) next.value = x;
+  return next;
+};
+
 /** "Confirm bars" / "Confirm width (× ATR)", null for another parameter. */
 export const confirmParamLabel = (name) => {
   const f = confirmParamOf(name);

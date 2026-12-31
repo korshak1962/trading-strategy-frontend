@@ -14,7 +14,7 @@ import useConstructedVersions from './strategyConstructor/useConstructedVersions
 import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
-import { confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
+import { CONFIRM_SEARCHED_TEXT, confirmAxesOf, confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -64,6 +64,11 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
     if (!key) return false;
     const isCmw = isMinWidthParam(p.paramName) || !!minWidthAxesOf(versions[key]?.channelMinWidth)[p.paramName];
     return isCmw && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
+  }), [results.paramsDTO, constructed, versions]);
+  const confirmSearched = useMemo(() => (results.paramsDTO || []).some((p) => {
+    const key = constructedKeyOfRow(p, constructed);
+    return !!key && (isConfirmParam(p.paramName) || !!confirmAxesOf(versions[key]?.channelConfirm)[p.paramName])
+      && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
   }), [results.paramsDTO, constructed, versions]);
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
@@ -192,6 +197,9 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
           </table>
           {minWidthSearched && (
             <p className="mt-2 mb-0 text-xs text-gray-500" data-testid="cmw-searched-note">{MIN_WIDTH_SEARCHED_TEXT}</p>
+          )}
+          {confirmSearched && (
+            <p className="mt-2 mb-0 text-xs text-gray-500" data-testid="confirm-searched-note">{CONFIRM_SEARCHED_TEXT}</p>
           )}
         </div>
       )}

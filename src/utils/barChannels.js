@@ -11,7 +11,7 @@
 // old: 0 = that channel, 1 = its parent, 2 = its grandparent.
 
 import { channelReadsOf } from './channelOperand';
-import { confirmPairOfParams, effectiveConfirm, sameConfirm } from '../components/strategyConstructor/channelConfirmUnits';
+import { confirmPairOfParams, effectiveConfirm, runConfirmOf, sameConfirm } from '../components/strategyConstructor/channelConfirmUnits';
 import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle, withBestValues } from './channelLayer';
 import { isIntraday, isLongerTimeframe } from '../api/timeframes';
 
@@ -93,6 +93,7 @@ export const readsFromDepths = (source) => uniqueReads(
  */
 export const readsFromDefinition = (definition, source) => {
   const s = source?.structure || {};
+  const own = runConfirmOf(definition?.channelConfirm, source?.runParams);
   const reads = [];
   // One Min channel width per strategy (architect_channel_min_width_v1 §9 item 7): the server names the conditions
   // that read a source (`readBy: ["R1.C2"]`); a condition's own min width then says nothing (the strategy decides)
@@ -104,9 +105,9 @@ export const readsFromDefinition = (definition, source) => {
     if (tf !== channelFetchTimeFrame(source) || !sameNumber(ch.coveragePct, s.coveragePct)
       || !sameNumber(ch.minBars, s.minBars) || (!readBy && (!sameNumber(ch.minWidthPct, s.minWidthPct)
         || !sameNumber(ch.minWidthAtr ?? null, s.minWidthAtr ?? null)))) return; // stage 4: a linked × ATR read
-    // Confirm bars / Confirm width: a linked condition has the filter's, any other one the strategy's
+    // Confirm bars / Confirm width: a linked condition has the filter's, any other one the run's
     const confirm = confirmPairOfParams(s);
-    if (!readBy && confirm && !sameConfirm(confirm, effectiveConfirm(fromFilter != null ? confirmPairOfParams(ch) : definition.channelConfirm))) return;
+    if (!readBy && confirm && !sameConfirm(confirm, fromFilter != null ? effectiveConfirm(confirmPairOfParams(ch)) : own)) return;
     const offset = Number(c.offset) || 0;
     reads.push({ level: Number(c.level) || 0, minAge: Number(ch.minAgeBars) || 0, ...(offset ? { offset } : {}) });
   })));
@@ -128,17 +129,27 @@ export const readsFromParams = (source, params) => {
   return reads;
 };
 
+/** `{name: number}` of a strategy's run parameters (`{value, min, max, step}` or plain numbers). */
+const runParamValues = (params) => Object.fromEntries(Object.entries(params)
+  .map(([name, p]) => [name, p !== null && typeof p === 'object' ? p.value : p])
+  .filter(([, v]) => v !== '' && v != null && Number.isFinite(Number(v))).map(([name, v]) => [name, Number(v)]));
+
 /**
  * The channel sources a candle click reads: every source of the strategy picked in the source list
- * (one per channel time frame and detector settings), class ones with their `reads`.
+ * (one per channel time frame and detector settings), class ones with their `reads`, constructed ones with the
+ * numbers of the run (`runParams`).
  */
 export const barChannelSources = (sources, selectedIndex, config, paramsDTO = null) => {
   const picked = sources?.[selectedIndex];
   if (!picked) return [];
   const keyOf = (s) => s.strategyKey || s.strategy;
   const params = withBestValues(config, paramsDTO)?.strategyNameToParams || {};
+  const withRunParams = (s) => {
+    const own = params[s.strategyKey];
+    return own ? { ...s, runParams: runParamValues(own) } : s;
+  };
   return sources.filter((s) => keyOf(s) === keyOf(picked))
-    .map((s) => (isConstructedSource(s) ? s : { ...s, reads: readsFromParams(s, params[s.strategy]) }));
+    .map((s) => (isConstructedSource(s) ? withRunParams(s) : { ...s, reads: readsFromParams(s, params[s.strategy]) }));
 };
 
 /** The current channel and its ancestors, deepest first ([] = no current channel). */

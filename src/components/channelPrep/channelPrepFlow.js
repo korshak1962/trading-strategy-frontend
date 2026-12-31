@@ -2,7 +2,10 @@
 //
 // The channels of a run first, then the run (Backtest, Signals, Preview, Optimize):
 //   const go = await flow.start({kind, body, form});
-//   true = run now, then flow.finish(ok); false = do not run; null = replaced by a newer start or reset.
+//   true = run now, then flow.finish(ok); false = do not run; null = replaced by a newer start or reset;
+//   CONFIRMED (Optimize) = run now, the user said yes: the start of the job says so to the server.
+// The start of an Optimize / Screening job can ask by itself (more pairs of Confirm bars and Confirm width than run
+// without a question): startWithQuestion() asks it with flow.ask(), at most one question in a run.
 // The server says what is long: READY → run at once; RUNNING → progress (shown after 1 s); CONFIRM → the
 // question first. A question the server cannot answer (an older one: 404) never stops a run. One request
 // at a time, and only while a calculation is watched. A calculation nobody here waits for any more is stopped
@@ -20,7 +23,7 @@ export const IDLE_STATE = Object.freeze({
   phase: PHASE.IDLE,
   kind: null,
   form: null,        // the caller's signature of the form this run was started with
-  question: null,    // ASKING: {estimateSeconds, items}
+  question: null,    // ASKING: {estimateSeconds, pairs, maxPairs, items}
   job: null,         // the last progress
   shown: false,      // the progress card is on screen
   confirmed: false,  // the user answered the question (the focus goes to Cancel)
@@ -30,6 +33,9 @@ export const IDLE_STATE = Object.freeze({
   reason: null,      // FAILED
   said: '',          // for screen readers: start, every 25 %, the run, the end
 });
+
+/** What `start` answers when the user agreed to the question of an Optimize. */
+export const CONFIRMED = 'CONFIRMED';
 
 const POLL_MS = 1000;
 const SHOW_AFTER_MS = 1000;
@@ -150,13 +156,42 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
     return answer;
   };
 
+  const newRun = () => ({ cancel: false, jobId: null, known: false, leftAt: 0, quarter: 0, decide: null, wake: null, showTimer: null, pollTimer: null });
+
+  /** Shows the question → the user's yes / no. */
+  const decision = async (r, asked) => {
+    const yes = await new Promise((res) => {
+      r.decide = res;
+      patch(r, { phase: PHASE.ASKING, question: asked });
+    });
+    r.decide = null;
+    return yes;
+  };
+
+  /**
+   * A question the start of a job answered with (428).
+   * @param {{kind: string, question: Object}} req
+   * @returns {Promise<boolean|null>} null = replaced by a newer start or reset
+   */
+  const ask = async ({ kind, question: asked }) => {
+    drop();
+    const r = newRun();
+    r.known = true;
+    run = r;
+    put({ ...IDLE_STATE, kind });
+    const yes = await decision(r, asked);
+    if (run !== r) return null;
+    end(r, PHASE.IDLE);
+    return yes;
+  };
+
   /**
    * @param {{kind: string, body: Object, form?: string}} req `body` the run's own request body
    * @returns {Promise<boolean|null>}
    */
   const start = async ({ kind, body, form = null }) => {
     drop();
-    const r = { cancel: false, jobId: null, known: false, leftAt: 0, quarter: 0, decide: null, wake: null, showTimer: null, pollTimer: null };
+    const r = newRun();
     run = r;
     const optimize = kind === PREP_KIND.OPTIMIZE;
     put({ ...IDLE_STATE, phase: PHASE.CHECKING, kind, form });
@@ -169,14 +204,10 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
     if (run !== r) return null;
 
     if (answer?.status === PREP_STATUS.CONFIRM) {
-      const yes = await new Promise((res) => {
-        r.decide = res;
-        patch(r, { phase: PHASE.ASKING, question: answer });
-      });
+      const yes = await decision(r, answer);
       if (run !== r) return null;
-      r.decide = null;
       if (!yes) return end(r, PHASE.IDLE);
-      if (optimize) return go(r); // the ordinary job finds the channels itself
+      if (optimize) return go(r) && CONFIRMED; // the ordinary job finds the channels itself
       patch(r, { phase: PHASE.FINDING, question: null, confirmed: true });
       show(r);
       try {
@@ -198,6 +229,7 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
 
   return {
     start,
+    ask,
     /** The answer to the question. */
     decide: (yes) => { run?.decide?.(yes); },
     cancel: () => {
@@ -219,4 +251,21 @@ export const createChannelPrep = ({ onState = () => {}, api = API } = {}) => {
     /** The screen is left: its calculation is stopped, no more state. (Closing the page does not come here.) */
     dispose: () => { onState = () => {}; drop(); stopLeft(); },
   };
+};
+
+/**
+ * Starts a job; when the server wants the user's yes first, asks once and starts again with it. The yes is for this start only.
+ * @param {(opts: {confirm: boolean}) => Promise<Object>} start the API call; `{question}` = the server asks
+ * @param {(question: Object) => Promise<boolean|null>} ask shows the question
+ * @param {boolean} [confirmed] the user has already agreed: no second question
+ * @returns {Promise<Object|null>} the answer of the start; null = not started
+ */
+export const startWithQuestion = async (start, ask, confirmed = false) => {
+  let res = await start({ confirm: confirmed });
+  if (res?.question && !confirmed) {
+    if (!(await ask(res.question))) return null;
+    res = await start({ confirm: true });
+  }
+  if (res?.question) throw new Error('The server did not accept the confirmation');
+  return res;
 };
