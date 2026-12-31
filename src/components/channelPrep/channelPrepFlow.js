@@ -4,7 +4,7 @@
 //   const go = await flow.start({kind, body, form});
 //   true = run now, then flow.finish(ok); false = do not run; null = replaced by a newer start or reset;
 //   CONFIRMED (Optimize) = run now, the user said yes: the start of the job says so to the server.
-// The start of an Optimize / Screening job can ask by itself (more pairs of Confirm bars and Confirm width than run
+// The start of an Optimize / Screening job can ask by itself (more channel calculations than run
 // without a question): startWithQuestion() asks it with flow.ask(), at most one question in a run.
 // The server says what is long: READY → run at once; RUNNING → progress (shown after 1 s); CONFIRM → the
 // question first. A question the server cannot answer (an older one: 404) never stops a run. One request

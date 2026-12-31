@@ -16,8 +16,13 @@ import {
   ownChannelReads, settingValueText,
 } from './strategyConstructor/channelMinWidth';
 import {
-  confirmAxesOf, confirmNumberError, confirmParamAfter, confirmParamLabel, confirmParamOf, confirmRangeProblem, isConfirmParam,
+  confirmAxesOf, confirmNumberError, confirmParamAfter, confirmParamLabel, confirmParamOf, isConfirmParam,
 } from './strategyConstructor/channelConfirm';
+import IndicatorParamField from './strategyConstructor/IndicatorParamField';
+import {
+  commitIndicatorParam, indicatorParamLabel, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
+} from './strategyConstructor/indicatorParams';
+import { rangeContext, rangeProblem } from './strategyConstructor/runRanges';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
   EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, fieldLine, fieldProblem,
@@ -53,6 +58,7 @@ const paramLabel = (paramName, texts = null) => {
   if (isAxisName(paramName)) return texts?.[paramName] || paramName;
   if (isMinWidthParam(paramName)) return minWidthParamLabel(paramName); // stage 3: "Min channel width, %"
   if (isConfirmParam(paramName)) return confirmParamLabel(paramName); // "Confirm bars", "Confirm width (× ATR)"
+  if (isIndicatorParam(paramName)) return indicatorParamLabel(paramName); // the server's label
 
   const t = parseThresholdName(paramName, texts);
   return t ? t.label.replace(/^R\d+ · /, '') : paramName;
@@ -81,7 +87,8 @@ const paramGroups = (strategyName, params, rules = null) => {
 // #37: a fixed unlinked threshold of a constructed strategy (not an axis, min == max): in Optimize
 // these are collapsed into one "fixed thresholds (n)" row (they are not swept).
 const isFixedThreshold = (paramName, param) => {
-  if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName) && !isConfirmParam(paramName))) return false;
+  if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName) && !isConfirmParam(paramName)
+    && !isIndicatorParam(paramName))) return false;
   if (param?.min == null || param?.max == null) return false; // a number just added, still empty
   const min = Number(param.min);
   const max = Number(param.max);
@@ -204,7 +211,8 @@ const ConstructedName = ({ strategyKey, availableStrategies, onUpdateVersion }) 
  * ticker / attemptsRefresh: the attempt counter line (Q14).
  * onReplaceParams(strategy, params): several numbers in one step (Min channel width and the width conditions move
  * together, strategyConstructor/runMinWidth.js). loadSeq: changes when a case / watch / job is loaded into the form.
- * refused: `{strategyName, paramName, text}` a number the server refused (runMinWidth.js refusedParam), marked in its row.
+ * refused: `{strategyName, paramName, text, at}` a number the server (runMinWidth.js refusedParam) or the range check
+ * (runRanges.js firstRangeProblem) refused, marked in its row; another `at` = refused once more: its row opens again.
  */
 const StrategyConfig = ({
   selectedStrategies, onRemoveStrategy, onUpdateParam, mode, timeFrame, profileChips = null,
@@ -220,6 +228,7 @@ const StrategyConfig = ({
 
   const isExpanded = (strategyName) => !collapsedStrategies[strategyName];
   const versions = useConstructedVersions(Object.keys(selectedStrategies || {}));
+  useIndicatorSpecs(); // the fields of the indicators' numbers appear when their description arrives
   const perVersion = (fn) => Object.fromEntries(Object.entries(versions).map(([k, dto]) => [k, fn(dto)]));
   // what each condition measures: the metric (tooltips) and the readable names of the thresholds
   const channelMetrics = perVersion((dto) => channelMetricsOf(dto.rules));
@@ -320,6 +329,17 @@ const StrategyConfig = ({
     if (onReplaceParams) onReplaceParams(strategyName, { ...selectedStrategies[strategyName], [paramName]: next });
     else ['value', 'min', 'max', 'step'].forEach((f) => onUpdateParam(strategyName, paramName, f, next[f]));
   };
+  /** A box of an indicator's number (null = cleared), see commitIndicatorParam. */
+  const commitIndicator = (strategyName, paramName, field, x) => {
+    hold();
+    onReplaceParams?.(strategyName, commitIndicatorParam(
+      selectedStrategies[strategyName], versions[strategyName], paramName, field, x, timeFrame));
+  };
+  /** The parameters with a field for every number the strategy has, also those that are not in the form yet. */
+  const shownParamsOf = (strategyName, model, params, seen = params) => {
+    const shown = paramsWithFields(model, params, runMode, seen);
+    return isConstructedKey(strategyName) ? withIndicatorFields(shown, versions[strategyName]) : shown;
+  };
   const runLineAction = (strategyName, model, paramName, action) => {
     const params = selectedStrategies[strategyName];
     const fn = { useAs: takeAsMinWidth, search: searchWidthInstead, useHere: lowerConditions }[action.kind];
@@ -367,11 +387,12 @@ const StrategyConfig = ({
     const id = `pmsg-${`${strategyName}-${paramName}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
     const field = widthFieldOf(model, paramName);
     const confirm = confirmParamOf(paramName) || confirmAxes[strategyName]?.[paramName];
-    const problem = confirm ? confirmProblem(confirm, view.emptyBox === `${strategyName}|${paramName}`, params[paramName] || param)
-        || minWidthProblem(strategyName, paramName, params[paramName] || param) // an axis can carry both settings
-      : view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
+    const shownParam = params[paramName] || param;
+    const problem = view.emptyBox === `${strategyName}|${paramName}`
+      ? (confirm ? confirmNumberError(confirm, '') : EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName)))
+      : mode === 'optimize' ? rangeProblem(rangeContext(versions[strategyName], model), params, paramName, shownParam)
       : field ? fieldProblem(model, params, paramName, runMode)
-        : minWidthProblem(strategyName, paramName, params[paramName] || param);
+        : (confirm && confirmNumberError(confirm, shownParam?.value)) || minWidthProblem(strategyName, paramName, shownParam); // an axis can carry both settings
     const refusal = refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null;
     const scope = scopeText(model, params, paramName, runMode);
     const unused = isLastField ? unusedText(model, params, runMode) : '';
@@ -407,18 +428,13 @@ const StrategyConfig = ({
       ),
     };
   };
-  /** The problem of Confirm bars / Confirm width, a parameter or its axis: the range in Optimize, else the Value. */
-  const confirmProblem = (field, empty, p) => {
-    if (empty) return confirmNumberError(field, '');
-    return mode === 'optimize' ? confirmRangeProblem(field, p) : confirmNumberError(field, p?.value);
-  };
-  // the range problem of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
+  // Backtest: the wrong Value of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
   const minWidthProblem = (strategyName, paramName, param) => {
     const p = minWidthParamOf(paramName);
     const ax = minWidthAxes[strategyName]?.[paramName];
     if (!p && !ax) return null;
     return minWidthRangeProblem(param, (p || ax).unit, {
-      name: ax ? paramName : null, tf: (p || ax).tf, mode: mode === 'optimize' ? 'optimize' : 'backtest',
+      name: ax ? paramName : null, tf: (p || ax).tf, mode: 'backtest',
     });
   };
   const paramTooltip = (strategyName, paramName, model) => {
@@ -432,23 +448,23 @@ const StrategyConfig = ({
 
   /** Optimize: the parameters that stand in the closed "fixed thresholds" row of a strategy (#37). */
   const fixedNamesOf = (model, seen, shown, note = null) => Object.entries(shown)
-    .filter(([n, p]) => (isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n))
+    .filter(([n, p]) => (isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n) || isEmptyIndicatorParam(n, seen[n] || p))
       // a Min channel width that has just become fixed stays in sight while its note tells what moved
       && !(note?.at === n && widthFieldOf(model, n) && noteHolds(note, seen))).map(([n]) => n);
 
   // A refused number is marked in its row, so the row must be visible: a new refusal opens the strategy and, when the
   // number is a fixed threshold, that list. It stays open while the number is corrected; the user can close both.
   const refusal = refused ? [refused.strategyName, refused.paramName, refused.text, mode].join('|') : null;
-  const [shownRefusal, setShownRefusal] = useState(null);
-  if (refusal !== shownRefusal) {
-    setShownRefusal(refusal);
+  const [shownRefusal, setShownRefusal] = useState({ key: null, at: null });
+  if (refusal !== shownRefusal.key || (refused?.at ?? null) !== shownRefusal.at) {
+    setShownRefusal({ key: refusal, at: refused?.at ?? null });
     const name = refused?.strategyName;
     const params = selectedStrategies[name];
     if (params) {
       if (!isExpanded(name)) setCollapsedStrategies((prev) => ({ ...prev, [name]: false }));
       if (mode === 'optimize' && !openFixed[name]) {
         const model = modelOf(name, params);
-        const fixed = fixedNamesOf(model, params, paramsWithFields(model, params, runMode, params));
+        const fixed = fixedNamesOf(model, params, shownParamsOf(name, model, params));
         if (fixed.includes(refused.paramName)) setOpenFixed((prev) => ({ ...prev, [name]: fixed }));
       }
     }
@@ -524,19 +540,28 @@ const StrategyConfig = ({
               {(() => {
                 const model = modelOf(strategyName, params);
                 const seen = viewParams(strategyName);
-                const shownParams = paramsWithFields(model, params, runMode, seen);
+                const shownParams = shownParamsOf(strategyName, model, params, seen);
                 const widthRows = fieldRows(model, shownParams);
                 let lastWidthRow = widthRows[widthRows.length - 1];
                 const texts = thresholdTexts[strategyName];
                 const constructed = isConstructedKey(strategyName);
+                const chipOf = (paramName) => profileChips?.[strategyName]?.[paramName]
+                  && <ProfileChip chip={profileChips[strategyName][paramName]} />;
                 const renderParam = ([paramName, param]) => {
-                const msg = constructed ? rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow) : {};
+                if (constructed && isIndicatorParam(paramName)) {
+                  return (
+                    <IndicatorParamField key={paramName} name={paramName} param={param} dto={versions[strategyName]} optimize={mode === 'optimize'}
+                      refusal={refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null}
+                      chip={chipOf(paramName)} onCommit={(field, x) => commitIndicator(strategyName, paramName, field, x)} />
+                  );
+                }
+                const msg = rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow);
                 const commits = isMinWidthParam(paramName) || isWidthConditionParam(model, params, paramName);
                 const flashed = flash?.strategyName === strategyName && flash.names.includes(paramName);
                 const ring = flashed ? ' ring-2 ring-indigo-400' : '';
                 const aria = constructed ? {
                   'data-param': paramName, 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined,
-                } : {};
+                } : { 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined };
                 const optional = mayBeEmpty(model, paramName);
                 const box = (field) => ({
                   allowEmpty: optional && field !== 'step',
@@ -557,9 +582,7 @@ const StrategyConfig = ({
                     <div className="param-optimize-name" title={paramName}>
                       {paramLabel(paramName, texts)}
                       <InfoTooltip text={paramTooltip(strategyName, paramName, model)} />
-                      {profileChips?.[strategyName]?.[paramName] && (
-                        <ProfileChip chip={profileChips[strategyName][paramName]} />
-                      )}
+                      {chipOf(paramName)}
                     </div>
                     <div className="param-optimize-fields">
                       {[

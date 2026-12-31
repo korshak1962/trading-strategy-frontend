@@ -370,7 +370,7 @@ describe('texts', () => {
     expect(questionTitle(answer('confirm'))).toBe('Finding channels will take about 4 min');
     const run = questionTexts('backtest').join(' ');
     expect(run).toContain('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast.');
-    expect(run).toContain('A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other Confirm bars or another Confirm width.');
+    expect(run).toContain('A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other numbers that decide what a channel is, such as Confirm bars, Confirm width or Coverage.');
     expect(run).not.toMatch(/once|Testing the combinations/);
     const opt = questionTexts('optimize').join(' ');
     expect(opt).toContain('Testing the combinations takes extra time.');
@@ -432,18 +432,18 @@ describe('texts', () => {
   });
 });
 
-describe('more than 100 pairs of Confirm bars and Confirm width', () => {
+describe('more than 100 channel calculations', () => {
   const RAW = { status: 'CONFIRM', estimateSeconds: 420, pairs: 1231, maxPairs: 100, items: [{ ticker: 'SPY', timeframe: 'HOUR', bars: 12043, widths: 1231 }] };
   const REFUSED = { error: 'CHANNEL_CONFIRM_PAIRS', message: 'This search has 1231 pairs', ...RAW };
   const dialog = (raw, kind = 'optimize') => renderToStaticMarkup(createElement(ChannelPrepDialog, { question: normalizePrepAnswer(raw), kind, onDecide: () => {} }));
 
-  it('one dialog: the pairs, the time, run them all or go back', () => {
+  it('one dialog: the calculations, the time, run them all or go back', () => {
     const h = dialog(RAW);
-    expect(h).toContain('This search has 1,231 pairs of Confirm bars and Confirm width');
+    expect(h).toContain('This search needs 1,231 different channel calculations');
     expect(h).toContain('about 7 min together');
-    expect(h).toContain('Up to 100 pairs start without this question.');
+    expect(h).toContain('Up to 100 calculations start without this question.');
     expect(h).toContain('12,043 bars · 1,231 calculations');
-    expect(h).toContain('Run all 1,231 pairs');
+    expect(h).toContain('Run all 1,231 calculations');
     expect(h).toContain('Change the ranges');
     expect(h).toContain('Testing the combinations takes extra time.');
   });

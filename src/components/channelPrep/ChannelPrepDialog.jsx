@@ -12,8 +12,8 @@ import '../watch/watch.css';
 
 /**
  * @param {Object} props
- * @param {{estimateSeconds: number, pairs?: number, maxPairs?: number, items: Array}} props.question more pairs than
- *   `maxPairs`: the same dialog tells the number of pairs too
+ * @param {{estimateSeconds: number, pairs?: number, maxPairs?: number, items: Array}} props.question more channel
+ *   calculations (`pairs`) than `maxPairs`: the same dialog tells their number too
  * @param {string} props.kind PREP_KIND
  * @param {(yes: boolean) => void} props.onDecide
  */
@@ -40,7 +40,7 @@ export default function ChannelPrepDialog({ question, kind, onDecide }) {
 
   const many = question.items.length > 5;
   const pairs = manyPairs(question);
-  const goText = pairs ? `Run all ${count(question.pairs)} pairs` : kind === PREP_KIND.OPTIMIZE ? 'Calculate and optimize' : 'Calculate and run';
+  const goText = pairs ? `Run all ${count(question.pairs)} calculations` : kind === PREP_KIND.OPTIMIZE ? 'Calculate and optimize' : 'Calculate and run';
   return (
     <div className="watch-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) no(); }}>
       <div ref={boxRef} className="watch-modal" role="alertdialog" aria-modal="true" aria-labelledby={`${id}-title`}

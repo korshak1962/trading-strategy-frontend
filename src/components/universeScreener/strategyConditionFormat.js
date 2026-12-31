@@ -12,6 +12,7 @@ import {
 } from '../../api/screenerApi';
 import { isMinWidthParam, minWidthParamLabel, MIN_WIDTH_PARAM_TOOLTIP } from '../strategyConstructor/channelMinWidth';
 import { confirmParamLabel, confirmParamTooltip } from '../strategyConstructor/channelConfirm';
+import { indicatorParamLabel, indicatorParamTooltip } from '../strategyConstructor/indicatorParams';
 
 // ---- states ----
 
@@ -689,7 +690,7 @@ export const strategyParamRows = (params, values) => {
       .map(([name, value]) => ({ name, value, def: null })),
   ].map((row) => ({
     ...row,
-    label: minWidthParamLabel(row.name) || confirmParamLabel(row.name) || row.name,
-    tooltip: isMinWidthParam(row.name) ? MIN_WIDTH_PARAM_TOOLTIP : confirmParamTooltip(row.name),
+    label: minWidthParamLabel(row.name) || confirmParamLabel(row.name) || indicatorParamLabel(row.name) || row.name,
+    tooltip: isMinWidthParam(row.name) ? MIN_WIDTH_PARAM_TOOLTIP : confirmParamTooltip(row.name) || indicatorParamTooltip(row.name),
   }));
 };

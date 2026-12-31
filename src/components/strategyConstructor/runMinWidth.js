@@ -24,6 +24,7 @@ import {
 } from './channelMinWidth';
 
 import { isConfirmParam } from './channelConfirm';
+import { isIndicatorParam } from './indicatorParams';
 
 const EPS = 1e-6; // the server keeps min / max / step as floats
 const OPTIMIZE = 'optimize';
@@ -762,7 +763,8 @@ export const fieldLine = (model, params, name, mode = 'backtest') => {
  */
 export const refusedParam = (problem, selected) => {
   // Confirm bars / Confirm width: the parameter, or the axis that carries the number
-  if (!minWidthParamOf(problem?.path) && !isConfirmParam(problem?.path) && !(problem?.reason === 'CHANNEL_CONFIRM_RANGE' && problem.path)) return null;
+  if (!minWidthParamOf(problem?.path) && !isConfirmParam(problem?.path) && !isIndicatorParam(problem?.path)
+    && !(problem?.reason === 'CHANNEL_CONFIRM_RANGE' && problem.path)) return null;
   const names = Object.keys(selected || {}).filter((name) => selected[name]?.[problem.path]);
   if (names.length !== 1) return null;
   return { strategyName: names[0], paramName: problem.path, text: problem.text.replace(/^(Backtest|Signals|Optimization|Screening) failed: /, '') };

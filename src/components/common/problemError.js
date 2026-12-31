@@ -16,9 +16,10 @@ export const withProblem = (text, problem = null) => ({
   text, path: strOrNull(problem?.path), reason: strOrNull(problem?.reason),
 });
 
-/** The reducer of an error state: null, a string or a `withProblem` object → null / `{text, path, reason}`. */
+/** The reducer of an error state: null, a string or a `withProblem` object → null / `{text, path, reason}`.
+ * `field` (a number of the run form the client refused, runRanges.js firstRangeProblem) is kept when there is one. */
 export const problemReducer = (_, action) => {
   if (action == null) return null;
   if (typeof action === 'string') return { text: action, path: null, reason: null };
-  return withProblem(action.text, action);
+  return { ...withProblem(action.text, action), ...(action.field ? { field: action.field } : {}) };
 };
