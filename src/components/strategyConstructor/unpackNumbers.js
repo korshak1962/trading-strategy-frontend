@@ -2,11 +2,13 @@
 //
 // Unpack: the indicator numbers (Coverage, …) of the two sides, as the server compared them. One number of a strategy
 // is used by all its rules, so where the sides differ the server keeps both: each side's number goes into its own
-// conditions. The dialog says so and offers one number for all instead. Names and units: the server's description. Pure.
-import { indicatorParamOf, listText, numberText } from './indicatorParams';
+// conditions. The dialog says so and offers one number for all instead. A number conditions do not have (the level
+// zones) cannot be kept twice: the server's `choices` then name only the sides, the target's is the default. Names and units: the server's description. Pure.
+import { indicatorParamOf, listText, namedNumber, numberText } from './indicatorParams';
 
 const STATES = Object.freeze(['FROM_SOURCE', 'FROM_TARGET', 'SAME', 'OWN', 'CHOOSE']);
-export const KEEP_BOTH = 'OWN';
+const KEEP_BOTH = 'OWN';
+const CHOICES = Object.freeze([KEEP_BOTH, 'TARGET', 'SOURCE']); // the first possible one is the default
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const sideOf = (x) => (x && typeof x === 'object' ? {
@@ -15,25 +17,45 @@ const sideOf = (x) => (x && typeof x === 'object' ? {
   ownValues: (Array.isArray(x.ownValues) ? x.ownValues : []).filter(isNum),
 } : null);
 
-/** UnpackDTO.indicatorParams → `{path: {state, target, source}}`; null on a server without them. */
+/** UnpackDTO.indicatorParams → `{path: {state, choices, target, source}}`; null on a server without them. */
 export const normalizeUnpackNumbers = (d) => {
   const rows = Object.entries(d && typeof d === 'object' ? d : {}).filter(([, x]) => STATES.includes(x?.state));
-  return rows.length ? Object.fromEntries(rows.map(([path, x]) => [path, { state: x.state, target: sideOf(x.target), source: sideOf(x.source) }])) : null;
+  // a server without `choices`: all three
+  const choicesOf = (x) => (Array.isArray(x.choices) ? CHOICES.filter((c) => x.choices.includes(c)) : CHOICES);
+  return rows.length ? Object.fromEntries(rows.map(([path, x]) => [path, { state: x.state, choices: choicesOf(x), target: sideOf(x.target), source: sideOf(x.source) }])) : null;
 };
 
 const nameOf = (path) => indicatorParamOf(path)?.name ?? path;
 
 /** The one number a side can give the whole strategy, null when its conditions have different ones. */
 const oneNumber = (side) => side?.value ?? (side?.ownValues.length === 1 ? side.ownValues[0] : null);
+/** The same of a number conditions do not have: a side that stores none has the default. */
+const sideNumber = (path, side) => oneNumber(side) ?? indicatorParamOf(path)?.start ?? null;
 
+/** The question of a number that cannot be kept twice: one side's number, the target's first. */
+const oneSideQuestion = (path, { choices, target, source }, targetName, sourceName) => {
+  const option = (key, side, sideName, whose) => (choices.includes(key) && sideNumber(path, side) != null ? [{
+    key, text: `${numberText(path, sideNumber(path, side))} for all, as in «${sideName}»: ${whose} rules may then trade differently`,
+  }] : []);
+  return {
+    path,
+    name: nameOf(path),
+    note: `${nameOf(path)} is one setting for the whole strategy, so both cannot be kept.`,
+    options: [...option('TARGET', target, targetName, 'the added'), ...option('SOURCE', source, sourceName, 'your existing')],
+  };
+};
+
+const axisText = (side) => (side.axis ? ` (${side.axis})` : '');
 /** "90 % ($Coverage)", "80 % / 95 %" */
 const sideText = (path, side) => (side?.value != null
-  ? `${numberText(path, side.value)}${side.axis ? ` (${side.axis})` : ''}`
+  ? `${numberText(path, side.value)}${axisText(side)}`
   : (side?.ownValues || []).map((x) => numberText(path, x)).join(' / '));
 
-/** The questions of the dialog: `[{path, name, options: [{key, text, hint?}]}]`, the first option is what happens without a choice. */
+/** The questions of the dialog: `[{path, name, note?, options: [{key, text, hint?}]}]`, the first option is what happens without a choice. */
 export const unpackNumberQuestions = (states, targetName, sourceName) => Object.entries(states || {})
-  .filter(([, x]) => x.state === 'CHOOSE').map(([path, { target, source }]) => {
+  .filter(([, x]) => x.state === 'CHOOSE').map(([path, x]) => {
+    if (!x.choices.includes(KEEP_BOTH)) return oneSideQuestion(path, x, targetName, sourceName);
+    const { target, source } = x;
     const name = nameOf(path);
     return {
       path,
@@ -52,22 +74,24 @@ export const unpackNumberQuestions = (states, targetName, sourceName) => Object.
         }]),
       ],
     };
-  });
+  }).filter((q) => q.options.length);
 
-/** The request part of the user's choices `{path: key}`, null when both numbers are kept everywhere. */
+/** The request part of the user's choices `{path: key}`, null when nothing but the default was picked. */
 export const unpackNumbersRequest = (choices) => {
   const picked = Object.entries(choices || {}).filter(([, c]) => c === 'TARGET' || c === 'SOURCE');
   return picked.length ? Object.fromEntries(picked) : null;
 };
 
-/** " · Coverage 80 %, from the source"; '' when the source brings none. */
+/** " · Coverage 80 %, from the source"; '' when the source brings none. Of a folded group only the changed numbers. */
 export const unpackNumbersFromSource = (states) => {
-  const rows = Object.entries(states || {}).filter(([, x]) => x.state === 'FROM_SOURCE' && x.source?.value != null);
-  return rows.length ? ` · ${listText(rows.map(([path, x]) => `${nameOf(path)} ${sideText(path, x.source)}`))}, from the source` : '';
+  const isDefault = (path, v) => { const s = indicatorParamOf(path); return !!s?.group && s.start === v; };
+  const rows = Object.entries(states || {})
+    .filter(([path, x]) => x.state === 'FROM_SOURCE' && x.source?.value != null && !isDefault(path, x.source.value));
+  return rows.length ? ` · ${listText(rows.map(([path, x]) => `${namedNumber(path, x.source.value)}${axisText(x.source)}`))}, from the source` : '';
 };
 
 const keptBoth = (dto) => Object.entries(dto?.indicatorParams || {})
-  .filter(([path, x]) => x.state === 'CHOOSE' && dto.definition?.indicatorParams?.values?.[path] == null);
+  .filter(([path, x]) => x.state === 'CHOOSE' && x.choices.includes(KEEP_BOTH) && dto.definition?.indicatorParams?.values?.[path] == null);
 
 /** "Coverage 90 %": the numbers the unpack writes into the target's own conditions, '' when none. */
 export const numbersIntoTarget = (dto) => listText(keptBoth(dto).filter(([, x]) => x.target?.value != null)

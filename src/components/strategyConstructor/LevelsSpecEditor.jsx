@@ -21,7 +21,10 @@ import { LEVELS_HELP, LEVELS_GROUPS } from '../../api/editorTexts';
 import ParamBlock from '../common/ParamBlock';
 import InfoTooltip from '../common/InfoTooltip';
 import { effectiveValue, fieldSummary, sweptAxes } from '../common/paramBlockFormat';
+import { useChannelMinWidth } from './ChannelMinWidthContext';
 import { levelsSpecOf } from './constructedFormat';
+import { useIndicatorSpecs } from './indicatorParams';
+import { focusNumberGroup } from './strategyNumbers';
 
 const num = 'p-1 border rounded text-sm w-20';
 const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo-300 text-indigo-900 font-mono';
@@ -116,6 +119,20 @@ export default function LevelsSpecEditor({
   const groups = LEVELS_GROUPS.filter((g) => g !== 'REARM').map((name) => ({ name, label: help[`group.${name}`] || name }));
   const fixed = (meta.fixedParams || []).map((f) => ({ name: f.name, label: f.label, value: f.value, tooltip: f.tooltip }));
 
+  // the numbers that decide which zones exist belong to the strategy, not to a condition: only the way there. Outside the
+  // strategy editor (no context), or on a server without them, nothing
+  const inEditor = useChannelMinWidth() != null;
+  const zoneGroups = [...new Map(useIndicatorSpecs().filter((s) => inEditor && s.group && s.path.startsWith('LEVELS.'))
+    .map((s) => [s.group.key, s.group])).values()];
+  const zonesLine = zoneGroups.length > 0 && (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500" data-testid={`${tid}-strategy-zones`}>
+      <span>Which zones exist is set for the whole strategy</span>
+      {zoneGroups.map((g) => (
+        <button key={g.key} type="button" className="text-xs text-blue-700 hover:underline" onClick={() => focusNumberGroup(g.key)}>{g.title}</button>
+      ))}
+    </div>
+  );
+
   const rearmBox = (rowProps) => (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded border border-amber-200 bg-amber-50/50 px-2 py-1"
       data-testid={`${tid}-rearm-box`}>
@@ -156,7 +173,7 @@ export default function LevelsSpecEditor({
       fields={fields}
       groups={groups}
       fixed={fixed}
-      topSlot={rearmBox}
+      topSlot={(rowProps) => <>{rearmBox(rowProps)}{zonesLine}</>}
       slotFields={tpField ? [tpField] : []}
       sameAsPrevious={sameAsPrevious}
       errorOpen={errorOpen}

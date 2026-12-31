@@ -15,7 +15,7 @@ import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
 import { CONFIRM_SEARCHED_TEXT, confirmAxesOf, confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
-import { indicatorParamLabel, isIndicatorParam, numbersOfAxis, searchedText } from './strategyConstructor/indicatorParams';
+import { flagText, indicatorParamLabel, isIndicatorParam, numbersOfAxis, searchedText } from './strategyConstructor/indicatorParams';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -197,7 +197,7 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
                   <td className="py-2 px-3 text-gray-600">{bestParamStrategy(p, constructed)}</td>
                   <td className="py-2 px-3" title={p.paramName}>{bestParamLabel(p)}</td>
                   <td className="py-2 px-3 text-right font-bold text-blue-700">
-                    {typeof p.value === 'number' ? p.value.toFixed(4) : p.value}
+                    {flagText(p.paramName, p.value) ?? (typeof p.value === 'number' ? p.value.toFixed(4) : p.value)}
                   </td>
                 </tr>
               ))}
