@@ -6,7 +6,7 @@ import { fromConstructedDTO } from '../../api/constructedApi';
 import { fetchLevelMapAsOf } from '../../api/indicatorApi';
 import IndicatorParamsDialog from '../../components/indicatorsChart/IndicatorParamsDialog';
 import {
-  itemsToStore, levelItemOfRequest, levelNumbersLine, levelNumbersToSend, levelPatchOfDialog, levelsRequestOf, sanitizeItems,
+  itemsToStore, itemsWithout, levelAddressProblem, levelItemOfRequest, levelNumbersLine, levelNumbersToSend, levelPatchOfDialog, levelsRequestOf, sanitizeItems,
 } from '../../components/indicatorsChart/indicatorSet';
 import { levelDraftErrors, levelNumbersOfDraft } from '../../components/indicatorsChart/levelZoneDraft';
 import { indicatorSpecs } from '../../components/strategyConstructor/indicatorParams';
@@ -112,4 +112,59 @@ it('from a strategy\'s result: the run\'s numbers without Min touches, its stren
   const route = { tab: 'channels', channels: req };
   expect(parseHash(formatHash(route), routeState(route)).channels).toEqual(req);
   expect(normalizeChannelsRequest(directChannelsRequest(req))).not.toHaveProperty('levels');
+});
+
+it('× on a run\'s or a link\'s Levels ends the view: one\'s own are back, a second × removes them', () => {
+  const own = item({ minStrength: 3, variant: 'PT_A' });
+  const sma = { id: 'b', kind: 'SMA', params: { n: 20 }, color: '#111', hidden: false };
+  const seen = levelItemOfRequest(own, { numbers: { [SWING]: 5 }, view: true });
+  expect(itemsWithout([sma, seen], 'a')).toEqual([sma, own]);
+  expect(itemsWithout([sma, own], 'a')).toEqual([sma]);
+  expect(itemsWithout([levelItemOfRequest({ ...own, params: own.params }, null), sma], 'b')).toEqual([own]);
+  const alone = levelItemOfRequest(null, { numbers: { [SWING]: 5 }, view: true });
+  expect(itemsWithout([alone, sma], alone.id)).toEqual([sma]);
+});
+
+it('Back to an entry with other numbers shows them and keeps the saved ones; Forward brings one\'s own', () => {
+  const now = item({ numbers: { [SWING]: 7 }, variant: 'PT_A' });
+  const back = levelItemOfRequest(now, { numbers: { [SWING]: 4 } });
+  expect(back.params).toMatchObject({ numbers: { [SWING]: 4 }, variant: 'PT_A' });
+  expect(levelNumbersLine(back, SPECS)).toBe('Swing bars 4 · for this view only');
+  expect(itemsToStore([back])).toEqual([now]);
+  expect(levelItemOfRequest(back, { numbers: { [SWING]: 7 } })).toEqual(now);
+  expect(levelItemOfRequest(now, { numbers: { [SWING]: 7 } })).toBe(now);
+  // the entry as it is written back, then a reload of it
+  const req = normalizeChannelsRequest({ ticker: 'SPY', from: '2024-01-01', to: '2024-06-01', levels: levelsRequestOf(back) });
+  expect(levelItemOfRequest(now, req.levels)).toEqual(back);
+});
+
+it('an address with a wrong number or an unknown name: named, the good numbers applied, one\'s own not', () => {
+  const own = item({ numbers: { [SWING]: 7, [WEEK]: 0 } });
+  const open = (tail) => parseHash(`#/channels?ticker=SPY&tf=DAY&from=2024-01-01&to=2024-06-01${tail}`).channels;
+  const req = open(`&${SWING}=abc&LEVELS.zones.nonsense=3&${TOUCHES}=2`);
+  const seen = levelItemOfRequest(own, req.levels);
+  expect(levelNumbersToSend(seen.params, SPECS)).toEqual({ [TOUCHES]: 2 });
+  expect(levelAddressProblem(seen, SPECS)).toContain(`not used: LEVELS.zones.nonsense (no such setting), Swing bars (${SWING}) = "abc" (not a number). `);
+  expect(levelAddressProblem(own, SPECS)).toBe('');
+
+  const only = levelItemOfRequest(own, open(`&${SWING}=`).levels); // nothing usable: the defaults, not one's own
+  expect(levelNumbersToSend(only.params, SPECS)).toBeNull();
+  expect(levelAddressProblem(only, null)).toContain(`${SWING} = "" (not a number)`);
+  const [checked] = sanitizeItems([only], []).items; // the registry has come
+  const route = { tab: 'channels', channels: { ...req, levels: levelsRequestOf(checked) } };
+  expect(parseHash(formatHash(route), routeState(route)).channels.levels.wrong).toEqual({ [SWING]: '' }); // a reload names it again
+  const nearest = { ...checked, ...levelPatchOfDialog(checked, { ...checked.params, nearestN: 9 }, SPECS) };
+  expect(itemsToStore([nearest])[0].params).toEqual({ ...own.params, nearestN: 9 });
+  const typed = levelPatchOfDialog(seen, { ...seen.params, numbers: { ...seen.params.numbers, [SWING]: 6 } }, SPECS);
+  expect(typed).toMatchObject({ view: undefined, params: { numbers: { [SWING]: 6, [TOUCHES]: 2 } } });
+  expect(typed.params.numbers).not.toHaveProperty(['LEVELS.zones.nonsense']);
+});
+
+it('a run that starts after the first stored bar: one line on the chip, only for its ticker and timeframe', () => {
+  const req = levelsRequestFromStrategy({ numbers: { [SWING]: 5 }, ticker: 'SPY', timeFrame: 'DAY', startDate: '2023-01-03T09:00:00', endDate: '2024-06-03T09:00:00' });
+  const seen = levelItemOfRequest(null, req.levels);
+  const line = (firstBar, over) => levelNumbersLine(seen, SPECS, { ticker: 'SPY', timeframe: 'DAY', firstBar, ...over });
+  expect(line('2000-01-03T09:00:00')).toBe('for this view only · history from 2000-01-03, the run from 2023-01-03: some zones can differ');
+  ['2023-01-03T09:00:00', null].forEach((first) => expect(line(first)).toBe('for this view only'));
+  expect(line('2000-01-03T09:00:00', { ticker: 'QQQ' })).toBe('for this view only');
 });

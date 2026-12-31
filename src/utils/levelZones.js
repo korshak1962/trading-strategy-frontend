@@ -102,11 +102,23 @@ export const clampChartNearestN = (value, fallback = 2) => {
  */
 export const levelNumbersOf = (raw) => {
   const rows = Object.entries(raw && typeof raw === 'object' ? raw : {})
-    .filter(([path, v]) => LEVEL_NUMBER_RE.test(path) && v !== '' && v != null && typeof v !== 'boolean' && Number.isFinite(Number(v)))
+    .filter(([path, v]) => isLevelNumber(path, v))
     .map(([path, v]) => [path, Number(v)]).sort(([a], [b]) => (a < b ? -1 : 1));
   return rows.length ? Object.fromEntries(rows) : null;
 };
 const LEVEL_NUMBER_RE = /^LEVELS(\.[A-Za-z0-9_]{1,40}){1,3}$/;
+const isLevelNumber = (path, v) => LEVEL_NUMBER_RE.test(path) && v != null && typeof v !== 'boolean' && String(v).trim() !== '' && Number.isFinite(Number(v));
+
+/** The other `LEVELS.` entries of an address `{path: text}`: no number, or no name of a setting; null when there is none. */
+export const wrongLevelNumbersOf = (raw) => {
+  const rows = Object.entries(raw && typeof raw === 'object' ? raw : {})
+    .filter(([path, v]) => path.startsWith('LEVELS.') && !isLevelNumber(path, v))
+    .map(([path, v]) => [path, String(v ?? '')]).sort(([a], [b]) => (a < b ? -1 : 1));
+  return rows.length ? Object.fromEntries(rows) : null;
+};
+
+/** A level detection variant id. */
+export const LEVEL_VARIANT_RE = /^[A-Za-z0-9_]{1,64}$/;
 
 /**
  * Min touches is a filter on the Indicators Chart: it hides zones as soon as it is sent, also at its default. That

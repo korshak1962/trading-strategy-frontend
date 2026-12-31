@@ -41,7 +41,7 @@ import { useChannelsOverlay } from './useChannelsOverlay';
 import { intervalsChipState, useIntervalsOverlay } from './useIntervalsOverlay';
 import {
   CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, changedLevelNumbers, channelParamsOfDialog, channelTimeframes,
-  detectorApiParams, effectiveLevelVariant, hasViewConfirm, isBuiltIn, itemLabel, LEVEL_VIEW_TEXT, levelNumbersLine, levelNumbersToSend, levelPatchOfDialog, levelsLabel, levelsRequestOf, nextColor, specOf, volumeProfileLabel,
+  detectorApiParams, effectiveLevelVariant, hasViewConfirm, isBuiltIn, itemLabel, LEVEL_VIEW_TEXT, levelAddressProblem, levelNumbersLine, levelNumbersToSend, levelPatchOfDialog, levelsLabel, levelsRequestOf, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
 import {
   INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, nextDisplaySeries, otherMarketNote, rateChipState,
@@ -647,7 +647,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         });
       } else if (item.kind === LEVELS) {
         out.push({ item, label: levelsLabel(item.params, effectiveLevelVariant(item.params, levelVariants.list)), color: 'var(--ws-level-zone-border)', ...levelsChipState(levels, levelZonesShown, active, item.params.minStrength),
-          note: levelNumbersLine(item, zoneSpecs), noteTitle: item.view ? LEVEL_VIEW_TEXT : changedLevelNumbers(item.params.numbers, zoneSpecs) });
+          note: levelNumbersLine(item, zoneSpecs, meta && { ticker: active?.ticker, timeframe: active?.tf, firstBar: meta.firstBar }), noteTitle: item.view ? LEVEL_VIEW_TEXT : changedLevelNumbers(item.params.numbers, zoneSpecs) });
       } else if (item.kind === VOLUME_PROFILE) {
         const loadedPrices = active && pricesKey === activeKey && prices.length > 0;
         let message = null;
@@ -667,7 +667,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       }
     }
     return out;
-  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, zoneSpecs, active, activeKey, pricesKey, prices, volumeState, yields]);
+  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, zoneSpecs, meta, active, activeKey, pricesKey, prices, volumeState, yields]);
+
+  const levelsProblem = levelAddressProblem(levelsItem, zoneSpecs);
 
   // ---- stale SMA tail (Q3) ----
   const staleKey = (n) => `${active?.ticker}|${active?.tf}|${n}`;
@@ -771,7 +773,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const submitDialog = (patch) => {
     if (!dialog) return;
     if (dialog.itemId && dialog.kind === CHANNELS) set.update(dialog.itemId, { ...patch, params: channelParamsOfDialog(channelsItem?.params, patch.params) });
-    else if (dialog.itemId && dialog.kind === LEVELS) set.update(dialog.itemId, levelPatchOfDialog(levelsItem, patch.params));
+    else if (dialog.itemId && dialog.kind === LEVELS) set.update(dialog.itemId, levelPatchOfDialog(levelsItem, patch.params, zoneSpecs?.length ? zoneSpecs : null));
     else if (dialog.itemId) set.update(dialog.itemId, patch);
     else if (isBuiltIn(dialog.kind)) set.add({ kind: dialog.kind, params: patch.params, hidden: false });
     else set.add({ kind: dialog.kind, params: patch.params, color: patch.color, hidden: false, ...addFields(dialog.kind) });
@@ -921,6 +923,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           <button type="button" className="ic-chip__btn" onClick={set.dismissNotice} aria-label="Dismiss">×</button>
         </div>
       )}
+      {levelsProblem && <div className="ic-notice" data-testid="ic-levels-address" role="alert">{levelsProblem}</div>}
       {rateLoad.text && rateLoad.phase !== 'LOADED' && (
         <div className="ic-notice" data-testid="ic-rate-load" data-phase={rateLoad.phase} role={rateLoad.phase === 'FAILED' ? 'alert' : 'status'}>
           <span>

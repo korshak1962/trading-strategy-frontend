@@ -82,7 +82,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           >
             {item.hidden ? '◌' : '●'}
           </button>
-          <button type="button" className="ic-chip__btn" onClick={() => onRemove(item.id)} title="Remove" aria-label={`Remove ${label}`} data-testid="ic-chip-remove">×</button>
+          <button type="button" className="ic-chip__btn" onClick={() => onRemove(item.id)} title={item.view?.own ? 'End this view: your own Levels settings come back' : 'Remove'} aria-label={`Remove ${label}`} data-testid="ic-chip-remove">×</button>
         </div>
       ))}
     </div>

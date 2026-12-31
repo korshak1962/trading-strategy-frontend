@@ -314,6 +314,7 @@
   padding: 60px 16px 16px;
   background: var(--tv-shadow-strong);
   overflow-y: auto;
+  scroll-padding-bottom: 70px; /* a focused field stays above the buttons */
 }
 
 .ic-dialog {
@@ -374,6 +375,13 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  /* a dialog taller than the window scrolls under its buttons */
+  position: sticky;
+  bottom: -16px;
+  margin: -12px -20px -18px;
+  padding: 12px 20px 18px;
+  background: var(--tv-page);
+  border-radius: 0 0 8px 8px;
 }
 
 .ic-dialog .ta-params-panel {

@@ -32,7 +32,7 @@ import { isTimeframe } from '../api/timeframes';
 import { CHART_DETECTOR_DEFAULTS } from '../components/channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../components/channelExplorer/format';
 import { channelFetchTimeFrame, detectParamsFromSource } from '../utils/channelLayer';
-import { levelNumbersOf } from '../utils/levelZones';
+import { LEVEL_VARIANT_RE, levelNumbersOf, wrongLevelNumbersOf } from '../utils/levelZones';
 import { confirmPairOfParams, confirmParams, effectiveConfirm } from '../components/strategyConstructor/channelConfirmUnits';
 
 export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloader', 'watchlist'];
@@ -53,18 +53,32 @@ const validDate = (v) => (typeof v === 'string' && DATE_RE.test(v) ? v : null);
 
 const strengthOf = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
 
+/** The run a view shows the zones of: `{ticker, timeframe, from}`, `from` = the day of its first bar. */
+const normalizeRun = (run) => {
+  const from = validDate(run?.from);
+  return from && typeof run.ticker === 'string' && isTimeframe(run.timeframe) ? { ticker: run.ticker.toUpperCase(), timeframe: run.timeframe, from } : null;
+};
+
 /**
- * The Levels a request asks for `{numbers, view?, minStrength?, runMinTouches?}`, null when it names no zone number (the
- * viewer's own Levels stay). `view`: they came from a strategy's run or a link and are not remembered; `runMinTouches`:
- * the run's Min touches when it is not the default, only to say that it is not applied.
+ * The Levels a request asks for `{numbers, view?, minStrength?, runMinTouches?, variant?, run?, wrong?}`, null when it
+ * names no zone number (the viewer's own Levels stay). `view`: they came from a strategy's run or a link and are not
+ * remembered; `runMinTouches`: the run's Min touches when it is not the default, only to say that it is not applied;
+ * `wrong` {name: text}: what an address has in place of a number. It stays in the address, so a reload names it again.
  */
 const normalizeLevels = (raw) => {
   const numbers = levelNumbersOf(raw?.numbers);
-  if (!numbers) return null;
-  return raw.view === true
-    ? { numbers, view: true, minStrength: strengthOf(raw.minStrength), runMinTouches: strengthOf(raw.runMinTouches) } : { numbers };
+  if (raw?.view !== true) return numbers && { numbers };
+  const wrong = wrongLevelNumbersOf({ ...raw.wrong, ...raw.numbers });
+  if (!numbers && !wrong) return null;
+  const run = normalizeRun(raw.run);
+  return {
+    numbers: numbers ?? {}, view: true, minStrength: strengthOf(raw.minStrength), runMinTouches: strengthOf(raw.runMinTouches),
+    ...(typeof raw.variant === 'string' && LEVEL_VARIANT_RE.test(raw.variant) ? { variant: raw.variant } : {}),
+    ...(run ? { run } : {}),
+    ...(wrong ? { wrong } : {}),
+  };
 };
-const levelsInAddress = (levels) => (levels ? JSON.stringify([levels.numbers, levels.minStrength ?? null]) : '');
+const levelsInAddress = (levels) => (levels ? JSON.stringify([levels.numbers, levels.wrong ?? null, levels.minStrength ?? null]) : '');
 
 /**
  * A Channels / Indicators Chart request {ticker, from, to, timeframes, params,
@@ -174,7 +188,8 @@ export const levelsRequestFromStrategy = (source) => normalizeChannelsRequest({
   to: `${String(source?.endDate || '').slice(0, 10)}T23:59:59`,
   timeframes: [source?.timeFrame],
   withChannels: false,
-  levels: { numbers: source?.numbers, view: true, minStrength: source?.minStrength, runMinTouches: source?.runMinTouches },
+  levels: { numbers: source?.numbers, view: true, minStrength: source?.minStrength, runMinTouches: source?.runMinTouches,
+    run: { ticker: source?.ticker, timeframe: source?.timeFrame, from: String(source?.startDate || '').slice(0, 10) } },
 });
 
 /** Stable identity of a detection request: equal keys = the same detection. */
@@ -272,7 +287,7 @@ export const formatHash = (route) => {
     if (!r) return '#/channels';
     const q = new URLSearchParams({ ticker: r.ticker, tf: r.timeframes.join(','), from: r.from, to: r.to });
     if (!r.withChannels) q.set('ch', '0');
-    Object.entries(r.levels?.numbers || {}).forEach(([path, v]) => q.set(path, String(v)));
+    Object.entries({ ...r.levels?.numbers, ...r.levels?.wrong }).forEach(([path, v]) => q.set(path, String(v)));
     if (r.levels?.minStrength != null) q.set('minStrength', String(r.levels.minStrength));
     return `#/channels?${q.toString()}`;
   }

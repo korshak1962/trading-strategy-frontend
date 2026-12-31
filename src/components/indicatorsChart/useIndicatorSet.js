@@ -5,7 +5,7 @@
 // dropped with a visible notice), saved on every change.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CHANNELS, LEVELS, channelParamsOfRequest, levelItemOfRequest, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
+  CHANNELS, LEVELS, channelParamsOfRequest, levelItemOfRequest, itemsWithout, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
 } from './indicatorSet';
 
 /**
@@ -43,7 +43,7 @@ export function useIndicatorSet(descriptors) {
   }, []);
 
   const remove = useCallback((id) => {
-    setItems((prev) => prev.filter((it) => it.id !== id));
+    setItems((prev) => itemsWithout(prev, id));
   }, []);
 
   const toggleHidden = useCallback((id) => {
