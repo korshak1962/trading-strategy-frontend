@@ -9,6 +9,7 @@
 // search-space <-> form mapping (Apply changes min / max / step only, Q3) and the provisional
 // clean rule (§5.3).
 
+import { withParamValue } from '../../utils/paramRange';
 import { isNum, shortStrategy } from '../stability/stabilityFormat';
 import { parseConstructedKey } from '../strategyConstructor/constructedFormat';
 
@@ -287,7 +288,10 @@ export const formMatchesSearchSpace = (selectedStrategies, searchSpace) => {
     }));
 };
 
-/** Default min / max / step of the form's params from available-strategies ("Revert to defaults"). */
+/**
+ * Default min / max / step of the form's params from available-strategies ("Revert to defaults"). A parameter that is
+ * fixed by default is fixed at the form's Value.
+ */
 export const withDefaultRanges = (selectedStrategies, availableStrategies) => {
   const byName = Object.fromEntries((availableStrategies || []).map((s) => [s.name, s]));
   const next = {};
@@ -296,7 +300,7 @@ export const withDefaultRanges = (selectedStrategies, availableStrategies) => {
     next[name] = {};
     Object.entries(params || {}).forEach(([paramName, p]) => {
       const d = defs[paramName];
-      next[name][paramName] = d ? { ...p, min: d.min, max: d.max, step: d.step } : { ...p };
+      next[name][paramName] = d ? withParamValue({ ...p, min: d.min, max: d.max, step: d.step }, p.value ?? d.value) : { ...p };
     });
   });
   return next;

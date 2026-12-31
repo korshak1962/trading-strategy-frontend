@@ -13,6 +13,7 @@ import TabPane from './components/TabPane';
 import { channelsRequestFromScreener, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
+import { withParamValue } from './utils/paramRange';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
@@ -746,7 +747,7 @@ const App = () => {
     setScreeningView(null);
     optConfigRef.current = null;
     try {
-      // More pairs of Confirm bars and Confirm width than run without a question: the server asks, unless the user said yes above
+      // More channel calculations than run without a question: the server asks, unless the user said yes above
       const res = await startWithQuestion((opts) => startOptimization(config, opts),
         (question) => channelPrep.ask({ kind: 'optimize', question }), go === CONFIRMED);
       if (!res) { setLoading(false); return; }
@@ -1066,7 +1067,9 @@ const App = () => {
         ...prev[strategyName],
         [paramName]: {
           ...prev[strategyName][paramName],
-          [field]: field === 'timeframe' ? value : Number(value)
+          // a fixed parameter (Min = Max) is one number: Optimize then runs with the number typed in Backtest
+          ...(field === 'value' ? withParamValue(prev[strategyName][paramName], Number(value))
+            : { [field]: field === 'timeframe' ? value : Number(value) })
         }
       }
     }));

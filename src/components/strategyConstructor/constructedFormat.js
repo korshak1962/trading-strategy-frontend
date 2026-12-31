@@ -28,6 +28,7 @@ import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
 } from './channelMinWidth';
+import { inSpecOrder, isIndicatorParam } from './indicatorParams';
 import { confirmAxisErrors, confirmAxisUsage, confirmSignature, isConfirmParam, newChannelConfirm, validateChannelConfirm } from './channelConfirm';
 import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
@@ -450,7 +451,8 @@ export const axisHintFor = (suffix, condition = null) => {
 
 /**
  * Params of one constructed strategy grouped: axes first (`{rule: 'axes'}`, in the order the
- * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width, then Confirm bars and Confirm width), then by rule (`{rule: <id>}`), others last
+ * backend lists them = the definition's order), the strategy's settings (`{rule: 'settings'}`: Min channel width, then Confirm bars and Confirm width, then the other
+ * numbers of its indicators), then by rule (`{rule: <id>}`), others last
  * (`{rule: null}`).
  */
 export const groupThresholds = (params) => {
@@ -458,11 +460,13 @@ export const groupThresholds = (params) => {
   const axes = [];
   const settings = [];
   const confirm = [];
+  const indicator = [];
   const other = [];
   Object.entries(params || {}).forEach(([name, p]) => {
     if (isAxisName(name)) { axes.push([name, p]); return; }
     if (isMinWidthParam(name)) { settings.push([name, p]); return; }
     if (isConfirmParam(name)) { confirm.push([name, p]); return; }
+    if (isIndicatorParam(name)) { indicator.push([name, p]); return; }
     const t = parseThresholdName(name);
     if (!t) { other.push([name, p]); return; }
     if (!groups.has(t.rule)) groups.set(t.rule, []);
@@ -478,6 +482,7 @@ export const groupThresholds = (params) => {
   }));
   // stage 3 (architect §6): the strategy's settings (Min channel width) after the axes, before the rules
   settings.push(...confirm.sort((a, b) => b[0].localeCompare(a[0]))); // bars, then width
+  settings.push(...inSpecOrder(indicator));
   if (settings.length) out.unshift({ rule: 'settings', entries: settings });
   if (axes.length) out.unshift({ rule: 'axes', entries: axes });
   if (other.length) out.push({ rule: null, entries: other });

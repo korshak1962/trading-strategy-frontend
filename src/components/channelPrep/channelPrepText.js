@@ -43,24 +43,24 @@ export const prepPercent = (job) => {
   return job.done >= job.total ? 100 : Math.min(99, Math.max(0, Math.round((job.done / job.total) * 100)));
 };
 
-/** The search has more pairs of Confirm bars and Confirm width than run without a question. */
+/** The search needs more channel calculations (`pairs`: one per set of channel numbers) than run without a question. */
 export const manyPairs = (question) => question?.pairs != null && question.pairs > maxPairsOf(question);
-/** The number of pairs up to which nobody asks: the answer's, else the server's meta. */
+/** The number of calculations up to which nobody asks: the answer's, else the server's meta. */
 const maxPairsOf = (question) => question.maxPairs ?? confirmMeta()?.maxPairs ?? Infinity;
 
-/** The paragraphs about the pairs, above the list; [] when they need no question. */
+/** The paragraphs about the calculations, above the list; [] when they need no question. */
 export const pairsTexts = (question) => {
   if (!manyPairs(question)) return [];
   const time = aboutTime(question.estimateSeconds);
   return [
-    `Each pair of Confirm bars and Confirm width needs its own channel calculation${time ? `: ${time} together` : ''}. `
-      + `Up to ${count(maxPairsOf(question))} pairs start without this question.`,
-    'To make it shorter, go back and use a larger Step or a narrower range. The more pairs you try, the easier the best one fits only this history.',
+    `Each combination of the channel numbers you search needs its own channel calculation${time ? `: ${time} together` : ''}. `
+      + `Up to ${count(maxPairsOf(question))} calculations start without this question.`,
+    'To make it shorter, go back and use a larger Step or a narrower range. The more combinations you try, the easier the best one fits only this history.',
   ];
 };
 
 export const questionTitle = (question) => {
-  if (manyPairs(question)) return `This search has ${count(question.pairs)} pairs of Confirm bars and Confirm width`;
+  if (manyPairs(question)) return `This search needs ${count(question.pairs)} different channel calculations`;
   const time = aboutTime(question?.estimateSeconds);
   return time ? `Finding channels will take ${time}` : 'Finding channels will take a while';
 };
@@ -70,9 +70,9 @@ export const questionTexts = (kind, question = null) => {
   const out = [];
   if (kind === PREP_KIND.SCREENING) out.push('Testing the samples takes extra time.');
   if (kind === PREP_KIND.OPTIMIZE) out.push('Testing the combinations takes extra time.');
-  // very many pairs can push each other out: nothing is promised about the next run
+  // very many calculations can push each other out: nothing is promised about the next run
   if (!manyPairs(question)) out.push('The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger Min channel width are fast. '
-    + 'A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other Confirm bars or another Confirm width.');
+    + 'A smaller Min channel width, or one in the other unit (% or × ATR), needs a new calculation, and so do other numbers that decide what a channel is, such as Confirm bars, Confirm width or Coverage.');
   out.push('A later start date does not make it shorter: channels always use the whole price history.');
   return out;
 };

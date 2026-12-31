@@ -123,6 +123,7 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 - **Max**: "Upper bound of the grid-search range tried for this parameter."
 - **Step**: "Increment between successive values tried within the Min–Max range."
 - **Min = Max** fixes the parameter: it is not swept. This is how you exclude a parameter from the search.
+- A fixed parameter is one number: change its value in Backtest, and in Optimize its **Min** and **Max** are that number too. A range (**Min** below **Max**) stays as it is when you change the value.
 
 **Built-in strategies** (the list comes from the server; descriptions are those of the parameter tooltips):
 
@@ -169,6 +170,7 @@ A strategy built in the Strategy constructor (see [constructor.md](constructor.m
 - an attempts line: "N versions · vX on TICKER TF: B backtests, O optimizations" (how many times this version was run on this ticker and time frame; previews and Signals are not counted). It reminds you how much searching has been done on the same data.
 - **Min channel width:** every constructed strategy whose own rules read a channel has it as a parameter, first in the group **Strategy settings**: "Min channel width, %" (or "Min channel width, × ATR"; an own number of a timeframe is "Min channel width, Week, %"). The unit is in the label and cannot be changed here. For a strategy saved before the setting existed, the box shows the width its conditions were saved with. Leave it and the result is the same as before. Change it and all rules of this run, entries and exits, read channels from the new width; the saved strategy does not change. If its conditions were saved with different widths, the box is empty and says so, for example "5 % and 10 %, set in each condition. A number here is used for all of them."; clear the box to return to them. In Optimize such an empty field needs both **Min** and **Max**, or neither. It is fixed at the strategy's number; in Optimize it sits in **fixed thresholds (n)**, where you can type a range for one run without a new version. If you linked it to an axis in the Constructor (**$MinChannelWidth**), it is listed under **Axes (linked parameters)** instead, with the axis range. Tooltip: "The narrowest channel the strategy may read, for all its rules. In Optimize every value may read other channels. Neighbouring values can give very different results: then the best one is not reliable." For a strategy saved before the setting existed, the tooltip starts with one more part, for example: "This strategy was saved with 10 % in the Channel detector of each condition. Change it here to use another width for all its rules in this run; the saved strategy stays as it is." or, with different widths, "The conditions of this strategy were saved with 5 % and 10 %. Type a number to use one width for all its rules in this run; the saved strategy stays as it is." A value or range outside the limits shows a red line at the row before the run: "Min channel width must be 1 × ATR or more.", "Min channel width: Min and Max must be from 0 to below 100 %.", "Min channel width can take at most 40 values in one search. Use a larger step." A case saved before the number became a parameter opens with the strategy's own number as its "Min channel width" parameter, like any other parameter.
 - **Confirm bars** and **Confirm width (× ATR)**: right after **Min channel width**, for the same strategies. They say how long and how wide a new channel must be before the rules read it (see [Confirm bars and Confirm width](constructor.md#confirm-bars-and-confirm-width)). The boxes show the strategy's numbers; a strategy saved before the setting existed shows 10 and 5. Leave them and the result is the same as before. Change them to try other numbers in this run; the saved strategy does not change. Conditions of a linked filter keep the filter's numbers. In Optimize both are fixed and stand in **fixed thresholds (n)**, where you can give them a **Min**, **Max** and **Step** for one run without a new version. If you linked a number to an axis in the Constructor (**$ConfirmBars**, **$ConfirmWidth**), it is listed under **Axes (linked parameters)** instead. How to search them and what it costs: [3.2.1](#321-searching-confirm-bars-and-confirm-width). A wrong number shows a red line: "Confirm bars must be a whole number, 5 or more.", "Confirm width must be 1 × ATR or more.", and for a range, for example, "Confirm bars: Min and Max must be whole numbers, 5 or more.", "Confirm bars: Step must be a whole number.", "Confirm width: Min must be 1 × ATR or more."
+- **Coverage, %**, **Min channel length, bars** and **Min age, bars**: after the confirmation numbers, for the same strategies. See [2.5.1](#251-indicator-settings-coverage-min-channel-length-min-age).
 - *Min channel width of several timeframes.* When a run reads channels of several timeframes, a grey line under the number names those that use it: "For Hour, Day and Week channels.".
   - **+ Own number** gives one timeframe its own number for this run; the saved strategy does not change. The new box is empty and shows the common number in grey: empty means the common number. **Remove** under it takes it away.
   - A number stored in the strategy has no **Remove**. Clear its box, and the common number is written there.
@@ -193,6 +195,22 @@ A strategy built in the Strategy constructor (see [constructor.md](constructor.m
 - Constructed strategies have no per-parameter time-frame selector: each condition carries its own time frame.
 
 On the result's **Summary** tab a **Constructed strategies** card shows "Thresholds in sweep: K · trades: T · T/K = x". Below 10 trades per swept threshold it warns: "Fewer than 10 trades per threshold in sweep (T trades for K thresholds): the best values are likely fitted to noise. …"
+
+#### 2.5.1 Indicator settings: Coverage, Min channel length, Min age
+
+These are numbers the channels of the strategy are calculated and read with. They stand in the group **Strategy settings** of a constructed strategy whose own rules read a channel. You can change them for a run in Backtest and Signals and search them in Optimize. A change holds for all rules of the run, entries and exits, and wins over the number stored in a condition. The saved strategy does not change; a saved case keeps the changed number. Conditions of a linked filter keep the filter's own numbers.
+
+- **Coverage, %** (above 50, up to 100): the share of the bars' highs and lows a channel must contain. Lower gives narrower channels with more bars sticking out. It is very sensitive: one percent more or less gives another current channel on about one daily bar in seven.
+- **Min channel length, bars** (2 to 1000, whole): the shortest channel. With usual settings it changes almost nothing, because a channel must first be confirmed. Searching it is rarely useful.
+- **Min age, bars** (0 to 500, whole): a younger channel is skipped and the wider one around it is read.
+
+**What the box shows.** The number of the strategy, or the one all its conditions have. Leave it and the result is the same as before. If the conditions have different numbers, the box is empty and a grey line says so, for example "10 bars and 30 bars, set in each condition. A number here is used for all of them." Clear a box you changed to return to the strategy's number, or to the numbers of its conditions.
+
+**In Optimize** the three are fixed and stand in **fixed thresholds (n)**. Open it and type **Min**, **Max** and **Step** to search one. In an empty box the first number you type fills both **Min** and **Max**; then change the other one. Clearing **Min** or **Max** removes the range. What a search costs: [3.2.1](#321-searching-confirm-bars-and-confirm-width).
+
+If a number is linked to an axis, it has no box of its own: change the axis under **Axes (linked parameters)**. A wrong number shows a red line, for example "Coverage must be above 50 and at most 100 %." or "Min age must be a whole number from 0 to 500 bars."
+
+**Do not trust a single best value.** Neighbouring values can give quite different trades. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
 
 ### 2.6 Run button and form errors
 
@@ -221,7 +239,7 @@ A strategy with channel conditions needs the channel of every bar, over the whol
 - **Not now** (also Escape, ✕ or a click outside): nothing is run, the form and the previous result stay.
 - **Calculate and run**: the calculation starts, and the run follows by itself.
 
-The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger **Min channel width** are fast, and new bars after a download add only a moment. A smaller **Min channel width**, or one in the other unit (% or × ATR), needs a new calculation; so do other **Confirm bars** or another **Confirm width**, and so does the first run after a restart of the app. Very many other runs can also push the channels out. A later start date does not make it shorter: channels always use the whole price history.
+The channels are then remembered: runs with other entry and exit numbers, an earlier end date or a larger **Min channel width** are fast, and new bars after a download add only a moment. A smaller **Min channel width**, or one in the other unit (% or × ATR), needs a new calculation; so do other numbers that decide what a channel is (**Confirm bars**, **Confirm width**, **Coverage**, **Min channel length**), and so does the first run after a restart of the app. Very many other runs can also push the channels out. A later start date does not make it shorter: channels always use the whole price history.
 
 **While it works** a card above the previous result shows the timeframe, the bars done, the time passed and about how much is left. A shorter calculation starts without a question; the card appears when it takes more than a second.
 - **Cancel** stops the calculation: "Cancelled. Nothing was run; the previous result is unchanged."
@@ -232,7 +250,7 @@ The channels are then remembered: runs with other entry and exit numbers, an ear
 - "The calculation was lost because the server restarted. Press Run Backtest again.": do what it says.
 - "Channels could not be calculated: …": the text says why; nothing was run.
 
-**In Optimize** the question is the same, with **Calculate and optimize**. The time is for the channels only; testing the combinations takes extra time. A search over **Min channel width** costs about as much channel time as one width; over **Confirm bars** or **Confirm width** every pair is a calculation of its own, and the list says how many ("12,043 bars · 20 calculations"). The channels are remembered as after a Backtest. A search with more than 100 pairs shows the question with the number of pairs in it, see [3.2.1](#321-searching-confirm-bars-and-confirm-width). There is no second card: see 3.3.
+**In Optimize** the question is the same, with **Calculate and optimize**. The time is for the channels only; testing the combinations takes extra time. A search over **Min channel width** costs about as much channel time as one width; over **Confirm bars** or **Confirm width** every pair is a calculation of its own, over **Coverage** or **Min channel length** every value, and the list says how many ("12,043 bars · 20 calculations"). The channels are remembered as after a Backtest. A search with more than 100 calculations shows the question with their number in it, see [3.2.1](#321-searching-confirm-bars-and-confirm-width). There is no second card: see 3.3.
 
 ---
 
@@ -269,15 +287,17 @@ These two numbers say from when a new channel is final (see [constructor.md](con
 - *For one run:* open **fixed thresholds (n)** of the strategy and type **Min**, **Max** and **Step** of **Confirm bars** and / or **Confirm width (× ATR)**, for example 5, 15, 5 and 2, 5, 1. A number that is fixed keeps Min = Max.
 - *For good:* press **link** next to the number in the Constructor and set the range of its axis.
 
-**What it costs.** Every *pair* of the two numbers needs its own calculation of the channels over the whole price history: 3 values of bars and 4 of width are 12 calculations. All other parameters, **Min channel width** included, reuse the channels of a pair. As a rough guide, 20 pairs take about a second on Day, about 10 seconds on Hour and several minutes on a long 5 Min history.
+**What it costs.** Every *pair* of the two numbers needs its own calculation of the channels over the whole price history: 3 values of bars and 4 of width are 12 calculations. A range of **Coverage** or **Min channel length** multiplies them again: 10 values of coverage, 5 of bars and 4 of width are 200. All other parameters, **Min channel width** and **Min age** included, reuse the channels already calculated. As a rough guide, 20 pairs take about a second on Day, about 10 seconds on Hour and several minutes on a long 5 Min history.
 
-**More than 100 pairs.** The app asks before it starts: "This search has 231 pairs of Confirm bars and Confirm width", with the estimated time for the channels. It is one question, also when the calculation is long.
-- **Run all 231 pairs**: the search starts with all of them. 100 is not a limit, only the number up to which nobody asks. Your answer holds for this run; the next search with more than 100 pairs asks again, and nothing is stored with the strategy or the case.
+A low **Coverage** takes longer than the estimate says: at 80 % a calculation can take about twice as long.
+
+**More than 100 calculations.** The app asks before it starts: "This search needs 231 different channel calculations", with the estimated time for the channels. It counts every combination of the channel numbers you search, whichever they are. It is one question, also when the calculation is long.
+- **Run all 231 calculations**: the search starts with all of them. 100 is not a limit, only the number up to which nobody asks. Your answer holds for this run; the next search with more than 100 asks again, and nothing is stored with the strategy or the case.
 - **Change the ranges** (also Escape, ✕ or a click outside): nothing is started and the form stays. Use a larger **Step** or a narrower range.
 
 **Screen parameters** asks the same question.
 
-While a large search runs, "Finding channels on … bars" can appear again between the combinations: the channels of the next pair are being found. **Stop** works then too.
+While a large search runs, "Finding channels on … bars" can appear again between the combinations: the next channels are being found. **Stop** works then too.
 
 **The risk.** The two numbers define what a channel is, so another pair gives other entries and exits everywhere. Among many pairs one always looks good on the history you searched, often by luck. Search few, widely spaced values first. Trust a pair only if its neighbours give similar results and if it also holds on another period and on other tickers.
 
@@ -302,7 +322,7 @@ Messages:
 
 The results header reads **Optimization Results for TICKER**. Tabs: **Best Parameters** (Optimize only), **Summary**, **Performance**, **Trades**, **Intervals** (US tickers), and **Channels** when stability was on.
 
-- **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination. The Min channel width of a constructed strategy is the row "Min channel width, %" (or its axis, "$MinChannelWidth"). When it had a range, a grey line under the table says: "Min channel width was searched. Before you trust the best value, run Backtest with the values next to it. If the results are very different, the best value is not reliable." After a search over **Confirm bars** or **Confirm width** the table has the found pair (or its axes), and a line says: "Confirm bars or Confirm width was searched. The best pair fits this one history. Before you trust it, run Backtest with the pairs next to it, on another period and on other tickers. If the results are very different, the best pair is not reliable." A saved case keeps the pair. The result chart shows the channels of the best values. A length in days says so: "R1 · 1 · left length, days".
+- **Best Parameters**: table **Strategy | Parameter | Value** (4 decimals) of the winning combination. The Min channel width of a constructed strategy is the row "Min channel width, %" (or its axis, "$MinChannelWidth"). When it had a range, a grey line under the table says: "Min channel width was searched. Before you trust the best value, run Backtest with the values next to it. If the results are very different, the best value is not reliable." After a search over **Confirm bars** or **Confirm width** the table has the found pair (or its axes), and a line says: "Confirm bars or Confirm width was searched. The best pair fits this one history. Before you trust it, run Backtest with the pairs next to it, on another period and on other tickers. If the results are very different, the best pair is not reliable." A saved case keeps the pair. After a search over **Coverage**, **Min channel length** or **Min age** a similar line names the searched numbers. The result chart shows the channels of the best values. A length in days says so: "R1 · 1 · left length, days".
 - The other tabs show the full result of that combination, as a Backtest would (see section 4). The Summary says "Next-bar trigger prices: run the best combination as a Backtest to see them."
 
 ### 3.5 Overfitting: read this before trusting an optimum

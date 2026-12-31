@@ -59,6 +59,7 @@ import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
 import { CONFIRM_FALLBACK, confirmPairOf, normalizeChannelConfirmMeta, rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
+import { rememberIndicatorTree } from '../components/strategyConstructor/indicatorParams';
 import { channelConfirmOnLoad, normalizeUnpackConfirm, toChannelConfirmDTO } from '../components/strategyConstructor/channelConfirm';
 import {
   channelMinWidthOnLoad, normalizeUnpackMinWidth, toChannelMinWidthDTO,
@@ -1205,6 +1206,8 @@ export const fromConstructedDTO = (d) => {
     positionDependent: d.positionDependent === true,
     // stage 4c-2b: the state of each filter link (derived at every read); [] on an older backend
     filterLinkStatus: (Array.isArray(d.filterLinkStatus) ? d.filterLinkStatus : []).map(normalizeFilterLinkStatus).filter(Boolean),
+    // {path: [numbers]} of the conditions for every indicator number the version does not set (derived); more than one = they differ
+    ...(d.conditionIndicatorParams ? { conditionIndicatorParams: d.conditionIndicatorParams } : {}),
   };
 };
 
@@ -1363,6 +1366,7 @@ export const getConstructedMeta = async () => {
   const res = await apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed');
   const raw = await readJson(res);
   rememberConfirmMeta(raw);
+  rememberIndicatorTree(raw);
   const meta = normalizeMeta(raw);
   setIndicatorCatalog({ indicators: meta.indicators });
   setLevelOutputUnits(meta.levels.outputs);
@@ -1385,7 +1389,7 @@ let ownWidthAnswer = null;
 /** `meta.channelMinWidth.ownTimeframes` for the run forms ([] when the server does not say); asked once, a failure is asked again. */
 export const getOwnWidthTimeframes = () => {
   ownWidthAnswer ??= apiRequest(`${API_BASE_URL}/meta`, undefined, 'Loading constructor metadata failed').then(readJson)
-    .then((raw) => { rememberConfirmMeta(raw); return normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes; })
+    .then((raw) => { rememberConfirmMeta(raw); rememberIndicatorTree(raw); return normalizeChannelMinWidthMeta(raw?.channelMinWidth).ownTimeframes; })
     .catch((err) => { ownWidthAnswer = null; throw err; });
   return ownWidthAnswer;
 };

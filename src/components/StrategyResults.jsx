@@ -15,6 +15,7 @@ import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
 import { CONFIRM_SEARCHED_TEXT, confirmAxesOf, confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
+import { indicatorParamLabel, isIndicatorParam, searchedText } from './strategyConstructor/indicatorParams';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -70,9 +71,12 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
     return !!key && (isConfirmParam(p.paramName) || !!confirmAxesOf(versions[key]?.channelConfirm)[p.paramName])
       && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
   }), [results.paramsDTO, constructed, versions]);
+  const indicatorSearched = searchedText([...new Set((results.paramsDTO || []).filter((p) => isIndicatorParam(p.paramName)
+    && inSweep(constructed?.config?.strategyNameToParams?.[constructedKeyOfRow(p, constructed)]?.[p.paramName])).map((p) => p.paramName))]);
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
     if (isConfirmParam(p.paramName)) return confirmParamLabel(p.paramName);
+    if (isIndicatorParam(p.paramName)) return indicatorParamLabel(p.paramName);
     const key = constructedKeyOfRow(p, constructed);
     const texts = key ? thresholdTextsOf(versions[key]?.rules) : {};
     return (key && parseThresholdName(p.paramName, texts)?.label) || texts[p.paramName] || p.paramName;
@@ -200,6 +204,9 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
           )}
           {confirmSearched && (
             <p className="mt-2 mb-0 text-xs text-gray-500" data-testid="confirm-searched-note">{CONFIRM_SEARCHED_TEXT}</p>
+          )}
+          {indicatorSearched && (
+            <p className="mt-2 mb-0 text-xs text-gray-500" data-testid="indicator-searched-note">{indicatorSearched}</p>
           )}
         </div>
       )}

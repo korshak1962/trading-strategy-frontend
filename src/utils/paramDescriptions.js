@@ -7,6 +7,7 @@ import { sideParamOf } from '../api/constructedApi';
 import { CHANNEL_METRIC_TEXTS } from '../api/editorTexts';
 import { numberParamByName } from '../api/indicatorCatalog';
 import { minWidthParamOf, ownWidthTooltip, MIN_WIDTH_PARAM_TOOLTIP } from '../components/strategyConstructor/channelMinWidth';
+import { indicatorParamTooltip } from '../components/strategyConstructor/indicatorParams';
 import { CONFIRM_SEARCH_TOOLTIP, confirmParamTooltip } from '../components/strategyConstructor/channelConfirm';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
@@ -117,6 +118,8 @@ export function getParamDescription(strategyName, paramName, note = null, metric
   if (width) return width.tf ? `${ownWidthTooltip(width.tf)} ${MIN_WIDTH_PARAM_TOOLTIP}` : MIN_WIDTH_PARAM_TOOLTIP;
   const confirm = confirmParamTooltip(paramName); // channelConfirm.bars / channelConfirm.atr
   if (confirm) return `${confirm} ${CONFIRM_SEARCH_TOOLTIP}`;
+  const indicator = indicatorParamTooltip(paramName); // a number of an indicator, described by the server
+  if (indicator) return indicator;
   if (AXIS_RE.test(paramName || '')) return dailyLengths?.has(paramName) ? `${AXIS_DESCRIPTION} Its values are days, not bars.` : AXIS_DESCRIPTION;
   const threshold = THRESHOLD_NAME_RE.exec(paramName || '');
   if (threshold) {

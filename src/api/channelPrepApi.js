@@ -5,7 +5,7 @@
 //     Preview request) + `confirm`; Optimize also sends `mode: 'OPTIMIZE'`, which only estimates.
 //     200 {status: READY} | 202 {status: RUNNING, jobId, estimateSeconds}
 //     | 200 {status: CONFIRM, estimateSeconds, pairs?, maxPairs?, items: [{ticker, timeframe, bars, widths}]} (widths =
-//       number of calculations; pairs = searched pairs of Confirm bars and Confirm width, asked about above maxPairs)
+//       number of calculations; pairs = searched sets of channel numbers, one calculation each, asked about above maxPairs)
 //   The start of an Optimize / Screening job answers 428 with the same question (strategyApi.js).
 //   GET  …/{jobId}: {status: QUEUED | RUNNING | DONE | CANCELLED | FAILED, ticker, timeframe, done, total,
 //     elapsedSeconds, secondsLeft?, reason?}, 404 = unknown job
