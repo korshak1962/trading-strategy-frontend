@@ -14,6 +14,7 @@ import { channelsRequestFromScreener, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { withParamValue } from './utils/paramRange';
+import { firstRangeProblem } from './components/strategyConstructor/runRanges';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
@@ -794,6 +795,13 @@ const App = () => {
       setError(`Min channel width: ${PARTIAL_RANGE_TEXT}`);
       return;
     }
+    // Min above Max, no Step, a number outside its limits: the server would take some of them for a fixed parameter
+    const rangeError = mode === 'optimize' ? firstRangeProblem(selectedStrategies, constructedVersions, timeFrame) : null;
+    if (rangeError) {
+      setResults(null);
+      setError(rangeError);
+      return;
+    }
     // Compare calendar days, not instants: a start and end on the same day are valid
     // (formatStrategyConfig sends T00:00:00 and T23:59:59).
     if (calendarDayKey(startDate) > calendarDayKey(endDate)) {
@@ -900,6 +908,8 @@ const App = () => {
     if (runTfProblem) { fail(runTfProblem); return; }
     const stabilityError = stabilityValidationError(stabilitySettings, timeFrame);
     if (hasPartialWidthRange(selectedStrategies)) { fail(`Min channel width: ${PARTIAL_RANGE_TEXT}`); return; }
+    const rangeError = firstRangeProblem(selectedStrategies, constructedVersions, timeFrame);
+    if (rangeError) { fail(rangeError); return; }
     if (stabilityError) { fail(stabilityError); return; }
     const settingsError = screeningValidationError(screeningSettings);
     if (settingsError) { fail(settingsError); return; }
@@ -1179,7 +1189,7 @@ const App = () => {
   })();
 
   // "Apply params" of a chain level: the job's request with the level's Fit-best values into the form,
-  // Backtest mode (results cleared by applyConfig; ranges min / max / step kept).
+  // Backtest mode (results cleared by applyConfig; ranges kept, a fixed parameter follows its value).
   const applyStabilityParams = (baseConfig, params) => {
     if (!baseConfig) return;
     applyConfig({ ...baseConfig, strategyNameToParams: withParamValues(baseConfig.strategyNameToParams, params) },
@@ -1576,7 +1586,7 @@ const App = () => {
     clearSignalCharts();
   };
 
-  // "Apply as Backtest values" of a top sample: values only (ranges kept), Backtest mode.
+  // "Apply as Backtest values" of a top sample: values only (ranges kept, a fixed parameter follows its value), Backtest mode.
   const applyBacktestValues = (params) => {
     setSelectedStrategies((prev) => withParamValues(prev, params));
     setLoadSeq((n) => n + 1);
@@ -1590,6 +1600,10 @@ const App = () => {
   const screeningBatch = screeningActive
     ? batchInfo(optJob?.total, effectivePlan(screeningSettings, optJob?.timeFrame || timeFrame))
     : null;
+  // The number the server or the range check refused, marked in its row; `at`: every refusal opens its row again
+  const refusedNumber = errorState && errorForm === selectedStrategies
+    ? (errorState.field ? { ...errorState.field, text: errorState.text } : refusedParam(errorState, selectedStrategies)) : null;
+  const refused = refusedNumber && { ...refusedNumber, at: errorState };
   const formGrid = useMemo(() => formGridSize(runStrategies), [runStrategies]);
   // Attempt counters (constructed strategies, Q14) refetch when a run starts / its result arrives.
   const attemptsRefresh = `${runStarts}-${results ? 'r' : ''}-${optJob?.status || ''}`;
@@ -2053,7 +2067,7 @@ const App = () => {
                     onUpdateVersion={handleUpdateConstructedVersion}
                     ticker={ticker}
                     attemptsRefresh={attemptsRefresh}
-                    refused={errorState && errorForm === selectedStrategies ? refusedParam(errorState, selectedStrategies) : null}
+                    refused={refused}
                   />
                 </div>
               )}

@@ -53,9 +53,9 @@ export const pairsTexts = (question) => {
   if (!manyPairs(question)) return [];
   const time = aboutTime(question.estimateSeconds);
   return [
-    `Each combination of the channel numbers you search needs its own channel calculation${time ? `: ${time} together` : ''}. `
+    `Every different set of the numbers that decide what a channel is, such as Confirm bars or Coverage, needs its own channel calculation${time ? `: ${time} together` : ''}. `
       + `Up to ${count(maxPairsOf(question))} calculations start without this question.`,
-    'To make it shorter, go back and use a larger Step or a narrower range. The more combinations you try, the easier the best one fits only this history.',
+    'To make it shorter, go back and use a larger Step or a narrower range for these numbers. The more combinations you try, the easier the best one fits only this history.',
   ];
 };
 

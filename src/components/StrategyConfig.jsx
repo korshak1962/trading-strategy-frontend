@@ -16,12 +16,13 @@ import {
   ownChannelReads, settingValueText,
 } from './strategyConstructor/channelMinWidth';
 import {
-  confirmAxesOf, confirmNumberError, confirmParamAfter, confirmParamLabel, confirmParamOf, confirmRangeProblem, isConfirmParam,
+  confirmAxesOf, confirmNumberError, confirmParamAfter, confirmParamLabel, confirmParamOf, isConfirmParam,
 } from './strategyConstructor/channelConfirm';
 import IndicatorParamField from './strategyConstructor/IndicatorParamField';
 import {
   commitIndicatorParam, indicatorParamLabel, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
 } from './strategyConstructor/indicatorParams';
+import { rangeContext, rangeProblem } from './strategyConstructor/runRanges';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
 import {
   EMPTY_FIELD_TEXT, WIDTH_LIMIT_TOOLTIP, addOwn, addableOwn, changeOnly, commitCondition, commitMinWidth, commitMinWidthRange, fieldLine, fieldProblem,
@@ -210,7 +211,8 @@ const ConstructedName = ({ strategyKey, availableStrategies, onUpdateVersion }) 
  * ticker / attemptsRefresh: the attempt counter line (Q14).
  * onReplaceParams(strategy, params): several numbers in one step (Min channel width and the width conditions move
  * together, strategyConstructor/runMinWidth.js). loadSeq: changes when a case / watch / job is loaded into the form.
- * refused: `{strategyName, paramName, text}` a number the server refused (runMinWidth.js refusedParam), marked in its row.
+ * refused: `{strategyName, paramName, text, at}` a number the server (runMinWidth.js refusedParam) or the range check
+ * (runRanges.js firstRangeProblem) refused, marked in its row; another `at` = refused once more: its row opens again.
  */
 const StrategyConfig = ({
   selectedStrategies, onRemoveStrategy, onUpdateParam, mode, timeFrame, profileChips = null,
@@ -385,11 +387,12 @@ const StrategyConfig = ({
     const id = `pmsg-${`${strategyName}-${paramName}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
     const field = widthFieldOf(model, paramName);
     const confirm = confirmParamOf(paramName) || confirmAxes[strategyName]?.[paramName];
-    const problem = confirm ? confirmProblem(confirm, view.emptyBox === `${strategyName}|${paramName}`, params[paramName] || param)
-        || minWidthProblem(strategyName, paramName, params[paramName] || param) // an axis can carry both settings
-      : view.emptyBox === `${strategyName}|${paramName}` ? EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName))
+    const shownParam = params[paramName] || param;
+    const problem = view.emptyBox === `${strategyName}|${paramName}`
+      ? (confirm ? confirmNumberError(confirm, '') : EMPTY_FIELD_TEXT(field || minWidthParamOf(paramName)))
+      : mode === 'optimize' ? rangeProblem(rangeContext(versions[strategyName], model), params, paramName, shownParam)
       : field ? fieldProblem(model, params, paramName, runMode)
-        : minWidthProblem(strategyName, paramName, params[paramName] || param);
+        : (confirm && confirmNumberError(confirm, shownParam?.value)) || minWidthProblem(strategyName, paramName, shownParam); // an axis can carry both settings
     const refusal = refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null;
     const scope = scopeText(model, params, paramName, runMode);
     const unused = isLastField ? unusedText(model, params, runMode) : '';
@@ -425,18 +428,13 @@ const StrategyConfig = ({
       ),
     };
   };
-  /** The problem of Confirm bars / Confirm width, a parameter or its axis: the range in Optimize, else the Value. */
-  const confirmProblem = (field, empty, p) => {
-    if (empty) return confirmNumberError(field, '');
-    return mode === 'optimize' ? confirmRangeProblem(field, p) : confirmNumberError(field, p?.value);
-  };
-  // the range problem of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
+  // Backtest: the wrong Value of the Min channel width as a parameter or its axis (designer §8, §2.6); null for any other param
   const minWidthProblem = (strategyName, paramName, param) => {
     const p = minWidthParamOf(paramName);
     const ax = minWidthAxes[strategyName]?.[paramName];
     if (!p && !ax) return null;
     return minWidthRangeProblem(param, (p || ax).unit, {
-      name: ax ? paramName : null, tf: (p || ax).tf, mode: mode === 'optimize' ? 'optimize' : 'backtest',
+      name: ax ? paramName : null, tf: (p || ax).tf, mode: 'backtest',
     });
   };
   const paramTooltip = (strategyName, paramName, model) => {
@@ -457,9 +455,9 @@ const StrategyConfig = ({
   // A refused number is marked in its row, so the row must be visible: a new refusal opens the strategy and, when the
   // number is a fixed threshold, that list. It stays open while the number is corrected; the user can close both.
   const refusal = refused ? [refused.strategyName, refused.paramName, refused.text, mode].join('|') : null;
-  const [shownRefusal, setShownRefusal] = useState(null);
-  if (refusal !== shownRefusal) {
-    setShownRefusal(refusal);
+  const [shownRefusal, setShownRefusal] = useState({ key: null, at: null });
+  if (refusal !== shownRefusal.key || (refused?.at ?? null) !== shownRefusal.at) {
+    setShownRefusal({ key: refusal, at: refused?.at ?? null });
     const name = refused?.strategyName;
     const params = selectedStrategies[name];
     if (params) {
@@ -557,13 +555,13 @@ const StrategyConfig = ({
                       chip={chipOf(paramName)} onCommit={(field, x) => commitIndicator(strategyName, paramName, field, x)} />
                   );
                 }
-                const msg = constructed ? rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow) : {};
+                const msg = rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow);
                 const commits = isMinWidthParam(paramName) || isWidthConditionParam(model, params, paramName);
                 const flashed = flash?.strategyName === strategyName && flash.names.includes(paramName);
                 const ring = flashed ? ' ring-2 ring-indigo-400' : '';
                 const aria = constructed ? {
                   'data-param': paramName, 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined,
-                } : {};
+                } : { 'aria-describedby': msg.describedBy, 'aria-invalid': msg.invalid || undefined };
                 const optional = mayBeEmpty(model, paramName);
                 const box = (field) => ({
                   allowEmpty: optional && field !== 'step',

@@ -123,7 +123,8 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 - **Max**: "Upper bound of the grid-search range tried for this parameter."
 - **Step**: "Increment between successive values tried within the Min–Max range."
 - **Min = Max** fixes the parameter: it is not swept. This is how you exclude a parameter from the search.
-- A fixed parameter is one number: change its value in Backtest, and in Optimize its **Min** and **Max** are that number too. A range (**Min** below **Max**) stays as it is when you change the value.
+- A fixed parameter is one number: change its value in Backtest, and in Optimize its **Min** and **Max** are that number too. A range (**Min** below **Max**) stays as it is when you change the value, also when **Apply params** or **Apply as Backtest values** changes it.
+- In Optimize, **Min** above **Max**, a **Step** of 0 or below in a range, or a number outside its limits shows a red line at the parameter. **Run Optimization** and **Screen parameters** do not start until it is corrected.
 
 **Built-in strategies** (the list comes from the server; descriptions are those of the parameter tooltips):
 
@@ -204,13 +205,13 @@ These are numbers the channels of the strategy are calculated and read with. The
 - **Min channel length, bars** (2 to 1000, whole): the shortest channel. With usual settings it changes almost nothing, because a channel must first be confirmed. Searching it is rarely useful.
 - **Min age, bars** (0 to 500, whole): a younger channel is skipped and the wider one around it is read.
 
-**What the box shows.** The number of the strategy, or the one all its conditions have. Leave it and the result is the same as before. If the conditions have different numbers, the box is empty and a grey line says so, for example "10 bars and 30 bars, set in each condition. A number here is used for all of them." Clear a box you changed to return to the strategy's number, or to the numbers of its conditions.
+*What the box shows.* The number of the strategy, or the one all its conditions have. Leave it and the result is the same as before. If the conditions have different numbers, the box is empty and a grey line says so, for example "10 bars and 30 bars, set in each condition. A number here is used for all of them." Clear a box you changed to return to the strategy's number, or to the numbers of its conditions.
 
-**In Optimize** the three are fixed and stand in **fixed thresholds (n)**. Open it and type **Min**, **Max** and **Step** to search one. In an empty box the first number you type fills both **Min** and **Max**; then change the other one. Clearing **Min** or **Max** removes the range. What a search costs: [3.2.1](#321-searching-confirm-bars-and-confirm-width).
+In Optimize the three are fixed and stand in **fixed thresholds (n)**. Open it and type **Min**, **Max** and **Step** to search one. In an empty box the first number you type fills both **Min** and **Max**; then change the other one. Clearing **Min** or **Max** removes the range. What a search costs: [3.2.1](#321-searching-confirm-bars-and-confirm-width).
 
 If a number is linked to an axis, it has no box of its own: change the axis under **Axes (linked parameters)**. A wrong number shows a red line, for example "Coverage must be above 50 and at most 100 %." or "Min age must be a whole number from 0 to 500 bars."
 
-**Do not trust a single best value.** Neighbouring values can give quite different trades. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
+*Do not trust a single best value.* Neighbouring values can give quite different trades. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
 
 ### 2.6 Run button and form errors
 
@@ -224,6 +225,7 @@ Errors shown under the button (and the previous result is cleared):
 |---|---|
 | **Ticker is required** | Enter a ticker. |
 | **Start date must be on or before end date** | Fix the dates. |
+| **…: Min must not be above Max.** (for **Confirm bars** and **Confirm width**: **…: Max must not be below Min.**) / **…: Step must be above 0.** / a number outside its limits | Optimize only. The search does not start; the text names the parameter. The same red line stands at the parameter, and its strategy and **fixed thresholds (n)** open if it was hidden there. Correct the number and start again. A fixed parameter (**Min** = **Max**) may have any **Step**. |
 | **Trade start must be inside the date range** | Move the trade start or press **Reset**. |
 | **channel timeframe must not be coarser than the strategy timeframe** | In **Parameter stability by channel**, pick a channel time frame equal to or finer than the run's. |
 | **Backtest failed: …** / **Signals failed: …** / **Optimization failed: …** | The server refused or failed the run; the text says why (for example missing price data, a trade start with no bars after it: "no price bars in the trading window", a removed strategy, an invalid constructed-strategy value). For constructed strategies an extra hint line explains the fix. |
@@ -291,9 +293,9 @@ These two numbers say from when a new channel is final (see [constructor.md](con
 
 A low **Coverage** takes longer than the estimate says: at 80 % a calculation can take about twice as long.
 
-**More than 100 calculations.** The app asks before it starts: "This search needs 231 different channel calculations", with the estimated time for the channels. It counts every combination of the channel numbers you search, whichever they are. It is one question, also when the calculation is long.
+**More than 100 calculations.** The app asks before it starts: "This search needs 231 different channel calculations", with the estimated time for the channels. It counts the combinations of **Confirm bars**, **Confirm width**, **Coverage** and **Min channel length** you search; other parameters do not add to it. It is one question, also when the calculation is long.
 - **Run all 231 calculations**: the search starts with all of them. 100 is not a limit, only the number up to which nobody asks. Your answer holds for this run; the next search with more than 100 asks again, and nothing is stored with the strategy or the case.
-- **Change the ranges** (also Escape, ✕ or a click outside): nothing is started and the form stays. Use a larger **Step** or a narrower range.
+- **Change the ranges** (also Escape, ✕ or a click outside): nothing is started and the form stays. Use a larger **Step** or a narrower range for one of these four numbers.
 
 **Screen parameters** asks the same question.
 

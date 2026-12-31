@@ -8,6 +8,7 @@
 
 import { isLongerTimeframe } from '../../api/timeframes';
 import { fmtBarTimestamp } from '../../utils/dates';
+import { withParamValue } from '../../utils/paramRange';
 import { strategyLabel } from '../strategyConstructor/constructedFormat';
 
 /** true when channel timeframe `channelTf` is longer than strategy timeframe `strategyTf` (it must not be). */
@@ -68,7 +69,7 @@ export const stabilityValidationError = (settings, strategyTf) => {
  * strategyNameToParams with each param's `value` replaced by the node's value.
  * @param {Object} strategyNameToParams form / request map {strategy: {param: ParamVO}}
  * @param {Object} params node params {strategy: {param: number}} (NodeBestDTO.params)
- * @returns {Object} a new map (ranges min / max / step kept); params absent from `params` unchanged
+ * @returns {Object} a new map (ranges min / max / step kept, a fixed parameter follows its value: paramRange.js); params absent from `params` unchanged
  */
 export const withParamValues = (strategyNameToParams, params) => {
   const out = {};
@@ -77,7 +78,7 @@ export const withParamValues = (strategyNameToParams, params) => {
     out[strategy] = {};
     Object.entries(paramMap || {}).forEach(([paramName, param]) => {
       const v = values[paramName];
-      out[strategy][paramName] = typeof v === 'number' && Number.isFinite(v) ? { ...param, value: v } : { ...param };
+      out[strategy][paramName] = typeof v === 'number' && Number.isFinite(v) ? withParamValue(param, v) : { ...param };
     });
   });
   return out;
