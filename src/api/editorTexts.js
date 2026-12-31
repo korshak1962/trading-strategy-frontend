@@ -267,7 +267,7 @@ export const POSITION_HELP = Object.freeze({
   // Helper access P1 S0: the trailing ATR stop's fields (backend EditorHelpTexts.positionHelp)
   trailX: 'Trailing ATR stop: the highest close (or high) since entry, the entry bar included, up to the previous bar.',
   trailK: "Multiple k: how many ATRs below the highest close, 0.5 to 5. Optimizable (0.5 to 1.5 by default) only while this stop is the strategy's only exit.",
-  trailN: 'ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). Not optimizable.',
+  trailN: "ATR length in bars of the ATR timeframe, 2 to 100 (14 by default). A run can change it; optimizable only while this stop is the strategy's only exit.",
   trailAtrTf: "ATR timeframe: any, longer or shorter than the run. The ATR of its last bar that had ended by the previous bar's close. The stop itself is checked only at the close of each bar of the run.",
   badge: 'uses my open long',
   badgeTooltip: 'This rule reads your open long, so the strategy depends on the position.',
