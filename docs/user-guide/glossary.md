@@ -21,6 +21,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Basis week** — The last week that is closed as of the basis day (a US week closes on its last trading day). → [screener.md](screener.md#key-ideas)
 - **Benchmark** — The ETF a ticker is compared with by the correlation indicator: S&P 500 (SPY) or Nasdaq-100 (QQQ). → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **Block long entry (LongBlock)** — A signal that forbids a long entry on the bar without opening or closing anything; it loses to exits and beats entries. Use it, not a Sell rule, to forbid entries in a regime. → [constructor.md](constructor.md#rules)
+- **Bounce cap** — A level zone setting: a bounce from a zone larger than this adds no more strength than this, as a multiple of ATR. → [constructor.md](constructor.md#level-zone-settings)
 - **Buy & Hold PnL** — Profit of buying one share at the first close of the trading window and holding it to the end; the reference result. → [backtest.md](backtest.md#42-summary-tab)
 
 ## C
@@ -110,6 +111,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 - **Late (flag)** — A watch signal that appeared on a bar that was already closed at the previous check: the past was repainted, usually by a data correction or a split. → [watchlist-and-data.md](watchlist-and-data.md#211-signal-feed)
 - **Level zone** — A horizontal price band where price has repeatedly reacted: support below the price, resistance above it. → [indicators-chart.md](indicators-chart.md#61-what-a-level-zone-is)
+- **Level zone settings** — The numbers that decide which level zones exist, one set per strategy; a run can change them. → [constructor.md](constructor.md#level-zone-settings)
 - **Levels** — The support / resistance zone tracker used by strategies: zones, breakouts, confirmations (retest, runaway, base), failures, support breaks, resistance reached. Runs on any timeframe, on the bars of the run. → [constructor.md](constructor.md#levels)
 - **Link (of a filter)** — Uses a screener filter in a strategy rule as a read-only stored copy of one filter version; the rule offers **Update** when the filter gets a newer version. → [constructor.md](constructor.md#filter-link)
 - **Link status** — The state of a linked filter: current, newer version available (Update), newer version unreadable, filter deleted, version not found, filter not found. → [constructor.md](constructor.md#link-status)
@@ -126,6 +128,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Margin (of a comparison)** — Moves the right value of a comparison by k times an indicator measured in price: "above SMA 50 + 2 × ATR 14" means at least two average ranges above the average. Available in strategies and screener filters. → [constructor.md](constructor.md#margin), [screener.md](screener.md#comparison-conditions--comparison)
 - **Market condition** — A condition of a screener filter that reads only an interest rate, such as the US 2Y yield, and numbers. Its value on a day is the same for all tickers, so all tickers whose last price is of the same day get the same answer. On Week or Month a ticker without a price for the last session can get another one. → [screener.md](screener.md#market-condition)
 - **Max Drawdown** — Largest peak-to-trough fall of the one-share equity marked to market at every bar close, in price units and in percent of the account value at the peak. → [backtest.md](backtest.md#42-summary-tab)
+- **Max zone width** — A level zone setting: a zone does not grow wider than this, as a multiple of ATR. → [constructor.md](constructor.md#level-zone-settings)
 - **Merge (signal merge)** — Combining the signals of several strategies (or several rules of one strategy) bar by bar into one position. On each bar the strongest signal wins, by the priority **ShortOpen > ShortClose > LongClose > LongBlock > LongOpen**: exits beat entries, a block beats an entry but not an exit. → [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)
 - **Merged position** — The position that results from the merge: FLAT, LONG or SHORT. → [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)
 - **Min age (channels)** — A number of a strategy: a channel younger than this many bars is skipped and the wider one around it is read. → [backtest.md](backtest.md#251-indicator-settings-coverage-min-channel-length-min-age)
@@ -226,6 +229,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Strategy run session** — The intraday bars on which strategies make decisions: those that fall, at least partly, into the main session of the ticker's market: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar is included; on Day, Week and Month every bar is in the session. → [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)
 - **Structure** — The rules, signal types, operators, operand kinds, timeframes and offsets of a constructed strategy. Only you change it; Optimize never does. → [constructor.md](constructor.md#thresholds-axes-and-constraints)
 - **Superseded (flag)** — A watch signal replaced by a later signal of the same check. → [watchlist-and-data.md](watchlist-and-data.md#211-signal-feed)
+- **Swing bars** — A level zone setting: how many bars on each side a turning point must stand out from. More gives fewer turns, known later. → [constructor.md](constructor.md#level-zone-settings)
 
 ## T
 
@@ -233,6 +237,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Threshold** — A number inside a condition (tolerance, a margin's multiple, a Channel line's position, length, constant, channel min / max, strength, Within k). It is a fixed parameter of the strategy unless swept in Optimize or linked to an axis. → [constructor.md](constructor.md#thresholds-axes-and-constraints)
 - **Threshold line** — The value a rule compared against, including its tolerance and margin (for example "SMA 100 + 2 %"), or a fixed bound of the condition. → [backtest.md](backtest.md#rule-values-and-the-rule-checklist-constructed-strategies)
 - **Touch** — A bar where price reacted at a level zone. Kinds in the zone card: **PIVOT** (a swing high / low at the zone), **FLIP_SUPPORT** (former resistance holding as support), **REJECT_AT_RESISTANCE** (a rejection at resistance from below). → [indicators-chart.md](indicators-chart.md#63-hover-and-select-a-zone)
+- **Touch fading** — A level zone setting: how quickly old touches of a zone lose their weight, in bars. → [constructor.md](constructor.md#level-zone-settings)
 - **Trade channel** — The channel a constructed strategy's channel condition, Channel line or Channel width read on the bar a trade opened or closed (as known at the previous bar); shown on the Backtest chart with the values the rule compared. → [backtest.md](backtest.md#41-chart)
 - **Trade start** — The first day on which positions may open; the bars before it are warm-up. → [backtest.md](backtest.md#15-data-window-trade-start-warm-up)
 - **Trades per threshold (T/K)** — Trades of a run divided by the number of swept thresholds / axes; below 10 the best values are likely fitted to noise. → [constructor.md](constructor.md#run-in-backtest)
@@ -278,5 +283,6 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## Z
 
+- **Zone join distance** — A level zone setting: how near a new turning point must be to join an existing zone, as a multiple of ATR. Smaller gives more separate zones. → [constructor.md](constructor.md#level-zone-settings)
 - **Zone map as of To** — The level zones as they stand on the last closed bar up to the **To** date, built from the ticker's whole history up to that bar. → [indicators-chart.md](indicators-chart.md#61-what-a-level-zone-is)
 - **Zone strength** — A score of how significant a level zone is; it grows with the number and weight of the reactions (touches) at it. Higher means a stronger level. → [indicators-chart.md](indicators-chart.md#61-what-a-level-zone-is)

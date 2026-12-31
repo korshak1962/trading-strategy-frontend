@@ -18,9 +18,10 @@ import {
 import {
   confirmAxesOf, confirmNumberError, confirmParamAfter, confirmParamLabel, confirmParamOf, isConfirmParam,
 } from './strategyConstructor/channelConfirm';
+import IndicatorNumbersGroup from './strategyConstructor/IndicatorNumbersGroup';
 import IndicatorParamField from './strategyConstructor/IndicatorParamField';
 import {
-  commitIndicatorParam, indicatorParamLabel, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
+  belowNote, changedNumbersText, commitIndicatorParam, indicatorParamLabel, indicatorParamProblem, inGroups, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
 } from './strategyConstructor/indicatorParams';
 import { numberAxisProblem, rangeContext, rangeProblem } from './strategyConstructor/runRanges';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
@@ -548,12 +549,16 @@ const StrategyConfig = ({
                 const constructed = isConstructedKey(strategyName);
                 const chipOf = (paramName) => profileChips?.[strategyName]?.[paramName]
                   && <ProfileChip chip={profileChips[strategyName][paramName]} />;
+                // the number of a parameter in this run, none for a range
+                const rangeOf = (p) => (mode === 'optimize' ? { from: p?.min, to: p?.max } : { from: p?.value, to: p?.value });
+                const singleValueOf = (name) => { const r = rangeOf(shownParams[name]); return Number(r.from) === Number(r.to) ? r.from : NaN; };
                 const renderParam = ([paramName, param]) => {
                 if (constructed && isIndicatorParam(paramName)) {
                   return (
                     <IndicatorParamField key={paramName} name={paramName} param={param} dto={versions[strategyName]} optimize={mode === 'optimize'}
                       refusal={refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null}
-                      chip={chipOf(paramName)} onCommit={(field, x) => commitIndicator(strategyName, paramName, field, x)} />
+                      chip={chipOf(paramName)} note={belowNote(paramName, singleValueOf)}
+                      onCommit={(field, x) => commitIndicator(strategyName, paramName, field, x)} />
                   );
                 }
                 const msg = rowMessage(strategyName, model, paramName, param, paramName === lastWidthRow);
@@ -661,10 +666,27 @@ const StrategyConfig = ({
                 );
                 };
                 const groups = paramGroups(strategyName, shownParams, versions[strategyName]?.rules);
+                // numbers of an indicator with a group title stand folded under it; it opens for a wrong number and for a search
+                const renderBlock = ({ group, items }, keyPrefix) => {
+                  if (!group || !constructed) return items.map(renderParam);
+                  const wrong = items.map(([n, p]) => {
+                    const refusedHere = refused?.strategyName === strategyName && refused.paramName === n;
+                    if (refusedHere) return `${n}|${refused.text}|${refused.at ?? ''}`;
+                    return indicatorParamProblem(n, p, mode) ? n : null;
+                  }).find(Boolean);
+                  const searched = mode === 'optimize' && items.some(([, p]) => Number(p?.min) !== Number(p?.max));
+                  return (
+                    <IndicatorNumbersGroup key={`${keyPrefix}${group.key}`} id={`run-${keyPrefix}${strategyName}-${group.key}`.replace(/[^A-Za-z0-9]+/g, '-')}
+                      title={group.title} changed={changedNumbersText(items.map(([path, p]) => ({ path, ...rangeOf(p) })))}
+                      openKey={wrong || (searched ? 'searched' : null)}>
+                      {items.map(renderParam)}
+                    </IndicatorNumbersGroup>
+                  );
+                };
                 const renderGroup = ({ title, entries }, keyPrefix = '') => (
                   <div key={`${keyPrefix}${title || 'all'}`}>
                     {title && <div className="param-group-title text-xs font-semibold text-gray-600 mt-2 mb-1">{title}</div>}
-                    {entries.map(renderParam)}
+                    {inGroups(entries, ([n]) => n).map((b) => renderBlock(b, keyPrefix))}
                   </div>
                 );
                 if (mode !== 'optimize' || !isConstructedKey(strategyName)) return groups.map((g) => renderGroup(g));

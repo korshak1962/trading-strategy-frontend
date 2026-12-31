@@ -32,6 +32,7 @@ import {
   STRATEGY_TEXTS, strategyStateOptions, pinnedStatusOf, smaCoverageText, strategyVersionText, strategyCaseOptions, smaPreparationText,
   strategyParamRows,
 } from './strategyConditionFormat';
+import { flagText } from '../strategyConstructor/indicatorParams';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const LINK_BTN = 'ml-1 text-xs text-blue-700 underline hover:text-blue-900 disabled:text-gray-400';
@@ -476,10 +477,10 @@ export default function StrategyConditionRow({
               {paramRows.map((p) => {
                 const differs = p.def != null && Number(p.value) !== Number(p.def);
                 return (
-                  <div key={p.name} className={differs ? 'font-bold' : ''} title={differs ? `default ${fmtValue(p.def)}` : undefined}>
+                  <div key={p.name} className={differs ? 'font-bold' : ''} title={differs ? `default ${flagText(p.name, p.def) ?? fmtValue(p.def)}` : undefined}>
                     {p.label}
                     {p.tooltip && <InfoTooltip text={p.tooltip} editor align="left" />}
-                    {' '}{fmtValue(Number(p.value))}
+                    {' '}{flagText(p.name, p.value) ?? fmtValue(Number(p.value))}
                   </div>
                 );
               })}

@@ -35,7 +35,7 @@ import {
 } from './channelMinWidth';
 import { decidedFields, decidedNumbers } from './strategyNumbers';
 import {
-  KEEP_BOTH, numbersIntoTarget, unpackNumberQuestions, unpackNumbersFromSource, unpackNumbersRequest,
+  numbersIntoTarget, unpackNumberQuestions, unpackNumbersFromSource, unpackNumbersRequest,
 } from './unpackNumbers';
 import { confirmText, unpackConfirmRequest } from './channelConfirm';
 
@@ -503,7 +503,7 @@ export default function UnpackDialog({ draft, saved, meta, evalTf = 'DAY', onUnp
                 choice={confirmChoice} onChoice={setConfirmChoice} />
             )}
             {unpackNumberQuestions(result.indicatorParams, targetName, result.source?.name || '').map((q) => (
-              <UnpackNumberChoice key={q.path} question={q} choice={numberChoices[q.path] ?? KEEP_BOTH}
+              <UnpackNumberChoice key={q.path} question={q} choice={numberChoices[q.path] ?? q.options[0].key}
                 onChoice={(c) => setNumberChoices((x) => ({ ...x, [q.path]: c }))} />
             ))}
             <div className="text-sm font-medium text-gray-700">Rules after unpacking</div>
@@ -687,10 +687,11 @@ function UnpackMinWidthChoice({ cmw, targetName, sourceName, choice, typed, onCh
 }
 
 /** "Coverage differs": both numbers are kept unless the user takes one for all rules. */
-export function UnpackNumberChoice({ question: { path, name, options }, choice, onChoice }) {
+export function UnpackNumberChoice({ question: { path, name, note, options }, choice, onChoice }) {
   return (
     <fieldset className="mb-3 p-2 border rounded border-indigo-300 bg-indigo-50 text-sm text-indigo-900" data-testid={`unpack-number-${path}`}>
       <legend className="px-1 font-medium">{name} differs</legend>
+      {note && <p className="text-xs">{note}</p>}
       {options.map((o) => (
         <label key={o.key} className="flex items-start gap-2">
           <input type="radio" name={`unpack-number-${path}`} checked={choice === o.key} onChange={() => onChoice(o.key)}

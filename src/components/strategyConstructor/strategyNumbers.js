@@ -4,16 +4,22 @@
 // Order: the strategy's number, else each condition's own. Conditions keep their numbers; those linked from a filter
 // always use the filter's. Which numbers there are and their limits come from the server's description; here is only
 // where a condition keeps them (OWNERS): another indicator needs one more entry, and no form code. Pure.
-import { CHANNEL_DEFAULTS } from '../../api/constructedApi';
+import { CHANNEL_DEFAULTS, levelsOccurrences } from '../../api/constructedApi';
 import { channelReadsOf } from '../../utils/channelOperand';
 import {
-  indicatorParamOf, linkNumber, listText, numberAxis, numberAxisUsage, numbersAtAxes, numbersOfAxis, numberText, setNumber, strategyNumberProblem, strategyNumbersOf,
+  indicatorParamOf, linkNumber, listText, namedNumber, numberAxis, numberAxisUsage, numbersAtAxes, numbersOfAxis, numberText, setNumber, strategyNumberProblem, strategyNumbersOf,
 } from './indicatorParams';
 
 const numOf = (v) => (v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const round = (x) => Number(x.toFixed(6));
 
-/** Per indicator: its settings in a condition, and the key (and scale: a share is shown in %) of each number there. */
+/** The places of a condition that read levels; no Levels settings hold a number of the zones. */
+const levelsOf = (condition) => levelsOccurrences(condition);
+
+/**
+ * Per indicator: its settings in a condition, and the key (and scale: a share is shown in %) of each number there. An
+ * indicator without `fields`: conditions have no such numbers, an empty one is its default from the description.
+ */
 const OWNERS = Object.freeze({
   CHANNEL: {
     settingsOf: (condition) => channelReadsOf(condition).map((x) => x.at?.channel || {}),
@@ -24,6 +30,7 @@ const OWNERS = Object.freeze({
       'CHANNEL.minAge': { key: 'minAgeBars', scale: 1 },
     },
   },
+  LEVELS: { settingsOf: levelsOf, fields: {} },
 });
 const ownerOf = (path) => OWNERS[String(path).split('.')[0]] ?? null;
 
@@ -38,14 +45,31 @@ const numbersIn = (conditions, path) => {
   const values = readsIn(owner, conditions).map((s) => round((numOf(s[field.key]) ?? owner.defaults()[field.key]) * field.scale));
   return [...new Set(values)].sort((a, b) => a - b);
 };
-/** The different numbers of the strategy's own conditions. */
-export const conditionNumbersOf = (rules, path) => numbersIn(ownConditions(rules), path);
+/** The default of a number that conditions do not have; null when each condition has its own. */
+export const startNumberOf = (path) => {
+  const owner = ownerOf(path);
+  return owner && !owner.fields[path] ? indicatorParamOf(path)?.start ?? null : null;
+};
+/** The different numbers the strategy's own conditions use when the strategy sets none. */
+export const conditionNumbersOf = (rules, path) => {
+  const start = startNumberOf(path);
+  return start == null ? numbersIn(ownConditions(rules), path) : isRead(rules, path) ? [start] : [];
+};
 
 /** Does an own rule read the indicator; one this editor does not know is not judged. */
 const isRead = (rules, path) => { const o = ownerOf(path); return !o || readsIn(o, ownConditions(rules)).length > 0; };
 
 /** The id of a number's field in the editor ("Change" at a condition goes there). */
 export const numberFieldId = (path) => `strategy-number-${path.replace(/[^A-Za-z0-9]+/g, '-')}`;
+/** The id of a folded group's line in the editor. */
+export const numberGroupId = (key) => `strategy-numbers-${key.replace(/[^A-Za-z0-9]+/g, '-')}`;
+/** Goes to a folded group and opens it. */
+export const focusNumberGroup = (key) => {
+  const el = document.getElementById(numberGroupId(key));
+  if (el?.getAttribute('aria-expanded') === 'false') el.click();
+  el?.scrollIntoView?.({ block: 'center' });
+  el?.focus();
+};
 
 /** The numbers that count: those of an indicator the own rules read. */
 const liveNumbers = (numbers, rules) => {
@@ -101,6 +125,7 @@ export const numberAxisErrors = (draft) => {
     const s = indicatorParamOf(path);
     if (!a || !s) return;
     const e = [];
+    if (s.flag) e.push(`${s.name}: choose Yes or No, it is not searched. Unlink it.`);
     if (a.kind !== 'CONST') e.push(`${s.name} takes one axis of kind constant, without a sign.`);
     // an axis with a missing number, Min > Max or no step is reported by the axes list itself
     const bad = [a.value, a.min, a.max].filter((v) => numOf(v) != null).map((v) => strategyNumberProblem(path, v)).find(Boolean);
@@ -195,8 +220,6 @@ export const numbersSignature = (numbers, rules) => {
 };
 
 // ---- linked filters ----
-
-const namedNumber = (path, v) => `${indicatorParamOf(path)?.name ?? path} ${numberText(path, v)}`;
 
 /** The decided numbers `conditions` have differently: `[{path, v, own: number[]}]`. */
 const differing = (conditions, decided) => Object.entries(decided || {}).map(([path, v]) => ({ path, v, own: numbersIn(conditions, path) }))

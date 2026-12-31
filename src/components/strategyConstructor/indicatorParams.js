@@ -12,26 +12,34 @@ const UNIT_TEXT = Object.freeze({ PERCENT: ' %', BARS: ' bars', DAYS: ' days', A
 
 // ---- the description ----
 
-const specOf = (p) => (typeof p?.path !== 'string' || !p.path || p.scope !== 'STRATEGY' ? null : Object.freeze({
+const specOf = (p, group) => (typeof p?.path !== 'string' || !p.path || p.scope !== 'STRATEGY' ? null : Object.freeze({
   path: p.path,
   label: p.label || p.path,
   name: (p.label || p.path).split(',')[0], // without the unit, for a message
   help: p.help || '',
   unit: UNIT_TEXT[p.unit] || '',
+  flag: p.kind === 'FLAG', // 1 = Yes, 0 = No: a list instead of a box, never searched
   whole: p.whole === true,
   min: num(p.min) ?? -Infinity,
   minExclusive: p.minExclusive === true,
   max: num(p.max) ?? Infinity,
   step: num(p.step) > 0 ? num(p.step) : 1,
+  start: num(p.start),
   filled: p.optional === false, // a new version stores the number all own conditions have
   cost: p.cost || null,
+  group, // {key, title}: the folded group its field stands in, null = none
+  // {path, text}: the grey note while this number is below that one
+  noteBelow: typeof p.noteBelow?.path === 'string' && p.noteBelow.text ? { path: p.noteBelow.path, text: p.noteBelow.text } : null,
 }));
 
-/** The strategy-wide numbers of the tree, an owner before its parts, in the server's order. */
-export const indicatorSpecs = (tree) => (Array.isArray(tree) ? tree : []).flatMap((node) => [
-  ...(Array.isArray(node?.params) ? node.params : []).map(specOf).filter(Boolean),
-  ...indicatorSpecs(node?.children),
-]);
+const parentPath = (path) => path.slice(0, path.lastIndexOf('.'));
+
+/** The strategy-wide numbers of the tree, an owner before its parts, in the server's order. A node with a `title` is a folded group. */
+export const indicatorSpecs = (tree) => (Array.isArray(tree) ? tree : []).flatMap((node) => {
+  const params = Array.isArray(node?.params) ? node.params : [];
+  const group = node?.title && typeof params[0]?.path === 'string' ? { key: parentPath(params[0].path), title: node.title } : null;
+  return [...params.map((p) => specOf(p, group)).filter(Boolean), ...indicatorSpecs(node?.children)];
+});
 
 let specs = Object.freeze([]);
 const listeners = new Set();
@@ -54,12 +62,14 @@ export const indicatorParamOf = (name) => specs.find((s) => s.path === name) ?? 
 export const hasIndicatorNumbers = () => specs.length > 0;
 export const isIndicatorParam = (name) => indicatorParamOf(name) != null;
 export const indicatorParamLabel = (name) => indicatorParamOf(name)?.label ?? null;
+const searchNote = (s) => (s.flag ? 'In Optimize it is Yes or No and is not searched.'
+  : s.cost === 'WHOLE' && 'In Optimize every value needs its own long calculation.');
 export const indicatorParamTooltip = (name) => {
   const s = indicatorParamOf(name);
   return s && [
     s.help,
     'Used by all rules of this run; the saved strategy does not change.',
-    s.cost === 'WHOLE' && 'In Optimize every value needs its own long calculation.',
+    searchNote(s),
   ].filter(Boolean).join(' ');
 };
 /** `[name, param]` entries of indicator numbers in the order of the description. */
@@ -67,6 +77,14 @@ export const inSpecOrder = (entries) => {
   const at = (e) => specs.findIndex((s) => s.path === e[0]);
   return [...entries].sort((a, b) => at(a) - at(b));
 };
+/** `items` in blocks `[{group, items}]`: neighbours of one folded group together, the others with `group` null. */
+export const inGroups = (items, pathOf) => items.reduce((out, item) => {
+  const group = indicatorParamOf(pathOf(item))?.group ?? null;
+  const last = out[out.length - 1];
+  if (last && (last.group?.key ?? null) === (group?.key ?? null)) last.items.push(item);
+  else out.push({ group, items: [item] });
+  return out;
+}, []);
 
 // ---- the numbers of a strategy: `indicatorParams` of a definition ----
 // `{values: {path: number}, links: {path: {terms: [{sign: 1, axis}]}}}`, null = the strategy sets none. The editor keeps
@@ -115,8 +133,27 @@ export const numbersAtAxes = (numbers, axes) => {
 /** The problem of a strategy's number, null when fine. */
 export const strategyNumberProblem = (path, v) => { const s = indicatorParamOf(path); return s ? numberError(s, v) : null; };
 
-/** "95 %" */
-export const numberText = (path, v) => `${plain(Number(v))}${indicatorParamOf(path)?.unit ?? ''}`;
+/** "Yes" / "No" of a switch, null for a number. */
+export const flagText = (path, v) => (indicatorParamOf(path)?.flag && [0, 1].includes(num(v)) ? (num(v) === 1 ? 'Yes' : 'No') : null);
+/** "95 %", "Yes" */
+export const numberText = (path, v) => flagText(path, v) ?? `${plain(Number(v))}${indicatorParamOf(path)?.unit ?? ''}`;
+/** "Coverage 95 %"; a name that ends with the unit does not repeat it: "Swing bars 4", "Swing bars 4–6". */
+export const namedNumber = (path, v, to = v) => {
+  const s = indicatorParamOf(path);
+  const name = s?.name ?? path;
+  const from = Number(to) === Number(v) ? '' : `${plain(Number(v))}–`;
+  const text = s?.unit && !s.flag && name.toLowerCase().endsWith(s.unit) ? plain(Number(to)) : numberText(path, to);
+  return `${name} ${from}${text}`;
+};
+/** The numbers `[{path, from, to}]` that are not the defaults, for the closed line of a group; '' when none. */
+export const changedNumbersText = (rows) => rows.filter(({ path, from, to }) => num(from) != null && num(to) != null
+  && !(num(from) === num(to) && num(from) === indicatorParamOf(path)?.start)).map(({ path, from, to }) => namedNumber(path, from, to)).join(', ');
+/** The grey note of a number that is below another one (`noteBelow` of the description), '' otherwise; `valueOf(path)`: no number = not judged. */
+export const belowNote = (path, valueOf) => {
+  const s = indicatorParamOf(path);
+  const [own, other] = s?.noteBelow ? [num(valueOf(path)), num(valueOf(s.noteBelow.path))] : [null, null];
+  return own != null && other != null && own < other ? s.noteBelow.text : '';
+};
 /** "a, b and c" */
 export const listText = (texts) => (texts.length < 2 ? texts.join('') : `${texts.slice(0, -1).join(', ')} and ${texts[texts.length - 1]}`);
 
@@ -129,12 +166,15 @@ export const strategyNumberLine = (path, v, own) => {
   }
   return own.length === 1 && own[0] === Number(v) ? '' : `Used for all conditions instead of ${list}.`;
 };
-export const strategyNumberTooltip = (path) => {
+/** `start`: the default of a number no condition has (strategyNumbers.startNumberOf), null = the conditions have it. */
+export const strategyNumberTooltip = (path, start = null) => {
   const s = indicatorParamOf(path);
   return s ? [
     s.help,
-    'Used by all rules of this strategy. Conditions of a linked filter keep the filter\'s numbers. Empty = each condition uses its own number.',
-    s.cost === 'WHOLE' && 'In Optimize every value needs its own long calculation.',
+    start == null
+      ? 'Used by all rules of this strategy. Conditions of a linked filter keep the filter\'s numbers. Empty = each condition uses its own number.'
+      : `Used by all rules of this strategy. ${s.flag ? 'Default:' : 'Empty = the default,'} ${numberText(path, start)}.`,
+    searchNote(s),
   ].filter(Boolean).join(' ') : '';
 };
 
@@ -177,12 +217,13 @@ export const commitIndicatorParam = (params, dto, name, field, x, timeframe) => 
     const { [name]: _, ...rest } = params;
     return saved ? { ...params, [name]: { ...saved, timeframe } } : rest;
   }
+  if (indicatorParamOf(name)?.flag && field !== 'value') return params;
   const p = withIndicatorFields(params, dto)[name];
   const like = Object.values(params).find((o) => o?.strategyClass);
   const base = { ...(like ? { strategyClass: like.strategyClass } : {}), ...p, timeframe };
   let next;
   if (field === 'step') next = { ...base, step: x };
-  else if (isEmptyIndicatorParam(name, p)) next = { ...base, value: x, min: x, max: x };
+  else if (isEmptyIndicatorParam(name, p) || indicatorParamOf(name)?.flag) next = { ...base, value: x, min: x, max: x };
   else if (field === 'value') next = withParamValue(base, x);
   else {
     next = { ...base, [field]: x };
@@ -196,6 +237,7 @@ export const commitIndicatorParam = (params, dto, name, field, x, timeframe) => 
 
 const numberError = (s, v) => {
   const x = num(v);
+  if (s.flag) return x === 0 || x === 1 ? null : `${s.name} must be Yes or No.`;
   if (x != null && (s.minExclusive ? x > s.min : x >= s.min) && x <= s.max && (!s.whole || Number.isInteger(x))) return null;
   const from = Number.isFinite(s.min) ? `${s.minExclusive ? 'above' : 'from'} ${plain(s.min)}` : '';
   const to = Number.isFinite(s.max) ? `${from ? (s.minExclusive ? 'and at most' : 'to') : 'at most'} ${plain(s.max)}` : '';
@@ -208,6 +250,7 @@ export const indicatorParamProblem = (name, p, mode) => {
   const s = indicatorParamOf(name);
   if (!s || isEmptyIndicatorParam(name, p)) return null;
   if (mode !== 'optimize') return numberError(s, p?.value);
+  if (s.flag && num(p.min) !== num(p.max)) return `${s.name}: choose Yes or No, it is not searched.`;
   const ends = numberError(s, p?.min) || numberError(s, p?.max);
   if (ends) return ends;
   if (Number(p.min) > Number(p.max)) return `${s.name}: Min must not be above Max.`;

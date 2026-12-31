@@ -2,7 +2,7 @@
 
 The **Strategy Constructor** tab (address `#/constructor`, one strategy open: `#/constructor?id=12`) is where you build your own trading strategies from rules of the form "when all these conditions hold on a bar → emit this signal". A constructed strategy is versioned, runs in the Backtest, Optimize, saved cases, watches and screener filters like any built-in strategy, and can be previewed right here on one ticker. Use it when no ready strategy expresses your idea, to rebuild a ready strategy from a template and change it, or to combine pieces of other strategies, saved optimization cases and screener filters.
 
-Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Min channel width](#min-channel-width) · [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) · [Indicator settings](#indicator-settings) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
+Contents: [Strategy list](#strategy-list) · [Create from a template](#templates) · [The editor](#editor) · [Rules](#rules) · [Comparison conditions and operands](#comparison) · [Indicators](#indicators) · [Timeframes of operands](#timeframes) · [Min channel width](#min-channel-width) · [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) · [Indicator settings](#indicator-settings) · [Level zone settings](#level-zone-settings) · [Channel conditions](#channel) · [Channel line](#channel-line) · [Channel width](#channel-width) · [Level events and Levels values](#levels) · [Within and "From the last event"](#bricks) · [From my open long (position operands)](#position) · [Thresholds, axes and constraints](#axes) · [Limits](#limits) · [Import a screener filter (Link / Copy)](#filter-link) · [Unpack a strategy or case](#unpack) · [Saving, versions, deleting](#versions) · [Preview](#preview) · [Not evaluated reasons](#not-evaluated) · [Next-bar estimates](#next-bar) · [Errors and warnings](#errors) · [Running it in the Backtest](#run-in-backtest) · [FAQ](#faq)
 
 ---
 
@@ -88,7 +88,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 1. **Header**: **← Strategies /** (back to the list), the name and version (`v3`), badges **template** and **position-dependent**, **● Unsaved changes** when something is not saved, and **definition changed: saving creates v4** when the rules changed. On the right: **Runs on Day and Week.** — the run timeframes the rules allow, the question **Why not 5 Min, Hour, Month?** (press it for the reasons, see [Where a strategy can run](#where-a-strategy-can-run)) and the **request key** (`Constructed:12@3`, "assigned on save" for a new strategy). **Close ✕**.
 2. **Name** (required, up to 128 characters) and **Description** (free text, not used in calculations).
 3. **Attempts** (saved strategies only): how many times its versions were tested — versions · backtests · optimizations. "by version, ticker and TF" opens a table with Version, Ticker, TF, Backtests, Optimizations, Combinations, Last run. Previews and the Signals tab are not counted. Use it to judge how much the strategy has been tuned on the same data (many attempts = higher risk of fitting noise).
-4. **Min channel width**, under it **Confirm bars** and **Confirm width**, and then **Coverage, %**, **Min channel length, bars** and **Min age, bars** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width), [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) and [Indicator settings](#indicator-settings)).
+4. **Min channel width**, under it **Confirm bars** and **Confirm width**, and then **Coverage, %**, **Min channel length, bars** and **Min age, bars** — only while the strategy's own rules read a channel (see [Min channel width](#min-channel-width), [Confirm bars and Confirm width](#confirm-bars-and-confirm-width) and [Indicator settings](#indicator-settings)). **Level zone settings**, a closed line under them — only while the strategy's own rules read levels (see [Level zone settings](#level-zone-settings)).
 5. **Rules** — the rule cards (see [Rules](#rules)).
 6. Notes under the rules: the Levels legend, warnings (Levels take-profit, position operands, channel blocks).
 7. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
@@ -483,6 +483,53 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 
 ---
 
+## Level zone settings
+
+**Purpose.** Decide which level zones exist. The other Levels settings, in the conditions, decide what to do with them (see [Levels](#levels)).
+
+**Where.** Under the channel settings, above **Rules**, only while the strategy's own rules read levels. The group is one closed line: "Level zone settings: default settings", or the changed numbers, "Level zone settings: Swing bars 4, Use week swings No". Click it to open.
+
+| Label | Meaning | Default; values |
+|---|---|---|
+| **Swing bars** | How many bars on each side a turning point must stand out from. More = fewer turns, seen later: a turn is known only that many bars after it. | 5; whole, 2 to 20 |
+| **Use week swings** | Whether weekly turns count too. | **Yes**; **Yes** or **No** |
+| **Week swing bars** | How clear a weekly turn must be: the weeks on each side it must stand out from. | 3; whole, 1 to 10 |
+| **Week touch weight** | How many times more a weekly turn weighs than a turn on the bars of the run. | 2; 0.5 to 10 |
+| **Zone join distance, × ATR** | How near a new turn must be to join an existing zone. Smaller = more separate zones. | 0.5; 0 to 3 |
+| **Max zone width, × ATR** | A zone does not grow wider than this. | 1.5; 0.1 to 10 |
+| **Min touches** | A zone with fewer touches is not traded. | 2; whole, 1 to 20 |
+| **Touch fading, bars** | How quickly old touches lose their weight. Smaller = sooner. | 500; whole, 20 to 5000 |
+| **Bounce cap, × ATR** | A bounce from the zone adds strength; one larger than this adds no more than this. | 5; 0.5 to 50 |
+| **Max zone age, bars** | A zone without new touches for this long is dropped. | 1500; whole, 50 to 10000 |
+
+**How to**
+- *Change a number.* Type it and leave the box. In **Use week swings** pick **Yes** or **No**. A changed number is a change of the strategy: **Save** creates a new version.
+- *An empty box* means the default; the grey line under it names it: "5 bars by default." Clear a box to return to the default. Typing the default is not a change.
+- *Search a number.* Press **link** next to it. A new axis, for example **$SwingBars**, appears in the [Axes](#axes) table, fixed at the current number; set its **Min** and **Max** there. **unlink** keeps the number. **Use week swings** has no **link**: it is never searched.
+- *For one run only*, change them in **Strategy settings** of the [Backtest](backtest.md#252-level-zone-settings) form.
+- A wrong number shows a red line, for example "Swing bars must be a whole number from 2 to 20 bars.", the group opens, and the strategy is not saved and not previewed until you correct it.
+
+**Behavior**
+- **One set per strategy.** All Levels conditions and values of a strategy read the same zones. A condition has no zone numbers of its own, so nothing is grey in the **Levels** block.
+- **Which number is used.** The number of a run, else the strategy's, else the default.
+- **Older strategies** use the defaults and keep their results. Opening one and saving it unchanged creates no version. When **Save** creates a version, all ten numbers are written into it and the boxes are filled; the results stay the same.
+- **Bars are bars of the run.** Swing bars 5 is five hours on an hourly run and five days on a daily one. On a run on Week or Month the three week settings act differently, because a bar is already a week or longer.
+- **Max zone width below Zone join distance** is allowed; zones are then very narrow.
+- **Too many level zones.** A long history together with numbers that give very many zones can be too much to calculate; see [below](#too-many-level-zones).
+- **Do not search neighbouring values without a check.** The next value can give quite different zones and trades, so a single best value is often chance. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
+
+<a id="too-many-level-zones"></a>
+### Too many level zones
+
+A run or a preview that needs too many zones is refused, and the message says what to change: "Too many level zones to calculate: more than 16 million records on 130,299 bars. Lower Touch fading (5000, default 500) and Max zone age (10000, default 1500), or take a shorter period."
+
+- *When it happens.* With extreme numbers, mostly several together, on a long 5 Min history. A strategy with all ten numbers at their defaults is never refused.
+- *What to do.* Move the numbers the message names back towards their defaults, or shorten the period. The message names only changed numbers that give more zones: lower **Touch fading**, **Max zone age** or **Week touch weight**; raise **Swing bars**, **Week swing bars**, **Zone join distance**, **Max zone width** or **Bounce cap**. When it names none, shorten the period.
+- *In Optimize* such a combination is skipped and the search goes on. The log shows the first three, "Combination 12 is skipped. Too many level zones to calculate: …", and its last line counts them all: "12 of them were not calculated: too many level zones". The best result is then the best of the combinations that were calculated. The search fails, with the message above, only when every combination is refused.
+- *In Parameter screening* such a sample counts as invalid.
+
+---
+
 <a id="channel"></a>
 ## Channel conditions
 
@@ -672,7 +719,7 @@ Collapsed summary: "Levels: default settings · re-arm", or the changed fields, 
 - **Take-profit consistency** warning: if the re-arm virtual position takes profit at strength X but no Sell rule has "Resistance reached (X)", or vice versa, the editor warns ("Levels re-arm replays a class with take-profit 4 … but no LongClose rule has LEVEL RESISTANCE_REACHED(4) …"). Link both strengths to one axis (for example `$TakeProfitStrength`) or set Take-profit strength to 0.
 - The **Levels legend** under the rules lists the settings in use ("Levels: default settings · re-arm · take-profit 4", "Levels axes: BaseMinBars = 5 …").
 - On the strategy chart (Preview, Backtest) the zones of the first Levels set only are drawn.
-- How zones are found is not described here; [indicators-chart.md](indicators-chart.md) shows the same kind of zones on the chart.
+- Which zones exist is set once for the whole strategy, not in this block. The open block says "Which zones exist is set for the whole strategy"; the button **Level zone settings** next to it takes you there. [indicators-chart.md](indicators-chart.md) shows the same kind of zones on the chart.
 
 ---
 
@@ -897,6 +944,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 6. **Min channel width differs** (only when the two strategies use different numbers): pick one — "10 %, as in «Target»: the added rules will read other channels" or "5 %, as in «Source»: your existing rules will read other channels". Nothing is preselected and **Unpack** stays disabled ("Choose Min channel width first") until you pick one. An older strategy whose conditions use several numbers is replaced by "one number for all: [ ] %". When both use the same number, or your strategy reads no channel, there is no choice and the counters add "Min channel width 5 %, from the source".
    **Confirm bars and Confirm width differ** works the same way: pick "7 bars, 3 × ATR, as in «Target»: the added rules will read other channels" or "10 bars, 5 × ATR, as in «Source»: your existing rules will read other channels". Until then **Unpack** stays disabled ("Choose Confirm bars and Confirm width first").
    **Coverage differs** (the same for **Min channel length** and **Min age**) needs no answer. "Keep both: 90 % for the rules of «Target», 80 % for the added rules" is chosen: each number is written into the conditions of its own rules, so it changes no results, and the strategy itself then sets no Coverage for all rules. This is the one case where the numbers inside your existing conditions change; the line above the added rules says "unchanged, Coverage 90 % written into the conditions". To have one number for all, pick "90 % for all, as in «Target»" or "80 % for all, as in «Source»": the results of the other side's rules can then change. A side whose conditions have different numbers cannot be picked. A number that was linked to an axis is fixed when both are kept; a warning says so. When only the source reads channels, its numbers come along: "Coverage 80 %, from the source".
+   **Swing bars differs** (the same for the other [level zone settings](#level-zone-settings)): a strategy has one set of zones, so both numbers cannot be kept. The number of the strategy you unpack *into* is chosen: "5 bars for all, as in «Target»: the added rules may then trade differently". Your rules then trade as before, but the added rules see other zones than in their own strategy, so their trades can change. Pick "4 bars for all, as in «Source»: your existing rules may then trade differently" to take the other side's number. Choose the same side for every setting that differs: a mix gives zones neither strategy was tested with. After the unpack run a Backtest and compare.
 7. Press **Unpack n rules** (or **Unpack into a new strategy**). The rules go into the editor, outlined for 2 s, with a status line such as "Unpacked 3 rules from «S» v2. Review them, then Save (creates v5)." For a new strategy: "This is a new strategy; «Orig» itself is unchanged. Review the rules, then Save (creates v1)." — unsaved edits of the original travel into the new strategy.
 
 **Warnings in the dialog**
