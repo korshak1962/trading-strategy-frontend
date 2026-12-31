@@ -5,13 +5,13 @@
 // dropped with a visible notice), saved on every change.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  CHANNELS, channelParamsOfRequest, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
+  CHANNELS, LEVELS, channelParamsOfRequest, levelItemOfRequest, itemsWithout, loadStoredItems, newItemId, saveStoredItems, sanitizeItems,
 } from './indicatorSet';
 
 /**
  * @param {Array|null} descriptors - registry descriptors (GET /api/indicators/meta), null until known
  * @returns {{items: Array, notice: ?string, dismissNotice: Function, add: Function, update: Function,
- *   remove: Function, toggleHidden: Function, setChannels: Function}}
+ *   remove: Function, toggleHidden: Function, setChannels: Function, setLevels: Function}}
  */
 export function useIndicatorSet(descriptors) {
   const [items, setItems] = useState(() => sanitizeItems(loadStoredItems(), null).items);
@@ -43,7 +43,7 @@ export function useIndicatorSet(descriptors) {
   }, []);
 
   const remove = useCallback((id) => {
-    setItems((prev) => prev.filter((it) => it.id !== id));
+    setItems((prev) => itemsWithout(prev, id));
   }, []);
 
   const toggleHidden = useCallback((id) => {
@@ -60,7 +60,18 @@ export function useIndicatorSet(descriptors) {
     });
   }, []);
 
+  /** Puts the Levels in as a request asks (`levels` of route.js); null = one's own. */
+  const setLevels = useCallback((asked) => {
+    setItems((prev) => {
+      const existing = prev.find((it) => it.kind === LEVELS) ?? null;
+      const next = levelItemOfRequest(existing, asked);
+      if (next === existing) return prev;
+      if (!existing) return [...prev, next];
+      return prev.flatMap((it) => (it !== existing ? [it] : next ? [next] : []));
+    });
+  }, []);
+
   const dismissNotice = useCallback(() => setNotice(null), []);
 
-  return { items, notice, dismissNotice, add, update, remove, toggleHidden, setChannels };
+  return { items, notice, dismissNotice, add, update, remove, toggleHidden, setChannels, setLevels };
 }

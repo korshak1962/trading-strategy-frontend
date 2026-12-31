@@ -6,7 +6,7 @@
 // stored-only SMA length is picked from the lengths stored for the ticker / timeframe (Q5), stale
 // ones marked. Channels: "Only the current hierarchy", the detector panel (RecursiveParamsPanel) and
 // the coarser channel timeframes. Levels: minimum strength, N nearest and the detection variant
-// (GET /api/levels/variants, level range zones stage 2). Volume profile: rows and
+// (GET /api/levels/variants, level range zones stage 2), the level zone numbers (LevelZoneNumbers). Volume profile: rows and
 // width (no colour: the theme's candle up / down). Colour: the theme palette (follows a theme
 // switch) or a custom colour. A descriptor's choice params (CORR's benchmark, KAIRI's form) are a
 // <select> of the choices of the ticker's market (all when no ticker is loaded; a choice without a
@@ -27,11 +27,14 @@ import {
   chartDetectorErrors, chartDetectorStart, defaultParams, paramError, sanitizeChannelParams, sanitizeLevelParams,
   sanitizeVolumeProfileParams, volumeProfileParamErrors,
 } from './indicatorSet';
+import LevelZoneNumbers from './LevelZoneNumbers';
+import { levelDraftErrors, levelNumbersOfDraft } from './levelZoneDraft';
 import { INFO_ONLY_TEXT, daysLengthHint, isRateSeries } from './rateSeries';
 import { RATE_TEXTS } from '../../api/editorTexts';
 import { normalizeChoiceParams, benchmarkTickerIssue, marketOfTicker, unitLabel } from '../../api/indicatorCatalog';
 
 const PALETTE = Array.from({ length: 8 }, (_, i) => paletteColor(i));
+const NONE = Object.freeze([]);
 const NO_VARIANTS = Object.freeze({ list: null, error: null });
 
 /** Option text of a variant row: the legacy row is marked as the map strategies and watches trade. */
@@ -107,13 +110,14 @@ const toHex = (color) => {
  * @param {Object|null} props.channelConstants - read-only confirmation constants of the last detection
  * @param {{list: Array<Object>|null, error: string|null}} [props.levelVariants] - GET /api/levels/variants
  *   (normalized) or its error; list null while loading
+ * @param {Array|null} [props.zoneSpecs] - the zone numbers of Levels the server describes (indicatorSpecs), null / [] = none
  * @param {string|null} [props.ticker] - the ticker of the chart (filters a benchmark's choices by its market)
  * @param {(patch: {params: Object, color?: string}) => void} props.onSubmit
  * @param {() => void} props.onCancel
  */
 export default function IndicatorParamsDialog({
   kind, descriptor, item, defaultColor, meta, chartTf, levelsAsOf = null, channelConstants = null,
-  levelVariants = NO_VARIANTS, ticker = null, onSubmit, onCancel,
+  levelVariants = NO_VARIANTS, zoneSpecs = null, ticker = null, onSubmit, onCancel,
 }) {
   const isChannels = kind === CHANNELS;
   const isLevels = kind === LEVELS;
@@ -129,6 +133,8 @@ export default function IndicatorParamsDialog({
     const base = defaultParams(descriptor);
     return Object.fromEntries(Object.entries({ ...base, ...(item?.params || {}) }).map(([k, v]) => [k, String(v)]));
   });
+  const zones = isLevels && zoneSpecs ? zoneSpecs : NONE;
+  const [zoneDraft, setZoneDraft] = useState(() => ({ ...item?.params?.numbers })); // {path: what is typed}, Levels
   const [color, setColor] = useState(item?.color || defaultColor);
   const firstFieldRef = useRef(null);
   const choiceParams = useMemo(() => (isBuiltInKind ? [] : normalizeChoiceParams(descriptor?.choiceParams)), [isBuiltInKind, descriptor]);
@@ -148,7 +154,7 @@ export default function IndicatorParamsDialog({
   const errors = useMemo(() => {
     if (isVolumeProfile) return volumeProfileParamErrors(values);
     if (isChannels) return chartDetectorErrors(values.detector);
-    if (isLevels) return {};
+    if (isLevels) return levelDraftErrors(zones, zoneDraft);
     const out = {};
     for (const p of descriptor?.params || []) {
       const err = paramError(p, values[p.name]);
@@ -166,7 +172,7 @@ export default function IndicatorParamsDialog({
       }
     }
     return out;
-  }, [isChannels, isLevels, isVolumeProfile, descriptor, values, stored, storedText, meta, choiceParams, ticker]);
+  }, [isChannels, isLevels, isVolumeProfile, descriptor, values, stored, storedText, meta, choiceParams, ticker, zones, zoneDraft]);
   const valid = Object.keys(errors).length === 0;
 
   const title = isChannels ? 'Channels' : isLevels ? 'Levels' : isVolumeProfile ? 'Volume profile' : (descriptor?.displayName || item?.name || kind);
@@ -175,7 +181,7 @@ export default function IndicatorParamsDialog({
     e.preventDefault();
     if (!valid) return;
     if (isChannels) { onSubmit({ params: sanitizeChannelParams(values) }); return; }
-    if (isLevels) { onSubmit({ params: sanitizeLevelParams(values) }); return; }
+    if (isLevels) { onSubmit({ params: sanitizeLevelParams({ ...values, numbers: levelNumbersOfDraft(zones, zoneDraft, item?.params?.numbers) }) }); return; }
     if (isVolumeProfile) { onSubmit({ params: sanitizeVolumeProfileParams(values) }); return; }
     // numeric params as numbers; a choice param (CORR's benchmark) stays the ticker string
     const params = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, choiceNames.has(k) ? v : Number(v)]));
@@ -390,6 +396,9 @@ export default function IndicatorParamsDialog({
               variants={levelVariants}
               onChange={(variant) => setValues(s => ({ ...s, variant }))}
             />
+            {zones.length > 0 && (
+              <LevelZoneNumbers specs={zones} draft={zoneDraft} errors={errors} onChange={setZoneDraft} ofView={Boolean(item?.view)} />
+            )}
           </>
         )}
 

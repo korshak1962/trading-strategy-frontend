@@ -5,7 +5,7 @@
 //   GET  /api/indicators/meta?ticker=&timeframe=         descriptors, caps, run-session rule, stored SMA
 //   GET  /api/indicators/series?ticker=&timeframe=&from=&to=&ind=KIND[:n[:CHOICE]]...   columnar series
 //   POST /api/indicators/sma-tail {ticker, timeframe, lengths}               SMA tail top-up
-//   GET  /api/levels/{ticker}/as-of?timeFrame=&to=&minStrength=[&variant=]   the level-zone map as of the last closed bar <= to
+//   GET  /api/levels/{ticker}/as-of?timeFrame=&to=&minStrength=[&variant=][&LEVELS.zones.<key>=]...   the level-zone map as of the last closed bar <= to
 //   GET  /api/levels/variants                             the detection variants the chart can pick
 // Dates are the exchange's wall clock without a zone (decision 0.18, #100): a bare day is sent as
 // T00:00:00 (from) / T23:59:59 (to), exactly as the channel endpoints get them (channelApi.fmtDt).
@@ -111,10 +111,13 @@ export const topUpSmaTail = async (ticker, timeframe, lengths) => {
  * only when given (null / '' = the backend's default map, the request stays as it was). An unknown
  * id is a 400 BAD_PARAM, shown like any other error. Zones of a newer backend carry rawLow / rawHigh
  * and crossings; an older one sends neither (see utils/levelZones.js levelZoneExtras).
+ * `numbers` {path: number}: zone numbers (`levelZoneSettings` of /meta), each sent under its path only when given.
+ * Extreme ones take over 20 s on 5 Min, and an aborted request still runs to its end on the server.
  */
-export const fetchLevelMapAsOf = async (ticker, timeframe, to, { signal, variant = null } = {}) => {
+export const fetchLevelMapAsOf = async (ticker, timeframe, to, { signal, variant = null, numbers = null } = {}) => {
   const q = new URLSearchParams({ timeFrame: timeframe, to: fmtDt(to, true), minStrength: '0' });
   if (variant) q.set('variant', variant);
+  Object.entries(numbers || {}).forEach(([path, v]) => q.set(path, String(v)));
   const res = await apiRequest(`/api/levels/${enc(ticker)}/as-of?${q.toString()}`, { signal }, 'Level zones');
   const map = (await readJson(res)) || {};
   return { ...map, zones: Array.isArray(map.zones) ? map.zones : [] };

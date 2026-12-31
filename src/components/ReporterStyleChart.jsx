@@ -245,6 +245,7 @@ const FOCUS_BARS_AFTER = 5;
  * @param {string|null} [props.timeFrame] - the timeframe of the run shown: how the dates of its bars are written
  * @param {{intervals: Object, slopeAt: Function|null}|null} [props.intervalShading] - yield intervals to shade in every pane,
  *   with a ribbon in the price pane and a line in the bar tooltip (hooks/useYieldIntervals.js); null = none
+ * @param {(() => void)|null} [props.onOpenLevels] - opens the level zones of this run on the Indicators Chart; null = no button
  * @returns {JSX.Element}
  */
 const ReporterStyleChart = ({
@@ -254,7 +255,7 @@ const ReporterStyleChart = ({
   priceTitle = 'Price Chart with Signals', showInstructions = true, windowStart = null,
   focusDate = null, nextTriggers = null, reserveNextBarSlot = false, stabilityBand = null,
   channelTree = null, tradeChannels = null, barChannelSources = null, ruleBarPrices = null, timeFrame = null,
-  intervalShading = null
+  intervalShading = null, onOpenLevels = null
 }) => {
   const fullPanes = panes !== 'signals';
   const containerRef = useRef(null);
@@ -1714,6 +1715,12 @@ const ReporterStyleChart = ({
               text="Every strong zone, drawn faint; the N nearest stay solid. Not remembered after reload."
             />
           </span>
+          {onOpenLevels && (
+            <button type="button" className="underline text-blue-700" onClick={onOpenLevels} data-testid="level-zones-open-chart"
+              title="Opens the Indicators Chart with this ticker, timeframe and period, the zone settings of this run and its Min zone strength. It shows the zones as of the last bar, built from the whole history; the run starts at its first bar and also counts its own retests and failed breakouts, so single zones can differ. Min touches is not applied there.">
+              Open in Indicators Chart
+            </button>
+          )}
         </div>
       )}
 

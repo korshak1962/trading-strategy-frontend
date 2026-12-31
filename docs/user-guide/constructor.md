@@ -506,6 +506,7 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - *Change a number.* Type it and leave the box. In **Use week swings** pick **Yes** or **No**. A changed number is a change of the strategy: **Save** creates a new version.
 - *An empty box* means the default; the grey line under it names it: "5 bars by default." Clear a box to return to the default. Typing the default is not a change.
 - *Search a number.* Press **link** next to it. A new axis, for example **$SwingBars**, appears in the [Axes](#axes) table, fixed at the current number; set its **Min** and **Max** there. **unlink** keeps the number. **Use week swings** has no **link**: it is never searched.
+- *Try a number on a chart first*: the Levels chip of the [Indicators Chart](indicators-chart.md#level-zone-settings-on-this-chart) has the same settings.
 - *For one run only*, change them in **Strategy settings** of the [Backtest](backtest.md#252-level-zone-settings) form.
 - A wrong number shows a red line, for example "Swing bars must be a whole number from 2 to 20 bars.", the group opens, and the strategy is not saved and not previewed until you correct it.
 

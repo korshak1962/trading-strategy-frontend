@@ -508,7 +508,7 @@ Behavior:
 - By default the values on the price chart are on (except a plain value behind a tolerance), and the first 3 lower panes in rule order.
 - After Optimize, the chart shows the values and thresholds of the best combination. They were chosen on this same history: a line that "fits" the chart perfectly is not evidence the rule will work on new data.
 - The chart shows at most 40 rule values; if there are more, a note above the chart lists the hidden ones. On very long intraday runs the checklist may show only the status of each rule ("Only rule status is shown for this period").
-- **Level zones** (only for strategies trading support / resistance levels): **N nearest**, **Show weak zones**, **All strong zones (faint)**; legend strong zone, weak zone, resistance trigger zone. See [indicators-chart.md](indicators-chart.md#6-levels-level-zones) for levels.
+- **Level zones** (only for strategies trading support / resistance levels): **N nearest**, **Show weak zones**, **All strong zones (faint)**; legend strong zone, weak zone, resistance trigger zone. **Open in Indicators Chart** opens the zones of this run's settings, as of its last bar, on the [Indicators Chart](indicators-chart.md#9-opening-this-tab-from-other-tabs-links-back--forward). See [indicators-chart.md](indicators-chart.md#6-levels-level-zones) for levels.
 - **next-bar triggers** (Backtest results): short line segments after the last bar showing the prices at which the model would act on the next bar (green BUY, red SELL; dashed = acts on the close, dotted = conditional, solid = intrabar stop). Details on the Summary tab.
 
 ### 4.2 Summary tab

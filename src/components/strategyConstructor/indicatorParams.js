@@ -53,6 +53,8 @@ export const rememberIndicatorTree = (raw) => {
 };
 const subscribe = (l) => { listeners.add(l); return () => listeners.delete(l); };
 const current = () => specs;
+/** The described numbers of an indicator (`LEVELS`). */
+export const specsOfIndicator = (owner) => specs.filter((s) => s.path.startsWith(`${owner}.`));
 /** The described numbers; the component re-renders when they arrive. */
 export const useIndicatorSpecs = () => useSyncExternalStore(subscribe, current, current);
 
@@ -133,25 +135,29 @@ export const numbersAtAxes = (numbers, axes) => {
 /** The problem of a strategy's number, null when fine. */
 export const strategyNumberProblem = (path, v) => { const s = indicatorParamOf(path); return s ? numberError(s, v) : null; };
 
-/** "Yes" / "No" of a switch, null for a number. */
-export const flagText = (path, v) => (indicatorParamOf(path)?.flag && [0, 1].includes(num(v)) ? (num(v) === 1 ? 'Yes' : 'No') : null);
-/** "95 %", "Yes" */
-export const numberText = (path, v) => flagText(path, v) ?? `${plain(Number(v))}${indicatorParamOf(path)?.unit ?? ''}`;
-/** "Coverage 95 %"; a name that ends with the unit does not repeat it: "Swing bars 4", "Swing bars 4–6". */
-export const namedNumber = (path, v, to = v) => {
-  const s = indicatorParamOf(path);
-  const name = s?.name ?? path;
+// `...Of(spec, …)`: by a description at hand (the Indicators Chart has its own); the others look the path up.
+const flagTextOf = (s, v) => (s?.flag && [0, 1].includes(num(v)) ? (num(v) === 1 ? 'Yes' : 'No') : null);
+const numberTextOf = (s, v) => flagTextOf(s, v) ?? `${plain(Number(v))}${s?.unit ?? ''}`;
+/** namedNumber by a description. */
+export const namedNumberOf = (s, v, to = v) => {
   const from = Number(to) === Number(v) ? '' : `${plain(Number(v))}–`;
-  const text = s?.unit && !s.flag && name.toLowerCase().endsWith(s.unit) ? plain(Number(to)) : numberText(path, to);
-  return `${name} ${from}${text}`;
+  const text = s.unit && !s.flag && s.name.toLowerCase().endsWith(s.unit) ? plain(Number(to)) : numberTextOf(s, to);
+  return `${s.name} ${from}${text}`;
 };
+/** "Yes" / "No" of a switch, null for a number. */
+export const flagText = (path, v) => flagTextOf(indicatorParamOf(path), v);
+/** "95 %", "Yes" */
+export const numberText = (path, v) => numberTextOf(indicatorParamOf(path), v);
+/** "Coverage 95 %"; a name that ends with the unit does not repeat it: "Swing bars 4", "Swing bars 4–6". */
+export const namedNumber = (path, v, to = v) => namedNumberOf(indicatorParamOf(path) ?? { name: path }, v, to);
 /** The numbers `[{path, from, to}]` that are not the defaults, for the closed line of a group; '' when none. */
 export const changedNumbersText = (rows) => rows.filter(({ path, from, to }) => num(from) != null && num(to) != null
   && !(num(from) === num(to) && num(from) === indicatorParamOf(path)?.start)).map(({ path, from, to }) => namedNumber(path, from, to)).join(', ');
 /** The grey note of a number that is below another one (`noteBelow` of the description), '' otherwise; `valueOf(path)`: no number = not judged. */
-export const belowNote = (path, valueOf) => {
-  const s = indicatorParamOf(path);
-  const [own, other] = s?.noteBelow ? [num(valueOf(path)), num(valueOf(s.noteBelow.path))] : [null, null];
+export const belowNote = (path, valueOf) => belowNoteOf(indicatorParamOf(path), valueOf);
+/** belowNote by a description. */
+export const belowNoteOf = (s, valueOf) => {
+  const [own, other] = s?.noteBelow ? [num(valueOf(s.path)), num(valueOf(s.noteBelow.path))] : [null, null];
   return own != null && other != null && own < other ? s.noteBelow.text : '';
 };
 /** "a, b and c" */
@@ -235,7 +241,8 @@ export const commitIndicatorParam = (params, dto, name, field, x, timeframe) => 
 
 // ---- messages ----
 
-const numberError = (s, v) => {
+/** The problem of a number by its description, null when fine. */
+export const numberError = (s, v) => {
   const x = num(v);
   if (s.flag) return x === 0 || x === 1 ? null : `${s.name} must be Yes or No.`;
   if (x != null && (s.minExclusive ? x > s.min : x >= s.min) && x <= s.max && (!s.whole || Number.isInteger(x))) return null;

@@ -272,7 +272,7 @@ This is the only action on this tab that writes data.
 - The list of chips (indicators with their parameters, colours and hidden state, plus the Channels, Levels, Volume profile and Yield intervals overlays with their settings) is saved automatically in this browser after every change. It comes back after a reload and applies to whatever ticker you load next.
 - There is one set per browser; it is not shared with other users or devices and is not stored on the server. A private window or blocked site storage keeps it only for the current page.
 - When a saved indicator no longer exists in the app, it is dropped on restore with a notice: "Removed from the saved indicator set: <name> (no longer in the indicator registry)." Close it with **×**. A saved parameter that is out of the allowed range is reset to the default.
-- One exception: **Confirm bars** and **Confirm width** that came from a Screener filter are not saved, only the numbers you typed.
+- One exception: **Confirm bars** and **Confirm width** that came from a Screener filter are not saved, only the numbers you typed. The same holds for Levels settings that came from a strategy's result, a link or an earlier chart (**Back**).
 - The **Log** / linear choice is also remembered in this browser.
 
 There are no named sets: to switch between setups, add or hide chips.
@@ -371,14 +371,15 @@ The chart builds its zones the same way as strategies on every timeframe: from t
 
 Single zones can still differ from those of a strategy:
 - the chart reads the whole history up to **To**, a strategy starts at the first bar of its run;
-- a strategy also counts its own retests and failed breakouts;
+- a strategy also counts its own retests and failed breakouts, this chart counts turns only;
+- the strategy may use other [level zone settings](#level-zone-settings-on-this-chart) than this chart;
 - a strategy decides on each bar with the map known before that bar, the chart shows the map as of **To**.
 
-The exact zones of a run are on the strategy's own chart.
+The exact zones of a run are on the strategy's own chart. To see its settings here, press **Open in Indicators Chart** there ([section 9](#9-opening-this-tab-from-other-tabs-links-back--forward)).
 
 ### 6.2 Adding levels and the options
 
-**+ Add indicator** → **Levels** → **OK**. Edit with **✎** on the chip. Computing the map takes up to a few seconds (longest on **5 Min**).
+**+ Add indicator** → **Levels** → **OK**. Edit with **✎** on the chip. Computing the map takes up to a few seconds (longest on **5 Min**); with zone settings that give very many zones, half a minute on **5 Min**.
 
 | Label | Meaning | Default / range | Effect |
 |---|---|---|---|
@@ -386,6 +387,19 @@ The exact zones of a run are on the strategy's own chart.
 | **All zones (every zone of the map with strength ≥ the minimum)** | Draw every zone. | Off | On: all zones passing the minimum strength. Off: only the nearest ones (next row). |
 | **Nearest zones above / below the close of the map's bar** | How many zones to draw above and below the close of the map's bar. | 2 (0–20) | Zones containing that close are always drawn, plus N above and N below. Disabled while **All zones** is on ("Ignored while "All zones" is on."). |
 | **Detection variant** | Alternative experimental ways of building the zone map, for comparison on the chart. | The row marked **(used by strategies)** | Chart only. When you pick another variant: "Chart only: strategies and watches still trade the <name> map." If the list cannot be loaded: "Variants could not be loaded; the default map is used." |
+| **Level zone settings** | Ten numbers that decide which zones exist. A closed line; click it to open. | "default settings" | See below. |
+
+<a id="level-zone-settings-on-this-chart"></a>
+#### Level zone settings on this chart
+
+They are the same ten settings a strategy has, with the same limits and defaults; what each one does is in [Level zone settings](constructor.md#level-zone-settings). Use them to see how zones change before you put a number into a strategy.
+
+- *Change them.* Open the line **Level zone settings**, type the numbers, press **OK**. The map is computed once, after **OK**, not while you type. A wrong number shows a red line, for example "Swing bars must be a whole number from 2 to 20 bars.", and **OK** is disabled.
+- *An empty box* means the default. **Reset to defaults** clears them all.
+- *What is changed* is on the closed line and on the chip, for example "Swing bars 4, Use week swings No". Defaults are not named.
+- *They are kept* with the Levels chip in your saved set, and they are in the address of the page, so a reload or a bookmark shows the same zones. They change this chart only, never a strategy.
+
+**Min touches works differently here.** Its box is empty at first ("any"), and zones with any number of touches are drawn, also with one. When you type a number, also 2, the default of strategies, zones with fewer touches are hidden, and the chip always names it: "Min touches 2". This chart counts turns only, while a strategy also counts its own retests and failed breakouts. So a zone can have too few touches here and still be traded by the strategy: a number in this box may hide it. Use it to thin out the picture, not to check a strategy.
 
 The chip label shows the settings: **Levels (N 2, strength ≥ 0)**, **Levels (all, strength ≥ 3)**; a non-default variant is written first. Under the label: **map as of 2026-12-04** (the bar the map is as of).
 
@@ -399,12 +413,17 @@ The chip label shows the settings: **Levels (N 2, strength ≥ 0)**, **Levels (a
 
 | Message | Meaning / what to do |
 |---|---|
-| "computing the zone map as of <date>…" | Wait. |
+| "computing the zone map as of <date>…" | Wait. With zone settings that give very many zones this can take half a minute on **5 Min**. |
+| "for this view only" | The zone settings came with a strategy's result, a link or an earlier chart you went back to ([section 9](#9-opening-this-tab-from-other-tabs-links-back--forward)). Your own Levels settings are kept; **×** on the chip ends the view and brings them back. |
+| "Min touches 3 of the run is not applied on this chart" | The strategy's run uses another **Min touches** than the default. This chart draws zones with fewer touches too. |
+| "history from 2000-01-03, the run from 2023-01-03: some zones can differ" | The strategy's run started later than the stored history of the ticker. This chart builds the zones from the whole history, the run only from its first bar. |
+| "Level zone settings in the address that are not used: …" | The address names a setting that does not exist, or has something that is not a number. The message names each one. Such a setting has its default here; the correct numbers of the address are applied, your own zone settings are not used. Correct the address, or press **×** on the chip to return to your own Levels. |
 | "map as of <date>" (hover: "The current bar is not closed yet; the map is as of the last closed bar.") | Normal. The open bar is left out. |
 | "No <TF> bars for <ticker> up to <date>" / "No closed <TF> bar … (the last one is still open)" / "No <TF> bar of the main session …" | No closed bar up to **To**. Move **To** later or load data. |
 | "<count> <TF> bars up to <date>, need >= <min>" | Not enough history for a map. Use a smaller timeframe or a later **To**. |
 | "ATR(14) is not computable at <date>" | Too little data for ATR. |
 | "No level zones as of <date>" | The map is empty for this ticker / timeframe. |
+| "No level zones with 4 or more touches as of <date>" | Your **Min touches** hides every zone. Lower it or clear the box. |
 | "0 of N zones with strength ≥ X" | The map has zones but **Minimum strength** hides them all. Lower it. |
 
 These grey messages are not errors. A red message is a request error (try again).
@@ -462,9 +481,11 @@ These grey messages are not errors. A red message is a request error (try again)
 
 - **From the Screener results**: click a ticker name in the results table (hover: "Open in Indicators Chart with the filter's start date, detector params and the run's basis"). The chart opens with that ticker, **From** = the filter's start date, **To** = the run's basis day, the timeframe of the filter's first channel condition (else **Day**), the filter's channel parameters (coverage, min bars, min width) and the **Channels** overlay added. The address looks like `#/channels?ticker=NEM&tf=DAY&from=2020-01-01&to=2026-11-12T23%3A59%3A59`. The yield limits of a filter are not taken over: the chart also draws the channels they hide. Your other saved chips stay. **Back** in the browser returns to the Screener as it was. See [screener.md](screener.md).
 - **From a strategy's result**: press **Open in Indicators Chart** in the **Channels** row above the [Backtest chart](backtest.md#41-chart). The chart opens with the ticker, the timeframe of the channels, the dates they were worked out for (for a strategy from the Strategy Constructor from the ticker's first bars) and the numbers that run used: coverage, Min Bars, Min Width, **Confirm bars** and **Confirm width**. When the run has several channel pictures, it is the one picked in the list. Three things differ from what the strategy did: past channels are drawn with hindsight ([5.4](#54-past-channels-are-drawn-with-hindsight)); **Min age** is not a number of this chart, so it also draws channels the strategy skipped as too young; a yield limit of a built-in channel strategy is not applied. To see the channel known on one bar, click that bar on the Backtest chart.
+- **The level zones of a strategy's result**: press **Open in Indicators Chart** in the **Level zones** row above the price chart. The chart opens with the ticker, the timeframe and the period of the run, and the **Levels** chip with the run's level zone settings and its **Min zone strength** as **Minimum strength**. After Optimize these are the best values. With several strategies they are those of the strategy whose zones the result's chart draws. **Min touches** of the run is not taken over: this chart counts touches differently and would hide zones the strategy trades ([6.2](#level-zone-settings-on-this-chart)). Single zones can still differ, also in strength ([6.1](#61-what-a-level-zone-is)); if you miss a zone, lower **Minimum strength** or tick **All zones**.
+  These settings are for this view only: the chip says so, and your own Levels settings come back when you open the tab yourself or press **×** on the chip. To keep the run's settings as your own, change one of the numbers and press **OK**.
 - **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.
-- **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04`. You can bookmark or share it; a pasted link opens the same ticker, dates and timeframe, but the channel detection parameters fall back to the defaults. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
-- Back / Forward walk through your loads.
+- **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04`. You can bookmark or share it; a pasted link opens the same ticker, dates and timeframe, but the channel detection parameters fall back to the defaults. Changed level zone settings are part of the address too; opened from a pasted link they are for that view only and do not replace your own. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
+- Back / Forward walk through your loads. An earlier chart that had its own changed level zone settings shows them "for this view only"; one with the default settings is drawn with your saved ones. Your saved settings do not change.
 
 ---
 
@@ -504,7 +525,7 @@ Reload (click **Load**) or change any channel parameter: deletion is visual only
 Read the Levels chip: "0 of N zones with strength ≥ X" means **Minimum strength** is too high; "No level zones as of …" means the map is empty; "… need >= …" means too little history. With **Nearest zones** = 0 only zones containing the close are drawn.
 
 **Are the zones here the ones my strategy used?**
-The chart shows the map as of **To** with the variant marked **(used by strategies)** by default. The zones are built the same way as in strategies on every timeframe, but single zones can differ: a strategy starts at the first bar of its run, counts its own retests and failed breakouts, and on an earlier bar used the map known before that bar. The exact zones of a run are on the strategy's own chart. Other detection variants are chart only.
+The chart shows the map as of **To** with the variant marked **(used by strategies)** and the default level zone settings, unless you changed them. To see the settings of a run, press **Open in Indicators Chart** in the **Level zones** row of its result. The zones are built the same way as in strategies on every timeframe, but single zones can differ: a strategy starts at the first bar of its run, counts its own retests and failed breakouts, and on an earlier bar used the map known before that bar. The exact zones of a run are on the strategy's own chart. Other detection variants are chart only.
 
 **Why does the volume profile change when I scroll?**
 It is computed from the visible bars only. Zoom out (or **Fit**) to see the profile of the whole period.

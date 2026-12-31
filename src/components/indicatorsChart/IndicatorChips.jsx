@@ -26,7 +26,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
   if (chips.length === 0) return null;
   return (
     <div className="ic-chips" data-testid="ic-chips">
-      {chips.map(({ item, label, color, state, message, topUpLength, sub, title, load, swatches, onRetry }) => (
+      {chips.map(({ item, label, color, state, message, topUpLength, sub, title, note, noteTitle, load, swatches, onRetry }) => (
         <div
           key={item.id}
           className={`ic-chip ic-chip--${state}${item.hidden ? ' ic-chip--hidden' : ''}`}
@@ -39,6 +39,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           {swatches?.map((c) => <span key={c} className="ic-chip__swatch ic-chip__swatch--side" style={{ background: c }} />)}
           <span className="ic-chip__label">{label}</span>
           {item.kind === LEVELS && sub && <span className="ic-chip__sub" data-testid="ic-levels-asof">{sub}</span>}
+          {note && <span className="ic-chip__sub ic-chip__note" title={noteTitle || undefined} data-testid="ic-chip-note">{note}</span>}
           {item.kind === VOLUME_PROFILE && sub && <span className="ic-chip__sub" data-testid="ic-vp-sub">{sub}</span>}
           {item.kind === INTERVALS && sub && <span className="ic-chip__sub" data-testid="ic-intervals-sub">{sub}</span>}
           {!isBuiltIn(item.kind) && sub && <span className="ic-chip__sub" data-testid="ic-chip-sub">{sub}</span>}
@@ -81,7 +82,7 @@ export default function IndicatorChips({ chips, onEdit, onToggleHidden, onRemove
           >
             {item.hidden ? '◌' : '●'}
           </button>
-          <button type="button" className="ic-chip__btn" onClick={() => onRemove(item.id)} title="Remove" aria-label={`Remove ${label}`} data-testid="ic-chip-remove">×</button>
+          <button type="button" className="ic-chip__btn" onClick={() => onRemove(item.id)} title={item.view?.own ? 'End this view: your own Levels settings come back' : 'Remove'} aria-label={`Remove ${label}`} data-testid="ic-chip-remove">×</button>
         </div>
       ))}
     </div>

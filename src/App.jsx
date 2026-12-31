@@ -6,11 +6,12 @@ import { useFullscreen } from './hooks/useFullscreen';
 import { useElementSize } from './hooks/useElementSize';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useIndicatorSelection } from './hooks/useIndicatorSelection';
+import { useRunLevels } from './hooks/useRunLevels';
 import './ChartFullscreen.css';
 import './ResultsTabs.css';
 import Header from './components/Header';
 import TabPane from './components/TabPane';
-import { channelsRequestFromScreener, channelsRequestFromStrategy, tabClickRoute } from './navigation/route';
+import { channelsRequestFromScreener, channelsRequestFromStrategy, levelsRequestFromStrategy, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { withParamValue } from './utils/paramRange';
@@ -445,6 +446,11 @@ const App = () => {
     // The refs are set together with `results` (they are not render state)
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [results, mode]);
+  // The level zones on the result's chart, for "Open in Indicators Chart"
+  const resultConfig = useMemo(() => (mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [results, mode]);
+  const runLevels = useRunLevels(mode === 'signals' ? null : results, resultConfig, results?.ticker ?? ticker, resultTimeFrame ?? timeFrame);
   // Yield intervals of the result: the toolbar row, the shading and what the Intervals tab shows
   const yieldIntervals = useYieldIntervals(results, results?.ticker ?? ticker, resultTimeFrame ?? timeFrame);
   const tradeChannelsAbsent = useMemo(
@@ -2300,6 +2306,7 @@ const App = () => {
                       barChannelSources={barSources}
                       timeFrame={resultTimeFrame}
                       intervalShading={yieldIntervals.shading}
+                      onOpenLevels={runLevels ? () => navigate({ tab: 'channels', channels: levelsRequestFromStrategy(runLevels) }) : null}
                     />
                   </div>
 

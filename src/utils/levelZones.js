@@ -96,6 +96,36 @@ export const clampChartNearestN = (value, fallback = 2) => {
   return Math.min(LEVEL_CHART_MAX_N, Math.max(0, n));
 };
 
+/**
+ * The zone numbers of the Indicators Chart `{'LEVELS.zones.swingBars': 4}` from storage, an address or a request: the
+ * entries that look like one, in a fixed order; null when there is none. The server's description decides which exist.
+ */
+export const levelNumbersOf = (raw) => {
+  const rows = Object.entries(raw && typeof raw === 'object' ? raw : {})
+    .filter(([path, v]) => isLevelNumber(path, v))
+    .map(([path, v]) => [path, Number(v)]).sort(([a], [b]) => (a < b ? -1 : 1));
+  return rows.length ? Object.fromEntries(rows) : null;
+};
+const LEVEL_NUMBER_RE = /^LEVELS(\.[A-Za-z0-9_]{1,40}){1,3}$/;
+const isLevelNumber = (path, v) => LEVEL_NUMBER_RE.test(path) && v != null && typeof v !== 'boolean' && String(v).trim() !== '' && Number.isFinite(Number(v));
+
+/** The other `LEVELS.` entries of an address `{path: text}`: no number, or no name of a setting; null when there is none. */
+export const wrongLevelNumbersOf = (raw) => {
+  const rows = Object.entries(raw && typeof raw === 'object' ? raw : {})
+    .filter(([path, v]) => path.startsWith('LEVELS.') && !isLevelNumber(path, v))
+    .map(([path, v]) => [path, String(v ?? '')]).sort(([a], [b]) => (a < b ? -1 : 1));
+  return rows.length ? Object.fromEntries(rows) : null;
+};
+
+/** A level detection variant id. */
+export const LEVEL_VARIANT_RE = /^[A-Za-z0-9_]{1,64}$/;
+
+/**
+ * Min touches is a filter on the Indicators Chart: it hides zones as soon as it is sent, also at its default. That
+ * chart counts turns only, a run its own retests and failed breakouts too, so a strategy's number is not taken over.
+ */
+export const LEVEL_MIN_TOUCHES = 'LEVELS.zones.minTouches';
+
 /** True when the chart data carries at least one zone segment. */
 export const hasLevelZones = (chartData) =>
   Array.isArray(chartData?.levelZones) && chartData.levelZones.length > 0;

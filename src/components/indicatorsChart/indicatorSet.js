@@ -11,7 +11,10 @@
 //                       (while the chart shows Confirm bars / Confirm width the user did not type - a
 //                       Screener filter's -, `ownConfirm` holds the user's own pair or null; only the
 //                       own pair is stored)
-//   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
+//   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant, numbers? }, hidden }
+//                       (`numbers`: {path: number}, the zone numbers that are set; none = the defaults)
+//                       (while the chart shows the Levels of a strategy's run, of a link or of an earlier chart (Back),
+//                       `view` = {own: {params, hidden} | null, runMinTouches, run?, wrong?} (route.js): only the own ones are stored, null = no Levels of one's own)
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
 //   yield intervals:    { id, kind: 'YIELD_INTERVALS', params: {}, hidden } - nothing to set, at most one per set
@@ -30,7 +33,8 @@ import {
 } from '../strategyConstructor/channelConfirm';
 import { chartMinWidthAtrUnit, minWidthAtrOf } from '../channelExplorer/format';
 import { filterMinWidthError } from '../universeScreener/conditionFormat';
-import { clampChartNearestN } from '../../utils/levelZones';
+import { LEVEL_MIN_TOUCHES, LEVEL_VARIANT_RE, clampChartNearestN, levelNumbersOf } from '../../utils/levelZones';
+import { namedNumberOf } from '../strategyConstructor/indicatorParams';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
 import {
   VP_ROWS_MIN, VP_ROWS_MAX, VP_ROWS_DEFAULT, VP_WIDTH_MIN, VP_WIDTH_MAX, VP_WIDTH_DEFAULT,
@@ -66,8 +70,6 @@ export const NO_YIELD_LIMITS = Object.freeze({ minAnnualYieldPct: -5, maxAnnualY
  * `variant` and old saved sets (no field) load as the default.
  */
 export const DEFAULT_LEVEL_PARAMS = Object.freeze({ minStrength: 0, nearestN: 2, allZones: false, variant: null });
-
-const VARIANT_ID_RE = /^[A-Za-z0-9_]{1,64}$/;
 
 /**
  * The variant id the Levels request sends: null for no variant / the default row of `variants`
@@ -298,7 +300,8 @@ export const channelParamsOfDialog = (prev, next) => {
 };
 
 /** The set as it is remembered: with the user's own pair (none = the start numbers), never a view's. */
-export const itemsToStore = (items) => items.map((it) => {
+export const itemsToStore = (items) => items.flatMap((it) => {
+  if (it.kind === LEVELS && it.view) return it.view.own ? [{ id: it.id, kind: LEVELS, ...it.view.own }] : [];
   if (it.kind !== CHANNELS || !hasViewConfirm(it.params)) return it;
   const { ownConfirm, ...params } = it.params;
   return { ...it, params: { ...params, detector: { ...withoutConfirm(params.detector), ...confirmParams(ownConfirm) } } };
@@ -319,13 +322,116 @@ export const sanitizeVolumeProfileParams = (p) => ({
 export const volumeProfileLabel = (params) => `Volume profile (${params?.rows} rows, ${params?.widthPct} %)`;
 
 export const sanitizeLevelParams = (p) => {
+  const numbers = levelNumbersOf(p?.numbers);
   const s = Number(p?.minStrength);
   return {
     minStrength: Number.isFinite(s) && s >= 0 ? s : DEFAULT_LEVEL_PARAMS.minStrength,
     nearestN: clampChartNearestN(p?.nearestN ?? DEFAULT_LEVEL_PARAMS.nearestN, DEFAULT_LEVEL_PARAMS.nearestN),
     allZones: p?.allZones === true,
-    variant: typeof p?.variant === 'string' && VARIANT_ID_RE.test(p.variant) ? p.variant : null,
+    variant: typeof p?.variant === 'string' && LEVEL_VARIANT_RE.test(p.variant) ? p.variant : null,
+    ...(numbers ? { numbers } : {}),
   };
+};
+
+// ---- Levels of a view: the run of a strategy, a link, or an earlier chart (Back / Forward) with other numbers than the
+// saved ones. As the Confirm pair of a view: shown, never remembered; one's own come back afterwards ----
+
+/**
+ * The Levels item after a request with `asked` = its `levels` (route.js) or null (= no numbers of its own).
+ * @param {Object|null} prev the item on the chart @returns {Object|null} null = no Levels
+ */
+export const levelItemOfRequest = (prev, asked) => {
+  const own = prev?.view ? prev.view.own : prev && { params: prev.params, hidden: prev.hidden };
+  const id = prev?.id ?? newItemId();
+  if (!asked) return prev?.view ? own && { id, kind: LEVELS, ...own } : prev;
+  if (!asked.view && JSON.stringify(own?.params.numbers) === JSON.stringify(asked.numbers)) return prev.view ? { id, kind: LEVELS, ...own } : prev;
+  const params = { ...(own?.params ?? DEFAULT_LEVEL_PARAMS), numbers: asked.numbers };
+  const { run, wrong } = asked;
+  return {
+    id, kind: LEVELS, hidden: asked.view ? false : own?.hidden ?? false,
+    params: {
+      ...params, minStrength: asked.minStrength ?? params.minStrength,
+      variant: asked.view ? asked.variant ?? null : params.variant, // null: strategies trade the default map
+    },
+    view: { own, runMinTouches: asked.runMinTouches ?? null, ...(run ? { run } : {}), ...(wrong ? { wrong } : {}) },
+  };
+};
+
+/** The set without the item; a view of Levels only ends: one's own ones are back. */
+export const itemsWithout = (items, id) => items.flatMap((it) => {
+  if (it.id !== id) return [it];
+  const own = it.kind === LEVELS && it.view ? levelItemOfRequest(it, null) : null;
+  return own ? [own] : [];
+});
+
+/** The `levels` of a request for what is on the chart; undefined when no number is set. */
+export const levelsRequestOf = (item) => {
+  const numbers = item?.params?.numbers ?? (item?.view ? {} : null);
+  if (!numbers) return undefined;
+  if (!item.view) return { numbers };
+  const { runMinTouches, run, wrong } = item.view;
+  const { minStrength, variant } = item.params;
+  return { numbers, view: true, minStrength, runMinTouches, ...(variant ? { variant } : {}), ...(run ? { run } : {}), ...(wrong ? { wrong } : {}) };
+};
+
+/** The patch of the dialog: in a view other zone numbers make everything one's own (without those the server does not know); else only what was changed is remembered. */
+export const levelPatchOfDialog = (prev, params, specs = null) => {
+  if (!prev?.view) return { params };
+  if (JSON.stringify(prev.params.numbers ?? {}) !== JSON.stringify(params.numbers ?? {})) {
+    const { numbers: _n, ...rest } = params;
+    const numbers = levelNumbersToSend(params, specs);
+    return { params: numbers ? { ...rest, numbers } : rest, view: undefined };
+  }
+  const { own } = prev.view;
+  const changed = Object.fromEntries(Object.entries(params).filter(([k, v]) => k !== 'numbers' && v !== prev.params[k]));
+  return { params, view: { ...prev.view, own: own && { ...own, params: { ...own.params, ...changed } } } };
+};
+
+// ---- the zone numbers (`specs`: indicatorSpecs of the server's `levelZoneSettings`) ----
+
+/** What the request sends: the numbers the server knows; `specs` null = not known, all. */
+export const levelNumbersToSend = (params, specs) => {
+  const rows = Object.entries(params?.numbers || {}).filter(([path]) => !specs || specs.some((s) => s.path === path));
+  return rows.length ? Object.fromEntries(rows) : null;
+};
+
+/** The numbers that change the picture: "Swing bars 4, Min touches 2"; '' = none. Min touches counts whenever it is set. */
+export const changedLevelNumbers = (numbers, specs) => (specs || [])
+  .filter((s) => numbers?.[s.path] != null && (s.path === LEVEL_MIN_TOUCHES || numbers[s.path] !== s.start))
+  .map((s) => namedNumberOf(s, numbers[s.path])).join(', ');
+
+export const LEVEL_VIEW_TEXT = 'Zone numbers of a strategy’s run, of a link or of an earlier chart, for this view only. Your own Levels settings come back when you open the tab yourself.';
+
+/** What the address of a view names and this chart cannot use, '' when all is fine. `specs` null / [] = not known: only what is no number. */
+export const levelAddressProblem = (item, specs) => {
+  if (!item?.view) return '';
+  const { wrong } = item.view;
+  const texts = Object.entries({ ...item.params.numbers, ...wrong }).flatMap(([path, v]) => {
+    const spec = specs?.find((s) => s.path === path);
+    const name = path.slice(0, 60);
+    if (specs?.length && !spec) return [`${name} (no such setting)`];
+    return wrong?.[path] === undefined ? [] : [`${spec ? `${spec.name} (${name})` : name} = "${v.slice(0, 40)}" (not a number)`];
+  });
+  return texts.length ? `Level zone settings in the address that are not used: ${texts.join(', ')}. `
+    + 'They have their defaults on this chart; your own zone settings are not used.' : '';
+};
+
+/**
+ * The line of the Levels chip about its zone numbers, '' when there is nothing to say.
+ * @param {{ticker: string, timeframe: string, firstBar: string}|null} [history] the stored bars of the chart, null = not known
+ */
+export const levelNumbersLine = (item, specs, history = null) => {
+  const run = item?.view?.run;
+  const chartFrom = String(history?.firstBar ?? '').slice(0, 10);
+  const longer = run && chartFrom && history.ticker === run.ticker && history.timeframe === run.timeframe && chartFrom < run.from;
+  const minTouches = item?.view?.runMinTouches != null && item.params.numbers?.[LEVEL_MIN_TOUCHES] == null
+    && (specs || []).find((s) => s.path === LEVEL_MIN_TOUCHES);
+  return [
+    changedLevelNumbers(item?.params?.numbers, specs),
+    item?.view && 'for this view only',
+    minTouches && `${namedNumberOf(minTouches, item.view.runMinTouches)} of the run is not applied on this chart`,
+    longer && `history from ${chartFrom}, the run from ${run.from}: some zones can differ`,
+  ].filter(Boolean).join(' · ');
 };
 
 /** Reads the stored set; [] when there is none or storage is unavailable / corrupt. */
@@ -380,7 +486,7 @@ export const sanitizeItems = (rawItems, descriptors) => {
     if (raw.kind === LEVELS) {
       if (hasLevels) continue;
       hasLevels = true;
-      items.push({ id, kind: LEVELS, params: sanitizeLevelParams(raw.params), hidden });
+      items.push({ id, kind: LEVELS, params: sanitizeLevelParams(raw.params), hidden, ...(raw.view ? { view: raw.view } : {}) });
       continue;
     }
     if (raw.kind === VOLUME_PROFILE) {

@@ -12,6 +12,8 @@
 //                                       without the channels overlay; no `ch` = with channels, as
 //                                       every link made before the tab was renamed). `view` (A / B) of
 //                                       older links is ignored
+//   #/channels?...&LEVELS.zones.swingBars=4&minStrength=3   (Indicators Chart with these level zone numbers, under
+//                                       the server's names; minStrength only for the zones of a strategy's run)
 //   #/screener                          (= view filters)
 //   #/screener/results?filter=12&run=345
 //   #/screener/universe
@@ -30,6 +32,7 @@ import { isTimeframe } from '../api/timeframes';
 import { CHART_DETECTOR_DEFAULTS } from '../components/channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../components/channelExplorer/format';
 import { channelFetchTimeFrame, detectParamsFromSource } from '../utils/channelLayer';
+import { LEVEL_VARIANT_RE, levelNumbersOf, wrongLevelNumbersOf } from '../utils/levelZones';
 import { confirmPairOfParams, confirmParams, effectiveConfirm } from '../components/strategyConstructor/channelConfirmUnits';
 
 export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloader', 'watchlist'];
@@ -48,9 +51,38 @@ export const parseId = (v) => (typeof v === 'string' && /^\d+$/.test(v) && Numbe
 
 const validDate = (v) => (typeof v === 'string' && DATE_RE.test(v) ? v : null);
 
+const strengthOf = (v) => (v != null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+
+/** The run a view shows the zones of: `{ticker, timeframe, from}`, `from` = the day of its first bar. */
+const normalizeRun = (run) => {
+  const from = validDate(run?.from);
+  return from && typeof run.ticker === 'string' && isTimeframe(run.timeframe) ? { ticker: run.ticker.toUpperCase(), timeframe: run.timeframe, from } : null;
+};
+
+/**
+ * The Levels a request asks for `{numbers, view?, minStrength?, runMinTouches?, variant?, run?, wrong?}`, null when it
+ * names no zone number (the viewer's own Levels stay). `view`: they came from a strategy's run or a link and are not
+ * remembered; `runMinTouches`: the run's Min touches when it is not the default, only to say that it is not applied;
+ * `wrong` {name: text}: what an address has in place of a number. It stays in the address, so a reload names it again.
+ */
+const normalizeLevels = (raw) => {
+  const numbers = levelNumbersOf(raw?.numbers);
+  if (raw?.view !== true) return numbers && { numbers };
+  const wrong = wrongLevelNumbersOf({ ...raw.wrong, ...raw.numbers });
+  if (!numbers && !wrong) return null;
+  const run = normalizeRun(raw.run);
+  return {
+    numbers: numbers ?? {}, view: true, minStrength: strengthOf(raw.minStrength), runMinTouches: strengthOf(raw.runMinTouches),
+    ...(typeof raw.variant === 'string' && LEVEL_VARIANT_RE.test(raw.variant) ? { variant: raw.variant } : {}),
+    ...(run ? { run } : {}),
+    ...(wrong ? { wrong } : {}),
+  };
+};
+const levelsInAddress = (levels) => (levels ? JSON.stringify([levels.numbers, levels.wrong ?? null, levels.minStrength ?? null]) : '');
+
 /**
  * A Channels / Indicators Chart request {ticker, from, to, timeframes, params,
- * lastActualChannelsOnly, withChannels}, every field validated and defaulted; null if it has
+ * lastActualChannelsOnly, withChannels, levels?}, every field validated and defaulted; null if it has
  * no ticker or no valid dates. The candles are drawn on the finest of `timeframes`; the channels
  * overlay (when `withChannels`, the default) is detected on all of them.
  */
@@ -69,6 +101,7 @@ export const normalizeChannelsRequest = (req) => {
     if (Number.isFinite(n)) params[k] = n;
   });
   params.logPrice = true;
+  const levels = normalizeLevels(req.levels);
   const atr = minWidthAtrOf(req.params?.minWidthAtr); // Min width in × ATR (Indicators Chart), else in %
   if (atr != null) params.minWidthAtr = atr;
   // Confirm bars / Confirm width: both or none (none = the user's own last numbers)
@@ -83,14 +116,19 @@ export const normalizeChannelsRequest = (req) => {
     withChannels: req.withChannels !== false,
     // the pair is not the user's own one: it came from a Screener filter and belongs to this view only
     ...(req.viewConfirm === true && params.confirmBars != null ? { viewConfirm: true } : {}),
+    ...(levels ? { levels } : {}),
   };
 };
 
 /**
  * The request the tab opens with when the user clicks it: the chart shown last, but with the user's own Confirm bars /
- * Confirm width when that chart had a Screener filter's.
+ * Confirm width when that chart had a Screener filter's, and the own Levels when it had those of a run or a link.
  */
 export const directChannelsRequest = (req) => {
+  if (req?.levels?.view) {
+    const { levels: _l, ...own } = req;
+    return directChannelsRequest(own);
+  }
   if (!req?.viewConfirm) return req;
   const { viewConfirm: _v, params, ...rest } = req;
   const { confirmBars: _b, confirmWidthAtr: _w, ...detector } = params;
@@ -140,6 +178,20 @@ export const channelsRequestFromStrategy = (source) => {
   });
 };
 
+/**
+ * The level zones of a strategy's run (levelsChart.js) as an Indicators Chart request: the same ticker, timeframe and
+ * dates, the run's zone numbers and Min zone strength. For this view only; the viewer's Channels stay as they are.
+ */
+export const levelsRequestFromStrategy = (source) => normalizeChannelsRequest({
+  ticker: source?.ticker,
+  from: String(source?.startDate || '').slice(0, 10),
+  to: `${String(source?.endDate || '').slice(0, 10)}T23:59:59`,
+  timeframes: [source?.timeFrame],
+  withChannels: false,
+  levels: { numbers: source?.numbers, view: true, minStrength: source?.minStrength, runMinTouches: source?.runMinTouches,
+    run: { ticker: source?.ticker, timeframe: source?.timeFrame, from: String(source?.startDate || '').slice(0, 10) } },
+});
+
 /** Stable identity of a detection request: equal keys = the same detection. */
 export const channelsRequestKey = (req) => {
   const r = normalizeChannelsRequest(req);
@@ -147,11 +199,12 @@ export const channelsRequestKey = (req) => {
   const params = [...DETECTOR_PARAM_KEYS, 'minWidthAtr', 'confirmBars', 'confirmWidthAtr'].filter((k) => r.params[k] != null)
     .map((k) => `${k}=${r.params[k]}`).join(',');
   return [r.ticker, r.timeframes.join(','), r.from, r.to, r.lastActualChannelsOnly ? 1 : 0, params,
-    r.withChannels ? 'ch' : 'noch'].join('|');
+    r.withChannels ? 'ch' : 'noch', ...(r.levels ? [JSON.stringify(r.levels)] : [])].join('|');
 };
 
 const sameReadable = (a, b) => !!a && !!b && a.ticker === b.ticker && a.from === b.from && a.to === b.to
-  && a.timeframes.join(',') === b.timeframes.join(',') && a.withChannels === b.withChannels;
+  && a.timeframes.join(',') === b.timeframes.join(',') && a.withChannels === b.withChannels
+  && levelsInAddress(a.levels) === levelsInAddress(b.levels);
 
 /**
  * Parses a location hash (with its history.state) into a route:
@@ -188,6 +241,7 @@ export const parseHash = (hash, state = null) => {
       to: query.get('to'),
       timeframes: (query.get('tf') || '').split(','),
       withChannels: query.get('ch') !== '0',
+      levels: { numbers: Object.fromEntries(query), view: true, minStrength: query.get('minStrength') },
     }) : null;
     // The full request from history.state when it is the one this URL names.
     const fromState = normalizeChannelsRequest(state?.channelsRequest);
@@ -233,6 +287,8 @@ export const formatHash = (route) => {
     if (!r) return '#/channels';
     const q = new URLSearchParams({ ticker: r.ticker, tf: r.timeframes.join(','), from: r.from, to: r.to });
     if (!r.withChannels) q.set('ch', '0');
+    Object.entries({ ...r.levels?.numbers, ...r.levels?.wrong }).forEach(([path, v]) => q.set(path, String(v)));
+    if (r.levels?.minStrength != null) q.set('minStrength', String(r.levels.minStrength));
     return `#/channels?${q.toString()}`;
   }
   if (tab === 'backtest') {

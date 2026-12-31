@@ -26,6 +26,7 @@ import { paneKeyOf, paneRangeOf } from '../charts/workspace/panes';
 import { toBarTime, formatBarKey } from '../charts/workspace/bars';
 import { offSessionTimes, outsideSessionText } from '../charts/workspace/runSession';
 import { channelsRequestKey } from '../../navigation/route';
+import { indicatorSpecs } from '../strategyConstructor/indicatorParams';
 import { exchangeToday, exchangeZoneForTicker, addYearsIso } from '../../utils/dates';
 import { formatPct, formatStatus, formatAge } from '../channelExplorer/format';
 import { benchmarkMarketIssue, benchmarkTickerIssue, effectiveDescriptor } from '../../api/indicatorCatalog';
@@ -39,8 +40,8 @@ import { useIndicatorSet } from './useIndicatorSet';
 import { useChannelsOverlay } from './useChannelsOverlay';
 import { intervalsChipState, useIntervalsOverlay } from './useIntervalsOverlay';
 import {
-  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelParamsOfDialog, channelTimeframes,
-  detectorApiParams, effectiveLevelVariant, hasViewConfirm, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
+  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, changedLevelNumbers, channelParamsOfDialog, channelTimeframes,
+  detectorApiParams, effectiveLevelVariant, hasViewConfirm, isBuiltIn, itemLabel, LEVEL_VIEW_TEXT, levelAddressProblem, levelNumbersLine, levelNumbersToSend, levelPatchOfDialog, levelsLabel, levelsRequestOf, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
 import {
   INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, nextDisplaySeries, otherMarketNote, rateChipState,
@@ -94,7 +95,7 @@ const levelsChipState = (levels, shown, active, minStrength) => {
     return {
       state: 'loading', message: null,
       sub: `computing the zone map as of ${formatBarKey(active.to, 'DAY')}…`,
-      title: 'The zone map is computed over the whole history up to To (a few seconds on 5 Min)',
+      title: 'The zone map is computed over the whole history up to To: a few seconds on 5 Min, half a minute with zone settings that give very many zones',
     };
   }
   if (levels.error) return { state: 'error', message: levels.error };
@@ -144,6 +145,8 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const { items } = set;
   const channelsItem = items.find(it => it.kind === CHANNELS) || null;
   const levelsItem = items.find(it => it.kind === LEVELS) || null;
+  // The zone numbers the server describes: [] = none (an older one), null = not known (yet)
+  const zoneSpecs = useMemo(() => (registry ? indicatorSpecs([registry.levelZoneSettings]) : null), [registry]);
   const vpItem = items.find(it => it.kind === VOLUME_PROFILE) || null;
   const intervalsItem = items.find(it => it.kind === INTERVALS) || null;
   // What the Helper is told about this tab (fields visible on screen only)
@@ -254,6 +257,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
         params: request.params,
       });
     }
+    set.setLevels(request.levels ?? null);
     // `ch=0` only means "the link adds no channels": the viewer's saved Channels item stays (m8).
     setActive({ ticker: request.ticker, from: request.from, to: request.to, tf: chartTf });
     // keyed on the request's identity only
@@ -263,6 +267,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   // The request of what is on screen, written back to the history entry (replace) whenever the
   // load or the channels overlay changes.
   const channelsParamsKey = channelsItem ? JSON.stringify(channelsItem.params) : '';
+  const levelsRequest = levelsRequestOf(levelsItem);
   useEffect(() => {
     if (!active) return;
     const next = {
@@ -272,13 +277,14 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       lastActualChannelsOnly: channelsItem ? channelsItem.params.lastActualChannelsOnly : true,
       withChannels: Boolean(channelsItem),
       viewConfirm: hasViewConfirm(channelsItem?.params),
+      levels: levelsRequest,
     };
     const key = channelsRequestKey(next);
     if (!key || key === startedKey.current) return;
     startedKey.current = key;
     onRequestChange?.(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, channelsParamsKey, Boolean(channelsItem)]);
+  }, [activeKey, channelsParamsKey, Boolean(channelsItem), JSON.stringify(levelsRequest)]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -393,7 +399,11 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   // A default selection sends no `variant`, so the default request is the same as before.
   const levelsMin = levelsItem ? levelsItem.params.minStrength : null;
   const levelsVariant = levelsItem ? effectiveLevelVariant(levelsItem.params, levelVariants.list) : null;
-  const levelsKey = active && levelsItem ? `${active.ticker}|${active.tf}|${active.to}|${levelsVariant ?? ''}` : null;
+  // So are the zone numbers; a set or link with numbers waits for the description, so nothing is computed twice.
+  const levelsNumbers = levelNumbersToSend(levelsItem?.params, zoneSpecs);
+  const levelsReady = !levelsItem?.params.numbers || Boolean(registry || registryError);
+  const levelsKey = active && levelsItem && levelsReady
+    ? `${active.ticker}|${active.tf}|${active.to}|${levelsVariant ?? ''}|${levelsNumbers ? JSON.stringify(levelsNumbers) : ''}` : null;
   useEffect(() => {
     // m1: every refetch (or the overlay going away) drops the selection, whatever the new map holds.
     setSelectedZoneId(null);
@@ -401,11 +411,11 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
     const ctrl = new AbortController();
     const key = levelsKey;
     setLevels({ key, map: null, loading: true, error: null });
-    fetchLevelMapAsOf(active.ticker, active.tf, active.to, { signal: ctrl.signal, variant: levelsVariant })
+    fetchLevelMapAsOf(active.ticker, active.tf, active.to, { signal: ctrl.signal, variant: levelsVariant, numbers: levelsNumbers })
       .then(map => { if (!ctrl.signal.aborted) setLevels({ key, map, loading: false, error: null }); })
       .catch(err => { if (!ctrl.signal.aborted) setLevels({ key, map: null, loading: false, error: describeApiError(err) }); });
     return () => ctrl.abort();
-    // levelsKey stands for active.ticker / tf / to and the variant
+    // levelsKey stands for active.ticker / tf / to, the variant and the numbers
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [levelsKey]);
 
@@ -636,7 +646,8 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           message: overlay.error,
         });
       } else if (item.kind === LEVELS) {
-        out.push({ item, label: levelsLabel(item.params, effectiveLevelVariant(item.params, levelVariants.list)), color: 'var(--ws-level-zone-border)', ...levelsChipState(levels, levelZonesShown, active, item.params.minStrength) });
+        out.push({ item, label: levelsLabel(item.params, effectiveLevelVariant(item.params, levelVariants.list)), color: 'var(--ws-level-zone-border)', ...levelsChipState(levels, levelZonesShown, active, item.params.minStrength),
+          note: levelNumbersLine(item, zoneSpecs, meta && { ticker: active?.ticker, timeframe: active?.tf, firstBar: meta.firstBar }), noteTitle: item.view ? LEVEL_VIEW_TEXT : changedLevelNumbers(item.params.numbers, zoneSpecs) });
       } else if (item.kind === VOLUME_PROFILE) {
         const loadedPrices = active && pricesKey === activeKey && prices.length > 0;
         let message = null;
@@ -656,7 +667,9 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       }
     }
     return out;
-  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, active, activeKey, pricesKey, prices, volumeState, yields]);
+  }, [items, itemViews, overlay.loading, overlay.error, levels, levelZonesShown, levelVariants.list, zoneSpecs, meta, active, activeKey, pricesKey, prices, volumeState, yields]);
+
+  const levelsProblem = levelAddressProblem(levelsItem, zoneSpecs);
 
   // ---- stale SMA tail (Q3) ----
   const staleKey = (n) => `${active?.ticker}|${active?.tf}|${n}`;
@@ -760,6 +773,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const submitDialog = (patch) => {
     if (!dialog) return;
     if (dialog.itemId && dialog.kind === CHANNELS) set.update(dialog.itemId, { ...patch, params: channelParamsOfDialog(channelsItem?.params, patch.params) });
+    else if (dialog.itemId && dialog.kind === LEVELS) set.update(dialog.itemId, levelPatchOfDialog(levelsItem, patch.params, zoneSpecs?.length ? zoneSpecs : null));
     else if (dialog.itemId) set.update(dialog.itemId, patch);
     else if (isBuiltIn(dialog.kind)) set.add({ kind: dialog.kind, params: patch.params, hidden: false });
     else set.add({ kind: dialog.kind, params: patch.params, color: patch.color, hidden: false, ...addFields(dialog.kind) });
@@ -909,6 +923,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           <button type="button" className="ic-chip__btn" onClick={set.dismissNotice} aria-label="Dismiss">×</button>
         </div>
       )}
+      {levelsProblem && <div className="ic-notice" data-testid="ic-levels-address" role="alert">{levelsProblem}</div>}
       {rateLoad.text && rateLoad.phase !== 'LOADED' && (
         <div className="ic-notice" data-testid="ic-rate-load" data-phase={rateLoad.phase} role={rateLoad.phase === 'FAILED' ? 'alert' : 'status'}>
           <span>
@@ -996,6 +1011,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
           levelsAsOf={loaded ? (levels.map?.asOf ?? null) : null}
           channelConstants={overlay.constants}
           levelVariants={levelVariants}
+          zoneSpecs={zoneSpecs}
           ticker={loaded ? active.ticker : (ticker.trim().toUpperCase() || null)}
           onSubmit={submitDialog}
           onCancel={closeDialog}
