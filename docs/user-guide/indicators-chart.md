@@ -485,7 +485,7 @@ These grey messages are not errors. A red message is a request error (try again)
   These settings are for this view only: the chip says so, and your own Levels settings come back when you open the tab yourself or press **×** on the chip. To keep the run's settings as your own, change one of the numbers and press **OK**.
 - **Switching tabs** keeps the last chart: going back to **Indicators Chart** shows it again.
 - **Browser address**: every load updates the address, e.g. `#/channels?ticker=AAPL&tf=DAY&from=2025-01-01&to=2026-12-04`. You can bookmark or share it; a pasted link opens the same ticker, dates and timeframe, but the channel detection parameters fall back to the defaults. Changed level zone settings are part of the address too; opened from a pasted link they are for that view only and do not replace your own. A link ending in `&ch=0` opens without adding channels (your own saved Channels chip stays).
-- Back / Forward walk through your loads. An earlier chart with other level zone settings than your saved ones shows its own, "for this view only": your saved settings do not change.
+- Back / Forward walk through your loads. An earlier chart that had its own changed level zone settings shows them "for this view only"; one with the default settings is drawn with your saved ones. Your saved settings do not change.
 
 ---
 
