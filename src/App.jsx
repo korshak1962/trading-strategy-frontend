@@ -10,7 +10,7 @@ import './ChartFullscreen.css';
 import './ResultsTabs.css';
 import Header from './components/Header';
 import TabPane from './components/TabPane';
-import { channelsRequestFromScreener, tabClickRoute } from './navigation/route';
+import { channelsRequestFromScreener, channelsRequestFromStrategy, tabClickRoute } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { withParamValue } from './utils/paramRange';
@@ -200,6 +200,10 @@ const App = () => {
   // with it and detects (Back returns to the Screener as it was, Forward to the same chart).
   const openInChannels = useCallback((req) => {
     navigate({ tab: 'channels', channels: channelsRequestFromScreener(req) });
+  }, [navigate]);
+  // Strategy result → Indicators Chart: the channels the strategy read, with the numbers of the run.
+  const openStrategyChannels = useCallback((source) => {
+    navigate({ tab: 'channels', channels: channelsRequestFromStrategy(source) });
   }, [navigate]);
   // Strategy constructor: the strategy open in its editor (#/constructor?id=12).
   const changeConstructorRoute = useCallback((id, { replace = false } = {}) => {
@@ -2255,6 +2259,7 @@ const App = () => {
                         view={channelLayerView}
                         onViewChange={setChannelLayerView}
                         layer={channelLayer}
+                        onOpenChart={() => openStrategyChannels(channelSource)}
                       />
                     )}
                     <IntervalLayerControl intervals={yieldIntervals.intervals} on={yieldIntervals.on}

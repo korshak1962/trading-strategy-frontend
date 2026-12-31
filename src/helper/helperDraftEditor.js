@@ -22,8 +22,10 @@ export const helperDraftEditorState = (dto, baseSaved = null) => {
   const def = fromConstructedDTO({ ...(dto?.definition || {}), id: null, version: null, key: null });
   const name = (dto?.definition?.name || dto?.name || '').trim();
   // the strategy's Min channel width, Confirm bars and Confirm width travel with the draft's definition (absent = as the definition reads)
+  // indicator numbers absent from a draft = the draft sets none, also when the saved strategy has some (the server saves it so)
   const body = {
     rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth, channelConfirm: def.channelConfirm,
+    indicatorParams: def.indicatorParams ?? null,
   };
   const base = dto?.base && dto.base.strategyId != null ? dto.base : null;
   const draft = base && baseSaved

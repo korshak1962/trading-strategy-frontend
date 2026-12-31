@@ -25,6 +25,7 @@ import { useEditorHelp } from '../../api/editorTexts';
 import '../watch/watch.css';
 import { useEscapeLayer } from '../../hooks/useEscapeLayer';
 import { ESCAPE_LEVEL } from '../../utils/escapeStack';
+import { filterCopyNumbers, filterLinkNumbersNote } from './strategyNumbers';
 import { filterCopyWidth, filterLinkWidthNote, filterWidthChoiceSetting } from './channelMinWidth';
 import { filterCopyConfirm, filterLinkConfirmNote } from './channelConfirm';
 import FilterWidthChoice from './FilterWidthChoice';
@@ -62,6 +63,8 @@ const GLYPH = {
  * @param {string[]} [props.currentRunTfs] the TFs the strategy runs on now (the "narrows" line)
  * @param {string} [props.evalTf] the TF the code captions are written for
  * @param {Object|null} [props.channelConfirm] the draft's Confirm bars / Confirm width (null = an older strategy)
+ * @param {Object|null} [props.indicatorParams] the draft's indicator numbers (Coverage, …)
+ * @param {Array} [props.axes] the draft's axes (a linked number)
  * @param {string} [props.strategyName] the strategy's name (the Min channel width choice)
  * @param {(target: {ruleIndex: number|null, signalType: string}, dto: Object, opts: {minWidth?: Object}) => void} props.onImport
  *   `dto` = the normalized FilterConditionsDTO of the chosen mode; `opts.minWidth` = `{setting, ownValues}` when the
@@ -69,7 +72,7 @@ const GLYPH = {
  * @param {() => void} props.onClose
  */
 export default function ImportFromFilterDialog({
-  rules, channelMinWidth = null, channelConfirm = null, signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose, strategyName = '',
+  rules, channelMinWidth = null, channelConfirm = null, indicatorParams = null, axes = [], signalTypes, maxConditions, currentRunTfs = [], evalTf = 'DAY', onImport, onClose, strategyName = '',
 }) {
   const [filters, setFilters] = useState(null);
   const [filterId, setFilterId] = useState('');
@@ -164,6 +167,9 @@ export default function ImportFromFilterDialog({
   const linkWidthNote = dto && isLink ? filterLinkWidthNote({ rules, channelMinWidth }, dto.channelMinWidth) : '';
   const confirmDraft = { rules, channelConfirm };
   const confirmNote = !dto ? '' : isLink ? filterLinkConfirmNote(confirmDraft, dto.channelConfirm) : filterCopyConfirm(confirmDraft, dto.channelConfirm).note;
+  const numbersDraft = { rules, indicatorParams, axes };
+  const numbersNote = !dto ? '' : isLink ? filterLinkNumbersNote(numbersDraft, dto.conditions)
+    : filterCopyNumbers(numbersDraft, dto.conditions, dto.indicatorParams).note;
   const chosenWidth = copyWidth?.choose ? filterWidthChoiceSetting(copyWidth.choose, widthChoice, widthTyped) : null;
   const widthPending = !!copyWidth?.choose && !chosenWidth;
   const canApply = !!dto && needed > 0 && !room?.over && !targetOpt?.disabled && !busy && !widthPending;
@@ -321,6 +327,7 @@ export default function ImportFromFilterDialog({
               <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-link-width-note">{linkWidthNote}</p>
             )}
             {confirmNote && <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-confirm-note">{confirmNote}</p>}
+            {numbersNote && <p className="mt-1 text-xs text-indigo-800" data-testid="import-filter-numbers-note">{numbersNote}</p>}
             {copyWidth?.choose && (
               <FilterWidthChoice choose={copyWidth.choose} strategyName={strategyName} choice={widthChoice} typed={widthTyped}
                 onChoice={setWidthChoice} onTyped={setWidthTyped} />

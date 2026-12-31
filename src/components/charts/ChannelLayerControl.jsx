@@ -49,12 +49,13 @@ const Swatch = ({ dashed = false, thick = false, faint = false }) => (
  * @param {(on: boolean) => void} props.onToggle
  * @param {'FULL'|'INCREMENTAL'} props.view
  * @param {(view: string) => void} props.onViewChange
+ * @param {() => void} [props.onOpenChart] opens these channels on the Indicators Chart
  * @param {{channels: Array, viewInfo: Object|null, loading: boolean, error: string|null, stop, retry}} props.layer
  *   (hooks/useStrategyChannelLayer.js)
  */
 const ChannelLayerControl = ({
   source, enabled, onToggle, view, onViewChange, layer,
-  sources = null, selectedIndex = 0, onSelectSource = null, tradeChannels = null, tradeChannelsMissing = false,
+  sources = null, selectedIndex = 0, onSelectSource = null, tradeChannels = null, tradeChannelsMissing = false, onOpenChart = null,
 }) => {
   const several = Array.isArray(sources) && sources.length > 1 && onSelectSource;
   const constructed = isConstructedSource(source);
@@ -126,6 +127,12 @@ const ChannelLayerControl = ({
           ))}
         </div>
         {confirmed && <span className="text-gray-500" data-testid="channel-layer-confirm">{confirmed}</span>}
+        {onOpenChart && (
+          <button type="button" className="underline text-blue-700" onClick={onOpenChart} data-testid="channel-layer-open-chart"
+            title="Opens the Indicators Chart with this ticker, the channels' timeframe and the channel numbers this run used. Past channels are drawn there with hindsight: as they look today, not as the strategy saw them. Min age is not a number of that chart: the strategy skips younger channels, the chart draws them.">
+            Open in Indicators Chart
+          </button>
+        )}
         {tradeChannelsMissing && (
           <span className="text-amber-700" data-testid="trade-channels-missing">Re-run to see the channels the trades used</span>
         )}

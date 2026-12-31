@@ -29,7 +29,8 @@
 import { isTimeframe } from '../api/timeframes';
 import { CHART_DETECTOR_DEFAULTS } from '../components/channelExplorer/RecursiveParamsPanel';
 import { minWidthAtrOf } from '../components/channelExplorer/format';
-import { confirmPairOfParams, confirmParams } from '../components/strategyConstructor/channelConfirmUnits';
+import { channelFetchTimeFrame, detectParamsFromSource } from '../utils/channelLayer';
+import { confirmPairOfParams, confirmParams, effectiveConfirm } from '../components/strategyConstructor/channelConfirmUnits';
 
 export const TABS = ['backtest', 'channels', 'screener', 'constructor', 'downloader', 'watchlist'];
 export const DEFAULT_TAB = 'backtest';
@@ -122,6 +123,22 @@ export const channelsRequestFromScreener = (req) => normalizeChannelsRequest({
   lastActualChannelsOnly: true,
   viewConfirm: true,
 });
+
+/**
+ * The channels a strategy of a result read (an entry of resolveChannelSources) as an Indicators Chart request: the same
+ * ticker, channel timeframe, first and last bar, and the numbers of that run. For this view only, as a filter's.
+ */
+export const channelsRequestFromStrategy = (source) => {
+  const params = detectParamsFromSource(source);
+  return normalizeChannelsRequest({
+    ticker: source?.ticker,
+    from: String(source?.startDate || '').slice(0, 10),
+    to: `${String(source?.endDate || '').slice(0, 10)}T23:59:59`,
+    timeframes: [channelFetchTimeFrame(source)],
+    params: { ...params, ...confirmParams(effectiveConfirm(confirmPairOfParams(params))) },
+    viewConfirm: true,
+  });
+};
 
 /** Stable identity of a detection request: equal keys = the same detection. */
 export const channelsRequestKey = (req) => {

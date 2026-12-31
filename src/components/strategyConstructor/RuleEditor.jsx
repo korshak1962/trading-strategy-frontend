@@ -34,6 +34,7 @@ import LinkPicker from './LinkPicker';
 import ChannelConditionRow from './ChannelConditionRow';
 import ChannelWidthNote from './ChannelWidthNote';
 import { useChannelMinWidth } from './ChannelMinWidthContext';
+import { decidedFields } from './strategyNumbers';
 import LevelConditionRow from './LevelConditionRow';
 import WithinConditionRow from './WithinConditionRow';
 import BrickOperandEditor from './BrickOperandEditor';
@@ -103,7 +104,9 @@ export default function RuleEditor({
   // one Min channel width per strategy: when it decides, condition texts leave a condition's own min width out
   const minWidth = useChannelMinWidth();
   const strategyDecides = !!minWidth?.decides;
-  const dOpts = displayOpts(allRules || [rule], axes, EDITOR_MODE, { minWidthDecides: strategyDecides });
+  const dOpts = displayOpts(allRules || [rule], axes, EDITOR_MODE, {
+    minWidthDecides: strategyDecides, strategyKeys: Object.keys(decidedFields('CHANNEL', minWidth?.numbers)),
+  });
   const ruleBody = ruleBodyText(rule, axes, dOpts);
   // An operand change can drop a linkable threshold (SMA → close, CONST → field): its link goes too.
   // Stage 4b: a new Levels occurrence (a side became a Levels value / brick) takes the template's links.

@@ -59,7 +59,9 @@ import { apiRequest, readJson, jsonBody, enc } from './httpClient';
 import { warningEntries } from '../utils/warningItems';
 import { CMW_ATR_UNIT, CMW_PCT_UNIT, CMW_UNITS, cmwUnitFallback } from '../components/strategyConstructor/channelMinWidthUnits';
 import { CONFIRM_FALLBACK, confirmPairOf, normalizeChannelConfirmMeta, rememberConfirmMeta } from '../components/strategyConstructor/channelConfirmUnits';
-import { rememberIndicatorTree } from '../components/strategyConstructor/indicatorParams';
+import { normalizeUnpackNumbers } from '../components/strategyConstructor/unpackNumbers';
+import { hasIndicatorNumbers, rememberIndicatorTree, strategyNumbersOf } from '../components/strategyConstructor/indicatorParams';
+import { toIndicatorParamsDTO } from '../components/strategyConstructor/strategyNumbers';
 import { channelConfirmOnLoad, normalizeUnpackConfirm, toChannelConfirmDTO } from '../components/strategyConstructor/channelConfirm';
 import {
   channelMinWidthOnLoad, normalizeUnpackMinWidth, toChannelMinWidthDTO,
@@ -1027,6 +1029,9 @@ export const toDefinitionRequest = (draft) => {
   // Confirm bars / Confirm width: an older strategy (null) sends nothing, so it keeps its numbers
   const confirm = toChannelConfirmDTO(draft.channelConfirm, draft.rules, draft.axes || []);
   if (confirm) out.channelConfirm = confirm;
+  // the strategy's indicator numbers: none = no field (the server then writes those all conditions share)
+  const numbers = toIndicatorParamsDTO(draft.indicatorParams, draft.rules, draft.axes || []);
+  if (numbers) out.indicatorParams = numbers;
   return out;
 };
 
@@ -1034,7 +1039,8 @@ export const toDefinitionRequest = (draft) => {
  * Editor draft → ConstructedStrategyRequest `{name, note, rules[], axes?[], constraints?[]}`.
  * `saved` = the stored version open in the editor (PUT). The PUT semantics of the backend: a
  * missing `constraints` KEEPS the stored ones, so the full list is always sent when there is one,
- * and `[]` is sent only when the user removed every constraint of the stored version.
+ * and `[]` is sent only when the user removed every constraint of the stored version. The same for
+ * `indicatorParams`: `{}` when the user cleared every stored number.
  */
 export const toConstructedRequest = (draft, saved = null) => {
   const out = {
@@ -1043,6 +1049,9 @@ export const toConstructedRequest = (draft, saved = null) => {
     ...toDefinitionRequest(draft),
   };
   if (!out.constraints && draft.id != null && (saved?.constraints || []).length) out.constraints = [];
+  // `{}` in the draft itself = the unpack answer cleared them: sent as it came
+  const cleared = draft.indicatorParams && !strategyNumbersOf(draft.indicatorParams);
+  if (!out.indicatorParams && (cleared || (draft.id != null && saved?.indicatorParams))) out.indicatorParams = {};
   return out;
 };
 
@@ -1145,6 +1154,12 @@ const channelMinWidthOf = (d, rules) => channelMinWidthOnLoad(d?.channelMinWidth
 /** The editor's Confirm bars / Confirm width of a DTO; see channelConfirmOnLoad. */
 const channelConfirmOf = (d, rules) => channelConfirmOnLoad(d?.channelConfirm ?? d?.definition?.channelConfirm, rules);
 
+/** The strategy's own indicator numbers of a DTO: `{indicatorParams}`, `{}` when it sets none. */
+const indicatorParamsOf = (d) => {
+  const numbers = strategyNumbersOf(d?.indicatorParams ?? d?.definition?.indicatorParams);
+  return numbers ? { indicatorParams: numbers } : {};
+};
+
 /**
  * SavedMinWidthDTO of a version saved before the Min channel width setting: `{unit, value|null, <own key>?, ownValues[]}`
  * (value null = its conditions use different widths; an own key, e.g. `week`, = the width of that timeframe's conditions); null with the setting, without own channel reads, or on an older backend.
@@ -1193,6 +1208,7 @@ export const fromConstructedDTO = (d) => {
     channelMinWidth: channelMinWidthOf(d, rules),
     // Confirm bars / Confirm width: null = saved before the setting existed (it reads with the older numbers)
     channelConfirm: channelConfirmOf(d, rules),
+    ...indicatorParamsOf(d),
     // what an older version's conditions were saved with: the run's Min channel width (runMinWidth.js)
     savedMinWidth: savedMinWidthOf(d.savedMinWidth),
     templateId: d.templateId ?? null,
@@ -1556,10 +1572,13 @@ export const UNPACK_PREFIX_RE = /^[A-Za-z][A-Za-z0-9]{0,12}$/;
  * @param {string|null} o.prefix null = the backend's default (initials of the source name)
  * @param {boolean} o.foldFixedAxes Q-U2 (default true)
  * @param {boolean} o.caseRanges Q-U1 (default false; sent only with a case source)
+ * @param {Object|null} o.indicatorParams the user's choices of indicator numbers `{path: 'TARGET'|'SOURCE'}`
  */
 export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MODE.NEW_STRATEGY, prefix = null,
-  foldFixedAxes = true, caseRanges = false, channelMinWidth = null, channelConfirm = null }) => {
+  foldFixedAxes = true, caseRanges = false, channelMinWidth = null, channelConfirm = null, indicatorParams = null }) => {
   const target = toConstructedRequest(draft, saved);
+  // always said, also "none": without the field the server would take a stored version's numbers
+  if (!target.indicatorParams && hasIndicatorNumbers()) target.indicatorParams = {};
   if (draft?.id != null) target.id = draft.id;
   const src = source?.caseId != null
     ? { caseId: Number(source.caseId), ...(source.strategyKey ? { strategyKey: source.strategyKey } : {}) }
@@ -1570,6 +1589,7 @@ export const unpackRequestOf = ({ draft, saved = null, source, mode = UNPACK_MOD
   // the user's choice of Min channel width (architect_channel_min_width_v1 §4.1): {choice, unit?, value?, week?}
   if (channelMinWidth && channelMinWidth.choice) body.channelMinWidth = channelMinWidth;
   if (channelConfirm?.choice) body.channelConfirm = channelConfirm; // {choice: TARGET | SOURCE}
+  if (indicatorParams) body.indicatorParams = indicatorParams;
   return body;
 };
 
@@ -1604,10 +1624,14 @@ export const normalizeUnpack = (d) => {
       constraints: constraintsOf(def),
       channelMinWidth: channelMinWidthOf(def, defRules),
       channelConfirm: channelConfirmOf(def, defRules),
+      ...(def.indicatorParams ? { indicatorParams: {} } : {}), // `{}` = clears the stored numbers
+      ...indicatorParamsOf(def),
     },
     // Min channel width of both sides (architect §4.1): {state, target, source}; null on an older backend
     channelMinWidth: normalizeUnpackMinWidth(d.channelMinWidth),
     channelConfirm: normalizeUnpackConfirm(d.channelConfirm),
+    // the indicator numbers of both sides, `{path: {state, target, source}}`; null on an older backend
+    indicatorParams: normalizeUnpackNumbers(d.indicatorParams),
     source: {
       kind: src.kind === 'CASE' ? 'CASE' : 'STRATEGY',
       key: strOr(src.key),
@@ -1750,6 +1774,8 @@ export const normalizeFilterConditions = (d) => {
     channelMinWidth: normalizeFilterMinWidth(d.channelMinWidth),
     // the numbers the filter confirms channels with, null when it reads none
     channelConfirm: confirmPairOf(d.channelConfirm),
+    // the filter's indicator numbers, for a strategy that reads no such indicator yet; null on an older backend
+    indicatorParams: strategyNumbersOf(d.indicatorParams),
     warnings: (Array.isArray(d.warnings) ? d.warnings : []).filter((w) => typeof w === 'string' && w),
     warningItems: warningEntries(d.warnings, d.warningItems),
   };

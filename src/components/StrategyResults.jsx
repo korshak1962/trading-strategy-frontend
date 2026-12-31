@@ -15,7 +15,7 @@ import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
 import { CONFIRM_SEARCHED_TEXT, confirmAxesOf, confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
-import { indicatorParamLabel, isIndicatorParam, searchedText } from './strategyConstructor/indicatorParams';
+import { indicatorParamLabel, isIndicatorParam, numbersOfAxis, searchedText } from './strategyConstructor/indicatorParams';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -71,8 +71,12 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
     return !!key && (isConfirmParam(p.paramName) || !!confirmAxesOf(versions[key]?.channelConfirm)[p.paramName])
       && inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName]);
   }), [results.paramsDTO, constructed, versions]);
-  const indicatorSearched = searchedText([...new Set((results.paramsDTO || []).filter((p) => isIndicatorParam(p.paramName)
-    && inSweep(constructed?.config?.strategyNameToParams?.[constructedKeyOfRow(p, constructed)]?.[p.paramName])).map((p) => p.paramName))]);
+  // a searched indicator number: the parameter itself, or the axis it is linked to
+  const indicatorSearched = searchedText([...new Set((results.paramsDTO || []).flatMap((p) => {
+    const key = constructedKeyOfRow(p, constructed);
+    if (!inSweep(constructed?.config?.strategyNameToParams?.[key]?.[p.paramName])) return [];
+    return isIndicatorParam(p.paramName) ? [p.paramName] : numbersOfAxis(versions[key]?.indicatorParams, p.paramName);
+  }))]);
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
     if (isConfirmParam(p.paramName)) return confirmParamLabel(p.paramName);

@@ -23,6 +23,7 @@ const specOf = (p) => (typeof p?.path !== 'string' || !p.path || p.scope !== 'ST
   minExclusive: p.minExclusive === true,
   max: num(p.max) ?? Infinity,
   step: num(p.step) > 0 ? num(p.step) : 1,
+  filled: p.optional === false, // a new version stores the number all own conditions have
   cost: p.cost || null,
 }));
 
@@ -49,6 +50,8 @@ export const useIndicatorSpecs = () => useSyncExternalStore(subscribe, current, 
 
 /** The description of a run parameter, null when it is not a number of an indicator. */
 export const indicatorParamOf = (name) => specs.find((s) => s.path === name) ?? null;
+/** Does the server know numbers of a strategy at all. */
+export const hasIndicatorNumbers = () => specs.length > 0;
 export const isIndicatorParam = (name) => indicatorParamOf(name) != null;
 export const indicatorParamLabel = (name) => indicatorParamOf(name)?.label ?? null;
 export const indicatorParamTooltip = (name) => {
@@ -63,6 +66,76 @@ export const indicatorParamTooltip = (name) => {
 export const inSpecOrder = (entries) => {
   const at = (e) => specs.findIndex((s) => s.path === e[0]);
   return [...entries].sort((a, b) => at(a) - at(b));
+};
+
+// ---- the numbers of a strategy: `indicatorParams` of a definition ----
+// `{values: {path: number}, links: {path: {terms: [{sign: 1, axis}]}}}`, null = the strategy sets none. The editor keeps
+// the same shape; a linked number is the value of its axis.
+
+/** The stored numbers of a definition, null when it sets none. */
+export const strategyNumbersOf = (w) => {
+  const values = Object.fromEntries(Object.entries(w?.values || {}).filter(([, v]) => num(v) != null));
+  const links = Object.fromEntries(Object.entries(w?.links || {}).filter(([, l]) => l?.terms?.[0]?.axis));
+  if (!Object.keys(values).length && !Object.keys(links).length) return null;
+  return Object.keys(links).length ? { values, links } : { values };
+};
+
+/** The axis a number is linked to, null when it is a plain one. */
+export const numberAxis = (numbers, path) => numbers?.links?.[path]?.terms?.[0]?.axis ?? null;
+/** The numbers an axis sets (their paths). */
+export const numbersOfAxis = (numbers, axis) => Object.keys(numbers?.links || {}).filter((p) => numberAxis(numbers, p) === axis);
+/** How many numbers use each axis: `{$Coverage: 1}`. */
+export const numberAxisUsage = (numbers) => {
+  const n = {};
+  Object.keys(numbers?.links || {}).forEach((p) => { const a = numberAxis(numbers, p); n[a] = (n[a] || 0) + 1; });
+  return n;
+};
+
+/** The numbers after `path` got the plain number `x` (null = not set any more). A copy, null when none is left. */
+export const setNumber = (numbers, path, x) => {
+  const { [path]: _l, ...links } = numbers?.links || {};
+  const { [path]: _v, ...values } = numbers?.values || {};
+  return strategyNumbersOf({ values: x == null ? values : { ...values, [path]: x }, links });
+};
+/** The numbers with `path` set by `axis`. A copy. */
+export const linkNumber = (numbers, path, axis) => ({
+  values: { ...(numbers?.values || {}) }, links: { ...(numbers?.links || {}), [path]: { terms: [{ sign: 1, axis }] } },
+});
+
+/** `{path: number}`: what the strategy decides, a linked number at its axis' value (a missing axis keeps the number). */
+export const numbersAtAxes = (numbers, axes) => {
+  const out = { ...(numbers?.values || {}) };
+  Object.keys(numbers?.links || {}).forEach((p) => {
+    const v = num((axes || []).find((a) => a.name === numberAxis(numbers, p))?.value);
+    if (v != null) out[p] = v;
+  });
+  return out;
+};
+
+/** The problem of a strategy's number, null when fine. */
+export const strategyNumberProblem = (path, v) => { const s = indicatorParamOf(path); return s ? numberError(s, v) : null; };
+
+/** "95 %" */
+export const numberText = (path, v) => `${plain(Number(v))}${indicatorParamOf(path)?.unit ?? ''}`;
+/** "a, b and c" */
+export const listText = (texts) => (texts.length < 2 ? texts.join('') : `${texts.slice(0, -1).join(', ')} and ${texts[texts.length - 1]}`);
+
+/** The grey line under a strategy's number; `own` = the different numbers of its conditions. */
+export const strategyNumberLine = (path, v, own) => {
+  if (!own.length) return '';
+  const list = listText(own.map((x) => numberText(path, x)));
+  if (v == null) {
+    return own.length > 1 ? `${list}, set in each condition. A number here is used for all of them.` : `${list}, from the conditions.`;
+  }
+  return own.length === 1 && own[0] === Number(v) ? '' : `Used for all conditions instead of ${list}.`;
+};
+export const strategyNumberTooltip = (path) => {
+  const s = indicatorParamOf(path);
+  return s ? [
+    s.help,
+    'Used by all rules of this strategy. Conditions of a linked filter keep the filter\'s numbers. Empty = each condition uses its own number.',
+    s.cost === 'WHOLE' && 'In Optimize every value needs its own long calculation.',
+  ].filter(Boolean).join(' ') : '';
 };
 
 // ---- the fields of a run form ----
@@ -148,8 +221,7 @@ export const conditionNumbersText = (name, p, dto) => {
   const s = indicatorParamOf(name);
   const values = conditionNumbers(dto, name);
   if (!s || !values.length) return '';
-  const texts = values.map((x) => `${plain(x)}${s.unit}`);
-  const list = `${texts.slice(0, -1).join(', ')} and ${texts[texts.length - 1]}`;
+  const list = listText(values.map((x) => numberText(name, x)));
   return isEmptyIndicatorParam(name, p) ? `${list}, set in each condition. A number here is used for all of them.`
     : `Used for all conditions. Saved: ${list}; clear the box to return to them.`;
 };

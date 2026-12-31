@@ -12,6 +12,7 @@
 
 import { channelReadsOf } from './channelOperand';
 import { confirmPairOfParams, effectiveConfirm, runConfirmOf, sameConfirm } from '../components/strategyConstructor/channelConfirmUnits';
+import { runFields } from '../components/strategyConstructor/strategyNumbers';
 import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle, withBestValues } from './channelLayer';
 import { isIntraday, isLongerTimeframe } from '../api/timeframes';
 
@@ -69,7 +70,7 @@ export const parseConstructedKey = (key) => {
   return m ? { id: Number(m[1]), version: Number(m[2]) } : null;
 };
 
-const sameNumber = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-9;
+const sameNumber = (a, b) => Math.abs(Number(a) - Number(b)) < 1e-6; // a run's numbers come as floats
 
 const uniqueReads = (reads) => {
   const seen = new Set();
@@ -94,13 +95,14 @@ export const readsFromDepths = (source) => uniqueReads(
 export const readsFromDefinition = (definition, source) => {
   const s = source?.structure || {};
   const own = runConfirmOf(definition?.channelConfirm, source?.runParams);
+  const decided = Object.fromEntries(Object.entries(runFields('CHANNEL', definition, source?.runParams)).map(([key, x]) => [key, x.value]));
   const reads = [];
   // One Min channel width per strategy (architect_channel_min_width_v1 §9 item 7): the server names the conditions
   // that read a source (`readBy: ["R1.C2"]`); a condition's own min width then says nothing (the strategy decides)
   const readBy = Array.isArray(source?.readBy) ? source.readBy : null;
   (definition?.rules || []).forEach((rule) => (rule.conditions || []).forEach(({ id, condition, fromFilter }) => channelReadsOf(condition).forEach(({ at: c }) => {
     const tf = !c.tf || c.tf === 'RUN' ? source.timeFrame : c.tf;
-    const ch = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0, ...(c.channel || {}) };
+    const ch = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0, ...(c.channel || {}), ...(fromFilter == null ? decided : {}) };
     if (readBy && !readBy.includes(`R${rule.id}.C${id}`)) return;
     if (tf !== channelFetchTimeFrame(source) || !sameNumber(ch.coveragePct, s.coveragePct)
       || !sameNumber(ch.minBars, s.minBars) || (!readBy && (!sameNumber(ch.minWidthPct, s.minWidthPct)

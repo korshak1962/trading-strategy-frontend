@@ -210,12 +210,14 @@ const runWidthOf = (rules, runTf, setting) => {
 /**
  * The display options of a strategy's texts: `{mode, tagOf}`, `tagOf(spec)` = ` [Levels set n]`
  * when the rules have 2+ distinct Levels specs (links applied at the axes' values), else ''. `setting`: the strategy's
- * Min channel width `{unit, value, <own key>?}`, for the texts of a run.
+ * Min channel width `{unit, value, <own key>?}`, for the texts of a run. `strategyKeys`: the detector fields the strategy
+ * decides (`coveragePct`, …), not printed at its own conditions.
  */
-export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false, setting = null } = {}) => {
+export const displayOpts = (rules, axes = [], baseMode = EDITOR_MODE, { minWidthDecides = false, setting = null, strategyKeys = null } = {}) => {
   // one Min channel width per strategy (architect_channel_min_width_v1 §3 "Condition texts"): when the strategy
   // decides, a condition's own min width has no effect and is not printed
   let mode = minWidthDecides ? { ...baseMode, minWidthDecides: true } : baseMode;
+  if (strategyKeys?.length) mode = { ...mode, strategyKeys };
   if (mode.kind === 'run') mode = { ...mode, widthOf: runWidthOf(rules, mode.runTf, setting) };
   const specs = levelsSpecsOf(rules || [], axes || [], LEVELS_DEFAULTS);
   if (specs.length < 2) return { mode, tagOf: () => '' };
@@ -522,7 +524,7 @@ const detectorText = (s, mode = null, tf = RUN_TF) => {
   if (!s || typeof s !== 'object') return '';
   const d = CHANNEL_SPEC_DEFAULT;
   const parts = [];
-  const differs = (k) => toNum(s[k]) != null && toNum(s[k]) !== d[k];
+  const differs = (k) => toNum(s[k]) != null && toNum(s[k]) !== d[k] && !mode?.strategyKeys?.includes(k);
   if (differs('coveragePct')) parts.push(`coverage ${pct(s.coveragePct)} %`);
   if (differs('minBars')) parts.push(`min length ${toNum(s.minBars)} bars`);
   // a screener filter's value reads the filter's Min Width (stage 4): its own number has no effect, not printed;
@@ -655,8 +657,11 @@ const otherNotes = (rc, axes) => {
   return orderedLinkSuffixes(live).map((s) => displayNote(links[s], axes));
 };
 
+/** A condition linked from a filter keeps the filter's numbers, so its text names them whatever the strategy decides. */
+const optsFor = (rc, opts) => (rc?.fromFilter != null && opts?.mode?.strategyKeys ? { ...opts, mode: { ...opts.mode, strategyKeys: null } } : opts);
+
 /** The sentence of one rule condition `{condition, links}` at the axes' values (no link notes). */
-export const ruleConditionText = (rc, axes, opts, first = true) => conditionText(appliedOf(rc, axes), opts, first);
+export const ruleConditionText = (rc, axes, opts, first = true) => conditionText(appliedOf(rc, axes), optsFor(rc, opts), first);
 
 /** The display name of a linked filter: `filter «Rising channel, lower quarter» v2` (backend FilterLink.label). */
 export const linkedFilterName = (link) => `filter «${link?.name || 'filter'}»${link?.version != null ? ` v${link.version}` : ''}`;

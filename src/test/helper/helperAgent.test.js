@@ -10,6 +10,8 @@ import { actionView, chartRequestOf, normalizeAction, normalizeActions, showErro
 import { confirmPrimaryLabel, confirmView, localFailure, saveFailureOutcome } from '../../helper/confirmState';
 import { formatHash, parseHash } from '../../navigation/route';
 import { compareHelperRun, resultFigures } from '../../helper/helperRunCompare';
+import { fromConstructedDTO, toConstructedRequest } from '../../api/constructedApi';
+import { definitionSignature } from '../../components/strategyConstructor/constructedFormat';
 import { helperDraftEditorState, helperDraftStripText } from '../../helper/helperDraftEditor';
 import { loadConversation, saveConversation } from '../../helper/helperConversation';
 import { askHelper } from '../../api/helperApi';
@@ -182,6 +184,20 @@ describe('Helper draft in the editor', () => {
     expect(s.draft).toMatchObject({ id: 12, version: 3, name: 'Price vs MA' });
     expect(s.draft.rules).toHaveLength(1);
     expect(s.saved).toBe(baseSaved);
+    expect(toConstructedRequest(s.draft, s.saved)).not.toHaveProperty('indicatorParams'); // neither has numbers, or an older server
+  });
+  it('a draft without the saved strategy\'s numbers removes them on Save; its own ones replace them', () => {
+    const channel = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, minAgeBars: 0 };
+    const rules = [{ id: 1, signalType: 'LongOpen', conditions: [{ id: 1, condition: { type: 'CHANNEL_METRIC', tf: 'RUN', level: 0, metric: 'POSITION', max: 0.2, channel } }] }];
+    const numbers = (n) => ({ values: { 'CHANNEL.minAge': n } });
+    const baseSaved = fromConstructedDTO({ id: 12, version: 3, name: 'S', rules, indicatorParams: numbers(30) });
+    const save = (over) => {
+      const s = helperDraftEditorState({ draftId: 5, revision: 2, definition: { ...definition, rules, ...over }, base: { strategyId: 12, version: 3 } }, baseSaved);
+      expect(definitionSignature(s.draft)).not.toBe(definitionSignature(s.saved));
+      return toConstructedRequest(s.draft, s.saved).indicatorParams;
+    };
+    expect(save({})).toEqual({});
+    expect(save({ indicatorParams: numbers(10) })).toEqual(numbers(10));
   });
 });
 
