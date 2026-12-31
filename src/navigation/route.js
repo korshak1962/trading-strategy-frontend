@@ -70,7 +70,7 @@ export const normalizeChannelsRequest = (req) => {
   params.logPrice = true;
   const atr = minWidthAtrOf(req.params?.minWidthAtr); // Min width in × ATR (Indicators Chart), else in %
   if (atr != null) params.minWidthAtr = atr;
-  // Confirm bars / Confirm width: both or none (none = the chart's start numbers)
+  // Confirm bars / Confirm width: both or none (none = the user's own last numbers)
   Object.assign(params, confirmParams(confirmPairOfParams(req.params)));
   return {
     ticker,
@@ -80,7 +80,20 @@ export const normalizeChannelsRequest = (req) => {
     params,
     lastActualChannelsOnly: req.lastActualChannelsOnly !== false,
     withChannels: req.withChannels !== false,
+    // the pair is not the user's own one: it came from a Screener filter and belongs to this view only
+    ...(req.viewConfirm === true && params.confirmBars != null ? { viewConfirm: true } : {}),
   };
+};
+
+/**
+ * The request the tab opens with when the user clicks it: the chart shown last, but with the user's own Confirm bars /
+ * Confirm width when that chart had a Screener filter's.
+ */
+export const directChannelsRequest = (req) => {
+  if (!req?.viewConfirm) return req;
+  const { viewConfirm: _v, params, ...rest } = req;
+  const { confirmBars: _b, confirmWidthAtr: _w, ...detector } = params;
+  return { ...rest, params: detector };
 };
 
 /**
@@ -95,6 +108,7 @@ export const channelsRequestFromScreener = (req) => normalizeChannelsRequest({
   timeframes: [req?.timeframe],
   params: req?.params,
   lastActualChannelsOnly: true,
+  viewConfirm: true,
 });
 
 /** Stable identity of a detection request: equal keys = the same detection. */

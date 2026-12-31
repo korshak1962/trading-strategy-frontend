@@ -27,6 +27,18 @@ export const confirmPairOfParams = (p) => confirmPairOf({ bars: p?.confirmBars, 
 /** The pair as detector params; `{}` without a pair. */
 export const confirmParams = (pair) => (pair ? { confirmBars: pair.bars, confirmWidthAtr: pair.widthAtr } : {});
 
+/**
+ * The pair a run's own rules read with: the run's parameters (`{name: number}`) over the version's stored setting.
+ * @param {{bars, widthAtr}|null} setting `channelConfirm` of the definition
+ */
+export const runConfirmOf = (setting, runParams) => {
+  const stored = effectiveConfirm(setting);
+  return {
+    bars: num(runParams?.['channelConfirm.bars']) ?? stored.bars,
+    widthAtr: num(runParams?.['channelConfirm.atr']) ?? stored.widthAtr,
+  };
+};
+
 export const sameConfirm = (a, b) => Number(a?.bars) === Number(b?.bars) && Number(a?.widthAtr) === Number(b?.widthAtr);
 
 /** `meta.channelConfirm` over the fallback; null when the server does not know the setting (then no field is shown). */

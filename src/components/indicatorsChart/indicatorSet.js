@@ -8,6 +8,9 @@
 //                       `mode`: KAIRI's form PCT / RATIO / ATR, likewise a choice param)
 //   channels overlay:   { id, kind: 'CHANNELS', params: { coarserTfs, lastActualChannelsOnly, detector }, hidden }
 //                       (lastActualChannelsOnly: "Only the current hierarchy")
+//                       (while the chart shows Confirm bars / Confirm width the user did not type - a
+//                       Screener filter's -, `ownConfirm` holds the user's own pair or null; only the
+//                       own pair is stored)
 //   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
@@ -22,7 +25,9 @@
 import { isLongerTimeframe, isTimeframe, timeframeCodes } from '../../api/timeframes';
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
-import { confirmErrors, confirmMeta, confirmPairOfParams, confirmParams, startConfirm } from '../strategyConstructor/channelConfirm';
+import {
+  confirmErrors, confirmMeta, confirmPairOfParams, confirmParams, sameConfirm, startConfirm,
+} from '../strategyConstructor/channelConfirm';
 import { chartMinWidthAtrUnit, minWidthAtrOf } from '../channelExplorer/format';
 import { filterMinWidthError } from '../universeScreener/conditionFormat';
 import { clampChartNearestN } from '../../utils/levelZones';
@@ -258,6 +263,45 @@ export const sanitizeChannelParams = (p) => ({
   coarserTfs: (Array.isArray(p?.coarserTfs) ? p.coarserTfs : []).filter((tf) => isTimeframe(tf)),
   lastActualChannelsOnly: p?.lastActualChannelsOnly !== false,
   detector: sanitizeDetector(p?.detector),
+  ...(hasViewConfirm(p) ? { ownConfirm: p.ownConfirm } : {}),
+});
+
+// ---- Confirm bars / Confirm width of a view (owner 2026-12-31): a pair that came with a request - a Screener
+// filter's - is used for that view and never remembered; only a pair typed in the dialog is.
+
+/** Does the chart show a pair the user did not choose (then `ownConfirm` = the own one, null = none yet)? */
+export const hasViewConfirm = (params) => params?.ownConfirm !== undefined;
+
+const withoutConfirm = (detector) => {
+  const { confirmBars: _b, confirmWidthAtr: _w, ...rest } = detector || {};
+  return rest;
+};
+
+/** The channel params of a request over those on the chart (`prev`, null = no channels yet). */
+export const channelParamsOfRequest = (prev, { params, ...rest }) => {
+  const own = hasViewConfirm(prev) ? prev.ownConfirm : confirmPairOfParams(prev?.detector);
+  const asked = confirmPairOfParams(params);
+  const shown = chartConfirmOf(asked ? params : confirmParams(own));
+  const ownShown = asked == null || (own != null && sameConfirm(own, asked));
+  return {
+    ...rest,
+    detector: { ...withoutConfirm(params), ...confirmParams(shown) },
+    ...(ownShown ? {} : { ownConfirm: own }),
+  };
+};
+
+/** The dialog's params: while its pair is the one of the view, the own pair stays kept; another one is the own pair now. */
+export const channelParamsOfDialog = (prev, next) => {
+  const { ownConfirm: _o, ...rest } = next;
+  return hasViewConfirm(prev) && sameConfirm(confirmPairOfParams(prev.detector), confirmPairOfParams(next.detector))
+    ? { ...rest, ownConfirm: prev.ownConfirm } : rest;
+};
+
+/** The set as it is remembered: with the user's own pair (none = the start numbers), never a view's. */
+export const itemsToStore = (items) => items.map((it) => {
+  if (it.kind !== CHANNELS || !hasViewConfirm(it.params)) return it;
+  const { ownConfirm, ...params } = it.params;
+  return { ...it, params: { ...params, detector: { ...withoutConfirm(params.detector), ...confirmParams(ownConfirm) } } };
 });
 
 const clampInt = (raw, min, max, dflt) => {
@@ -298,7 +342,7 @@ export const loadStoredItems = () => {
 
 export const saveStoredItems = (items) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ items }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ items: itemsToStore(items) }));
   } catch {
     // storage blocked: the set lasts for this page only
   }

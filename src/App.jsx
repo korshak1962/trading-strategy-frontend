@@ -10,7 +10,7 @@ import './ChartFullscreen.css';
 import './ResultsTabs.css';
 import Header from './components/Header';
 import TabPane from './components/TabPane';
-import { channelsRequestFromScreener } from './navigation/route';
+import { channelsRequestFromScreener, directChannelsRequest } from './navigation/route';
 import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
@@ -169,7 +169,11 @@ const App = () => {
   }, [route]);
   const changeTab = useCallback((tab) => {
     if (tab === 'screener') navigate({ tab, screener: lastScreenerRoute.current });
-    else if (tab === 'channels') navigate({ tab, channels: lastChannelsRequest.current });
+    else if (tab === 'channels') {
+      // Already there: the click changes nothing
+      const last = lastChannelsRequest.current;
+      navigate({ tab, channels: activeTabRef.current === 'channels' ? last : directChannelsRequest(last) });
+    }
     else if (tab === 'constructor') navigate({ tab, constructed: lastConstructorRoute.current });
     else navigate({ tab });
   }, [navigate]);

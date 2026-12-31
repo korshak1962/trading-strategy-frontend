@@ -39,10 +39,9 @@ import { useIndicatorSet } from './useIndicatorSet';
 import { useChannelsOverlay } from './useChannelsOverlay';
 import { intervalsChipState, useIntervalsOverlay } from './useIntervalsOverlay';
 import {
-  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelTimeframes, chartConfirmOf, detectorApiParams,
-  effectiveLevelVariant, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
+  CHANNELS, INTERVALS, LEVELS, VOLUME_PROFILE, PRACTICAL_LINE_LIMIT, channelParamsOfDialog, channelTimeframes,
+  detectorApiParams, effectiveLevelVariant, hasViewConfirm, isBuiltIn, itemLabel, levelsLabel, nextColor, specOf, volumeProfileLabel,
 } from './indicatorSet';
-import { confirmParams } from '../strategyConstructor/channelConfirmUnits';
 import {
   INFO_ONLY_TEXT, RUSSIAN_OFF_TEXT, chartDescriptors, isRateSeries, nextDisplaySeries, otherMarketNote, rateChipState,
 } from './rateSeries';
@@ -252,7 +251,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       set.setChannels({
         coarserTfs: request.timeframes.filter(t => t !== chartTf),
         lastActualChannelsOnly: request.lastActualChannelsOnly,
-        detector: { ...request.params, ...confirmParams(chartConfirmOf(request.params)) },
+        params: request.params,
       });
     }
     // `ch=0` only means "the link adds no channels": the viewer's saved Channels item stays (m8).
@@ -272,6 +271,7 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
       params: channelsItem ? detectorApiParams(channelsItem.params.detector) : undefined,
       lastActualChannelsOnly: channelsItem ? channelsItem.params.lastActualChannelsOnly : true,
       withChannels: Boolean(channelsItem),
+      viewConfirm: hasViewConfirm(channelsItem?.params),
     };
     const key = channelsRequestKey(next);
     if (!key || key === startedKey.current) return;
@@ -759,7 +759,8 @@ function IndicatorsChartTab({ request = null, onRequestChange = null }) {
   const closeDialog = useCallback(() => setDialog(null), []);
   const submitDialog = (patch) => {
     if (!dialog) return;
-    if (dialog.itemId) set.update(dialog.itemId, patch);
+    if (dialog.itemId && dialog.kind === CHANNELS) set.update(dialog.itemId, { ...patch, params: channelParamsOfDialog(channelsItem?.params, patch.params) });
+    else if (dialog.itemId) set.update(dialog.itemId, patch);
     else if (isBuiltIn(dialog.kind)) set.add({ kind: dialog.kind, params: patch.params, hidden: false });
     else set.add({ kind: dialog.kind, params: patch.params, color: patch.color, hidden: false, ...addFields(dialog.kind) });
     setDialog(null);
