@@ -144,10 +144,6 @@ export const unlinkNumberAxis = (numbers, axis, axes) => {
   return numbersOfAxis(numbers, axis).reduce((n, p) => setNumber(n, p, at[p]), numbers);
 };
 
-/** The numbers with only the links whose axis is among `axes`. */
-export const keptNumbers = (numbers, axes) => Object.keys(numberAxisUsage(numbers))
-  .filter((a) => !(axes || []).some((x) => x.name === a)).reduce((n, a) => unlinkNumberAxis(n, a, axes), numbers ?? null);
-
 /**
  * After a rule edit: the number of an indicator no own rule reads any more is not sent, and the server would refuse its
  * axis as unused. So its link goes, with every axis nothing else uses. `otherUsage`: the uses by the rest of the draft.
@@ -183,11 +179,19 @@ export const toIndicatorParamsDTO = (numbers, rules, axes) => {
   return live && { ...live, values: numbersAtAxes(live, axes) };
 };
 
-/** The comparable part of a draft, null when the strategy sets no number; a linked number is its axis. */
+/**
+ * The comparable part of a draft, null when there is none; a linked number is its axis. A number the server fills by itself
+ * and all own conditions have anyway is left out: writing it out or clearing it is no change there, so Save would drop it.
+ */
 export const numbersSignature = (numbers, rules) => {
   const live = liveNumbers(numbers, rules);
-  return live && [...new Set([...Object.keys(live.values), ...Object.keys(live.links || {})])].sort()
-    .map((p) => [p, numberAxis(live, p) ?? Number(live.values[p])]);
+  if (!live) return null;
+  const implied = (p) => {
+    const own = conditionNumbersOf(rules, p);
+    return !numberAxis(live, p) && indicatorParamOf(p)?.filled && own.length === 1 && own[0] === Number(live.values[p]);
+  };
+  const paths = [...new Set([...Object.keys(live.values), ...Object.keys(live.links || {})])].sort().filter((p) => !implied(p));
+  return paths.length ? paths.map((p) => [p, numberAxis(live, p) ?? Number(live.values[p])]) : null;
 };
 
 // ---- linked filters ----

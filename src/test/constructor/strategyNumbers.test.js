@@ -2,18 +2,23 @@
 // the filter's numbers kept at linked ones.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fromConstructedDTO, toConstructedRequest, toDefinitionRequest } from '../../api/constructedApi';
 import ChannelDetectorBlock from '../../components/strategyConstructor/ChannelDetectorBlock';
 import { ChannelMinWidthContext } from '../../components/strategyConstructor/ChannelMinWidthContext';
+import StrategyResults from '../../components/StrategyResults';
 import { axisUsage, definitionSignature, validateDraft } from '../../components/strategyConstructor/constructedFormat';
 import { linkNumber, rememberIndicatorTree, setNumber } from '../../components/strategyConstructor/indicatorParams';
 import { rangeContext, rangeProblem } from '../../components/strategyConstructor/runRanges';
 import StrategyNumbersField from '../../components/strategyConstructor/StrategyNumbersField';
 import {
-  decidedNumbers, dropHiddenNumberLinks, keptNumbers, linkedNumbersText, newNumberAxis, numberOfPath, numberToLink,
+  decidedNumbers, dropHiddenNumberLinks, linkedNumbersText, newNumberAxis, numberOfPath, numberToLink,
 } from '../../components/strategyConstructor/strategyNumbers';
 import { displayOpts, ruleText } from '../../utils/displayLabels';
+
+// the stored versions come by an effect, which a static render does not run
+const versions = vi.hoisted(() => ({ current: {} }));
+vi.mock('../../components/strategyConstructor/useConstructedVersions', () => ({ default: () => versions.current }));
 
 const COVERAGE = 'CHANNEL.coverage';
 const AGE = 'CHANNEL.minAge';
@@ -62,6 +67,20 @@ describe('the strategy\'s indicator numbers', () => {
     expect(toConstructedRequest({ ...cleared }, stored).indicatorParams).toEqual({});
   });
 
+  it('a number all conditions have anyway is no change, set or cleared, as on the server; Min age, a link and another number are', () => {
+    rememberIndicatorTree({ indicatorTree: [{ name: 'CHANNEL', params: TREE[0].params.map((p) => ({ ...p, optional: p.path === AGE })) }] });
+    const sig = (conditions, over) => definitionSignature(dto(conditions, over));
+    const same = [condition(1, 0.95), condition(2, 0.95), condition(3, 0.8, { fromFilter: 4 })];
+    const at = (path, x) => ({ indicatorParams: { values: { [path]: x } } });
+    expect(sig(same, at(COVERAGE, 95))).toBe(sig(same));
+    expect(sig(same, at(COVERAGE, 90))).not.toBe(sig(same));
+    expect(sig(same, at(AGE, 0))).not.toBe(sig(same));
+    const mixed = [condition(1, 0.95), condition(2, 0.8)];
+    expect(sig(mixed, at(COVERAGE, 95))).not.toBe(sig(mixed));
+    const linked = linkedTo(COVERAGE, 95, '$Coverage');
+    expect(sig(same, linked)).not.toBe(sig(same, { axes: linked.axes }));
+  });
+
   it('wrong numbers: at the field and before Save; a server error finds its field', () => {
     const v = validateDraft({ ...dto([condition(1, 0.95)]), indicatorParams: { values: { [COVERAGE]: 40 } } });
     expect(v.ok).toBe(false);
@@ -79,7 +98,6 @@ describe('the strategy\'s indicator numbers', () => {
     expect(validateDraft({ ...d, axes: [{ ...axis, max: 900 }] }).axes[0].join()).toContain('Min age must be a whole number from 0 to 500 bars.');
     const gone = dropHiddenNumberLinks({ ...d, rules: [] });
     expect([gone.draft.axes, gone.draft.indicatorParams]).toEqual([[], { values: { [AGE]: 40 } }]);
-    expect(keptNumbers(d.indicatorParams, [])).toBeNull(); // no number known without the axis
   });
 
   it('Optimize checks the limits of an axis that sets such a number', () => {
@@ -114,5 +132,20 @@ describe('the strategy\'s indicator numbers', () => {
     const d = { ...dto([condition(1, 0.95)]), indicatorParams: { values: { [SIZE]: 3 } } };
     expect(fields(d)).toContain('aria-label="Size, bars"');
     expect(toDefinitionRequest(d).indicatorParams).toEqual({ values: { [SIZE]: 3 } });
+  });
+});
+
+describe('Best Parameters: the note about a searched number', () => {
+  const KEY = 'Constructed:7@2';
+  const html = (paramName, param) => renderToStaticMarkup(createElement(StrategyResults, {
+    mode: 'optimize', fileContext: {}, results: { paramsDTO: [{ strategy: KEY, paramName, value: 90 }] },
+    constructed: { config: { strategyNameToParams: { [KEY]: { [paramName]: param } } } },
+  }));
+  it('names the number of a linked axis; not a fixed or another axis', () => {
+    versions.current = { [KEY]: dto([condition(1, 0.95)], linkedTo(COVERAGE, 90, '$Coverage')) };
+    const range = { value: 90, min: 80, max: 95, step: 5, optimize: true };
+    expect(html('$Coverage', range)).toMatch(/indicator-searched-note">Coverage was searched\./);
+    expect(html('$Coverage', { ...range, min: 90, max: 90 })).not.toContain('indicator-searched-note');
+    expect(html('$Other', range)).not.toContain('indicator-searched-note');
   });
 });

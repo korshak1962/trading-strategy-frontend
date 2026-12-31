@@ -129,7 +129,7 @@ const ChannelLayerControl = ({
         {confirmed && <span className="text-gray-500" data-testid="channel-layer-confirm">{confirmed}</span>}
         {onOpenChart && (
           <button type="button" className="underline text-blue-700" onClick={onOpenChart} data-testid="channel-layer-open-chart"
-            title="Opens the Indicators Chart with this ticker, the channels' timeframe and the channel numbers this run used. Min age is not a number of that chart: the strategy skips younger channels, the chart draws them.">
+            title="Opens the Indicators Chart with this ticker, the channels' timeframe and the channel numbers this run used. Past channels are drawn there with hindsight: as they look today, not as the strategy saw them. Min age is not a number of that chart: the strategy skips younger channels, the chart draws them.">
             Open in Indicators Chart
           </button>
         )}

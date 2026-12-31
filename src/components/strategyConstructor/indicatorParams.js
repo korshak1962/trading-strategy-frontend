@@ -23,6 +23,7 @@ const specOf = (p) => (typeof p?.path !== 'string' || !p.path || p.scope !== 'ST
   minExclusive: p.minExclusive === true,
   max: num(p.max) ?? Infinity,
   step: num(p.step) > 0 ? num(p.step) : 1,
+  filled: p.optional === false, // a new version stores the number all own conditions have
   cost: p.cost || null,
 }));
 

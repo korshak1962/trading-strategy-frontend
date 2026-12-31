@@ -11,6 +11,8 @@ import { applyUnpack } from '../../components/strategyConstructor/unpackFormat';
 import {
   numbersIntoTarget, unpackNumberQuestions, unpackNumbersFromSource, unpackNumbersRequest,
 } from '../../components/strategyConstructor/unpackNumbers';
+import ChannelLayerControl from '../../components/charts/ChannelLayerControl';
+import { resolveChannelSources } from '../../utils/channelLayer';
 import { channelsRequestFromStrategy } from '../../navigation/route';
 import { barChannelSources, readsFromDefinition } from '../../utils/barChannels';
 
@@ -99,5 +101,21 @@ describe('the channels of a strategy on a chart', () => {
       ticker: 'SPY', from: '1993-01-29', to: '2026-12-30T23:59:59', timeframes: ['WEEK'], withChannels: true, viewConfirm: true,
       params: { coveragePct: 0.8, minBars: 5, minWidthAtr: 7, confirmBars: 10, confirmWidthAtr: 5 },
     });
+  });
+
+  it('the button opens the picked source of the result: the run\'s number, not the strategy\'s', () => {
+    const [, picked] = resolveChannelSources({ chartDataDTO: { channelSources: [source, { ...source, structure: { ...source.structure, coveragePct: 0.85 } }] } },
+      { strategyNameToParams: { 'Constructed:63@4': { [COVERAGE]: { value: 85 } } } });
+    const opened = [];
+    // no hooks inside, so the element tree is at hand without a DOM
+    const tree = ChannelLayerControl({ source: picked, enabled: false, onToggle: () => {}, view: 'FULL', onViewChange: () => {}, layer: null,
+      onOpenChart: () => opened.push(channelsRequestFromStrategy(picked)) });
+    const find = (n) => (Array.isArray(n) ? n.map(find).find(Boolean)
+      : n?.props?.['data-testid'] === 'channel-layer-open-chart' ? n : n?.props ? find(n.props.children) : null);
+    const button = find(tree);
+    expect(button.props.title).toContain('with hindsight');
+    button.props.onClick();
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ ticker: 'SPY', timeframes: ['WEEK'], params: { coveragePct: 0.85, minBars: 5 } });
   });
 });

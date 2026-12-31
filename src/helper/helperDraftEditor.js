@@ -9,7 +9,6 @@
 //     draft's ("definition changed: saving creates vN+1").
 
 import { fromConstructedDTO } from '../api/constructedApi';
-import { keptNumbers } from '../components/strategyConstructor/strategyNumbers';
 import { timeframeLabel } from '../api/timeframes';
 
 const day = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
@@ -23,16 +22,15 @@ export const helperDraftEditorState = (dto, baseSaved = null) => {
   const def = fromConstructedDTO({ ...(dto?.definition || {}), id: null, version: null, key: null });
   const name = (dto?.definition?.name || dto?.name || '').trim();
   // the strategy's Min channel width, Confirm bars and Confirm width travel with the draft's definition (absent = as the definition reads)
+  // indicator numbers absent from a draft = the draft sets none, also when the saved strategy has some (the server saves it so)
   const body = {
     rules: def.rules, axes: def.axes, constraints: def.constraints, channelMinWidth: def.channelMinWidth, channelConfirm: def.channelConfirm,
+    indicatorParams: def.indicatorParams ?? null,
   };
   const base = dto?.base && dto.base.strategyId != null ? dto.base : null;
   const draft = base && baseSaved
-    // a draft without indicator numbers keeps the strategy's, as the server does on a save without the field
-    ? { ...baseSaved, ...body, ...(def.indicatorParams || baseSaved.indicatorParams
-      ? { indicatorParams: def.indicatorParams ?? keptNumbers(baseSaved.indicatorParams, def.axes) } : {}) }
-    : { id: null, version: null, key: null, name, note: def.note || dto?.note || '', ...body,
-      ...(def.indicatorParams ? { indicatorParams: def.indicatorParams } : {}) };
+    ? { ...baseSaved, ...body }
+    : { id: null, version: null, key: null, name, note: def.note || dto?.note || '', ...body };
   const lp = dto?.lastPreview;
   const previewForm = lp && lp.ticker && lp.timeframe ? {
     ticker: lp.ticker,
