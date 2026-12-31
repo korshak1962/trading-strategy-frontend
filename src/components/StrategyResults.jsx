@@ -15,7 +15,7 @@ import {
   MIN_WIDTH_SEARCHED_TEXT, isMinWidthParam, minWidthAxesOf, minWidthParamLabel,
 } from './strategyConstructor/channelMinWidth';
 import { CONFIRM_SEARCHED_TEXT, confirmAxesOf, confirmParamLabel, isConfirmParam } from './strategyConstructor/channelConfirm';
-import { flagText, indicatorParamLabel, isIndicatorParam, numbersOfAxis, searchedText } from './strategyConstructor/indicatorParams';
+import { flagText, isIndicatorParam, numberLabel, numbersOfAxis, searchedText } from './strategyConstructor/indicatorParams';
 import { formatNumber, formatPercent, formatSigned, formatSignedPercent } from '../utils/formatters';
 import { hasIntervals, readIntervals } from '../utils/intervals';
 import IntervalResults from './intervals/IntervalResults';
@@ -80,8 +80,9 @@ const StrategyResults = ({ results, mode, fileContext, stability = null, constru
   const bestParamLabel = (p) => {
     if (isMinWidthParam(p.paramName)) return minWidthParamLabel(p.paramName);
     if (isConfirmParam(p.paramName)) return confirmParamLabel(p.paramName);
-    if (isIndicatorParam(p.paramName)) return indicatorParamLabel(p.paramName);
     const key = constructedKeyOfRow(p, constructed);
+    const described = numberLabel(p.paramName, versions[key]);
+    if (described) return described;
     const texts = key ? thresholdTextsOf(versions[key]?.rules) : {};
     return (key && parseThresholdName(p.paramName, texts)?.label) || texts[p.paramName] || p.paramName;
   };

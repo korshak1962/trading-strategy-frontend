@@ -2,7 +2,8 @@
 //
 // Numbers of an indicator that a strategy (or one run of it) sets for all its rules. Which numbers there are, their
 // names, limits and help come from the server's description (`meta.indicatorTree`), so nothing here names one: a new
-// indicator needs no code. A server without the description has no such numbers.
+// indicator needs no code. A server without the description has no such numbers. The run form also has numbers that stand
+// deep inside one condition: each strategy version brings their description (`conditionNumbers` of the version).
 import { useSyncExternalStore } from 'react';
 import { withParamValue } from '../../utils/paramRange';
 
@@ -58,6 +59,50 @@ export const specsOfIndicator = (owner) => specs.filter((s) => s.path.startsWith
 /** The described numbers; the component re-renders when they arrive. */
 export const useIndicatorSpecs = () => useSyncExternalStore(subscribe, current, current);
 
+// ---- the numbers inside the conditions of one version ----
+
+/**
+ * The descriptions in a version answer (`conditionNumbers`, contract: conditionNumbers.test.js), [] on a server without them.
+ * The condition's own number and the step come from `params`. `name` says whose number it is, `label` is short: it stands
+ * under the title of the rule or of its folded group.
+ */
+export const conditionSpecs = (d) => (Array.isArray(d?.conditionNumbers) ? d.conditionNumbers : [])
+  .filter((n) => typeof n?.name === 'string' && n.name && num(n.rule) != null && num(n.condition) != null).map((n) => {
+    const saved = savedParam(d, n.name);
+    const label = n.label || n.name;
+    const group = n.group?.key && n.group.title ? { key: n.group.key, title: n.group.title } : null;
+    const head = `R${n.rule} · `;
+    return Object.freeze({
+      path: n.name,
+      label: label.startsWith(head) ? label.slice(head.length) : label,
+      name: group ? `${head}${n.condition} · ${label}` : label,
+      help: n.help || '',
+      unit: UNIT_TEXT[n.unit] || '',
+      whole: n.whole === true,
+      min: num(n.min) ?? -Infinity,
+      minExclusive: n.minOpen === true,
+      max: num(n.max) ?? Infinity,
+      step: num(saved?.step) > 0 ? num(saved.step) : 1,
+      start: num(saved?.value),
+      group,
+      rule: Number(n.rule),
+      condition: Number(n.condition),
+    });
+  });
+/** The description of a number inside a condition of the version `dto`, null for any other parameter. */
+export const conditionSpecOf = (name, dto) => (dto?.conditionNumbers || []).find((s) => s.path === name) ?? null;
+/** The description of a run parameter of the version `dto`, null when the server does not describe it. */
+export const numberSpecOf = (name, dto) => conditionSpecOf(name, dto) ?? indicatorParamOf(name);
+/** The full label of a described number, for a list without rule titles; null for another parameter. */
+export const numberLabel = (name, dto) => conditionSpecOf(name, dto)?.name ?? indicatorParamLabel(name);
+
+/** The parameters a profile does not have, without the fixed numbers of conditions: those are the rule's own, nothing to tell. */
+export const withoutFixedConditionNumbers = (missing, strategies, versions) => missing.filter((m) => {
+  const [, key, name] = /^([^.]*)\.(.+)$/.exec(m) || [];
+  const p = strategies?.[key]?.[name];
+  return !conditionSpecOf(name, versions?.[key]) || Number(p?.min) !== Number(p?.max);
+});
+
 /** The description of a run parameter, null when it is not a number of an indicator. */
 export const indicatorParamOf = (name) => specs.find((s) => s.path === name) ?? null;
 /** Does the server know numbers of a strategy at all. */
@@ -66,7 +111,12 @@ export const isIndicatorParam = (name) => indicatorParamOf(name) != null;
 export const indicatorParamLabel = (name) => indicatorParamOf(name)?.label ?? null;
 const searchNote = (s) => (s.flag ? 'In Optimize it is Yes or No and is not searched.'
   : s.cost === 'WHOLE' && 'In Optimize every value needs its own long calculation.');
-export const indicatorParamTooltip = (name) => {
+export const indicatorParamTooltip = (name, dto = null) => {
+  const own = conditionSpecOf(name, dto);
+  if (own) {
+    return [own.help, own.group && 'Used in every condition the group names.',
+      'For this run only; the saved strategy does not change. Clear the box to return to the number in the rule.'].filter(Boolean).join(' ');
+  }
   const s = indicatorParamOf(name);
   return s && [
     s.help,
@@ -80,8 +130,8 @@ export const inSpecOrder = (entries) => {
   return [...entries].sort((a, b) => at(a) - at(b));
 };
 /** `items` in blocks `[{group, items}]`: neighbours of one folded group together, the others with `group` null. */
-export const inGroups = (items, pathOf) => items.reduce((out, item) => {
-  const group = indicatorParamOf(pathOf(item))?.group ?? null;
+export const inGroups = (items, pathOf, dto = null) => items.reduce((out, item) => {
+  const group = numberSpecOf(pathOf(item), dto)?.group ?? null;
   const last = out[out.length - 1];
   if (last && (last.group?.key ?? null) === (group?.key ?? null)) last.items.push(item);
   else out.push({ group, items: [item] });
@@ -150,9 +200,12 @@ export const flagText = (path, v) => flagTextOf(indicatorParamOf(path), v);
 export const numberText = (path, v) => numberTextOf(indicatorParamOf(path), v);
 /** "Coverage 95 %"; a name that ends with the unit does not repeat it: "Swing bars 4", "Swing bars 4–6". */
 export const namedNumber = (path, v, to = v) => namedNumberOf(indicatorParamOf(path) ?? { name: path }, v, to);
-/** The numbers `[{path, from, to}]` that are not the defaults, for the closed line of a group; '' when none. */
-export const changedNumbersText = (rows) => rows.filter(({ path, from, to }) => num(from) != null && num(to) != null
-  && !(num(from) === num(to) && num(from) === indicatorParamOf(path)?.start)).map(({ path, from, to }) => namedNumber(path, from, to)).join(', ');
+/** The numbers `[{path, from, to}]` that are not the defaults (of a condition: not its own), for the closed line of a group; '' when none. */
+export const changedNumbersText = (rows, dto = null) => rows.filter(({ path, from, to }) => num(from) != null && num(to) != null
+  && !(num(from) === num(to) && num(from) === numberSpecOf(path, dto)?.start)).map(({ path, from, to }) => {
+  const own = conditionSpecOf(path, dto);
+  return own ? namedNumberOf({ ...own, name: own.label }, from, to) : namedNumber(path, from, to);
+}).join(', ');
 /** The grey note of a number that is below another one (`noteBelow` of the description), '' otherwise; `valueOf(path)`: no number = not judged. */
 export const belowNote = (path, valueOf) => belowNoteOf(indicatorParamOf(path), valueOf);
 /** belowNote by a description. */
@@ -186,7 +239,10 @@ export const strategyNumberTooltip = (path, start = null) => {
 
 // ---- the fields of a run form ----
 
-const savedParam = (dto, name) => (dto?.params || []).find((p) => p?.paramName === name) ?? null;
+/** The parameter as the version has it, null when it has none. */
+export function savedParam(dto, name) {
+  return (dto?.params || []).find((p) => p?.paramName === name) ?? null;
+}
 
 /** The different numbers of the strategy's conditions, [] when the strategy has one number. */
 export const conditionNumbers = (dto, name) => {
@@ -204,7 +260,7 @@ export const isEmptyIndicatorParam = (name, p) => isIndicatorParam(name) && num(
  */
 export const withIndicatorFields = (params, dto) => {
   const out = { ...params };
-  specs.forEach((s) => {
+  [...specs, ...(dto?.conditionNumbers || [])].forEach((s) => {
     if (s.path in out) return;
     const saved = savedParam(dto, s.path);
     if (saved) out[s.path] = saved;
@@ -253,8 +309,8 @@ export const numberError = (s, v) => {
 };
 
 /** The red text of a field, null when fine: the range in Optimize, else the Value. */
-export const indicatorParamProblem = (name, p, mode) => {
-  const s = indicatorParamOf(name);
+export const indicatorParamProblem = (name, p, mode, dto = null) => {
+  const s = numberSpecOf(name, dto);
   if (!s || isEmptyIndicatorParam(name, p)) return null;
   if (mode !== 'optimize') return numberError(s, p?.value);
   if (s.flag && num(p.min) !== num(p.max)) return `${s.name}: choose Yes or No, it is not searched.`;

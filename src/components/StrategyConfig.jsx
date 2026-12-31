@@ -21,7 +21,7 @@ import {
 import IndicatorNumbersGroup from './strategyConstructor/IndicatorNumbersGroup';
 import IndicatorParamField from './strategyConstructor/IndicatorParamField';
 import {
-  belowNote, changedNumbersText, commitIndicatorParam, indicatorParamLabel, indicatorParamProblem, inGroups, isEmptyIndicatorParam, isIndicatorParam, useIndicatorSpecs, withIndicatorFields,
+  belowNote, changedNumbersText, commitIndicatorParam, conditionSpecOf, indicatorParamLabel, indicatorParamProblem, inGroups, isEmptyIndicatorParam, isIndicatorParam, numberSpecOf, useIndicatorSpecs, withIndicatorFields,
 } from './strategyConstructor/indicatorParams';
 import { numberAxisProblem, rangeContext, rangeProblem } from './strategyConstructor/runRanges';
 import useConstructedVersions from './strategyConstructor/useConstructedVersions';
@@ -72,13 +72,13 @@ const paramAriaLabel = (paramName, texts) => {
 };
 
 // Params of one strategy as titled groups: a constructed strategy's thresholds by rule, else one group.
-const paramGroups = (strategyName, params, rules = null) => {
+const paramGroups = (strategyName, params, dto = null) => {
   const ruleTitle = (id) => {
-    const type = (rules || []).find((r) => r.id === id)?.signalType;
+    const type = (dto?.rules || []).find((r) => r.id === id)?.signalType;
     return `Rule R${id}${type ? ` · ${signalWord(type)}` : ''}`;
   };
   if (!isConstructedKey(strategyName)) return [{ title: null, entries: Object.entries(params) }];
-  return groupThresholds(params).map(({ rule, entries }) => ({
+  return groupThresholds(params, dto).map(({ rule, entries }) => ({
     title: rule === 'axes' ? 'Axes (linked parameters)' : rule === 'settings' ? 'Strategy settings'
       : rule != null ? ruleTitle(rule) : 'Other',
     entries,
@@ -87,9 +87,9 @@ const paramGroups = (strategyName, params, rules = null) => {
 
 // #37: a fixed unlinked threshold of a constructed strategy (not an axis, min == max): in Optimize
 // these are collapsed into one "fixed thresholds (n)" row (they are not swept).
-const isFixedThreshold = (paramName, param) => {
+const isFixedThreshold = (paramName, param, dto) => {
   if (isAxisName(paramName) || (!parseThresholdName(paramName) && !isMinWidthParam(paramName) && !isConfirmParam(paramName)
-    && !isIndicatorParam(paramName))) return false;
+    && !numberSpecOf(paramName, dto))) return false;
   if (param?.min == null || param?.max == null) return false; // a number just added, still empty
   const min = Number(param.min);
   const max = Number(param.max);
@@ -449,8 +449,8 @@ const StrategyConfig = ({
   };
 
   /** Optimize: the parameters that stand in the closed "fixed thresholds" row of a strategy (#37). */
-  const fixedNamesOf = (model, seen, shown, note = null) => Object.entries(shown)
-    .filter(([n, p]) => (isFixedThreshold(n, seen[n] || p) || isEmptyField(model, seen, n) || isEmptyIndicatorParam(n, seen[n] || p))
+  const fixedNamesOf = (dto, model, seen, shown, note = null) => Object.entries(shown)
+    .filter(([n, p]) => (isFixedThreshold(n, seen[n] || p, dto) || isEmptyField(model, seen, n) || isEmptyIndicatorParam(n, seen[n] || p))
       // a Min channel width that has just become fixed stays in sight while its note tells what moved
       && !(note?.at === n && widthFieldOf(model, n) && noteHolds(note, seen))).map(([n]) => n);
 
@@ -466,7 +466,7 @@ const StrategyConfig = ({
       if (!isExpanded(name)) setCollapsedStrategies((prev) => ({ ...prev, [name]: false }));
       if (mode === 'optimize' && !openFixed[name]) {
         const model = modelOf(name, params);
-        const fixed = fixedNamesOf(model, params, shownParamsOf(name, model, params));
+        const fixed = fixedNamesOf(versions[name], model, params, shownParamsOf(name, model, params));
         if (fixed.includes(refused.paramName)) setOpenFixed((prev) => ({ ...prev, [name]: fixed }));
       }
     }
@@ -546,6 +546,7 @@ const StrategyConfig = ({
                 const widthRows = fieldRows(model, shownParams);
                 let lastWidthRow = widthRows[widthRows.length - 1];
                 const texts = thresholdTexts[strategyName];
+                const dto = versions[strategyName];
                 const constructed = isConstructedKey(strategyName);
                 const chipOf = (paramName) => profileChips?.[strategyName]?.[paramName]
                   && <ProfileChip chip={profileChips[strategyName][paramName]} />;
@@ -553,9 +554,9 @@ const StrategyConfig = ({
                 const rangeOf = (p) => (mode === 'optimize' ? { from: p?.min, to: p?.max } : { from: p?.value, to: p?.value });
                 const singleValueOf = (name) => { const r = rangeOf(shownParams[name]); return Number(r.from) === Number(r.to) ? r.from : NaN; };
                 const renderParam = ([paramName, param]) => {
-                if (constructed && isIndicatorParam(paramName)) {
+                if (constructed && numberSpecOf(paramName, dto)) {
                   return (
-                    <IndicatorParamField key={paramName} name={paramName} param={param} dto={versions[strategyName]} optimize={mode === 'optimize'}
+                    <IndicatorParamField key={paramName} name={paramName} param={param} dto={dto} optimize={mode === 'optimize'}
                       refusal={refused?.strategyName === strategyName && refused.paramName === paramName ? refused.text : null}
                       chip={chipOf(paramName)} note={belowNote(paramName, singleValueOf)}
                       onCommit={(field, x) => commitIndicator(strategyName, paramName, field, x)} />
@@ -665,19 +666,20 @@ const StrategyConfig = ({
                   </div>
                 );
                 };
-                const groups = paramGroups(strategyName, shownParams, versions[strategyName]?.rules);
+                const groups = paramGroups(strategyName, shownParams, dto);
                 // numbers of an indicator with a group title stand folded under it; it opens for a wrong number and for a search
                 const renderBlock = ({ group, items }, keyPrefix) => {
                   if (!group || !constructed) return items.map(renderParam);
                   const wrong = items.map(([n, p]) => {
                     const refusedHere = refused?.strategyName === strategyName && refused.paramName === n;
                     if (refusedHere) return `${n}|${refused.text}|${refused.at ?? ''}`;
-                    return indicatorParamProblem(n, p, mode) ? n : null;
+                    return indicatorParamProblem(n, p, mode, dto) ? n : null;
                   }).find(Boolean);
                   const searched = mode === 'optimize' && items.some(([, p]) => Number(p?.min) !== Number(p?.max));
                   return (
                     <IndicatorNumbersGroup key={`${keyPrefix}${group.key}`} id={`run-${keyPrefix}${strategyName}-${group.key}`.replace(/[^A-Za-z0-9]+/g, '-')}
-                      title={group.title} changed={changedNumbersText(items.map(([path, p]) => ({ path, ...rangeOf(p) })))}
+                      title={group.title} changed={changedNumbersText(items.map(([path, p]) => ({ path, ...rangeOf(p) })), dto)}
+                      unchanged={conditionSpecOf(items[0][0], dto) ? 'as in the rules' : undefined}
                       openKey={wrong || (searched ? 'searched' : null)}>
                       {items.map(renderParam)}
                     </IndicatorNumbersGroup>
@@ -686,7 +688,7 @@ const StrategyConfig = ({
                 const renderGroup = ({ title, entries }, keyPrefix = '') => (
                   <div key={`${keyPrefix}${title || 'all'}`}>
                     {title && <div className="param-group-title text-xs font-semibold text-gray-600 mt-2 mb-1">{title}</div>}
-                    {inGroups(entries, ([n]) => n).map((b) => renderBlock(b, keyPrefix))}
+                    {inGroups(entries, ([n]) => n, dto).map((b) => renderBlock(b, keyPrefix))}
                   </div>
                 );
                 if (mode !== 'optimize' || !isConstructedKey(strategyName)) return groups.map((g) => renderGroup(g));
@@ -694,7 +696,7 @@ const StrategyConfig = ({
                 const frozen = openFixed[strategyName];
                 const fixedSet = new Set(frozen
                   ? frozen.filter((n) => n in shownParams)
-                  : fixedNamesOf(model, seen, shownParams, view.notes[strategyName]));
+                  : fixedNamesOf(dto, model, seen, shownParams, view.notes[strategyName]));
                 lastWidthRow = widthRows.filter((n) => !fixedSet.has(n)).pop() ?? lastWidthRow;
                 const swept = groups
                   .map((g) => ({ ...g, entries: g.entries.filter(([n]) => !fixedSet.has(n)) }))

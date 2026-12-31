@@ -173,6 +173,7 @@ A strategy built in the Strategy constructor (see [constructor.md](constructor.m
 - **Confirm bars** and **Confirm width (× ATR)**: right after **Min channel width**, for the same strategies. They say how long and how wide a new channel must be before the rules read it (see [Confirm bars and Confirm width](constructor.md#confirm-bars-and-confirm-width)). The boxes show the strategy's numbers; a strategy saved before the setting existed shows 10 and 5. Leave them and the result is the same as before. Change them to try other numbers in this run; the saved strategy does not change. Conditions of a linked filter keep the filter's numbers. In Optimize both are fixed and stand in **fixed thresholds (n)**, where you can give them a **Min**, **Max** and **Step** for one run without a new version. If you linked a number to an axis in the Constructor (**$ConfirmBars**, **$ConfirmWidth**), it is listed under **Axes (linked parameters)** instead. How to search them and what it costs: [3.2.1](#321-searching-confirm-bars-and-confirm-width). A wrong number shows a red line: "Confirm bars must be a whole number, 5 or more.", "Confirm width must be 1 × ATR or more.", and for a range, for example, "Confirm bars: Min and Max must be whole numbers, 5 or more.", "Confirm bars: Step must be a whole number.", "Confirm width: Min must be 1 × ATR or more."
 - **Coverage, %**, **Min channel length, bars** and **Min age, bars**: after the confirmation numbers, for the same strategies. See [2.5.1](#251-indicator-settings-coverage-min-channel-length-min-age).
 - **Level zone settings**: a closed line for strategies whose own rules read levels, with ten settings that decide which level zones exist. See [2.5.2](#252-level-zone-settings).
+- **Levels settings**: a closed line under a rule with Levels conditions, with the numbers of those conditions. See [2.5.3](#253-levels-settings-of-the-conditions).
 - *Min channel width of several timeframes.* When a run reads channels of several timeframes, a grey line under the number names those that use it: "For Hour, Day and Week channels.".
   - **+ Own number** gives one timeframe its own number for this run; the saved strategy does not change. The new box is empty and shows the common number in grey: empty means the common number. **Remove** under it takes it away.
   - A number stored in the strategy has no **Remove**. Clear its box, and the common number is written there.
@@ -227,6 +228,16 @@ They decide which level zones exist, for all rules of the run. What each of the 
 
 *Do not search neighbouring values without a check.* The next value of one of these numbers can give quite different zones and trades, so the best value of a search is often chance. Search one or two at a time, look at the neighbours of the best value, and check it on another period and other tickers.
 
+#### 2.5.3 Levels settings of the conditions
+
+They decide what the Levels conditions do with the zones: break buffer, retest, runaway, base, stop buffer and so on. What each one does: [Levels](constructor.md#levels). They are fixed at the numbers in the rules.
+
+- *Where.* One closed line under the rule of the first condition that uses them. It names all conditions with these settings, rule and condition number: "Levels settings · R1 · 1, R2 · 1, R3 · 1: as in the rules". After a change it names the changed numbers instead of "as in the rules".
+- *One set, one number.* Conditions with the same settings share the set, so a number typed here is used in all of them. Conditions with other settings, or with other links to axes, have a line of their own.
+- *Change one for a run* in Backtest or Signals: open the line and type the number. The saved strategy does not change. Clear the box to return to the number in the rule; while the box is empty it shows that number in grey.
+- *In Optimize* they stand in **fixed thresholds (n)**. Type **Min**, **Max** and **Step** to search one. Most of them need the levels calculated again for every value, which takes long on 5 Min bars: search one or two at a time.
+- A number linked to an axis has no box here: change the axis under **Axes (linked parameters)**.
+
 ### 2.6 Run button and form errors
 
 The button reads **Run Backtest**, **Run Optimization** or **Show Signals**; while working: **Processing…**, **Finding channels… N %** (see 2.7), **Optimizing… N %** or **Screening… N %**.
@@ -240,6 +251,7 @@ Errors shown under the button (and the previous result is cleared):
 | **Ticker is required** | Enter a ticker. |
 | **Start date must be on or before end date** | Fix the dates. |
 | **…: Min must not be above Max.** (for **Confirm bars** and **Confirm width**: **…: Max must not be below Min.**) / **…: Step must be above 0.** / a number outside the limits of an indicator setting, **Confirm bars**, **Confirm width** or **Min channel width** | Optimize only. The search does not start; the text names the parameter. The same red line stands at the parameter, and its strategy and **fixed thresholds (n)** open if it was hidden there. Correct the number and start again. A fixed parameter (**Min** = **Max**) may have any **Step**. |
+| "The multiple can be optimized only when this trailing stop is the strategy's only exit. …" and the same for its ATR length | Optimize only: a trailing ATR stop has a range, but the strategy can also sell in another way. The search does not start. Set **Min** = **Max**, or do what the second sentence says. See [Trailing ATR stop](constructor.md#trailing-atr). |
 | **Trade start must be inside the date range** | Move the trade start or press **Reset**. |
 | **channel timeframe must not be coarser than the strategy timeframe** | In **Parameter stability by channel**, pick a channel time frame equal to or finer than the run's. |
 | **Backtest failed: …** / **Signals failed: …** / **Optimization failed: …** | The server refused or failed the run; the text says why (for example missing price data, a trade start with no bars after it: "no price bars in the trading window", a removed strategy, an invalid constructed-strategy value). For constructed strategies an extra hint line explains the fix. |

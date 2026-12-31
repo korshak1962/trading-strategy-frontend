@@ -7,7 +7,7 @@ import CommitNumberInput from '../common/CommitNumberInput';
 import InfoTooltip from '../common/InfoTooltip';
 import { OPTIMIZE_FIELD_DESCRIPTIONS } from '../../utils/paramDescriptions';
 import YesNoSelect from '../common/YesNoSelect';
-import { conditionNumbersText, indicatorParamLabel, indicatorParamOf, indicatorParamProblem, indicatorParamTooltip } from './indicatorParams';
+import { conditionNumbersText, indicatorParamProblem, indicatorParamTooltip, numberLabel, numberSpecOf, savedParam } from './indicatorParams';
 
 const RANGE = [['min', 'Min'], ['max', 'Max'], ['step', 'Step']];
 
@@ -23,11 +23,13 @@ const RANGE = [['min', 'Min'], ['max', 'Max'], ['step', 'Step']];
  * @param {(field: string, x: number|null) => void} props.onCommit
  */
 export default function IndicatorParamField({ name, param, dto = null, optimize, refusal = null, chip = null, note = '', onCommit }) {
-  const label = indicatorParamLabel(name);
+  const spec = numberSpecOf(name, dto);
+  const label = numberLabel(name, dto); // the full one, for a screen reader
+  const saved = savedParam(dto, name);
   const id = `ipf-${`${dto?.key || ''}-${name}`.replace(/[^A-Za-z0-9]+/g, '-')}`;
-  const problem = indicatorParamProblem(name, param, optimize ? 'optimize' : 'backtest') || refusal;
+  const problem = indicatorParamProblem(name, param, optimize ? 'optimize' : 'backtest', dto) || refusal;
   const line = problem || conditionNumbersText(name, param, dto) || note;
-  const flag = indicatorParamOf(name)?.flag;
+  const flag = spec?.flag;
   const yesNo = flag && (
     <YesNoSelect value={!optimize || param.min === param.max ? param.value : null} onChange={(x) => onCommit('value', x)}
       data-param={name} data-field="value" aria-label={label} aria-describedby={line ? id : undefined} aria-invalid={problem ? true : undefined}
@@ -36,6 +38,7 @@ export default function IndicatorParamField({ name, param, dto = null, optimize,
   const box = (field, title) => (
     <CommitNumberInput
       value={param[field]} allowEmpty={!!dto && field !== 'step'} onCommit={(x) => onCommit(field, x)}
+      placeholder={saved?.[field] != null ? String(saved[field]) : undefined} // an emptied box: the number that comes back
       data-param={name} data-field={field} aria-label={title ? `${label}, ${title}` : label}
       aria-describedby={line ? id : undefined} aria-invalid={problem ? true : undefined}
       className={optimize ? 'param-optimize-input' : 'param-input'}
@@ -49,8 +52,8 @@ export default function IndicatorParamField({ name, param, dto = null, optimize,
     return (
       <div className="param-optimize-card">
         <div className="param-optimize-name" title={name}>
-          {label}
-          <InfoTooltip text={indicatorParamTooltip(name)} />
+          {spec?.label}
+          <InfoTooltip text={indicatorParamTooltip(name, dto)} />
           {chip}
         </div>
         <div className="param-optimize-fields">
@@ -71,8 +74,8 @@ export default function IndicatorParamField({ name, param, dto = null, optimize,
   return (
     <div className="param-row param-row--constructed">
       <label className="param-label">
-        <span className="param-name" title={name}>{label}:</span>
-        <InfoTooltip text={indicatorParamTooltip(name)} />
+        <span className="param-name" title={name}>{spec?.label}:</span>
+        <InfoTooltip text={indicatorParamTooltip(name, dto)} />
       </label>
       {yesNo || box('value')}
       {message}

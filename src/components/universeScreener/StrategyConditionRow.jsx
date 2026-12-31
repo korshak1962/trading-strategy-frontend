@@ -338,7 +338,7 @@ export default function StrategyConditionRow({
   const coverage = prepLine || coverageRefreshing ? null : smaCoverageText(info);
   const noCases = cases != null && caseOptions.length === 0;
   const versions = live ? versionOptions(live.version) : (parsed ? [parsed.version] : []);
-  const paramRows = strategyParamRows(info?.params, s.values);
+  const paramRows = strategyParamRows(info?.params, s.values, def);
 
   let badge = null;
   if (unreadable) {

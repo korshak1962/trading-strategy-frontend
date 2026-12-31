@@ -16,6 +16,7 @@ import StrategySelector from './components/StrategySelector';
 import StrategyConfig from './components/StrategyConfig';
 import { withParamValue } from './utils/paramRange';
 import { firstRangeProblem } from './components/strategyConstructor/runRanges';
+import { withoutFixedConditionNumbers } from './components/strategyConstructor/indicatorParams';
 import { PARTIAL_RANGE_TEXT, hasPartialWidthRange, paramsToRun, refusedParam } from './components/strategyConstructor/runMinWidth';
 import DateRangePicker from './components/DateRangePicker';
 import ReporterStyleChart from './components/ReporterStyleChart';
@@ -1612,7 +1613,7 @@ const App = () => {
     : null;
   // The number the server or the range check refused, marked in its row; `at`: every refusal opens its row again
   const refusedNumber = errorState && errorForm === selectedStrategies
-    ? (errorState.field ? { ...errorState.field, text: errorState.text } : refusedParam(errorState, selectedStrategies)) : null;
+    ? (errorState.field ? { ...errorState.field, text: errorState.text } : refusedParam(errorState, selectedStrategies, constructedVersions)) : null;
   const refused = refusedNumber && { ...refusedNumber, at: errorState };
   const formGrid = useMemo(() => formGridSize(runStrategies), [runStrategies]);
   // Attempt counters (constructed strategies, Q14) refetch when a run starts / its result arrives.
@@ -2051,7 +2052,7 @@ const App = () => {
                 <ProfileBanner
                   profile={currentProfile}
                   state={profileBannerState}
-                  missing={appliedValid ? appliedProfile.missing : []}
+                  missing={appliedValid ? withoutFixedConditionNumbers(appliedProfile.missing, selectedStrategies, constructedVersions) : []}
                   onApply={() => applyProfile(currentProfile)}
                   onRevert={revertProfile}
                   onDelete={removeProfile}

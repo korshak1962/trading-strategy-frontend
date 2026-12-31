@@ -24,7 +24,7 @@ import {
 } from './channelMinWidth';
 
 import { isConfirmParam } from './channelConfirm';
-import { isIndicatorParam } from './indicatorParams';
+import { conditionSpecOf, isIndicatorParam } from './indicatorParams';
 
 const EPS = 1e-6; // the server keeps min / max / step as floats
 const OPTIMIZE = 'optimize';
@@ -760,10 +760,12 @@ export const fieldLine = (model, params, name, mode = 'backtest') => {
 /**
  * The number of the run form a server error is about: `{strategyName, paramName, text}`, or null. The error names the
  * parameter in `path` (`channelMinWidth.hour.pct`), not the strategy: with several candidates no row is marked.
+ * `versions`: `{key: version}`, they describe the numbers inside conditions.
  */
-export const refusedParam = (problem, selected) => {
+export const refusedParam = (problem, selected, versions = null) => {
   // Confirm bars / Confirm width: the parameter, or the axis that carries the number
   if (!minWidthParamOf(problem?.path) && !isConfirmParam(problem?.path) && !isIndicatorParam(problem?.path)
+    && !Object.keys(selected || {}).some((name) => conditionSpecOf(problem?.path, versions?.[name]))
     && !(problem?.reason === 'CHANNEL_CONFIRM_RANGE' && problem.path)) return null;
   const names = Object.keys(selected || {}).filter((name) => selected[name]?.[problem.path]);
   if (names.length !== 1) return null;
