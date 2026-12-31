@@ -5,8 +5,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fromFilterDTO, toFilterRequest } from '../../api/screenerApi';
 import {
-  chartParamsOfFilter, filterConfirmText, validateFilter, withFilterConfirm, withStartConfirm,
+  chartParamsOfFilter, filterConfirmText, filterMinWidthError, validateFilter, withFilterConfirm, withStartConfirm,
 } from '../../components/universeScreener/conditionFormat';
+import RecursiveParamsPanel from '../../components/channelExplorer/RecursiveParamsPanel';
 import FilterEditor from '../../components/universeScreener/FilterEditor';
 import RunResults from '../../components/universeScreener/RunResults';
 import { rememberConfirmMeta } from '../../components/strategyConstructor/channelConfirmUnits';
@@ -54,6 +55,19 @@ describe('the editor', () => {
     expect(v.ok).toBe(false);
     expect(v.confirmError).toBe('Confirm bars must be a whole number, 5 or more.');
     expect(v.general).toContain(v.confirmError);
+  });
+  it('every wrong number has its message, and no "leaves out none" under a wrong width', () => {
+    const panel = (params, showErrors = true) => renderToStaticMarkup(createElement(RecursiveParamsPanel, {
+      params: { ...DEFAULTS, ...params }, setParam: () => {}, setConfirm: () => {}, onReset: () => {}, context: 'filter',
+      allowAtr: true, showErrors, minWidthError: filterMinWidthError(params),
+    }));
+    const bad = panel({ confirmBars: 4, confirmWidthAtr: 0.5, minWidthAtr: 0.5 });
+    expect(bad).toContain('Confirm bars must be a whole number, 5 or more.');
+    expect(bad).toContain('Confirm width must be 1 × ATR or more.');
+    expect(bad).toContain('Min width must be 1 × ATR or more.');
+    // also before the box was left
+    expect(panel({ ...PAIR, minWidthAtr: 0.5 }, false)).not.toContain('leaves out none');
+    expect(panel({ ...PAIR, minWidthAtr: 2 })).toContain('so 2 leaves out none of them.');
   });
   it('renders for an older and a new filter', () => {
     expect(editor(DEFAULTS)).toContain('Detector');

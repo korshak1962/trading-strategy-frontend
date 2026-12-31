@@ -23,7 +23,8 @@ import { isLongerTimeframe, isTimeframe, timeframeCodes } from '../../api/timefr
 import { paletteColor } from '../charts/workspace/workspaceTheme';
 import { CHART_DETECTOR_DEFAULTS } from '../channelExplorer/RecursiveParamsPanel';
 import { confirmErrors, confirmMeta, confirmPairOfParams, confirmParams, startConfirm } from '../strategyConstructor/channelConfirm';
-import { minWidthAtrOf } from '../channelExplorer/format';
+import { chartMinWidthAtrUnit, minWidthAtrOf } from '../channelExplorer/format';
+import { filterMinWidthError } from '../universeScreener/conditionFormat';
 import { clampChartNearestN } from '../../utils/levelZones';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
 import {
@@ -105,6 +106,21 @@ export const chartConfirmOf = (detector) => {
   const own = confirmPairOfParams(detector);
   const e = confirmErrors(own);
   return own && !e.bars.length && !e.widthAtr.length ? own : startConfirm();
+};
+
+/**
+ * The errors of the detector boxes that keep what is typed: `{minWidth?, bars?, widthAtr?}`. Min Width only in × ATR
+ * (the % box refuses a wrong number), with the Screener filter's text.
+ */
+export const chartDetectorErrors = (detector) => {
+  const { confirmBars, confirmWidthAtr, minWidthAtr } = detector || {};
+  const e = confirmErrors(confirmBars == null && confirmWidthAtr == null ? null : { bars: confirmBars, widthAtr: confirmWidthAtr });
+  const minWidth = minWidthAtr == null ? null : filterMinWidthError({ minWidthAtr }, chartMinWidthAtrUnit());
+  return {
+    ...(minWidth ? { minWidth } : {}),
+    ...(e.bars.length ? { bars: e.bars[0] } : {}),
+    ...(e.widthAtr.length ? { widthAtr: e.widthAtr[0] } : {}),
+  };
 };
 
 /** Reset of the detector fields in the chart's dialog. */

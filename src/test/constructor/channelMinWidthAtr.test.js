@@ -182,7 +182,7 @@ describe('Indicators Chart: Min Width in × ATR', () => {
     }));
     expect(atr).toContain('Min Width (× ATR)');
     expect(atr).toContain('data-testid="ce-min-width-unit"');
-    expect(atr).toMatch(/type="number"[^>]*min="1" step="0.5"/); // the box has no maximum
+    expect(atr).toMatch(/type="text"[^>]*aria-label="Min width"[^>]*value="7"/); // keeps what is typed, no maximum
     expect(atr).toMatch(/type="range"[^>]*min="1" max="20" step="0.5"/);
     expect(atr).toContain('To compare with a strategy, use the Channels layer of its Backtest chart, view B');
     expect(atr).toContain('A number up to Confirm width keeps every confirmed channel, but not the same picture as 0 %');

@@ -5,6 +5,7 @@
 // percentage (5). Convert here, at the boundary, rather than inline in each component.
 
 import { isTimeframe, timeframeRank } from '../../api/timeframes';
+import { confirmMeta } from '../strategyConstructor/channelConfirmUnits';
 
 // Fraction (0.05) -> display number (5), for populating an editable input.
 export const fractionToDisplayPct = (fraction) => fraction * 100;
@@ -15,11 +16,13 @@ export const displayPctToFraction = (pct) => pct / 100;
 // Min width in × ATR (screener architect_channel_min_width_v1 §5, /api/channels/detect params.minWidthAtr): a
 // multiple of ATR 14 of the channel's timeframe, from 1, no upper limit. Absent = the width is in % (minWidthPct).
 export const MIN_WIDTH_ATR = Object.freeze({ min: 1, max: null, step: 0.5, start: 5 });
+/** The × ATR unit of the chart: its lower limit is the server's smallest width in ATR (`meta.channelConfirm`), else 1. */
+export const chartMinWidthAtrUnit = () => ({ ...MIN_WIDTH_ATR, min: confirmMeta()?.minWidthAtr ?? MIN_WIDTH_ATR.min });
 
-// A valid × ATR min width (a number from 1), else null (= the width is in %).
+// A valid × ATR min width (a number from the lower limit), else null (= the width is in %).
 export const minWidthAtrOf = (v) => {
   const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
-  return Number.isFinite(n) && n >= MIN_WIDTH_ATR.min ? n : null;
+  return Number.isFinite(n) && n >= chartMinWidthAtrUnit().min ? n : null;
 };
 
 // Fraction (0.049) -> read-only percentage text ("4.9%"), for a plain label/readout.
