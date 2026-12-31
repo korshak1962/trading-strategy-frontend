@@ -11,7 +11,10 @@
 //                       (while the chart shows Confirm bars / Confirm width the user did not type - a
 //                       Screener filter's -, `ownConfirm` holds the user's own pair or null; only the
 //                       own pair is stored)
-//   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant }, hidden }
+//   levels overlay:     { id, kind: 'LEVELS', params: { minStrength, nearestN, allZones, variant, numbers? }, hidden }
+//                       (`numbers`: {path: number}, the zone numbers that are set; none = the defaults)
+//                       (while the chart shows the Levels of a strategy's run or of a link, `view` = {own: {params,
+//                       hidden} | null, runMinTouches}: only the own ones are stored, null = no Levels of one's own)
 //   volume profile:     { id, kind: 'VOLUME_PROFILE', params: { rows, widthPct }, hidden } - no colour
 //                       (the theme's candle up / down), at most one per set
 //   yield intervals:    { id, kind: 'YIELD_INTERVALS', params: {}, hidden } - nothing to set, at most one per set
@@ -30,7 +33,8 @@ import {
 } from '../strategyConstructor/channelConfirm';
 import { chartMinWidthAtrUnit, minWidthAtrOf } from '../channelExplorer/format';
 import { filterMinWidthError } from '../universeScreener/conditionFormat';
-import { clampChartNearestN } from '../../utils/levelZones';
+import { LEVEL_MIN_TOUCHES, clampChartNearestN, levelNumbersOf } from '../../utils/levelZones';
+import { namedNumberOf } from '../strategyConstructor/indicatorParams';
 import { normalizeChoiceParams } from '../../api/indicatorCatalog';
 import {
   VP_ROWS_MIN, VP_ROWS_MAX, VP_ROWS_DEFAULT, VP_WIDTH_MIN, VP_WIDTH_MAX, VP_WIDTH_DEFAULT,
@@ -298,7 +302,8 @@ export const channelParamsOfDialog = (prev, next) => {
 };
 
 /** The set as it is remembered: with the user's own pair (none = the start numbers), never a view's. */
-export const itemsToStore = (items) => items.map((it) => {
+export const itemsToStore = (items) => items.flatMap((it) => {
+  if (it.kind === LEVELS && it.view) return it.view.own ? [{ id: it.id, kind: LEVELS, ...it.view.own }] : [];
   if (it.kind !== CHANNELS || !hasViewConfirm(it.params)) return it;
   const { ownConfirm, ...params } = it.params;
   return { ...it, params: { ...params, detector: { ...withoutConfirm(params.detector), ...confirmParams(ownConfirm) } } };
@@ -319,13 +324,76 @@ export const sanitizeVolumeProfileParams = (p) => ({
 export const volumeProfileLabel = (params) => `Volume profile (${params?.rows} rows, ${params?.widthPct} %)`;
 
 export const sanitizeLevelParams = (p) => {
+  const numbers = levelNumbersOf(p?.numbers);
   const s = Number(p?.minStrength);
   return {
     minStrength: Number.isFinite(s) && s >= 0 ? s : DEFAULT_LEVEL_PARAMS.minStrength,
     nearestN: clampChartNearestN(p?.nearestN ?? DEFAULT_LEVEL_PARAMS.nearestN, DEFAULT_LEVEL_PARAMS.nearestN),
     allZones: p?.allZones === true,
     variant: typeof p?.variant === 'string' && VARIANT_ID_RE.test(p.variant) ? p.variant : null,
+    ...(numbers ? { numbers } : {}),
   };
+};
+
+// ---- Levels of a view: the run of a strategy, or a link. Shown, never remembered; one's own come back afterwards ----
+
+/**
+ * The Levels item after a request with `asked` = its `levels` (route.js) or null (= no numbers of its own).
+ * @param {Object|null} prev the item on the chart @returns {Object|null} null = no Levels
+ */
+export const levelItemOfRequest = (prev, asked) => {
+  const own = prev?.view ? prev.view.own : prev && { params: prev.params, hidden: prev.hidden };
+  const id = prev?.id ?? newItemId();
+  if (!asked) return prev?.view ? own && { id, kind: LEVELS, ...own } : prev;
+  const params = { ...(own?.params ?? DEFAULT_LEVEL_PARAMS), numbers: asked.numbers };
+  if (!asked.view) return { id, kind: LEVELS, params, hidden: own?.hidden ?? false };
+  return {
+    id, kind: LEVELS, hidden: false,
+    params: { ...params, minStrength: asked.minStrength ?? params.minStrength, variant: null }, // strategies trade the default map
+    view: { own, runMinTouches: asked.runMinTouches ?? null },
+  };
+};
+
+/** The `levels` of a request for what is on the chart; undefined when no number is set. */
+export const levelsRequestOf = (item) => {
+  const numbers = item?.params?.numbers;
+  if (!numbers) return undefined;
+  return item.view ? { numbers, view: true, minStrength: item.params.minStrength, runMinTouches: item.view.runMinTouches } : { numbers };
+};
+
+/** The patch of the dialog: in a view other zone numbers make everything one's own; else only what was changed is remembered. */
+export const levelPatchOfDialog = (prev, params) => {
+  if (!prev?.view) return { params };
+  if (JSON.stringify(prev.params.numbers) !== JSON.stringify(params.numbers)) return { params, view: undefined };
+  const { own } = prev.view;
+  const changed = Object.fromEntries(Object.entries(params).filter(([k, v]) => k !== 'numbers' && v !== prev.params[k]));
+  return { params, view: { ...prev.view, own: own && { ...own, params: { ...own.params, ...changed } } } };
+};
+
+// ---- the zone numbers (`specs`: indicatorSpecs of the server's `levelZoneSettings`) ----
+
+/** What the request sends: the numbers the server knows; `specs` null = not known, all. */
+export const levelNumbersToSend = (params, specs) => {
+  const rows = Object.entries(params?.numbers || {}).filter(([path]) => !specs || specs.some((s) => s.path === path));
+  return rows.length ? Object.fromEntries(rows) : null;
+};
+
+/** The numbers that change the picture: "Swing bars 4, Min touches 2"; '' = none. Min touches counts whenever it is set. */
+export const changedLevelNumbers = (numbers, specs) => (specs || [])
+  .filter((s) => numbers?.[s.path] != null && (s.path === LEVEL_MIN_TOUCHES || numbers[s.path] !== s.start))
+  .map((s) => namedNumberOf(s, numbers[s.path])).join(', ');
+
+export const LEVEL_VIEW_TEXT = 'Zone numbers of a strategy’s run or of a link, for this view only. Your own Levels settings come back when you open the tab yourself.';
+
+/** The line of the Levels chip about its zone numbers, '' when there is nothing to say. */
+export const levelNumbersLine = (item, specs) => {
+  const minTouches = item?.view?.runMinTouches != null && item.params.numbers?.[LEVEL_MIN_TOUCHES] == null
+    && (specs || []).find((s) => s.path === LEVEL_MIN_TOUCHES);
+  return [
+    changedLevelNumbers(item?.params?.numbers, specs),
+    item?.view && 'for this view only',
+    minTouches && `${namedNumberOf(minTouches, item.view.runMinTouches)} of the run is not applied on this chart`,
+  ].filter(Boolean).join(' · ');
 };
 
 /** Reads the stored set; [] when there is none or storage is unavailable / corrupt. */
@@ -380,7 +448,7 @@ export const sanitizeItems = (rawItems, descriptors) => {
     if (raw.kind === LEVELS) {
       if (hasLevels) continue;
       hasLevels = true;
-      items.push({ id, kind: LEVELS, params: sanitizeLevelParams(raw.params), hidden });
+      items.push({ id, kind: LEVELS, params: sanitizeLevelParams(raw.params), hidden, ...(raw.view ? { view: raw.view } : {}) });
       continue;
     }
     if (raw.kind === VOLUME_PROFILE) {

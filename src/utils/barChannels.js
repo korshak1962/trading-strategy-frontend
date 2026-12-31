@@ -132,7 +132,7 @@ export const readsFromParams = (source, params) => {
 };
 
 /** `{name: number}` of a strategy's run parameters (`{value, min, max, step}` or plain numbers). */
-const runParamValues = (params) => Object.fromEntries(Object.entries(params)
+export const runParamValues = (params) => Object.fromEntries(Object.entries(params)
   .map(([name, p]) => [name, p !== null && typeof p === 'object' ? p.value : p])
   .filter(([, v]) => v !== '' && v != null && Number.isFinite(Number(v))).map(([name, v]) => [name, Number(v)]));
 

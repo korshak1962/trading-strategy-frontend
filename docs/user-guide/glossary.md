@@ -111,7 +111,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 - **Late (flag)** — A watch signal that appeared on a bar that was already closed at the previous check: the past was repainted, usually by a data correction or a split. → [watchlist-and-data.md](watchlist-and-data.md#211-signal-feed)
 - **Level zone** — A horizontal price band where price has repeatedly reacted: support below the price, resistance above it. → [indicators-chart.md](indicators-chart.md#61-what-a-level-zone-is)
-- **Level zone settings** — The numbers that decide which level zones exist, one set per strategy; a run can change them. → [constructor.md](constructor.md#level-zone-settings)
+- **Level zone settings** — The numbers that decide which level zones exist, one set per strategy; a run can change them, and the Indicators Chart has its own. → [constructor.md](constructor.md#level-zone-settings)
 - **Levels** — The support / resistance zone tracker used by strategies: zones, breakouts, confirmations (retest, runaway, base), failures, support breaks, resistance reached. Runs on any timeframe, on the bars of the run. → [constructor.md](constructor.md#levels)
 - **Link (of a filter)** — Uses a screener filter in a strategy rule as a read-only stored copy of one filter version; the rule offers **Update** when the filter gets a newer version. → [constructor.md](constructor.md#filter-link)
 - **Link status** — The state of a linked filter: current, newer version available (Update), newer version unreadable, filter deleted, version not found, filter not found. → [constructor.md](constructor.md#link-status)
