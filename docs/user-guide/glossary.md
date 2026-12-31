@@ -21,7 +21,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Basis week** — The last week that is closed as of the basis day (a US week closes on its last trading day). → [screener.md](screener.md#key-ideas)
 - **Benchmark** — The ETF a ticker is compared with by the correlation indicator: S&P 500 (SPY) or Nasdaq-100 (QQQ). → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **Block long entry (LongBlock)** — A signal that forbids a long entry on the bar without opening or closing anything; it loses to exits and beats entries. Use it, not a Sell rule, to forbid entries in a regime. → [constructor.md](constructor.md#rules)
-- **Bounce cap** — A level zone setting: the largest bounce from a zone that still adds to its strength, as a multiple of ATR. → [constructor.md](constructor.md#level-zone-settings)
+- **Bounce cap** — A level zone setting: a bounce from a zone larger than this adds no more strength than this, as a multiple of ATR. → [constructor.md](constructor.md#level-zone-settings)
 - **Buy & Hold PnL** — Profit of buying one share at the first close of the trading window and holding it to the end; the reference result. → [backtest.md](backtest.md#42-summary-tab)
 
 ## C
@@ -229,7 +229,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Strategy run session** — The intraday bars on which strategies make decisions: those that fall, at least partly, into the main session of the ticker's market: 09:30–16:00 New York for US, 10:00–18:50 Moscow for MOEX. The opening bar is included; on Day, Week and Month every bar is in the session. → [indicators-chart.md](indicators-chart.md#24-session-shading-hour-and-5-min)
 - **Structure** — The rules, signal types, operators, operand kinds, timeframes and offsets of a constructed strategy. Only you change it; Optimize never does. → [constructor.md](constructor.md#thresholds-axes-and-constraints)
 - **Superseded (flag)** — A watch signal replaced by a later signal of the same check. → [watchlist-and-data.md](watchlist-and-data.md#211-signal-feed)
-- **Swing bars** — A level zone setting: how many bars on each side a turning point must stand out from. More gives fewer, more important turns, known later. → [constructor.md](constructor.md#level-zone-settings)
+- **Swing bars** — A level zone setting: how many bars on each side a turning point must stand out from. More gives fewer turns, known later. → [constructor.md](constructor.md#level-zone-settings)
 
 ## T
 

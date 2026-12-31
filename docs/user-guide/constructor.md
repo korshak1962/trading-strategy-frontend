@@ -491,15 +491,15 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 
 | Label | Meaning | Default; values |
 |---|---|---|
-| **Swing bars** | How many bars on each side a turning point must stand out from. More = fewer, more important turns, seen later: a turn is known only that many bars after it. | 5; whole, 2 to 20 |
+| **Swing bars** | How many bars on each side a turning point must stand out from. More = fewer turns, seen later: a turn is known only that many bars after it. | 5; whole, 2 to 20 |
 | **Use week swings** | Whether weekly turns count too. | **Yes**; **Yes** or **No** |
 | **Week swing bars** | How clear a weekly turn must be: the weeks on each side it must stand out from. | 3; whole, 1 to 10 |
-| **Week touch weight** | How much more weekly turns weigh than daily ones. | 2; 0.5 to 10 |
-| **Zone join distance, × ATR** | How near a new turn must be to join an existing zone. Smaller = more separate zones and more signals. | 0.5; 0 to 3 |
+| **Week touch weight** | How many times more a weekly turn weighs than a turn on the bars of the run. | 2; 0.5 to 10 |
+| **Zone join distance, × ATR** | How near a new turn must be to join an existing zone. Smaller = more separate zones. | 0.5; 0 to 3 |
 | **Max zone width, × ATR** | A zone does not grow wider than this. | 1.5; 0.1 to 10 |
 | **Min touches** | A zone with fewer touches is not traded. | 2; whole, 1 to 20 |
 | **Touch fading, bars** | How quickly old touches lose their weight. Smaller = sooner. | 500; whole, 20 to 5000 |
-| **Bounce cap, × ATR** | The largest bounce that still adds strength. | 5; 0.5 to 50 |
+| **Bounce cap, × ATR** | A bounce from the zone adds strength; one larger than this adds no more than this. | 5; 0.5 to 50 |
 | **Max zone age, bars** | A zone without new touches for this long is dropped. | 1500; whole, 50 to 10000 |
 
 **How to**
@@ -515,7 +515,18 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - **Older strategies** use the defaults and keep their results. Opening one and saving it unchanged creates no version. When **Save** creates a version, all ten numbers are written into it and the boxes are filled; the results stay the same.
 - **Bars are bars of the run.** Swing bars 5 is five hours on an hourly run and five days on a daily one. On a run on Week or Month the three week settings act differently, because a bar is already a week or longer.
 - **Max zone width below Zone join distance** is allowed; zones are then very narrow.
+- **Too many level zones.** A long history together with numbers that give very many zones can be too much to calculate; see [below](#too-many-level-zones).
 - **Do not search neighbouring values without a check.** The next value can give quite different zones and trades, so a single best value is often chance. Search one or two of these numbers at a time, look at the neighbours of the best value, and check it on another period and other tickers.
+
+<a id="too-many-level-zones"></a>
+### Too many level zones
+
+A run or a preview that needs too many zones is refused, and the message says what to change: "Too many level zones to calculate: more than 16 million records on 130,299 bars. Lower Touch fading (5000, default 500) and Max zone age (10000, default 1500), or take a shorter period."
+
+- *When it happens.* With extreme numbers, mostly several together, on a long 5 Min history. A strategy with all ten numbers at their defaults is never refused.
+- *What to do.* Move the numbers the message names back towards their defaults, or shorten the period. The message names only changed numbers that give more zones: lower **Touch fading**, **Max zone age** or **Week touch weight**; raise **Swing bars**, **Week swing bars**, **Zone join distance**, **Max zone width** or **Bounce cap**. When it names none, shorten the period.
+- *In Optimize* such a combination is skipped and the search goes on. The log shows the first three, "Combination 12 is skipped. Too many level zones to calculate: …", and its last line counts them all: "12 of them were not calculated: too many level zones". The best result is then the best of the combinations that were calculated. The search fails, with the message above, only when every combination is refused.
+- *In Parameter screening* such a sample counts as invalid.
 
 ---
 

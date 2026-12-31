@@ -223,6 +223,7 @@ They decide which level zones exist, for all rules of the run. What each of the 
 - **Use week swings** is a list, **Yes** or **No**, also in Optimize. It is never searched: run the search once with each.
 - A number linked to an axis has no box here: change the axis under **Axes (linked parameters)**.
 - A wrong number shows a red line, for example "Swing bars must be a whole number from 2 to 20 bars."
+- "Too many level zones to calculate: …": extreme numbers on a long history. A run is refused, Optimize skips such combinations and counts them in the log. Which numbers to change: [Too many level zones](constructor.md#too-many-level-zones).
 
 *Do not search neighbouring values without a check.* The next value of one of these numbers can give quite different zones and trades, so the best value of a search is often chance. Search one or two at a time, look at the neighbours of the best value, and check it on another period and other tickers.
 
