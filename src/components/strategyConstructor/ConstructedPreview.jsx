@@ -12,7 +12,8 @@
 // Not counted as an attempt (O3). Without `backtest` (an older backend) the signals-only view of
 // before is drawn. The indicator list above the chart (as the Backtest's) carries the rule values
 // of the strategy (constructed chart layers Part 2: bar indices of PreviewDTO.prices) and the bar
-// tooltip its rule checklist.
+// tooltip its rule checklist. Channels work as on the Backtest (hooks/useResultChannels.js): a click on any
+// candle draws the channels the previewed conditions read on that bar.
 import { timeframeCodes, timeframeLabel } from '../../api/timeframes';
 import { useMemo, useRef, useState } from 'react';
 import ReporterStyleChart from '../ReporterStyleChart';
@@ -34,7 +35,9 @@ import {
 import PositionDependentBadge from './PositionDependentBadge';
 import WarningLine from '../common/WarningLine';
 import LoadRates from '../common/LoadRates';
+import ChannelLayerControl from '../charts/ChannelLayerControl';
 import IntervalLayerControl from '../intervals/IntervalLayerControl';
+import { useResultChannels } from '../../hooks/useResultChannels';
 import { useYieldIntervals } from '../../hooks/useYieldIntervals';
 import ChannelPrepPanel from '../channelPrep/ChannelPrepPanel';
 import { useReturnFocus } from '../channelPrep/useChannelPrep';
@@ -138,10 +141,11 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  * @param {Object} [props.channelPrep] useChannelPrep(): the channel calculation in front of a long preview
  * @param {string|null} [props.signature] the draft and the settings as the next preview would take them
  * @param {string|null} props.error
- * @param {Object|null} props.preview normalizePreview() result (+ `longOnlyRequested`)
+ * @param {Object|null} props.preview normalizePreview() result (+ `longOnlyRequested`, and the `definition` it was computed from)
  * @param {'rules'|'settings'|'both'|null} props.stale what changed after this preview (previewStaleReason)
  * @param {string[]} props.tickers
  * @param {number} props.stateRuleFireRate
+ * @param {(source: Object) => void} [props.onOpenChannels] opens a channel source on the Indicators Chart
  * @param {string[]} [props.runTfs] the TFs this strategy can run on
  * @param {string|null} [props.runTfProblem] why it cannot run on the chosen one
  * @param {string|null} [props.marketProblem] why the rules cannot run on the ticker's market (blocks Preview)
@@ -151,7 +155,7 @@ function RulesTable({ preview, warningsOf, stateRuleFireRate }) {
  */
 export default function ConstructedPreview({
   form, onFormChange, onRun, busy, error, preview: rawPreview, stale, tickers, stateRuleFireRate, runTfs = null, runTfProblem = null, marketProblem = null, errorHint = null,
-  strategyName = '', channelPrep = null, signature = null,
+  strategyName = '', channelPrep = null, signature = null, onOpenChannels = null,
 }) {
   const runButtonRef = useRef(null);
   const returnFocus = useReturnFocus(runButtonRef, busy);
@@ -166,6 +170,8 @@ export default function ConstructedPreview({
   const selectedRule = ruleFilter === 'all' ? null : (preview?.rules || []).find((r) => String(r.ruleId) === ruleFilter) || null;
   const backtest = preview?.backtest || null;
   const yieldIntervals = useYieldIntervals(backtest, preview?.ticker, preview?.timeFrame);
+  // `rawPreview` is the run: typing a draft's name rebuilds `backtest`, not the run
+  const channels = useResultChannels(backtest, { definition: rawPreview?.definition, run: rawPreview });
   // what "Load rates" offers after a load
   const rerun = { key: preview?.runSeq, againLabel: 'Preview again', onAgain: onRun, disabled: busy || !!marketProblem };
 
@@ -403,6 +409,11 @@ export default function ConstructedPreview({
                     onToggleGroup={selection.toggleGroup}
                   />
                   {ruleSelector}
+                  {/* a preview is always a new run: no "Re-run" note */}
+                  {channels.controlProps && (
+                    <ChannelLayerControl {...channels.controlProps} tradeChannelsMissing={false}
+                      onOpenChart={onOpenChannels ? () => onOpenChannels(channels.source) : null} />
+                  )}
                   <IntervalLayerControl intervals={yieldIntervals.intervals} on={yieldIntervals.on}
                     onToggle={yieldIntervals.setOn} rerun={rerun} />
                   <button type="button" className="fullscreen-toggle-btn" onClick={toggleFullscreen}
@@ -423,6 +434,7 @@ export default function ConstructedPreview({
                     longLegOnly={backtest.longOnly !== true && backtest.chartDataDTO?.includesShortSignals !== true}
                     windowStart={backtest.windowStart ?? null}
                     nextTriggers={triggers}
+                    {...channels.chartProps}
                     visibleSeries={selection.visibleSeries}
                     indicatorSelection={indicatorSelection}
                     ruleBarPrices={prices}

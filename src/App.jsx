@@ -63,15 +63,10 @@ import { DEFAULT_OBJECTIVE, OBJECTIVES, normalizeObjective } from './utils/objec
 import ChannelLayerControl from './components/charts/ChannelLayerControl';
 import IntervalLayerControl from './components/intervals/IntervalLayerControl';
 import { ruleChecklistMissing } from './utils/ruleChecklist';
-import { useStrategyChannelLayer } from './hooks/useStrategyChannelLayer';
+import { useResultChannels } from './hooks/useResultChannels';
 import { useOptimizeRerun } from './hooks/useOptimizeRerun';
 import { useYieldIntervals } from './hooks/useYieldIntervals';
-import {
-  resolveChannelSources, isChannelSemanticsWarning, defaultChannelView, channelSourceKey, resultTradeChannels,
-  tradeChannelsMissing,
-} from './utils/channelLayer';
-import { barChannelSources } from './utils/barChannels';
-import { CHANNEL_VIEW } from './api/channelApi';
+import { isChannelSemanticsWarning } from './utils/channelLayer';
 import StabilitySettings from './components/stability/StabilitySettings';
 import ChannelStabilityView from './components/stability/ChannelStabilityView';
 import {
@@ -404,43 +399,13 @@ const App = () => {
     visibleSeries: visibleIndicatorSeries,
   } = useIndicatorSelection(results?.chartDataDTO);
 
-  // Channel tree layer of the result chart (screener TASK_incremental_channels rev 2): only for a
-  // result whose config contains a channel strategy, built from the first one; A by default, B by
-  // the toggle. The source is the backend's channelSource, else the request of the result (the
-  // recorded backtest config / optimize job request with the best values).
-  // Constructed chart layers (Part 1): every channel source of the run is listed (backend
-  // channelSources, else the single source of an older result); the selected one is drawn. A
-  // constructed source opens in B (owner Q2), a class strategy in A; a view the user picked holds
-  // for that source of that result only (a new run opens in the default view again). Trade channels (chartDataDTO.tradeChannels) have their own checkbox.
-  // Both start off: a click on a signal or a candle draws only the channels of that bar.
-  const [channelLayerOn, setChannelLayerOn] = useState(false);
-  const [channelViewChoice, setChannelViewChoice] = useState({ results: null, key: null, view: null });
-  const [channelSourcePick, setChannelSourcePick] = useState({ results: null, index: 0 });
-  const [tradeChannelsOn, setTradeChannelsOn] = useState(false);
-  const channelSources = useMemo(() => {
-    if (!results || mode === 'signals') return [];
-    const cfg = mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current;
-    return resolveChannelSources(results, cfg);
+  // The request of the result on screen: the recorded backtest config / optimize job request
+  const resultConfig = useMemo(() => (mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current),
     // The refs are set together with `results` (they are not render state)
-  }, [results, mode]);
-  // A new result starts from its first source (the first channel condition in rule order)
-  const channelSourceIndex = channelSourcePick.results === results
-    && channelSourcePick.index < channelSources.length ? channelSourcePick.index : 0;
-  const channelSource = channelSources[channelSourceIndex] || null;
-  const channelSourceId = channelSourceKey(channelSource);
-  const channelLayerView = channelSource && channelViewChoice.results === results && channelViewChoice.key === channelSourceId
-    ? channelViewChoice.view : (channelSource ? defaultChannelView(channelSource) : CHANNEL_VIEW.FULL);
-  const setChannelLayerView = useCallback(
-    (view) => setChannelViewChoice({ results, key: channelSourceId, view }), [results, channelSourceId]);
-  const selectChannelSource = useCallback(
-    (index) => setChannelSourcePick({ results, index }), [results]);
-  const channelLayer = useStrategyChannelLayer(channelSource, { enabled: channelLayerOn, view: channelLayerView });
-  const tradeChannels = useMemo(
-    () => (mode === 'signals' ? [] : resultTradeChannels(results)), [results, mode]);
-  // What a click on a candle reads: every channel source of the strategy picked in the source list
-  const barSources = useMemo(() => barChannelSources(channelSources, channelSourceIndex,
-    mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current, results?.paramsDTO),
-  [channelSources, channelSourceIndex, mode, results]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [results, mode]);
+  // The channels of the result chart: the toolbar control, the layers and the channels of a clicked bar
+  const resultChannels = useResultChannels(mode === 'signals' ? null : results, { config: resultConfig });
   // The timeframe of the result on screen (the form may already show another one)
   const resultTimeFrame = useMemo(
     () => (mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current)?.timeFrame ?? null,
@@ -448,14 +413,9 @@ const App = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [results, mode]);
   // The level zones on the result's chart, for "Open in Indicators Chart"
-  const resultConfig = useMemo(() => (mode === 'optimize' ? optConfigRef.current : backtestConfigRef.current),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [results, mode]);
   const runLevels = useRunLevels(mode === 'signals' ? null : results, resultConfig, results?.ticker ?? ticker, resultTimeFrame ?? timeFrame);
   // Yield intervals of the result: the toolbar row, the shading and what the Intervals tab shows
   const yieldIntervals = useYieldIntervals(results, results?.ticker ?? ticker, resultTimeFrame ?? timeFrame);
-  const tradeChannelsAbsent = useMemo(
-    () => tradeChannelsMissing(results, channelSources), [results, channelSources]);
   // Constructed chart layers Part 2: a stored result without the rule values (computed before they
   // existed) -> "Re-run to see the values the rules read"; the backend's cap notes as sent.
   const ruleValuesNotes = useMemo(() => {
@@ -1715,6 +1675,7 @@ const App = () => {
             route={activeTab === 'constructor' ? (route.constructed || { id: null }) : null}
             onRouteChange={changeConstructorRoute}
             onStrategiesChanged={reloadStrategies}
+            onOpenChannels={openStrategyChannels}
             tickers={availableTickers}
           />
         </main>
@@ -2243,7 +2204,7 @@ const App = () => {
                     fill the first screen and StrategyResults follows below at full width. */}
                 <div ref={setChartAreaNode} className={isFullscreen ? 'chart-fullscreen-active' : ''}>
                   {/* Toolbar: indicator picker + fullscreen toggle (also inside fullscreen) */}
-                  <div ref={setChartToolbarNode} className={`chart-toolbar${channelSource || yieldIntervals.intervals ? ' chart-toolbar--wrap' : ''}`}>
+                  <div ref={setChartToolbarNode} className={`chart-toolbar${resultChannels.source || yieldIntervals.intervals ? ' chart-toolbar--wrap' : ''}`}>
                     <IndicatorPicker
                       seriesList={indicatorSeriesList}
                       showIndicators={showIndicators}
@@ -2252,21 +2213,10 @@ const App = () => {
                       onToggleSeries={toggleIndicatorSeries}
                       onToggleGroup={toggleIndicatorGroup}
                     />
-                    {channelSource && (
+                    {resultChannels.controlProps && (
                       <ChannelLayerControl
-                        source={channelSource}
-                        sources={channelSources}
-                        selectedIndex={channelSourceIndex}
-                        onSelectSource={selectChannelSource}
-                        tradeChannels={tradeChannels.length > 0
-                          ? { count: tradeChannels.length, on: tradeChannelsOn, onToggle: setTradeChannelsOn } : null}
-                        tradeChannelsMissing={tradeChannelsAbsent}
-                        enabled={channelLayerOn}
-                        onToggle={setChannelLayerOn}
-                        view={channelLayerView}
-                        onViewChange={setChannelLayerView}
-                        layer={channelLayer}
-                        onOpenChart={() => openStrategyChannels(channelSource)}
+                        {...resultChannels.controlProps}
+                        onOpenChart={() => openStrategyChannels(resultChannels.source)}
                       />
                     )}
                     <IntervalLayerControl intervals={yieldIntervals.intervals} on={yieldIntervals.on}
@@ -2302,9 +2252,7 @@ const App = () => {
                       windowStart={results.windowStart ?? null}
                       focusDate={mode === 'backtest' && watchContext && !watchContext.edited ? watchContext.focusBarDate : null}
                       nextTriggers={resultTriggers}
-                      channelTree={channelSource && channelLayerOn && channelLayer.channels.length > 0 ? channelLayer.channels : null}
-                      tradeChannels={tradeChannelsOn && tradeChannels.length > 0 ? tradeChannels : null}
-                      barChannelSources={barSources}
+                      {...resultChannels.chartProps}
                       timeFrame={resultTimeFrame}
                       intervalShading={yieldIntervals.shading}
                       onOpenLevels={runLevels ? () => navigate({ tab: 'channels', channels: levelsRequestFromStrategy(runLevels) }) : null}
