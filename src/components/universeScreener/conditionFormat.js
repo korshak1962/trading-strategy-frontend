@@ -241,7 +241,7 @@ export const validateOperand = (o, side, allowRun, inside = null) => {
   }
   if (readsChannelKind(o.kind)) {
     if (!offersKind(o.kind, allowRun)) return [`${kindName(o.kind)} is for strategies: a filter cannot use it yet`];
-    errs.push(...channelOperandProblems(o));
+    errs.push(...channelOperandProblems(o).map((e) => `${kindName(o.kind)}: ${e}`));
   }
   (descriptorOf(o.kind)?.numberParams || []).forEach((p) => {
     const e = numberParamProblem(p, o.params?.[p.name]);
@@ -254,7 +254,7 @@ export const validateOperand = (o, side, allowRun, inside = null) => {
   }
   const off = Number(o.offset);
   if (!Number.isInteger(off) || off < OFFSET_MIN || off > OFFSET_MAX) {
-    errs.push(`${side} offset must be an integer from ${OFFSET_MIN} to ${OFFSET_MAX}`);
+    errs.push(`${kindName(o.kind)}: ${isDailyKind(o.kind) ? 'Days back' : 'Bars back'} must be a whole number from ${fmtNum(OFFSET_MIN)} to ${OFFSET_MAX}`);
   }
   const p = lengthParamOf(o.kind);
   if (p) {

@@ -68,6 +68,7 @@ import {
 } from '../components/strategyConstructor/channelMinWidth';
 import { isMultiple, withMultipleForms } from '../utils/margin';
 import { toConditionDTO, fromConditionDTO, toOperand, fromOperand } from './screenerApi';
+import { channelReadsOf } from '../utils/channelOperand'; // read at call time only (the two modules import each other)
 import {
   DEFAULT_INDICATORS, normalizeIndicator, numberParamNames, hasLength, setIndicatorCatalog, setLevelOutputUnits,
   LEVEL_KIND, ANCHORED_KINDS, BRICK_OPERAND_KINDS, isStagedOperand, isBrickOperand,
@@ -1064,23 +1065,39 @@ export const fromRuleDTO = (r) => {
     id: r?.id ?? null,
     signalType: SIGNAL_TYPES.includes(r?.signalType) ? r.signalType : 'LongOpen',
     note: r?.note || '',
-    conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map(fromRuleConditionDTO),
+    conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map((c) => fromRuleConditionDTO(c)),
   };
   const links = fromFilterLinksDTO(r?.filterLinks);
   if (links.length) out.filterLinks = links;
   return out;
 };
 
-/** RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. */
-export const fromRuleConditionDTO = (c) => {
+/**
+ * The channel conditions of a rule (also inside an event) with the defaults for the detector settings they do not
+ * have: a Helper draft comes as it was sent, and the server stores the same defaults. `condition` is a fresh copy.
+ */
+const fillChannelSettings = (condition) => {
+  channelReadsOf(condition).filter((x) => x.isCondition).forEach(({ at }) => {
+    const own = Object.entries(at.channel || {}).filter(([, v]) => v !== '' && v != null);
+    at.channel = { ...CHANNEL_DEFAULTS, ...Object.fromEntries(own) };
+  });
+  return condition;
+};
+
+/**
+ * RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. `linked`: the
+ * condition belongs to a linked filter; its snapshot is kept as it came.
+ */
+export const fromRuleConditionDTO = (c, { linked = false } = {}) => {
   const links = fromLinksDTO(c?.links);
+  const ff = filterIdOf(c?.fromFilter);
+  // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
+  const condition = fromAnyConditionDTO(c?.condition ?? c);
   const row = {
     id: c?.id ?? null,
-    // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
-    condition: withMultipleForms(fromAnyConditionDTO(c?.condition ?? c), links),
+    condition: withMultipleForms(linked || ff != null ? condition : fillChannelSettings(condition), links),
     links,
   };
-  const ff = filterIdOf(c?.fromFilter);
   if (ff != null) {
     row.fromFilter = ff;
     row.links = {};
@@ -1748,7 +1765,7 @@ export const normalizeFilterConditions = (d) => {
       ? { filterId: filter.id, version: filter.version, name: filter.name } : null))
     : null;
   const conditions = (Array.isArray(d.conditions) ? d.conditions : []).filter(Boolean).map((c) => {
-    const row = fromRuleConditionDTO(c);
+    const row = fromRuleConditionDTO(c, { linked: !!link });
     row.id = null; // a new condition of the draft: the backend assigns its id on save
     if (link) {
       row.fromFilter = link.filterId;

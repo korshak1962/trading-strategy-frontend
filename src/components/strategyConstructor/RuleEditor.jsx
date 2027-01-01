@@ -43,7 +43,7 @@ import { linkGroupsOf, ownConditionIndexes, conditionCounterText, linkStatusOf, 
 import FieldLabel from '../common/FieldLabel';
 import DisplayCaption from '../common/DisplayCaption';
 import { displayOpts, EDITOR_MODE, ruleHead, ruleBodyText, ruleConditionText } from '../../utils/displayLabels';
-import { blockErrorOf } from '../../utils/problemPath';
+import { blockErrorIn, blockErrorOf } from '../../utils/problemPath';
 import { useEditorHelp, OPERAND_HELP, POSITION_HELP, RULE_TEXTS, positionRefusedText } from '../../api/editorTexts';
 import { channelSettingsOf, hasChannelOperand, lastChannelSpec } from '../../utils/channelOperand';
 import { linksAfterChange } from '../../utils/margin';
@@ -167,10 +167,10 @@ export default function RuleEditor({
         ? () => onApplyChannelToAll(spec(channelPlaces[at])) : null,
     };
   };
-  const condErrors = (i) => errors?.conditions?.[i] || [];
-  // Stage B3: the server error's path (the rest after `R<id>.C<id>.`) when it names condition i;
-  // the substring checks of the client errors stay as the fallback (an older backend sends no path)
+  // Stage B3: the server error's path (the rest after `R<id>.C<id>.`) when it names condition i
   const problemRest = (i) => (problem && problem.condIndex === i ? problem.rest : null);
+  // a settings block opens on the field a server error or a client check names
+  const errorInBlock = (i, prefix, block) => blockErrorOf(problemRest(i), prefix, block) || blockErrorIn(errors?.paths?.[i], prefix, block);
   const ruleProblem = !!problem && problem.condIndex == null;
 
   return (
@@ -299,7 +299,7 @@ export default function RuleEditor({
             channelSpec: lastChannelSpec(rulesInOrder, channelMeta?.defaults), // a new channel operand starts from it
             channelCtxOf: (prefix) => ({
               ...channelBlock(i, prefix.replace(/\.$/, '')),
-              errorOpen: blockErrorOf(problemRest(i), prefix, 'channel') || condErrors(i).some((e) => e.includes('channel.')),
+              errorOpen: errorInBlock(i, prefix, 'channel'),
             }),
             renderLink: rest.renderLink,
             linkedValue: rest.linkedValue,
@@ -308,7 +308,7 @@ export default function RuleEditor({
             linkInfo: (suffix) => linkInfoOf(c.links?.[suffix], axes),
             levelsSameAsPrevious: (prefix) => !!levelsInfo[prefix]?.sameAsPrevious,
             levelsSetLabel: (prefix) => levelsInfo[prefix]?.setLabel || null,
-            levelsErrorOpen: (prefix) => blockErrorOf(problemRest(i), prefix, 'levels') || condErrors(i).some((e) => /levels\./i.test(e)),
+            levelsErrorOpen: (prefix) => errorInBlock(i, prefix, 'levels'),
           };
           if (isLevelEvent(c.condition)) return <LevelConditionRow key={key} {...rest} ctx={ctx} />;
           if (isWithin(c.condition)) return <WithinConditionRow key={key} {...rest} ctx={ctx} />;
@@ -318,7 +318,7 @@ export default function RuleEditor({
             return (
               <ChannelConditionRow key={key} {...rest} channelMeta={channelMeta}
                 sameAsPrevious={channelBlock(i, '').sameAsPrevious} onApplyToAll={channelBlock(i, '').onApplyToAll}
-                errorOpen={blockErrorOf(problemRest(i), '', 'channel') || condErrors(i).some((e) => /channel|coverage|minBars|minWidth|minAge/i.test(e))}
+                errorOpen={errorInBlock(i, '', 'channel')}
                 renderLink={(suffix) => (hasBound(suffix) || c.links?.[suffix] ? rest.renderLink(suffix) : null)} />
             );
           }

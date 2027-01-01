@@ -244,7 +244,7 @@ Behavior:
 
 **Unit errors.** "Both sides of a comparison must be in one unit: a price (open / high / low / close / SMA) with a price, volume with volume, a % value (RSI, ATR %, SMA tilt) with a % value, a ratio (IBS, efficiency ratio) with a ratio. A constant fits any side." For ATR: "ATR is a distance in price, not a price: compare it only with another ATR or a number. For a threshold in % of the price take ATR % instead."
 
-Other messages: "the left operand must be a bar field or an indicator (not a constant)", "... length must be ...", "... offset must be an integer from −100 to 0", "tolerance must be between −50 and 50 % (exclusive)", "X is a … benchmark; the screener's universe trades on US".
+Other messages: "the left operand must be a bar field or an indicator (not a constant)", "... length must be ...", "... Bars back must be a whole number from −100 to 0", "tolerance must be between −50 and 50 % (exclusive)", "X is a … benchmark; the screener's universe trades on US".
 
 <a id="us-2y-yield"></a>
 #### US 2Y yield in a filter

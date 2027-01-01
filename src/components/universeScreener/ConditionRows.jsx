@@ -24,10 +24,10 @@ import { isMultiple, withRight } from '../../utils/margin';
 import { conditionCaption, fmtNum, operandUnit, ownWidthNotice } from './conditionFormat';
 import { useChannelMinWidth } from '../strategyConstructor/ChannelMinWidthContext';
 import { screenerConditionText } from '../../utils/displayLabels';
-import { channelReadsOf } from '../../utils/channelOperand';
+import { channelProblemPaths, channelReadsOf } from '../../utils/channelOperand';
 import { comparesRates, withRateRules } from '../../utils/rates';
 import RateNotes from './RateNotes';
-import { blockErrorOf } from '../../utils/problemPath';
+import { blockErrorIn, blockErrorOf } from '../../utils/problemPath';
 
 const sel = 'p-1 border rounded text-sm bg-white';
 const LEVEL_LABEL = { 0: '0 · current', 1: '1 · parent', 2: '2 · grandparent' };
@@ -60,7 +60,7 @@ export function RowShell({
   const hasErrors = errors?.length > 0;
   return (
     <div className={`border rounded p-3 bg-gray-50 ${serverError ? 'border-red-500 ring-1 ring-red-400' : hasErrors ? 'border-red-300' : ''}`}
-      data-testid={testId} data-server-error={serverError ? 'true' : undefined}>
+      data-testid={testId} data-server-error={serverError ? 'true' : undefined} data-condition-row={index}>
       <div className="flex flex-wrap items-start gap-2">
         <span className="text-xs font-semibold text-gray-500 w-5 pt-0.5">{index + 1}.</span>
         <div className="flex flex-col gap-1 flex-1 min-w-0">
@@ -179,7 +179,7 @@ export function CompareConditionRow({
   const multiple = isMultiple(condition);
   // a filter's value read from a channel: its own settings block, a note under the row
   const filterChannelCtx = (prefix) => (allowRun ? null : {
-    errorOpen: blockErrorOf(problemRest, prefix, 'channel') || (shell.errors || []).some((e) => e.includes('channel.')),
+    errorOpen: blockErrorOf(problemRest, prefix, 'channel') || (shell.errors?.length > 0 && blockErrorIn(channelProblemPaths(condition), prefix, 'channel')),
   });
   const filterReadsChannel = !allowRun && channelReadsOf(condition).length > 0;
   // BA F5 (stage 4): an older version's own min width on a value of this row, until the next save
