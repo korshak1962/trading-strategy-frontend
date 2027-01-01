@@ -101,7 +101,7 @@ export const notSavedText = (problem) => `Not saved: ${problem.place ? `fix ${pr
 export const SHARED_ERRORS_MAX = 5;
 export const SHARED_ERROR_CHARS = 200;
 
-/** The errors as the Helper reads them: "Rule 1, condition 1: Coverage, % must be …"; null without errors. */
+/** The errors as the Helper reads them: "Rule 1, condition 1: Coverage, % of bars inside must be …"; null without errors. */
 export const sharedErrors = (problems) => {
   if (!problems.length) return null;
   const line = ({ kind, place, text }) => {

@@ -42,13 +42,18 @@ describe('channel settings a Helper draft left out', () => {
       .toEqual({ ...CHANNEL_DEFAULTS, coveragePct: 0.8 });
   });
 
-  it('a screener filter and the conditions linked from it stay as they are', () => {
+  it('a linked condition too; a complete snapshot and a screener filter stay as they are', () => {
     const c = metric('POSITION', 0, 1, { tf: 'DAY' });
     expect(toFilterRequest(fromFilterDTO({ name: 'F', conditions: [c] }, {})).conditions).toEqual([c]);
-    expect(fromRuleConditionDTO({ id: 1, condition: c, fromFilter: 5 }).condition).not.toHaveProperty('channel');
+    expect(fromRuleConditionDTO({ id: 1, condition: c, fromFilter: 5 }).condition.channel).toEqual(CHANNEL_DEFAULTS);
+    const channel = { coveragePct: 0.9, minBars: 8, minWidthPct: 0, minAgeBars: 0, minWidthAtr: 7, confirmBars: 7, confirmWidthAtr: 3 };
+    const wire = { id: 1, signalType: 'LongOpen', note: null, filterLinks: [{ filterId: 5, version: 2, name: 'F' }],
+      conditions: [{ id: 1, condition: { ...c, channel }, fromFilter: 5 }] };
+    const sent = toConstructedRequest(fromConstructedDTO({ ...HELPER.definition, id: 3, version: 1, rules: [wire] })).rules[0].conditions[0];
+    expect(JSON.stringify(sent.condition.channel)).toBe(JSON.stringify(channel));
     const answer = { filter: { id: 5, name: 'F', version: 2 }, conditions: [{ condition: c }] };
-    expect(normalizeFilterConditions({ ...answer, mode: 'LINK' }).conditions[0].condition).not.toHaveProperty('channel');
-    expect(normalizeFilterConditions({ ...answer, mode: 'COPY' }).conditions[0].condition.channel).toEqual(CHANNEL_DEFAULTS);
+    ['LINK', 'COPY'].forEach((mode) => (
+      expect(normalizeFilterConditions({ ...answer, mode }).conditions[0].condition.channel).toEqual(CHANNEL_DEFAULTS)));
   });
 
   it('a saved strategy opens unchanged', () => {
@@ -75,9 +80,9 @@ describe('texts of the checks', () => {
   it('channel settings: the box names and units', () => {
     const d = draftOf([rule([bad({ coveragePct: '', minBars: 1, minWidthPct: 1, minAgeBars: 501 })])]);
     expect(validateDraft(d).rules[0].conditions[0]).toEqual([
-      'Coverage, % must be above 50 and at most 100',
+      'Coverage, % of bars inside must be above 50 and at most 100',
       'Min channel length, bars must be a whole number from 2 to 1000',
-      'Min width, % must be from 0 to below 100',
+      'Min width, % of price must be from 0 to below 100',
       'Min age, bars must be a whole number from 0 to 500',
     ]);
   });
@@ -88,7 +93,7 @@ describe('texts of the checks', () => {
     expect(atPart('', 'unknown operator')).toBe('Unknown operator');
     const d = draftOf([rule([row({ type: 'WITHIN', tf: 'RUN', bars: 0, of: bad({ coveragePct: 2 }).condition })])]);
     const texts = validateDraft(d).rules[0].conditions[0];
-    expect(texts).toEqual(['Within the last must be a whole number from 1 to 250', 'Event: Coverage, % must be above 50 and at most 100']);
+    expect(texts).toEqual(['Within the last must be a whole number from 1 to 250', 'Event: Coverage, % of bars inside must be above 50 and at most 100']);
     const linked = draftOf([rule([{ ...good, links: { min: [{ sign: 1, axis: '$Len' }] } }])], { axes: [axis('$Len', { kind: 'LENGTH' })] });
     expect(validateDraft(linked).rules[0].conditions[0]).toEqual(['Min takes an axis of kind constant; $Len is a length']);
   });
@@ -104,6 +109,18 @@ describe('texts of the checks', () => {
     expect(html(errors).match(/data-testid="channel-coveragePct"/g)).toHaveLength(1);
     expect(html(null)).not.toContain('channel-coveragePct');
     expect(html(errors)).toContain('data-condition-row="1"');
+  });
+
+  it('wrong bounds mark Min and Max, only while the errors are shown', () => {
+    const marked = (min, max, shown = true, axes = [], links = {}) => {
+      const r = rule([row(metric('POSITION', min, max, { channel: FULL }), { links })]);
+      return (renderToStaticMarkup(createElement(RuleEditor, {
+        rule: r, index: 0, count: 1, onChange: () => {}, onRemove: () => {}, onMove: () => {}, stats: null, disabled: false, axes,
+        errors: shown ? validateDraft(draftOf([r], { axes })).rules[0] : null, signalTypes: ['LongOpen'], maxConditions: 10, evalTf: 'DAY',
+      })).match(/<input[^>]*data-testid="channel-(min|max)"[^>]*>/g) || []).filter((x) => x.includes('aria-invalid="true"')).length;
+    };
+    expect([marked('', ''), marked(2, 1), marked('', '', false), marked(0, ''), marked(0, 1)]).toEqual([2, 2, 0, 0, 0]);
+    expect(marked(0, 0, true, [axis('$A')], { min: [{ sign: 1, axis: '$A' }] })).toBe(1); // the linked Min is a chip
   });
 });
 
@@ -139,7 +156,7 @@ describe('what the Helper is told', () => {
     const problems = problemsOf(draftOf([rule([bad({ coveragePct: '', minBars: 1, minAgeBars: -1 }), bad({ coveragePct: '', minBars: 1, minAgeBars: -1 })])]));
     const shared = sharedErrors(problems);
     expect(shared).toHaveLength(SHARED_ERRORS_MAX + 1);
-    expect(shared[0]).toBe('Rule 1, condition 1: Coverage, % must be above 50 and at most 100');
+    expect(shared[0]).toBe('Rule 1, condition 1: Coverage, % of bars inside must be above 50 and at most 100');
     expect(shared.at(-1)).toBe('and 1 more');
     expect(sharedErrors([{ kind: 'name', place: null, text: 'x'.repeat(500) }])[0]).toHaveLength(SHARED_ERROR_CHARS);
     resetHelperContextStore();

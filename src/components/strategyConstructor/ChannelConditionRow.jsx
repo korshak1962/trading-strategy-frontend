@@ -59,6 +59,11 @@ export default function ChannelConditionRow({
     : [...meta.metrics, { name: condition.metric, label: `${condition.metric} (not in semantics B)`, unit: null, tooltip: '' }];
   const unit = UNIT_TEXT[metric?.unit] ?? '';
 
+  // with the errors shown, a wrong pair of bounds marks its boxes: the "Not saved" line goes to them
+  const [min, max] = ['min', 'max'].map((s) => linkedValue?.(s) ?? condition[s] ?? '');
+  const wrongBounds = shell.errors?.length > 0
+    && (min === '' || max === '' ? min === max : Number(min) > Number(max));
+
   const bound = (suffix) => {
     const linked = linkedValue ? linkedValue(suffix) : null;
     return (
@@ -70,6 +75,7 @@ export default function ChannelConditionRow({
           ) : (
             <input type="number" step="any" className={num} value={condition[suffix] ?? ''}
               disabled={shell.disabled} onChange={(e) => set({ [suffix]: e.target.value })} aria-label={`channel ${suffix}`}
+              aria-invalid={wrongBounds ? 'true' : undefined}
               placeholder="none" data-testid={`channel-${suffix}`} />
           )}
           {renderLink?.(suffix)}

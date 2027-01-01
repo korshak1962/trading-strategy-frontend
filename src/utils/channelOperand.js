@@ -5,6 +5,7 @@
 // The descriptor says which kinds do (`readsChannel`); a stored operand is recognised by its `channel`, so this
 // also works where no metadata is loaded (the result chart). Nothing here knows the name of an indicator.
 import { isWithin, CHANNEL_DEFAULTS, CHANNEL_KEYS, CHANNEL_LEVELS, CHANNEL_RANGES } from '../api/constructedApi';
+import { CHANNEL_HELP } from '../api/editorTexts';
 
 const finite = (v) => v !== '' && v != null && Number.isFinite(Number(v));
 const isChannelCondition = (c) => c?.type === 'CHANNEL_METRIC';
@@ -100,16 +101,11 @@ export const rangeWords = (r, scale = 1) => {
   return `${r.integer ? 'a whole number ' : ''}${limits}`;
 };
 
-/** The detector settings as their boxes are named; coverage and width are shares shown in %. */
-const SETTING_NAMES = Object.freeze({
-  coveragePct: 'Coverage, %', minBars: 'Min channel length, bars', minWidthPct: 'Min width, %', minAgeBars: 'Min age, bars',
-});
-
-/** The wrong detector settings, `[{key, text}]`: "Coverage, % must be above 50 and at most 100". */
+/** The wrong detector settings by their box names, `[{key, text}]`: "Coverage, % of bars inside must be above 50 and at most 100". */
 export const channelSettingProblems = (channel, ranges = CHANNEL_RANGES) => CHANNEL_KEYS.flatMap((key) => {
   const r = ranges?.[key] || CHANNEL_RANGES[key];
   return inChannelRange(channel?.[key], r) ? []
-    : [{ key, text: `${SETTING_NAMES[key]} must be ${rangeWords(r, /Pct$/.test(key) ? 100 : 1)}` }];
+    : [{ key, text: `${CHANNEL_HELP[`field.${key}`]} must be ${rangeWords(r, /Pct$/.test(key) ? 100 : 1)}` }];
 });
 
 /** The places of the wrong detector settings in a condition: `channel.minBars`, `right.channel.coveragePct`. */

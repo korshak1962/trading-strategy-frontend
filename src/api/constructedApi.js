@@ -1074,28 +1074,27 @@ export const fromRuleDTO = (r) => {
 
 /**
  * The channel conditions of a rule (also inside an event) with the defaults for the detector settings they do not
- * have: a Helper draft comes as it was sent, and the server stores the same defaults. `condition` is a fresh copy.
+ * have: a Helper draft comes as it was sent, and the server stores the same defaults (it also compares a linked
+ * condition with its filter in that full form). Complete settings are not touched. `condition` is a fresh copy.
  */
 const fillChannelSettings = (condition) => {
   channelReadsOf(condition).filter((x) => x.isCondition).forEach(({ at }) => {
-    const own = Object.entries(at.channel || {}).filter(([, v]) => v !== '' && v != null);
-    at.channel = { ...CHANNEL_DEFAULTS, ...Object.fromEntries(own) };
+    const missing = CHANNEL_KEYS.filter((k) => at.channel?.[k] == null || at.channel[k] === '');
+    if (!missing.length) return;
+    at.channel = { ...CHANNEL_DEFAULTS, ...at.channel, ...Object.fromEntries(missing.map((k) => [k, CHANNEL_DEFAULTS[k]])) };
   });
   return condition;
 };
 
-/**
- * RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. `linked`: the
- * condition belongs to a linked filter; its snapshot is kept as it came.
- */
-export const fromRuleConditionDTO = (c, { linked = false } = {}) => {
+/** RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. */
+export const fromRuleConditionDTO = (c) => {
   const links = fromLinksDTO(c?.links);
   const ff = filterIdOf(c?.fromFilter);
   // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
   const condition = fromAnyConditionDTO(c?.condition ?? c);
   const row = {
     id: c?.id ?? null,
-    condition: withMultipleForms(linked || ff != null ? condition : fillChannelSettings(condition), links),
+    condition: withMultipleForms(fillChannelSettings(condition), links),
     links,
   };
   if (ff != null) {
@@ -1765,7 +1764,7 @@ export const normalizeFilterConditions = (d) => {
       ? { filterId: filter.id, version: filter.version, name: filter.name } : null))
     : null;
   const conditions = (Array.isArray(d.conditions) ? d.conditions : []).filter(Boolean).map((c) => {
-    const row = fromRuleConditionDTO(c, { linked: !!link });
+    const row = fromRuleConditionDTO(c);
     row.id = null; // a new condition of the draft: the backend assigns its id on save
     if (link) {
       row.fromFilter = link.filterId;
