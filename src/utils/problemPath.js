@@ -93,3 +93,6 @@ export const blockErrorOf = (rest, prefix, block) => {
   const field = rest.slice(head.length + 1).split('.')[0];
   return field || true;
 };
+
+/** blockErrorOf over the paths of several errors: the first one inside the block, else false. */
+export const blockErrorIn = (paths, prefix, block) => (paths || []).map((p) => blockErrorOf(p, prefix, block)).find(Boolean) || false;

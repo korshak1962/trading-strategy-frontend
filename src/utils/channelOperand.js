@@ -5,6 +5,7 @@
 // The descriptor says which kinds do (`readsChannel`); a stored operand is recognised by its `channel`, so this
 // also works where no metadata is loaded (the result chart). Nothing here knows the name of an indicator.
 import { isWithin, CHANNEL_DEFAULTS, CHANNEL_KEYS, CHANNEL_LEVELS, CHANNEL_RANGES } from '../api/constructedApi';
+import { CHANNEL_HELP } from '../api/editorTexts';
 
 const finite = (v) => v !== '' && v != null && Number.isFinite(Number(v));
 const isChannelCondition = (c) => c?.type === 'CHANNEL_METRIC';
@@ -92,16 +93,31 @@ export const inChannelRange = (v, r) => {
 /** Two detector settings are one channel picture (minAgeBars counts too: another current channel). */
 export const sameChannelSpec = (a, b) => CHANNEL_KEYS.every((k) => Number(a?.[k]) === Number(b?.[k]));
 
-const bounds = (r) => `${r.minExclusive ? '(' : '['}${r.min}, ${r.max}${r.maxExclusive ? ')' : ']'}`;
+/** A range in words: "above 50 and at most 100", "from 0 to below 100", "a whole number from 2 to 1000"; `scale` 100 = a share shown in %. */
+export const rangeWords = (r, scale = 1) => {
+  const n = (v) => String(Number((v * scale).toFixed(6))).replace('-', '−');
+  const limits = r.minExclusive ? `above ${n(r.min)} and ${r.maxExclusive ? 'below' : 'at most'} ${n(r.max)}`
+    : `from ${n(r.min)} to ${r.maxExclusive ? 'below ' : ''}${n(r.max)}`;
+  return `${r.integer ? 'a whole number ' : ''}${limits}`;
+};
+
+/** The wrong detector settings by their box names, `[{key, text}]`: "Coverage, % of bars inside must be above 50 and at most 100". */
+export const channelSettingProblems = (channel, ranges = CHANNEL_RANGES) => CHANNEL_KEYS.flatMap((key) => {
+  const r = ranges?.[key] || CHANNEL_RANGES[key];
+  return inChannelRange(channel?.[key], r) ? []
+    : [{ key, text: `${CHANNEL_HELP[`field.${key}`]} must be ${rangeWords(r, /Pct$/.test(key) ? 100 : 1)}` }];
+});
+
+/** The places of the wrong detector settings in a condition: `channel.minBars`, `right.channel.coveragePct`. */
+export const channelProblemPaths = (condition, ranges = CHANNEL_RANGES) => channelReadsOf(condition)
+  .flatMap(({ at, path, isCondition }) => channelSettingProblems(at.channel, isCondition ? ranges : CHANNEL_RANGES)
+    .map(({ key }) => `${path ? `${path}.` : ''}channel.${key}`));
 
 /** Problems of the depth and the detector settings of a channel operand (texts). */
 export const channelOperandProblems = (o) => {
   const out = [];
   if (!CHANNEL_LEVELS.includes(Number(o.level ?? 0))) out.push('the channel depth must be 0, 1 or 2');
-  CHANNEL_KEYS.forEach((k) => {
-    const r = CHANNEL_RANGES[k];
-    if (!inChannelRange(o.channel?.[k], r)) out.push(`channel.${k} must be ${r.integer ? 'an integer ' : ''}in ${bounds(r)}`);
-  });
+  out.push(...channelSettingProblems(o.channel).map((p) => p.text));
   return out;
 };
 

@@ -94,7 +94,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 7. Three buttons: **+ Rule**, **Import from a screener filter…**, **Unpack a strategy or case…**.
 8. A green/amber status line after an import, unpack or link change (dismiss with ✕).
 9. **Axes** and **Constraints between axes** (see [Axes](#axes)).
-10. Validation errors, the save message, **Save** and **Close**.
+10. Validation errors, the save message, **Save** and **Close**. After a refused **Save**, a red line beside the buttons says where the first error is (see [Saving](#versions)).
 11. The **Preview** panel (see [Preview](#preview)).
 
 **Leaving the editor.** **Close ✕**, **Close**, **← Strategies** or the Escape key. A clean draft closes at once. A draft with unsaved changes opens the **Unsaved changes** dialog: "«Name» has changes that are not saved." (plus "Saving the rule changes creates vN." when rules changed) with **Keep editing**, **Discard changes** and **Save and close** (disabled with "Fix the errors in the rules first" while the draft has validation errors). A new draft nobody typed into closes without asking. The first Escape inside a text field only leaves the field; open dialogs and pop-ups close first.
@@ -970,7 +970,7 @@ The **⋯** menu: **Open in Screener ↗** (edits there create a new filter vers
 <a id="versions"></a>
 ## Saving, versions, deleting
 
-**Saving.** **Save** first validates the draft (errors appear under the rules / axes, see [Errors](#errors)). Then:
+**Saving.** **Save** first validates the draft. When something is wrong, nothing is saved and **Save** stays active. A red line beside the buttons names the first error from the top of the editor, for example "Not saved: fix rule 1, condition 1", "Not saved: fix Min channel width", "Not saved: fix axis $Gap" or "Not saved: Name is required". Press the line to go to that place. Rules are counted from the top; a saved rule whose id is another number has it in brackets, as in "rule 1 (R3)". The errors themselves are written in the conditions and rules, under the axes and above the buttons, see [Errors](#errors). The line goes away when the draft has no errors; then press **Save** again. Without errors:
 - a new strategy → "Saved as v1.";
 - changed rules, axes, links or constraints → "Saved as v4. The backtester, cases and watches keep the version they use.";
 - only the name or description changed → "Saved. The rules did not change: still v3."
@@ -1059,7 +1059,7 @@ When one strategy of a combination is not estimated, the combined estimate is ma
 <a id="errors"></a>
 ## Errors and warnings
 
-**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set min, max or both" (channel), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "Channel line: Position must be a number from −10 to 10", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "R(new): position operands read a LONG position; a ShortClose rule with them can only eat this bar's long signals".
+**Client checks (shown after Save or Preview)**: "Name is required", "Add at least one rule", "A rule needs at least one condition", "At most 20 rules", "Set Min, Max or both" (channel), "Coverage, % of bars inside must be above 50 and at most 100", "Min channel length, bars must be a whole number from 2 to 1000" (settings of a **Channel detector** block, which opens by itself), "tolerance must be between −50 and 50 % (exclusive)", "the margin's multiple must be a number from 0 to 50", "Channel line: Position must be a number from −10 to 10", "A margin is a distance in price. It fits a comparison of prices.", "Min must be ≤ max", "Step must be > 0", "A length axis takes whole numbers (value, min, step)", "$X is defined twice", "$X is not used by any threshold: link it or remove it", "The defaults violate it: …", "Values "From my open long" read a long position: a Cover short rule with them can only cancel this bar's long signals. Use Sell to leave the long." A message about a part of a condition starts with that part: "Right value, event, Max bars in zone after touch must be a whole number from 1 to 500".
 
 **Server errors** show a plain message that names the place, the problem and the fix, for example: "Rule R1, condition 1, left value, timeframe: “Run TF” exists only in strategies. Pick Day or Week." The rule or condition it names is outlined in red, and a Levels or channel block it names opens with the field highlighted. A grey hint may follow with extra advice, e.g.:
 - unit mismatch → compare values of one unit; for ATR use ATR % for a % threshold; a Channel width in price compares with ATR, another Channel width or a number, and for a % threshold set **In** to % of price; Levels distances compare only with distances or numbers; a yield compares only with its own SMA or a number, a yield slope with another yield slope or a number;

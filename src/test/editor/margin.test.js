@@ -117,9 +117,9 @@ describe('which margins, where', () => {
 
   it('staged conditions name the place: From my open long and Within', () => {
     const stop = cmp({ op: 'LT', right: op('AT_ENTRY', { x: close }), margin: margin({ sign: 'MINUS', k: 99 }) });
-    expect(errorsOf(draft([rc(stop)]))[0]).toMatch(/^R1\.C1\.margin\.k: /);
+    expect(errorsOf(draft([rc(stop)]))[0]).toMatch(/^The margin's multiple must be/);
     const within = { type: 'WITHIN', tf: 'RUN', bars: 3, of: cmp({ margin: margin({ k: -1 }) }) };
-    expect(errorsOf(draft([rc(within)]))[0]).toMatch(/^R1\.C1\.of\.margin\.k: /);
+    expect(errorsOf(draft([rc(within)]))[0]).toMatch(/^Event: the margin's multiple must be/);
   });
 
   it('the margin counts for the run timeframes', () => {
@@ -162,9 +162,9 @@ describe('links, axes, parameters', () => {
   it('every grid point is checked', () => {
     expect(validateDraft(draft([rc(c, links)], axes)).ok).toBe(true);
     const wide = [axis('$K', 'CONST', 3, { min: 1, max: 60 }), axes[1]];
-    expect(errorsOf(draft([rc(c, links)], wide))[0]).toMatch(/margin\.k: \$K=51 = 51: .*0 to 50/);
+    expect(errorsOf(draft([rc(c, links)], wide))[0]).toMatch(/^Margin, Multiple k: \$K=51 = 51: .*0 to 50/);
     const long = [axes[0], axis('$Len', 'LENGTH', 101)];
-    expect(errorsOf(draft([rc(c, links)], long)).join()).toMatch(/margin\.n: \$Len=101/);
+    expect(errorsOf(draft([rc(c, links)], long)).join()).toMatch(/Margin, Length: \$Len=101/);
   });
 
   it('parameter names have a label, an order and a description in Backtest, cases and Optimize', () => {

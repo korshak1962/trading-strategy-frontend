@@ -167,13 +167,13 @@ describe('client-side unit errors in plain words (F-B3a.4)', () => {
     expect(errs.join(' ')).not.toMatch(/UNIT_MISMATCH|PRICE_RANGE/);
   });
 
-  it('constructor: editor mode (RUN unworded), the place prefix kept', () => {
+  it('constructor: editor mode (RUN unworded), no rule path', () => {
     const c = {
       type: 'COMPARE', left: { kind: 'LEVEL', tf: 'RUN', offset: 0, output: 'DIST_SUPPORT_ATR' }, op: 'GT',
       right: op('CLOSE', { tf: 'RUN' }), tolerancePct: 0,
     };
-    const e = validateStagedCondition(c, { where: 'R1.C1' }).find((x) => x.includes('Different units'));
-    expect(e).toBe('R1.C1: Different units: “the distance to support (ATR)” is in ATR multiples, “close” is a price — '
+    const e = validateStagedCondition(c).find((x) => x.includes('Different units'));
+    expect(e).toBe('Different units: “the distance to support (ATR)” is in ATR multiples, “close” is a price — '
       + 'a distance to support / resistance in ATR compares only with another such distance or a number');
   });
 });

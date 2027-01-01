@@ -265,17 +265,18 @@ const LABELS = {
   from: 'From', to: 'To', indicators: 'Indicators', withChannels: 'Channels', levels: 'Level zones',
   view: 'View', filterName: 'Filter', basis: 'Basis', runStatus: 'Run status', strategyName: 'Strategy',
   version: 'Version', dirty: 'Unsaved changes', selectedRule: 'Selected rule', source: 'Source',
-  watchCount: 'Watches', selectedWatch: 'Selected watch', market: 'Market',
+  watchCount: 'Watches', selectedWatch: 'Selected watch', market: 'Market', validationErrors: 'Errors shown',
 };
 
 const human = (k) => LABELS[k] || k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase());
 
 // a timeframe by its label, as everywhere on the screen; the snapshot itself keeps the code
 const TIMEFRAME_KEYS = ['timeframe', 'timeframes'];
+const SENTENCE_KEYS = ['validationErrors']; // whole sentences, with commas inside
 const valueText = (v, key = null) => {
   if (v == null || v === '') return '—';
   if (typeof v === 'boolean') return v ? 'on' : 'off';
-  if (Array.isArray(v)) return v.length ? v.map((x) => valueText(x, key)).join(', ') : '—';
+  if (Array.isArray(v)) return v.length ? v.map((x) => valueText(x, key)).join(SENTENCE_KEYS.includes(key) ? ' | ' : ', ') : '—';
   if (isPlain(v)) return Object.entries(v).filter(([, x]) => x != null).map(([k, x]) => `${human(k)} ${valueText(x, k)}`).join(', ') || '—';
   return TIMEFRAME_KEYS.includes(key) ? timeframeLabel(v) : String(v);
 };

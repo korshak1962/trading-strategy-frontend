@@ -154,7 +154,7 @@ describe('links, axes, parameters', () => {
   it('every grid point is checked', () => {
     expect(validateDraft(draft([rc(cmp(), POS)], axes)).ok).toBe(true);
     const wide = [axis('$Pos', 'CONST', 9, { min: 9, max: 11, step: 1 })];
-    expect(errorsOf(draft([rc(cmp(), POS)], wide)).join()).toMatch(/right\.position: .*11.*from −10 to 10/);
+    expect(errorsOf(draft([rc(cmp(), POS)], wide)).join()).toMatch(/Right value, Position: .*11.*from −10 to 10/);
   });
 
   it('has a name, an order, a step and a description', () => {
@@ -176,7 +176,7 @@ describe('checks', () => {
     expect(bad({ params: { position: 11 } })).toContain('Position must be a number from −10 to 10');
     expect(bad({ params: { position: '' } })).toContain('Position must be a number');
     expect(bad({ level: 3 })).toContain('depth');
-    expect(bad({ channel: { ...SPEC, minBars: 1 } })).toContain('channel.minBars');
+    expect(bad({ channel: { ...SPEC, minBars: 1 } })).toBe('Channel line: Min channel length, bars must be a whole number from 2 to 1000');
   });
 
   it('an edit of any field is a change of the definition', () => {

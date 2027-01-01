@@ -68,6 +68,7 @@ import {
 } from '../components/strategyConstructor/channelMinWidth';
 import { isMultiple, withMultipleForms } from '../utils/margin';
 import { toConditionDTO, fromConditionDTO, toOperand, fromOperand } from './screenerApi';
+import { channelReadsOf } from '../utils/channelOperand'; // read at call time only (the two modules import each other)
 import {
   DEFAULT_INDICATORS, normalizeIndicator, numberParamNames, hasLength, setIndicatorCatalog, setLevelOutputUnits,
   LEVEL_KIND, ANCHORED_KINDS, BRICK_OPERAND_KINDS, isStagedOperand, isBrickOperand,
@@ -1064,23 +1065,38 @@ export const fromRuleDTO = (r) => {
     id: r?.id ?? null,
     signalType: SIGNAL_TYPES.includes(r?.signalType) ? r.signalType : 'LongOpen',
     note: r?.note || '',
-    conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map(fromRuleConditionDTO),
+    conditions: (Array.isArray(r?.conditions) ? r.conditions : []).map((c) => fromRuleConditionDTO(c)),
   };
   const links = fromFilterLinksDTO(r?.filterLinks);
   if (links.length) out.filterLinks = links;
   return out;
 };
 
+/**
+ * The channel conditions of a rule (also inside an event) with the defaults for the detector settings they do not
+ * have: a Helper draft comes as it was sent, and the server stores the same defaults (it also compares a linked
+ * condition with its filter in that full form). Complete settings are not touched. `condition` is a fresh copy.
+ */
+const fillChannelSettings = (condition) => {
+  channelReadsOf(condition).filter((x) => x.isCondition).forEach(({ at }) => {
+    const missing = CHANNEL_KEYS.filter((k) => at.channel?.[k] == null || at.channel[k] === '');
+    if (!missing.length) return;
+    at.channel = { ...CHANNEL_DEFAULTS, ...at.channel, ...Object.fromEntries(missing.map((k) => [k, CHANNEL_DEFAULTS[k]])) };
+  });
+  return condition;
+};
+
 /** RuleConditionDTO `{id, condition, links?, fromFilter?}` (or a bare FilterConditionDTO) → editor row. */
 export const fromRuleConditionDTO = (c) => {
   const links = fromLinksDTO(c?.links);
+  const ff = filterIdOf(c?.fromFilter);
+  // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
+  const condition = fromAnyConditionDTO(c?.condition ?? c);
   const row = {
     id: c?.id ?? null,
-    // RuleConditionDTO {id, condition, links?}; a bare FilterConditionDTO is accepted too
-    condition: withMultipleForms(fromAnyConditionDTO(c?.condition ?? c), links),
+    condition: withMultipleForms(fillChannelSettings(condition), links),
     links,
   };
-  const ff = filterIdOf(c?.fromFilter);
   if (ff != null) {
     row.fromFilter = ff;
     row.links = {};

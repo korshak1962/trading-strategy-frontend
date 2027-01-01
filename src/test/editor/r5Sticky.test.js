@@ -105,9 +105,9 @@ describe('R5 S17: STICKY_SINCE_ENTRY in the editor', () => {
     expect(bad({ x: plainClose() })).toMatch(/has no value operand/);
     expect(bad({ lag: 1 })).toMatch(/has no lag/);
     expect(bad({ output: 'OPEN_LINE' })).toMatch(/has no output/);
-    expect(bad({ levels: null })).toMatch(/levels is required/);
-    expect(bad({ offset: -1 })).toMatch(/no offset/);
-    expect(bad({ levels: { ...LEVELS_DEFAULTS, maxDwellBars: 0 } })).toMatch(/right\.levels\.maxDwellBars/);
+    expect(bad({ levels: null })).toMatch(/Levels is required/);
+    expect(bad({ offset: -1 })).toMatch(/no Bars back/);
+    expect(bad({ levels: { ...LEVELS_DEFAULTS, maxDwellBars: 0 } })).toBe('Right value, Max bars in zone after touch must be a whole number from 1 to 500');
   });
 
   it('a new operand takes the strategy Levels spec (or the previous LEVEL X spec); back to AT_ENTRY gives close', () => {

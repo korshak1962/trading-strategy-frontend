@@ -23,7 +23,9 @@
 import { timeframeLabel, timeframesText } from '../../api/timeframes';
 import { IN_EVENT, IN_POSITION, closedPeriodWidens, needsClosedPeriod, runTimeframesOf, valueTimeframeProblem } from '../../utils/whereCanRun';
 import { marginKProblem, marginProblems } from '../../utils/margin';
-import { channelReadsOf, inChannelRange, lastChannelSpec, sameChannelSpec } from '../../utils/channelOperand';
+import {
+  channelProblemPaths, channelReadsOf, channelSettingProblems, lastChannelSpec, rangeWords, sameChannelSpec,
+} from '../../utils/channelOperand';
 import {
   minWidthSignature, newChannelMinWidth, setRunTfsResolver, validateChannelMinWidth,
   isMinWidthParam, minWidthAxisErrors, minWidthAxisUsage, CMW_ATR, widthBoundOf,
@@ -35,7 +37,7 @@ import {
   SIGNAL_TYPES, STATE_RULE_FIRE_RATE, MIN_TRADES_PER_THRESHOLD, MAX_RULES, MAX_CONDITIONS, RUN_TF,
   AXIS_KINDS, LINK_SUFFIX_KIND, MAX_AXES, MAX_LINK_TERMS, applyLinks, pruneLinks, linkValue,
   CONSTRAINT_OPS, CONSTRAINT_OP_SYMBOL, MAX_CONSTRAINTS,
-  CHANNEL_LEVELS, CHANNEL_METRICS, CHANNEL_DEFAULTS, CHANNEL_RANGES, CHANNEL_KEYS,
+  CHANNEL_LEVELS, CHANNEL_METRICS, CHANNEL_DEFAULTS, CHANNEL_RANGES, CHANNEL_KEYS, LEVEL_EVENTS,
   linkSuffixKind, sideParamOf, getAtPath, updateAtPath, levelsOccurrences, isStagedCondition, isLevelEvent, isWithin, eventNeedsStrength,
   LEVEL_FIELDS, LEVELS_KEYS, LEVELS_DEFAULTS, LEVELS_PARAMS, DEFAULT_LEVELS_META, DEFAULT_BRICKS_META,
   LEVEL_KIND, ANCHORED_KINDS, isStagedOperand, isBrickOperand, rearmOf, LEVELS_REARM_DEFAULT,
@@ -46,7 +48,7 @@ import {
   channelSpecText, conditionCaption, marginCaption, validateCondition, newCompareCondition, reasonText, fmtNum, unitMismatchHint, operandCaption,
   validateOperand, opSymbol,
 } from '../universeScreener/conditionFormat';
-import { CHANNEL_METRIC_TEXTS, RATE_TEXTS } from '../../api/editorTexts';
+import { CHANNEL_METRIC_TEXTS, RATE_TEXTS, SCREENER_METRIC_TEXTS } from '../../api/editorTexts';
 import { rateToleranceProblem } from '../../utils/rates';
 import { OPERATORS, TOLERANCE_LIMIT as SCREEN_TOLERANCE_LIMIT, OFFSET_MIN } from '../../api/screenerApi';
 import {
@@ -56,6 +58,7 @@ import {
 // a cycle (displayLabels imports this module): used only inside functions, never at load time
 import { unitClashText, EDITOR_MODE } from '../../utils/displayLabels';
 import { filterLinkErrors, tooManyConditionsText } from './filterLinkFormat';
+import { atPart, conditionPlace } from './draftProblems';
 
 // ---- request key ----
 
@@ -573,32 +576,25 @@ export const newChannelCondition = (rules = [], defaults = CHANNEL_DEFAULTS) => 
 
 export const newRuleChannelCondition = (rules, defaults) => ({ id: null, condition: newChannelCondition(rules, defaults), links: {} });
 
-const rangeText = (r) => `${r.minExclusive ? '(' : '['}${fmtNum(r.min)}, ${fmtNum(r.max)}${r.maxExclusive ? ')' : ']'}`;
-
 /**
  * Errors of a channel condition of a rule (client copy of FilterValidator's constructor branch):
  * TF RUN or any timeframe, level 0..2, metric in semantics B (TOUCHES_* refused), min or max (numbers),
  * min ≤ max at the axes' defaults, detector params in range. `c` has the links applied.
  */
-export const validateChannelCondition = (c, { metrics = CHANNEL_METRICS, ranges = CHANNEL_RANGES, where = '' } = {}) => {
+export const validateChannelCondition = (c, { metrics = CHANNEL_METRICS, ranges = CHANNEL_RANGES } = {}) => {
   const errs = [];
   const tfProblem = valueTimeframeProblem(null, c.tf);
   if (tfProblem) errs.push(tfProblem);
-  if (!CHANNEL_LEVELS.includes(Number(c.level))) errs.push('Level must be 0, 1 or 2');
-  if (/^TOUCHES_/.test(c.metric || '')) errs.push(`${where ? `${where}: ` : ''}${c.metric} is not in semantics B yet`);
+  if (!CHANNEL_LEVELS.includes(Number(c.level))) errs.push('Channel must be Current (0), Parent (1) or Grandparent (2)');
+  if (/^TOUCHES_/.test(c.metric || '')) errs.push(`${SCREENER_METRIC_TEXTS[c.metric]?.label || c.metric} is not available in strategies yet: pick another Metric`);
   else if (!channelMetricOf(c.metric, metrics)) errs.push(`Unknown channel metric ${c.metric || ''}`.trim());
   const hasMin = finite(c.min);
   const hasMax = finite(c.max);
-  if (c.min !== '' && c.min != null && !hasMin) errs.push('min must be a number');
-  if (c.max !== '' && c.max != null && !hasMax) errs.push('max must be a number');
-  if (!hasMin && !hasMax) errs.push('Set min, max or both');
-  if (hasMin && hasMax && Number(c.min) > Number(c.max)) errs.push(`min ${fmtNum(c.min)} must be ≤ max ${fmtNum(c.max)}`);
-  CHANNEL_KEYS.forEach((k) => {
-    const r = ranges?.[k] || CHANNEL_RANGES[k];
-    if (!inChannelRange(c.channel?.[k], r)) {
-      errs.push(`${where ? `${where}.` : ''}channel.${k} must be ${r.integer ? 'an integer ' : ''}in ${rangeText(r)}`);
-    }
-  });
+  if (c.min !== '' && c.min != null && !hasMin) errs.push('Min must be a number');
+  if (c.max !== '' && c.max != null && !hasMax) errs.push('Max must be a number');
+  if (!hasMin && !hasMax) errs.push('Set Min, Max or both');
+  if (hasMin && hasMax && Number(c.min) > Number(c.max)) errs.push(`Min ${fmtNum(c.min)} must be ≤ Max ${fmtNum(c.max)}`);
+  errs.push(...channelSettingProblems(c.channel, ranges).map((p) => p.text));
   return errs;
 };
 
@@ -629,7 +625,7 @@ const channelBoundsGridError = (condition, links, axes, where) => {
   if (!lo || !hi || lo.length * hi.length > CONSTRAINT_PAIR_CAP) return null;
   for (const a of lo) {
     for (const b of hi) {
-      if (a.v > b.v) return `${where}.min = ${a.text} > ${where}.max = ${b.text} (narrow the axes’ Min / Max or add an axis constraint)`;
+      if (a.v > b.v) return `Min above Max in ${where}: ${a.text} > ${b.text} (narrow the axes’ Min / Max or add an axis constraint)`;
     }
   }
   return null;
@@ -1026,9 +1022,9 @@ export const readsEntryClose = (rules) => (rules || []).some((r) => (r.condition
   c?.type === 'COMPARE' && [c.left, c.right].some((o) => o?.kind === 'AT_ENTRY' && o.x?.kind === 'CLOSE')
 )));
 
-/** The 400 text of a ShortClose rule with a position operand (ConstructedPositions.shortCloseMessage). */
-const shortCloseMessage = (name) => `${name}: position operands read a LONG position; a ShortClose rule with them can only `
-  + 'eat this bar\'s long signals';
+/** A Cover short rule with a value of the open long (the backend's ConstructedPositions.shortCloseMessage). */
+const SHORT_CLOSE_POSITION = 'Values "From my open long" read a long position: a Cover short rule with them can only cancel this bar\'s long signals. '
+  + 'Use Sell to leave the long.';
 
 /**
  * Warnings of the rules with position operands (ConstructedWarnings.positionOperands): a LongOpen /
@@ -1281,7 +1277,7 @@ const derivedError = (kind, v, opKind = 'SMA') => {
     const p = lengthParamOf(opKind);
     const min = p?.min ?? LENGTH_MIN;
     const max = p?.max ?? LENGTH_MAX;
-    if (!Number.isInteger(v) || v < min || v > max) return `${kindName(opKind)} ${fmtNum(v)} is not a length ${min}..${max}`;
+    if (!Number.isInteger(v) || v < min || v > max) return `${kindName(opKind)} ${fmtNum(v)} is not a length from ${min} to ${max}`;
   } else if (kind === 'TOLERANCE') {
     if (!(Math.abs(v) < TOLERANCE_LIMIT)) return `tolerance ${fmtNum(v)} % is outside (−${TOLERANCE_LIMIT}, ${TOLERANCE_LIMIT})`;
   }
@@ -1325,7 +1321,7 @@ export const inZoneOperatorError = (x) => {
 const levelsParamOf = (f, params = LEVELS_PARAMS) => (params || LEVELS_PARAMS).find((p) => p.name === f)
   || LEVELS_PARAMS.find((p) => p.name === f) || null;
 
-/** "must be an integer in [1, 500]" / "must be in (0, 50]" - the backend's LevelsSpec / StagedThresholds wording. */
+/** "must be a whole number from 1 to 500" / "must be above 0 and at most 50", null when fine. */
 const levelsRangeError = (f, v, params) => {
   const p = levelsParamOf(f, params);
   if (!p) return null;
@@ -1333,10 +1329,14 @@ const levelsRangeError = (f, v, params) => {
   if (!finite(v)) return 'must be a number';
   const low = p.minInclusive ? n < p.min : n <= p.min;
   if ((p.integer && !Number.isInteger(n)) || low || n > p.max) {
-    return `must be ${p.integer ? 'an integer ' : ''}in ${p.minInclusive ? '[' : '('}${fmtNum(p.min)}, ${fmtNum(p.max)}]`;
+    return `must be ${rangeWords({ ...p, minExclusive: !p.minInclusive })}`;
   }
   return null;
 };
+
+/** The places of the Levels numbers out of range in a condition: `right.a.levels.maxDwellBars`. */
+const levelsProblemPaths = (condition, params) => levelsOccurrences(condition).flatMap(({ path }) => LEVEL_FIELDS
+  .filter((f) => levelsRangeError(f, getAtPath(condition, path)?.[f], params)).map((f) => `${path}.${f}`));
 
 /**
  * Error of a stage 4b threshold path at a derived value (StagedThresholds.problem + the Levels
@@ -1345,9 +1345,9 @@ const levelsRangeError = (f, v, params) => {
 const stagedPathError = (suffix, v, { levelsParams = LEVELS_PARAMS, strengthMax = 50, kMax = 250 } = {}) => {
   if (!Number.isFinite(v)) return 'must be finite';
   if (suffix === 'strength' || suffix.endsWith('.strength')) {
-    return v > 0 && v <= strengthMax ? null : `a strength must be in (0, ${fmtNum(strengthMax)}]`;
+    return v > 0 && v <= strengthMax ? null : `a strength must be above 0 and at most ${fmtNum(strengthMax)}`;
   }
-  if (suffix === 'bars') return Number.isInteger(v) && v >= 1 && v <= kMax ? null : `must be an integer in [1, ${kMax}]`;
+  if (suffix === 'bars') return Number.isInteger(v) && v >= 1 && v <= kMax ? null : `must be a whole number from 1 to ${kMax}`;
   if (TRAIL_K_PATHS.includes(suffix)) {
     const km = TRAIL_ATR_META.k;
     return v >= km.min && v <= km.max ? null : `the trailing stop's multiple must be from ${fmtNum(km.min)} to ${fmtNum(km.max)}`;
@@ -1392,11 +1392,11 @@ const sideParamError = (kind, name, v) => {
 };
 
 /**
- * Errors of the links of one condition: unknown axis, kind mismatch (`R1.C1.right.n is a length,
- * $Gap is a tolerance`), 1..2 terms, and the derived value on every point of the axes' default
+ * Errors of the links of one condition, `[{path, text}]`: unknown axis, kind mismatch ("Right value, Length takes an axis
+ * of kind length; $Gap is a tolerance"), 1..2 terms, and the derived value on every point of the axes' default
  * grids (`$FastLength=50 + $Spread=60 = 110: …`; stored lengths are checked by the server).
  */
-const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) => {
+const linkProblems = (links, axes, condition = null, stagedOpts = {}) => {
   const errs = [];
   const opKindOf = (suffix) => {
     if (suffix === 'left.n') return condition?.left?.kind;
@@ -1413,13 +1413,13 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
   const byName = new Map(axes.map((a) => [a.name, a]));
   Object.entries(links || {}).forEach(([suffix, terms]) => {
     const kind = suffixKind(suffix);
-    const at = `${where}.${suffix}`;
-    if (!terms.length || terms.length > MAX_LINK_TERMS) { errs.push(`${at}: a link has 1 or ${MAX_LINK_TERMS} terms`); return; }
+    const say = (text) => errs.push({ path: suffix, text: atPart(suffix, text) });
+    if (!terms.length || terms.length > MAX_LINK_TERMS) { say(`a link has 1 or ${MAX_LINK_TERMS} axes`); return; }
     const missing = terms.filter((t) => !byName.has(t.axis));
-    if (missing.length) { errs.push(`${at}: axis ${missing.map((t) => t.axis).join(', ')} does not exist`); return; }
+    if (missing.length) { say(`axis ${missing.map((t) => t.axis).join(', ')} does not exist`); return; }
     const wrong = terms.map((t) => byName.get(t.axis)).find((a) => a.kind !== kind);
     if (wrong) {
-      errs.push(`${at} is a ${KIND_WORD[kind]}, ${wrong.name} is a ${KIND_WORD[wrong.kind]}`);
+      say(`takes an axis of kind ${KIND_WORD[kind]}; ${wrong.name} is a ${KIND_WORD[wrong.kind]}`);
       return;
     }
     const grids = terms.map((t) => axisGrid(byName.get(t.axis)));
@@ -1434,7 +1434,7 @@ const validateLinks = (links, axes, where, condition = null, stagedOpts = {}) =>
         : derivedError(kind, Number(v.toFixed(10)), opKindOf(suffix) || 'SMA');
       if (bad) {
         const expr = terms.map((t, i) => `${i === 0 ? (t.sign < 0 ? '−' : '') : (t.sign < 0 ? ' − ' : ' + ')}${t.axis}=${fmtNum(pt[i])}`).join('');
-        errs.push(`${at}: ${expr} = ${fmtNum(v)}: ${bad}`);
+        say(`${expr} = ${fmtNum(v)}: ${bad}`);
         break;
       }
     }
@@ -1577,70 +1577,69 @@ export const validateConstraints = (constraints, axes) => {
 
 /**
  * Errors of a stage 4b condition (client copy of FilterValidator's constructor branch / §6): the
- * event and its strength, every Levels spec in range (`R2.C1.right.a.levels.maxDwellBars must be an
- * integer in [1, 500]`), WITHIN's bars and anchor, a brick's X (no constant, no brick) and anchor A
+ * event and its strength, every Levels spec in range ("Right value, event, Max bars in zone after touch must be a
+ * whole number from 1 to 500"), WITHIN's bars and anchor, a brick's X (no constant, no brick) and anchor A
  * (one market condition: a comparison without bricks, a channel condition or a Levels event), lag,
  * offsets, TF RUN and the units of the two sides (ATR_MULTIPLE only with itself or a number). `c` has
- * the links applied. `ctx`: {where, levelsMeta, bricksMeta, channelMeta}.
+ * the links applied. `ctx`: {levelsMeta, bricksMeta, channelMeta}.
  */
 export const validateStagedCondition = (c, ctx = {}) => {
   const lm = ctx.levelsMeta || DEFAULT_LEVELS_META;
   const bm = ctx.bricksMeta || DEFAULT_BRICKS_META;
   const pm = ctx.positionMeta || DEFAULT_POSITION_META;
   const errs = [];
-  const at = (path) => (ctx.where ? `${ctx.where}${path ? `.${path}` : ''}` : path || 'condition');
+  const say = (path, text) => errs.push(atPart(path, text));
   const checkSpec = (spec, path) => {
     LEVEL_FIELDS.forEach((f) => {
       const e = levelsRangeError(f, spec?.[f], lm.params);
-      if (e) errs.push(`${at(`${path}levels.${f}`)} ${e}`);
+      if (e) say(`${path}levels.${f}`, e);
     });
     Object.entries(lm.fixed || {}).forEach(([k, v]) => {
-      if (finite(spec?.[k]) && Number(spec[k]) !== Number(v)) errs.push(`${at(`${path}levels.${k}`)} must be ${v} in stage 4b`);
+      if (finite(spec?.[k]) && Number(spec[k]) !== Number(v)) say(`${path}levels`, `${k === 'atrLength' ? 'ATR length' : 'warm-up bars'} must be ${v}`);
     });
   };
   const checkRunTf = (x, path) => {
-    if (x?.tf != null && x.tf !== '' && x.tf !== RUN_TF) errs.push(`${at(path)}: level conditions and bricks read the run timeframe (tf RUN)`);
+    if (x?.tf != null && x.tf !== '' && x.tf !== RUN_TF) say(path, 'Levels and values remembered since an event read the run timeframe (Run TF)');
   };
   const checkLevelEvent = (e, path) => {
     checkRunTf(e, path);
     const ev = lm.events.find((x) => x.name === e.event);
-    if (!ev) errs.push(`${at(path)}: unknown Levels event ${e.event || ''}`.trim());
+    if (!ev) say(path, `unknown Levels event ${e.event || ''}`.trim());
     const needs = ev ? ev.needsStrength : eventNeedsStrength(e.event);
     if (needs && !(finite(e.strength) && Number(e.strength) > 0 && Number(e.strength) <= lm.strengthMax)) {
-      errs.push(`${at(`${path}${path ? '.' : ''}strength`)}: ${e.event} needs a strength in (0, ${fmtNum(lm.strengthMax)}]`);
+      say(`${path}${path ? '.' : ''}strength`, `must be above 0 and at most ${fmtNum(lm.strengthMax)} for ${LEVEL_EVENTS.find((x) => x.name === e.event)?.label || e.event}`);
     }
     checkSpec(e.levels, path ? `${path}.` : '');
   };
   const checkLevelOperand = (o, path) => {
     checkRunTf(o, path);
-    if (!lm.outputs.some((x) => x.name === o.output)) errs.push(`${at(path)}: unknown Levels output ${o.output || ''}`.trim());
+    if (!lm.outputs.some((x) => x.name === o.output)) say(path, `unknown Levels output ${o.output || ''}`.trim());
     const off = Number(o.offset);
-    if (!Number.isInteger(off) || off < OFFSET_MIN || off > 0) errs.push(`${at(path)}: offset must be an integer from ${OFFSET_MIN} to 0`);
+    if (!Number.isInteger(off) || off < OFFSET_MIN || off > 0) say(`${path}.offset`, `must be a whole number from ${fmtNum(OFFSET_MIN)} to 0`);
     checkSpec(o.levels, `${path}.`);
   };
   /** A market condition: LEVEL_EVENT, CHANNEL_METRIC or COMPARE without bricks (LEVEL operands allowed). */
   const checkMarket = (a, path) => {
     if (a?.type === 'COMPARE' && (isPositionOperand(a.left) || isPositionOperand(a.right))) {
-      errs.push(`${at(path)}: the anchor event must be one market condition (no position operands inside)`);
+      say(path, 'the event must be one market condition (no values from your open long inside)');
       return;
     }
     if (!a || isWithin(a) || (a.type === 'COMPARE' && (isBrickOperand(a.left) || isBrickOperand(a.right)))) {
-      errs.push(`${at(path)}: the anchor event must be one market condition (no bricks inside)`);
+      say(path, 'the event must be one market condition (no other event inside)');
       return;
     }
     if (isLevelEvent(a)) checkLevelEvent(a, path);
     else if (isChannelCondition(a)) {
-      errs.push(...validateChannelCondition(a, { metrics: ctx.channelMeta?.metrics, ranges: ctx.channelMeta?.ranges, where: at(path) })
-        .map((e) => (e.startsWith(at(path)) ? e : `${at(path)}: ${e}`)));
+      validateChannelCondition(a, { metrics: ctx.channelMeta?.metrics, ranges: ctx.channelMeta?.ranges }).forEach((e) => say(path, e));
     } else if (a.type === 'COMPARE') checkCompare(a, path, false);
-    else errs.push(`${at(path)}: unknown condition type`);
+    else say(path, 'unknown condition type');
   };
   /** A plain X kept since the entry or an event: a timeframe no run can read at Bars back 0 needs a closed period. */
   const checkRemembered = (x, path, inside) => {
-    errs.push(...validateOperand(x, 'left', true, inside).map((e) => `${at(path)}: ${e}`));
+    validateOperand(x, 'left', true, inside).forEach((e) => say(path, e));
     if (!isDailyKind(x.kind) && needsClosedPeriod(x.tf, inside) && (Number(x.offset) || 0) === 0) {
       const period = timeframeLabel(x.tf);
-      errs.push(`${at(`${path}.offset`)}: a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
+      say(`${path}.offset`, `a ${period} value at Bars back 0 is the ${period.toLowerCase()} still forming: set Bars back −1 or earlier (the ${period.toLowerCase()} before)`);
     }
   };
   /**
@@ -1650,30 +1649,30 @@ export const validateStagedCondition = (c, ctx = {}) => {
    * field / indicator X longer than the run reads closed periods only (at_entry_higher_tf).
    */
   const checkPosition = (o, path) => {
-    if (o.tf != null && o.tf !== '' && o.tf !== RUN_TF) errs.push(`${at(`${path}.tf`)}: position operands read the run timeframe (tf RUN)`);
-    if ((Number(o.offset) || 0) !== 0) errs.push(`${at(`${path}.offset`)}: position operands have no offset (use lag on MAX_SINCE_ENTRY / MIN_SINCE_ENTRY)`);
+    if (o.tf != null && o.tf !== '' && o.tf !== RUN_TF) say(`${path}.tf`, 'values from your open long read the run timeframe (Run TF)');
+    if ((Number(o.offset) || 0) !== 0) say(path, 'values from your open long have no Bars back (Highest and Lowest since entry have Skip last bars)');
     if (isPositionLevelsOperand(o)) { // R5 v2 F1 (FilterValidator.stickySinceEntry)
-      if (o.x) errs.push(`${at(`${path}.x`)}: STICKY_SINCE_ENTRY has no value operand: it reads the Levels sticky support of the trade`);
-      if (finite(o.lag) && Number(o.lag) !== 0) errs.push(`${at(`${path}.lag`)}: STICKY_SINCE_ENTRY has no lag (its value on a bar is the line after the previous bar)`);
-      if (o.output) errs.push(`${at(`${path}.output`)}: STICKY_SINCE_ENTRY has no output (it is the sticky support line itself)`);
-      if (!o.levels) errs.push(`${at(`${path}.levels`)} is required for STICKY_SINCE_ENTRY`);
+      if (o.x) say(path, 'the sticky support has no value operand: it reads the Levels sticky support of the trade');
+      if (finite(o.lag) && Number(o.lag) !== 0) say(path, 'the sticky support has no lag (its value on a bar is the line after the previous bar)');
+      if (o.output) say(path, 'the sticky support has no output (it is the line itself)');
+      if (!o.levels) say(`${path}.levels`, 'is required for the sticky support');
       else checkSpec(o.levels, `${path}.`);
       return;
     }
     if (isTrailAtrOperand(o)) { // P1 S0 (ConstructedDefinitionValidator: TRAIL_ATR_RANGE, LENGTH_RANGE, TRAIL_ATR_TF)
-      errs.push(...trailAtrErrors(o, pm.trailAtr || TRAIL_ATR_META).map((e) => `${at(`${path}.${e.field}`)}: ${e.text}`));
+      trailAtrErrors(o, pm.trailAtr || TRAIL_ATR_META).forEach((e) => say(path, e.text));
       return;
     }
     if (POSITION_WINDOW_KINDS.includes(o.kind)) {
       const lag = Number(o.lag);
-      if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= pm.lagMax)) errs.push(`${at(`${path}.lag`)} must be an integer in [0, ${pm.lagMax}]`);
+      if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= pm.lagMax)) say(`${path}.lag`, `must be a whole number from 0 to ${pm.lagMax}`);
     } else if (finite(o.lag) && Number(o.lag) !== 0) {
-      errs.push(`${at(`${path}.lag`)}: only MAX_SINCE_ENTRY / MIN_SINCE_ENTRY have a lag`);
+      say(path, 'only Highest and Lowest since entry have Skip last bars');
     }
     const x = o.x;
-    if (!x) { errs.push(`${at(`${path}.x`)} (the market operand) is required for ${o.kind}`); return; }
+    if (!x) { say(`${path}.x`, 'is required'); return; }
     if (x.kind === CONST_KIND || isPositionOperand(x)) {
-      errs.push(`${at(`${path}.x`)}: ${o.kind} reads a market series (a bar field, an indicator, LEVEL or a brick)`);
+      say(`${path}.x`, 'must be a price, an indicator, a Levels value or a value since an event');
       return;
     }
     if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
@@ -1683,35 +1682,35 @@ export const validateStagedCondition = (c, ctx = {}) => {
     }
   };
   const checkSide = (o, side, path, bricksAllowed, positionAllowed = bricksAllowed) => {
-    if (!o) { errs.push(`${at(path)}: missing ${side} operand`); return; }
+    if (!o) { say(path, 'pick a value'); return; }
     if (o.kind === LEVEL_KIND) { checkLevelOperand(o, path); return; }
     if (isPositionOperand(o)) {
       if (!positionAllowed) {
-        errs.push(`${at(path)}: ${bricksAllowed ? 'no position operands inside a brick' : 'one market condition (no position operands inside)'}`);
+        say(path, 'a value from your open long cannot stand inside an event or a value since an event');
         return;
       }
       checkPosition(o, path);
       return;
     }
     if (isBrickOperand(o)) {
-      if (!bricksAllowed) { errs.push(`${at(path)}: the anchor event must be one market condition (no bricks inside)`); return; }
+      if (!bricksAllowed) { say(path, 'the event must be one market condition (no other event inside)'); return; }
       checkRunTf(o, path);
-      if ((Number(o.offset) || 0) !== 0) errs.push(`${at(path)}: a brick has no offset - use lag`);
+      if ((Number(o.offset) || 0) !== 0) say(path, 'a value since an event has no Bars back: use Skip last bars');
       if (ANCHORED_KINDS.includes(o.kind)) {
         const x = o.x;
-        if (isPositionOperand(x)) errs.push(`${at(`${path}.x`)}: one market condition (no position operands inside a brick)`);
-        else if (!x || x.kind === CONST_KIND || isBrickOperand(x)) errs.push(`${at(`${path}.x`)}: X must be a bar field, an indicator or a Levels value (no constant, no brick)`);
+        if (isPositionOperand(x)) say(`${path}.x`, 'a value from your open long cannot stand inside a value since an event');
+        else if (!x || x.kind === CONST_KIND || isBrickOperand(x)) say(`${path}.x`, 'must be a price, an indicator or a Levels value (no number, no value since an event)');
         else if (x.kind === LEVEL_KIND) checkLevelOperand(x, `${path}.x`);
         else checkRemembered(x, `${path}.x`, IN_EVENT);
         if (o.kind !== 'AT_LAST') {
           const lag = Number(o.lag);
-          if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= bm.lagMax)) errs.push(`${at(`${path}.lag`)} must be an integer in [0, ${bm.lagMax}]`);
+          if (!(finite(o.lag) && Number.isInteger(lag) && lag >= 0 && lag <= bm.lagMax)) say(`${path}.lag`, `must be a whole number from 0 to ${bm.lagMax}`);
         }
       }
       checkMarket(o.a, `${path}.a`);
       return;
     }
-    errs.push(...validateOperand(o, side, true).map((e) => `${at(path)}: ${e}`));
+    validateOperand(o, side, true).forEach((e) => say(path, e));
   };
   const checkCompare = (x, path, bricksAllowed) => {
     const p = (s) => (path ? `${path}.${s}` : s);
@@ -1721,28 +1720,27 @@ export const validateStagedCondition = (c, ctx = {}) => {
     const ru = operandUnitOf(x.right);
     if (lu && ru && lu !== ru) {
       // Stage B3: the plain sentence (utils/displayLabels.js, editor mode)
-      errs.push(`${at(path)}: ${unitClashText(x.left, lu, x.right, ru, { mode: EDITOR_MODE })} — `
+      say(path, `${unitClashText(x.left, lu, x.right, ru, { mode: EDITOR_MODE })} — `
         + (lu === 'ATR_MULTIPLE' || ru === 'ATR_MULTIPLE'
           ? 'a distance to support / resistance in ATR compares only with another such distance or a number'
           : rateClashText(lu, ru) ? rateClashText(lu, ru)
           : isChannelWidth(x.left) || isChannelWidth(x.right) ? CHANNEL_WIDTH_UNIT_TEXT : 'compare values of one unit (a number fits any)'));
     }
-    if (!OPERATORS.some((o) => o.value === x.op)) errs.push(`${at(path)}: unknown operator`);
+    if (!OPERATORS.some((o) => o.value === x.op)) say(path, 'unknown operator');
     else {
       const e = inZoneOperatorError(x);
-      if (e) errs.push(`${at(path)}: ${e}`);
+      if (e) say(path, e);
     }
-    if (!finite(x.tolerancePct)) errs.push(`${at(p('tolerancePct'))} must be a number`);
-    else if (Math.abs(Number(x.tolerancePct)) >= SCREEN_TOLERANCE_LIMIT) errs.push(`${at(p('tolerancePct'))} must be in (−${SCREEN_TOLERANCE_LIMIT}, ${SCREEN_TOLERANCE_LIMIT})`);
-    if (rateToleranceProblem(x)) errs.push(`${at(p('tolerancePct'))}: ${RATE_TEXTS.tolerance}`);
-    errs.push(...marginProblems(x, (of) => validateOperand(of, 'margin', true))
-      .map((e) => `${at(p(e.field ? `margin.${e.field}` : 'margin'))}: ${e.text}`));
+    if (!finite(x.tolerancePct)) say(p('tolerancePct'), 'must be a number');
+    else if (Math.abs(Number(x.tolerancePct)) >= SCREEN_TOLERANCE_LIMIT) say(p('tolerancePct'), `must be between −${SCREEN_TOLERANCE_LIMIT} and ${SCREEN_TOLERANCE_LIMIT} (exclusive)`);
+    if (rateToleranceProblem(x)) say(p('tolerancePct'), RATE_TEXTS.tolerance);
+    marginProblems(x, (of) => validateOperand(of, 'margin', true)).forEach((e) => say(path, e.text));
   };
   if (isLevelEvent(c)) checkLevelEvent(c, '');
   else if (isWithin(c)) {
     checkRunTf(c, '');
     const k = Number(c.bars);
-    if (!(finite(c.bars) && Number.isInteger(k) && k >= 1 && k <= bm.kMax)) errs.push(`${at('bars')} must be an integer in [1, ${bm.kMax}]`);
+    if (!(finite(c.bars) && Number.isInteger(k) && k >= 1 && k <= bm.kMax)) say('bars', `must be a whole number from 1 to ${bm.kMax}`);
     checkMarket(c.of, 'of');
   } else if (c?.type === 'COMPARE') checkCompare(c, '', true);
   return [...new Set(errs)];
@@ -1750,21 +1748,24 @@ export const validateStagedCondition = (c, ctx = {}) => {
 
 /**
  * Errors of a draft: `{general: string[], axes: string[][], constraints: string[][],
- * constraintWarnings: string[], rules: [{general: string[], conditions: string[][]}]}`, `ok` when
+ * constraintWarnings: string[], rules: [{general: string[], conditions: string[][], paths: string[][]}]}`, `ok` when
  * all errors are empty (warnings do not block). `allowedTypes` = meta.signalTypes.
  * Conditions are checked at the axes' defaults (linked thresholds take the axes' values).
+ * `generalProblems` = `general` with what each text is about `{kind, field?, text}`; a rule's `paths` = the fields of
+ * its conditions with an error (`right.channel.minBars`), which open their settings block (draftProblems.js has the places).
  */
 export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = MAX_RULES, maxConditions = MAX_CONDITIONS,
   requireName = true, channelMeta = null, levelsMeta = null, bricksMeta = null, positionMeta = null, maxAxes = MAX_AXES,
   minWidthUnit = undefined, channelConfirmMeta = undefined } = {}) => {
-  const general = [];
+  const generalProblems = [];
+  const add = (kind, texts, field) => texts.forEach((text) => generalProblems.push({ kind, ...(field ? { field } : {}), text }));
   const name = (draft.name || '').trim();
-  if (requireName && !name) general.push('Name is required');
-  else if (name.length > 128) general.push('Name is at most 128 characters');
+  if (requireName && !name) add('name', ['Name is required']);
+  else if (name.length > 128) add('name', ['Name is at most 128 characters']);
   const rules = draft.rules || [];
   const axes = draft.axes || [];
-  if (rules.length === 0) general.push('Add at least one rule');
-  if (rules.length > maxRules) general.push(`At most ${maxRules} rules`);
+  if (rules.length === 0) add('rules', ['Add at least one rule']);
+  if (rules.length > maxRules) add('rules', [`At most ${maxRules} rules`]);
   const axisCheck = validateAxes(axes, axisUsage(rules, draft.channelMinWidth, draft.channelConfirm, draft.indicatorParams), maxAxes);
   // stage 3: an axis of the Min channel width - kind, limits of the unit, at most 40 values (architect §8)
   const settingAxisErrors = [minWidthAxisErrors(draft.channelMinWidth, axes, minWidthUnit), confirmAxisErrors(draft.channelConfirm, axes, channelConfirmMeta),
@@ -1775,23 +1776,24 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     strengthMax: levelsMeta?.strengthMax ?? 50,
     kMax: bricksMeta?.kMax ?? 250,
   };
-  general.push(...axisCheck.general);
+  add('axes', axisCheck.general);
   const constraintCheck = validateConstraints(draft.constraints, axes);
-  general.push(...constraintCheck.general);
+  add('constraints', constraintCheck.general);
   // the strategy's Min channel width (designer_channel_min_width_v1 §2.6): at the field and in the list above Save
   const minWidth = validateChannelMinWidth(draft, undefined, minWidthUnit);
-  general.push(...Object.values(minWidth).flat());
+  Object.entries(minWidth).forEach(([field, texts]) => add('minWidth', texts, field));
   const confirm = validateChannelConfirm(draft, channelConfirmMeta);
-  general.push(...confirm.bars, ...confirm.widthAtr);
+  Object.entries(confirm).forEach(([field, texts]) => add('confirm', texts, field));
   const numbers = validateNumbers(draft);
-  general.push(...Object.values(numbers));
+  Object.entries(numbers).forEach(([field, text]) => add('number', [text], field));
+  const general = generalProblems.map((p) => p.text);
   const boundWarnings = [];
   let trailProblemMemo;
   const trailProblem = () => {
     if (trailProblemMemo === undefined) trailProblemMemo = trailOnlyExitProblem(rules);
     return trailProblemMemo;
   };
-  const ruleErrors = rules.map((r) => {
+  const ruleErrors = rules.map((r, ri) => {
     const g = [];
     if (!allowedTypes.includes(r.signalType)) g.push(`Signal type ${r.signalType} is not available`);
     const conds = r.conditions || [];
@@ -1801,42 +1803,43 @@ export const validateDraft = (draft, { allowedTypes = SIGNAL_TYPES, maxRules = M
     g.push(...filterLinkErrors(r));
     // stage 4c-1 (owner 2026-11-14, ShortClose = A): position operands read a LONG position
     const refused = positionMeta?.refusedInRules || DEFAULT_POSITION_META.refusedInRules;
-    if (refused.includes(r.signalType) && ruleUsesPosition(r)) g.push(shortCloseMessage(`R${r.id ?? '(new)'}`));
-    const conditions = conds.map(({ id, condition, links }, ci) => {
+    if (refused.includes(r.signalType) && ruleUsesPosition(r)) g.push(SHORT_CLOSE_POSITION);
+    const paths = [];
+    const conditions = conds.map(({ condition, links }, ci) => {
       const live = pruneLinks(condition, links);
-      const where = `R${r.id ?? '(new)'}.C${id ?? ci + 1}`;
+      const applied = applyLinks(condition, live, axes);
+      const linkErrs = linkProblems(live, axes, condition, stagedOpts);
+      paths.push([...channelProblemPaths(applied, channelMeta?.ranges), ...levelsProblemPaths(applied, stagedOpts.levelsParams), ...linkErrs.map((e) => e.path)]);
+      const linkTexts = linkErrs.map((e) => e.text);
       if (isChannelCondition(condition)) {
         // stage 4a: semantics-B channel condition; bounds may link to CONST axes. min > max on a
         // grid point (not at the defaults) is a warning: the backend refuses it before an Optimize run.
-        const linkErrs = validateLinks(live, axes, where, condition);
-        const errs = [
-          ...validateChannelCondition(applyLinks(condition, live, axes), { metrics: channelMeta?.metrics, ranges: channelMeta?.ranges, where }),
-          ...linkErrs,
-        ];
-        const gridErr = errs.length ? null : channelBoundsGridError(condition, live, axes, where);
+        const errs = [...validateChannelCondition(applied, { metrics: channelMeta?.metrics, ranges: channelMeta?.ranges }), ...linkTexts];
+        const gridErr = errs.length ? null : channelBoundsGridError(condition, live, axes, conditionPlace(rules, ri, ci));
         if (gridErr) boundWarnings.push(`The default sweep has a point with ${gridErr}. The backend will refuse Optimize with these ranges before the run.`);
         return errs;
       }
       if (isStagedCondition(condition)) {
         // stage 4b: Levels conditions / operands and sequence bricks
         // P1 S0 (A-7, TRAIL_ATR_AXIS): the stop's multiple is an axis only while the stop is the only exit
-        const trailAxisErrs = TRAIL_K_PATHS.filter((s) => live[s]).map((s) => `${where}.${s}: The multiple can be optimized only `
+        const trailAxisErrs = TRAIL_K_PATHS.filter((s) => live[s]).map(() => `The multiple can be optimized only `
           + `when this trailing stop is the strategy's only exit. ${trailProblem() || ''}`.trim());
         return [
-          ...validateStagedCondition(applyLinks(condition, live, axes), { where, levelsMeta, bricksMeta, channelMeta, positionMeta }),
-          ...validateLinks(live, axes, where, condition, stagedOpts),
+          ...validateStagedCondition(applied, { levelsMeta, bricksMeta, channelMeta, positionMeta }),
+          ...linkTexts,
           ...(trailProblem() ? trailAxisErrs : []),
         ];
       }
-      return [...validateCondition(applyLinks(condition, live, axes), { allowRun: true }), ...validateLinks(live, axes, where, condition)];
+      return [...validateCondition(applied, { allowRun: true }), ...linkTexts];
     });
-    return { general: g, conditions };
+    return { general: g, conditions, paths };
   });
   const ok = general.length === 0 && axisCheck.errors.every((e) => e.length === 0)
     && constraintCheck.errors.every((e) => e.length === 0)
     && ruleErrors.every((r) => r.general.length === 0 && r.conditions.every((c) => c.length === 0));
   return {
     general,
+    generalProblems,
     axes: axisCheck.errors,
     constraints: constraintCheck.errors,
     channelMinWidth: minWidth,

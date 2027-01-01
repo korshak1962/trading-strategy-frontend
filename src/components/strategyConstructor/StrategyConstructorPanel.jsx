@@ -39,6 +39,7 @@ import RunsOnLine from './RunsOnLine';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { problemReducer, withProblem } from '../common/problemError';
 import { locateRuleProblem, effectiveIds } from '../../utils/problemPath';
+import { draftProblems, focusDraftProblem, notSavedText, scrollToCenter, sharedErrors } from './draftProblems';
 import ConstructedStrategyList from './ConstructedStrategyList';
 import RuleEditor from './RuleEditor';
 import ImportFromFilterDialog from './ImportFromFilterDialog';
@@ -152,6 +153,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const [saved, setSaved] = useState(null);           // the stored version open in the editor (DTO)
   const [loadError, setLoadError] = useState(null);
   const [showErrors, setShowErrors] = useState(false);
+  const [saveRefused, setSaveRefused] = useState(false); // the line beside Save: until the draft is valid
   const [saving, setSaving] = useState(false);
   // Stage B3: the errors keep the backend's `{path, reason}` (problemError.js)
   const [saveProblem, setSaveError] = useReducer(problemReducer, null);
@@ -222,6 +224,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
 
   const resetEditorState = () => {
     setShowErrors(false);
+    setSaveRefused(false);
     setUnpackMessage(null);
     setUnpackFlash(null);
     setSaveError(null);
@@ -286,6 +289,19 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
   const previewSignature = JSON.stringify([draftSig, previewForm]);
   const dirtyRules = !!draft && (!saved || draftSig !== definitionSignature(saved));
   const dirty = !!draft && (dirtyRules || !saved || (draft.name || '') !== (saved.name || '') || (draft.note || '') !== (saved.note || ''));
+  const timeframes = useTimeframes();
+  const validation = useMemo(
+    () => (draft ? validateDraft(draft, {
+      allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
+      levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
+      minWidthUnit: meta.channelMinWidth, channelConfirmMeta: meta.channelConfirm,
+    }) : null),
+    // `timeframes`: the checks read them
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [draft, meta, timeframes],
+  );
+  const problems = useMemo(() => draftProblems(draft, validation), [draft, validation]);
+  if (saveRefused && !problems.length) setSaveRefused(false);
   // What the Helper is told about this tab: the open strategy and its rule rows as displayed
   useHelperScreenContext('constructor', () => {
     if (!draft) return { view: 'strategy list', strategyCount: Array.isArray(items) ? items.length : null };
@@ -305,20 +321,10 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       version: saved?.version ?? null,
       dirty,
       preview: preview ? 'shown' : null,
+      validationErrors: showErrors ? sharedErrors(problems) : null, // only what Save / Preview has shown
       strategyDraft,
     };
   });
-  const timeframes = useTimeframes();
-  const validation = useMemo(
-    () => (draft ? validateDraft(draft, {
-      allowedTypes: meta.signalTypes, maxRules: meta.maxRules, maxConditions: meta.maxConditions, channelMeta: meta.channel,
-      levelsMeta: meta.levels, bricksMeta: meta.bricks, positionMeta: meta.position, maxAxes: meta.maxAxes,
-      minWidthUnit: meta.channelMinWidth, channelConfirmMeta: meta.channelConfirm,
-    }) : null),
-    // `timeframes`: the checks read them
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [draft, meta, timeframes],
-  );
   const runTfs = draft ? runTfsOf(draft.rules) : [];
   const runTfProblem = draft
     ? runProblemText([{ name: draft.name?.trim() || 'This strategy', rules: draft.rules }], previewForm.timeFrame) : null;
@@ -363,8 +369,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     }
     const el = cmwOwnRefs.current[cmwFocus.field] || cmwInputRef.current;
     if (el) {
-      const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      el.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+      scrollToCenter(el);
       el.focus?.();
       if (cmwFocus.flash) setCmwFlash(true);
     }
@@ -922,6 +927,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     setShowErrors(true);
     setSaveError(null);
     setSaveMessage(null);
+    setSaveRefused(!validation.ok);
     if (!validation.ok) return null;
     setSaving(true);
     try {
@@ -1420,6 +1426,14 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
               className="py-2 px-4 border rounded text-gray-700 hover:bg-gray-100" data-testid="constructed-close">
               Close
             </button>
+            {saveRefused && problems.length > 0 && (
+              <span role="alert" className="self-center min-w-0">
+                <button type="button" onClick={() => focusDraftProblem(editorRef.current, problems[0], draft)}
+                  className="text-left text-sm text-red-600 hover:underline" title="Go to the first error" data-testid="constructed-not-saved">
+                  {notSavedText(problems[0])}
+                </button>
+              </span>
+            )}
           </div>
         </div>
       )}

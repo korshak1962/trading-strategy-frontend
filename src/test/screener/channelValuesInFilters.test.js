@@ -173,7 +173,7 @@ describe('the row', () => {
   it('units and ranges as in strategies', () => {
     const c = load([BREAKOUT]).conditions[0];
     const errs = (over) => validateCondition({ ...c, right: { ...c.right, ...over } }).join();
-    expect(errs({ channel: { ...SPEC, minBars: 1 } })).toContain('channel.minBars must be');
+    expect(errs({ channel: { ...SPEC, minBars: 1 } })).toContain('Min channel length, bars must be');
     expect(errs({ params: { position: 11 } })).toContain('Channel line');
     expect(errs({ tf: 'RUN' })).toContain('RUN is for constructed strategies');
     expect(errs({ tf: 'MONTH' })).toBe('');
