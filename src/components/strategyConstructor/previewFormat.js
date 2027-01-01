@@ -5,6 +5,8 @@
 // (the preview's own ∪ the Backtest run's, de-duplicated). Pure logic for ConstructedPreview.
 import { extractTradesFromSignals } from '../../utils/ChartDataUtils';
 import { mergeWarningEntries, warningEntries } from '../../utils/warningItems';
+import { fromConstructedDTO } from '../../api/constructedApi';
+import { effectiveIds } from '../../utils/problemPath';
 
 const ENTRY_TYPES = ['LongOpen', 'ShortOpen'];
 
@@ -98,6 +100,25 @@ export const previewStaleText = (reason) => STALE_TEXT[reason] || null;
 
 // ---- Unsaved draft name (fix round 1) -----------------------------------------------------------
 
+/**
+ * The strategy a preview was computed from, as a saved version reads: of the request as sent, so later edits in the
+ * editor do not change it. New rules and conditions get the ids the server gave them (a channel source names its
+ * conditions by id).
+ * @param {{definition?: Object}} body previewRequest()
+ * @param {Object|null} saved the saved version a request with a `key` runs
+ */
+export const previewedDefinition = (body, saved = null) => {
+  if (!body?.definition) return saved;
+  const definition = fromConstructedDTO(body.definition);
+  const ids = effectiveIds(definition.rules);
+  return {
+    ...definition,
+    rules: definition.rules.map((r, i) => ({
+      ...r, id: ids[i].ruleId, conditions: r.conditions.map((c, j) => ({ ...c, id: ids[i].condIds[j] })),
+    })),
+  };
+};
+
 /** The request key the backend gives an unsaved draft (ConstructedPreviewService.UNSAVED_KEY). */
 export const UNSAVED_PREVIEW_KEY = 'Constructed:preview';
 
@@ -116,6 +137,12 @@ const relabel = (v, label) => {
   if (!v || typeof v !== 'object') return v;
   const out = {};
   Object.entries(v).forEach(([k, x]) => { out[k] = SKIP_KEYS.has(k) ? x : relabel(x, label); });
+  // a channel source is known by its key: typing another name must not load its channels again
+  // (the server names an unsaved draft "preview" in its label: "preview · Day · …")
+  if (Array.isArray(v.channelSources)) {
+    out.channelSources = v.channelSources.map((s) => (s?.strategyKey === UNSAVED_PREVIEW_KEY && typeof s.label === 'string'
+      ? { ...s, label: s.label.replace(/^preview(?= · )/, () => label) } : s));
+  }
   // a per-strategy estimate of the draft: no "(ConstructedStrategy)" after its name
   if (v.key === UNSAVED_PREVIEW_KEY && 'strategyClass' in v) delete out.strategyClass;
   return out;

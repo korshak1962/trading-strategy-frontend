@@ -140,8 +140,10 @@ export const runParamValues = (params) => Object.fromEntries(Object.entries(para
  * The channel sources a candle click reads: every source of the strategy picked in the source list
  * (one per channel time frame and detector settings), class ones with their `reads`, constructed ones with the
  * numbers of the run (`runParams`).
+ * @param {Object|null} [definition] the constructed strategy the result was computed from, when the result is not of a
+ *   saved version (a preview): its reads are then taken from it, not from the version the key names
  */
-export const barChannelSources = (sources, selectedIndex, config, paramsDTO = null) => {
+export const barChannelSources = (sources, selectedIndex, config, paramsDTO = null, definition = null) => {
   const picked = sources?.[selectedIndex];
   if (!picked) return [];
   const keyOf = (s) => s.strategyKey || s.strategy;
@@ -150,8 +152,12 @@ export const barChannelSources = (sources, selectedIndex, config, paramsDTO = nu
     const own = params[s.strategyKey];
     return own ? { ...s, runParams: runParamValues(own) } : s;
   };
+  const constructed = (s) => {
+    const own = withRunParams(s);
+    return definition ? { ...own, reads: readsFromDefinition(definition, own) } : own;
+  };
   return sources.filter((s) => keyOf(s) === keyOf(picked))
-    .map((s) => (isConstructedSource(s) ? withRunParams(s) : { ...s, reads: readsFromParams(s, params[s.strategy]) }));
+    .map((s) => (isConstructedSource(s) ? constructed(s) : { ...s, reads: readsFromParams(s, params[s.strategy]) }));
 };
 
 /** The current channel and its ancestors, deepest first ([] = no current channel). */

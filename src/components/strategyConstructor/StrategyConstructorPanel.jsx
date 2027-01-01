@@ -45,7 +45,7 @@ import RuleEditor from './RuleEditor';
 import ImportFromFilterDialog from './ImportFromFilterDialog';
 import ConstructedPreview from './ConstructedPreview';
 import { useChannelPrep } from '../channelPrep/useChannelPrep';
-import { previewSettingsOf, previewStaleReason } from './previewFormat';
+import { previewSettingsOf, previewStaleReason, previewedDefinition } from './previewFormat';
 import { rateMarketProblem } from '../../utils/rates';
 import AxesEditor from './AxesEditor';
 import TemplatePickerDialog from './TemplatePickerDialog';
@@ -141,7 +141,7 @@ function ErrorWithHint({ text, reason = null, testId }) {
  *   reloads its available strategies)
  * @param {string[]} props.tickers
  */
-export default function StrategyConstructorPanel({ route, onRouteChange, onStrategiesChanged, tickers = [] }) {
+export default function StrategyConstructorPanel({ route, onRouteChange, onStrategiesChanged, onOpenChannels = null, tickers = [] }) {
   const [meta, setMeta] = useState(DEFAULT_META);
   const [items, setItems] = useState(null);
   const [listError, setListError] = useState(null);
@@ -1027,6 +1027,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
       endDay: previewForm.endDay,
       longOnly: !!previewForm.longOnly,
     });
+    const definition = previewedDefinition(body, saved);
     // The channels first; until they are ready (or when nothing is run) the previous preview stays
     const go = await channelPrep.start({ kind: 'preview', body, form: previewSignature });
     if (seq !== previewSeq.current || go === null) return;
@@ -1035,7 +1036,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
     try {
       const p = await previewConstructed(body);
       if (seq !== previewSeq.current) return;
-      setPreview({ ...p, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm), runSeq: seq });
+      setPreview({ ...p, definition, longOnlyRequested: !!previewForm.longOnly, ranWith: previewSettingsOf(previewForm), runSeq: seq });
       setPreviewSig(sig);
       ok = true;
     } catch (err) {
@@ -1450,6 +1451,7 @@ export default function StrategyConstructorPanel({ route, onRouteChange, onStrat
           signature={previewSignature}
           error={previewError}
           preview={preview}
+          onOpenChannels={onOpenChannels}
           stale={preview ? previewStaleReason({ previewSig, draftSig, ranWith: preview.ranWith, form: previewForm }) : null}
           tickers={tickers}
           runTfs={runTfs}
