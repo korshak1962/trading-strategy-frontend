@@ -980,6 +980,7 @@ const App = () => {
 
   // Add strategy to selected strategies
   const handleAddStrategy = (strategy) => {
+    if (selectedStrategies[strategy.name]) return; // already there: its numbers stay
     markWatchEdited();
     setResults(null);
     clearSignalCharts();
@@ -2004,6 +2005,7 @@ const App = () => {
                 <h3 className="text-lg font-medium text-gray-900 mb-3">Strategies</h3>
                 <StrategySelector
                   availableStrategies={availableStrategies}
+                  selected={Object.keys(selectedStrategies)}
                   onAddStrategy={handleAddStrategy}
                 />
               </div>

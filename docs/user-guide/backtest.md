@@ -110,11 +110,11 @@ Consequences a trader should know:
 ### 2.4 Strategies and parameters
 
 **How to add a strategy**
-1. Open the **Select a strategy** dropdown under **Strategies**.
-2. Pick one. It appears under **Configure Strategies** with its default values.
-3. Add more strategies to combine them (merge rules in 1.3). **Remove** takes one out; clicking its header collapses / expands it.
+1. Open the **Add a strategy…** dropdown under **Strategies**.
+2. Pick one. It appears under **Configure Strategies** with its default values, and the line under the dropdown names it: "Selected: ChannelQuartileStrategy". The dropdown itself goes back to its first line, now **Add another strategy…**: it only adds.
+3. Add more strategies to combine them (merge rules in 1.3); the line lists all of them. **Remove** takes one out; clicking its header collapses / expands it.
 
-The dropdown has two groups when constructed strategies exist: **Strategies** (built-in) and **Constructed strategies** (your own, shown as "Name · vN", "· template" when created from a template).
+The dropdown has two groups when constructed strategies exist: **Strategies** (built-in) and **Constructed strategies** (your own, shown as "Name · vN", "· template" when created from a template). A strategy you already added has a ✓ and cannot be picked again, so its numbers are not reset by accident. To return to the default values, press **Remove** and add it again. For your own strategies each version counts separately: when an older version is selected (for example from a saved case), **Selected** shows that version, and the current one can still be added.
 
 **Parameters in Backtest and Signals mode**: one number per parameter (the value used). Hover the ⓘ next to the name for its description. Built-in strategies also show a time-frame selector per parameter; it is reset to the run's **Time Frame** whenever that changes, and the run always uses the run's **Time Frame** whatever it shows.
 

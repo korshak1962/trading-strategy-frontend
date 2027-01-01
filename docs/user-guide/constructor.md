@@ -1111,7 +1111,7 @@ A rule that was simply never true (no such level, no such event, no channel) giv
 ## Running it in the Backtest
 
 1. **Save** the strategy (an unsaved draft can only be previewed).
-2. Open the **Backtest** tab, **Select a strategy** → group **Constructed strategies** → your strategy (listed with its current version).
+2. Open the **Backtest** tab, **Add a strategy…** → group **Constructed strategies** → your strategy (listed with its current version).
 3. Its parameters appear grouped by rule: thresholds (`2 · tolerance %` under "Rule R1 · Buy") and axes (`$Gap`, with your Description as tooltip). In **Optimize** give a parameter a range to sweep it; axes start with their default grid.
 4. The Summary tab shows **Constructed strategies**: "Thresholds in sweep: K · trades: T · T/K = x" and a warning below 10 trades per swept threshold ("the best values are likely fitted to noise"), plus the attempt counter.
 
