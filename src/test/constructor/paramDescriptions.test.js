@@ -17,7 +17,6 @@ const FIXED = /Fixed at the rule's value unless you set a range\.$/;
 
 // The parameters the backend lists for its class strategies (GET /api/strategy/available-strategies)
 const CLASS_PARAMS = {
-  CausalChannelBreakoutStrategy: ['MinBars', 'CoveragePct', 'MinWidthPct', 'MinAnnualYieldPct', 'MaxAnnualYieldPct', 'WarmupBars'],
   ChannelQuartileStrategy: ['BuyOffsetPct', 'SellOffsetPct', 'StopPct', 'MinFrontierBars', 'SmaLength', 'N', 'ParentDirectionReq',
     'GrandparentDirectionReq', 'StopRatchet', 'CoveragePct', 'MinBars', 'MinWidthPct', 'MinAnnualYieldPct', 'MaxAnnualYieldPct', 'WarmupBars'],
   DropFromPeakStrategy: ['LookbackPeriod', 'DropPercent'],

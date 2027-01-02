@@ -60,8 +60,6 @@ export const REASON_LABELS = Object.freeze({
   STOP_LOSS: 'stop loss',
   DROP_FROM_PEAK: 'drop from peak',
   REGIME_GATE: 'regime gate',
-  BREACH_BAND: 'channel breach band', // pre-incremental-channels next_triggers rows only
-  CHANNEL_EXIT: 'channel exit (close ± 0.5 ATR)',
 });
 
 export const reasonLabel = (reason) => (reason ? REASON_LABELS[reason] || reason.toLowerCase().replace(/_/g, ' ') : '');
@@ -99,8 +97,7 @@ export const lineRuleText = (line) => {
 /** An intrabar stop (fills at the line, can be placed as a stop order). */
 export const isIntrabarStop = (line) => line.side === 'SELL' && line.on === 'LOW';
 export const isTakeProfit = (line) => line.side === 'SELL'
-  && (line.reason === 'TAKE_PROFIT' || line.direction === 'ABOVE' || line.direction === 'AT_OR_ABOVE')
-  && line.category !== 'NECESSARY';
+  && (line.reason === 'TAKE_PROFIT' || line.direction === 'ABOVE' || line.direction === 'AT_OR_ABOVE');
 
 /**
  * Full text of one line, e.g. "BUY if close > 780.00", "BUY if close > 771.20 and low ≤ 771.20",
@@ -115,9 +112,6 @@ export const lineText = (line) => {
       : `${reasonLabel(line.reason) || 'info'}: ${thresholdText(line)}${andPart}`;
   }
   if (line.side === 'VETO') return `vetoes buys if ${thresholdText(line)}${andPart}`;
-  if (line.category === 'NECESSARY') {
-    return `${line.side} possible only if ${thresholdText(line)}`;
-  }
   if (line.peakTrail) {
     return `stop: SELL if low < ${priceText(line)} (rises to high × ${fmtFactor(line.peakTrail.factor)} on a high above ${fmtTriggerPrice(line.peakTrail.floorMax)})`;
   }
@@ -172,25 +166,8 @@ export const categoryBadge = (category) => {
       title: 'APPROX: numerical estimate - depends on quantities the price alone does not decide.',
       cls: 'nbt-badge--approx',
     };
-    case 'NECESSARY': return {
-      text: 'only possible outside',
-      title: 'NECESSARY: no signal is possible while the close stays inside the band; outside it a signal is '
-        + 'possible but not promised (the channel is re-detected on that bar).',
-      cls: 'nbt-badge--necessary',
-    };
     default: return null;
   }
-};
-
-export const isBenchmark = (estimate) => /BuyAndHold/i.test(estimate?.strategyClass || estimate?.key || '');
-
-/** [A, B] of a POSSIBLE_OUTSIDE_BAND estimate (BELOW line, ABOVE line), or null. */
-export const bandOf = (estimate) => {
-  if (!estimate) return null;
-  const lines = estimate.lines.filter(l => l.category === 'NECESSARY' && isNum(l.price));
-  const low = lines.find(l => l.direction === 'BELOW' || l.direction === 'AT_OR_BELOW');
-  const high = lines.find(l => l.direction === 'ABOVE' || l.direction === 'AT_OR_ABOVE');
-  return low && high ? [low.price, high.price] : null;
 };
 
 const withReason = (text, reason) => (reason ? `${text} (${reason})` : text);
@@ -207,23 +184,11 @@ export const kindText = (estimate, position) => {
     case 'UNCONDITIONAL': return withReason(`${action.toUpperCase()} at any price`, estimate.reason);
     case 'NONE': return withReason(`no ${action} possible`, estimate.reason);
     case 'NOT_ESTIMABLE':
-      if (isBenchmark(estimate)) return 'N/A — benchmark (closes the PnL on the range end; gives no signal in a merged run)';
       if (hasPartialLines(estimate)) {
         return `partly estimable: the lines come from the rules that can be estimated; not estimable${estimate.reason ? ` — ${estimate.reason}` : ''}`;
       }
       return withReason('not estimable', estimate.reason);
     case 'UNAVAILABLE': return withReason('unavailable', estimate.reason);
-    case 'POSSIBLE_OUTSIDE_BAND': {
-      const band = bandOf(estimate);
-      // The band's own reason (CHANNEL_EXIT: close beyond a confirmed channel line ± 0.5 ATR)
-      const bandReason = estimate.lines.find(l => l.category === 'NECESSARY' && l.reason)?.reason;
-      const bandLabel = bandReason ? ` (${reasonLabel(bandReason)})` : '';
-      return band
-        ? `no signal possible if close stays within [${fmtTriggerPrice(band[0])}, ${fmtTriggerPrice(band[1])}]; `
-          + `possible only if close < ${fmtTriggerPrice(band[0])} or > ${fmtTriggerPrice(band[1])}${bandLabel}`
-        : withReason('a signal is possible only outside the channel band', estimate.reason);
-    }
-    case 'POSSIBLE_ANY_PRICE': return withReason('a signal is possible at any price', estimate.reason);
     default: return null;
   }
 };
@@ -268,8 +233,6 @@ export const partialText = (estimate) => {
   const names = partialNames(estimate);
   const details = estimate.partialBecause
     .map(p => {
-      const band = p.kind === 'POSSIBLE_OUTSIDE_BAND' ? bandOf(p) : null;
-      if (band) return `${estimateName(p)} possible only if close < ${fmtTriggerPrice(band[0])} or > ${fmtTriggerPrice(band[1])}`;
       if (!p.reason) return null;
       // stage 4c-1: a partly estimable strategy - its other rules' lines are in the merged lines
       const kept = p.lines.some(l => !l.informational && l.price !== null) ? ' (its other rules\' lines are shown)' : '';

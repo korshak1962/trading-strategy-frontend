@@ -59,6 +59,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **SMA tilt** | Long when the SMA's slope is above TiltBuy, short / exit when it is below TiltSell (slope = % of the SMA per bar over its last 5 values). Constraint `$TiltSell ≤ $TiltBuy`. | `$Length` 20 (10..100 step 10); `$TiltBuy` 0 (0..0.1 step 0.02); `$TiltSell` 0 (−0.1..0 step 0.02) |
 | **Higher prev high** | Long when the bar's high exceeds the previous high, short / exit when the low falls below the previous low. On an outside bar (both) the short wins. On a Day run with Week values it becomes a different, in-week rule. | none |
 | **Higher prev close** | Long when the close is above the previous close, short / exit when it is below. | none |
+| **Higher close, below prev low** | Long when the close is above the previous close, short / exit when the close is below the previous bar's low. It holds through a lower close that stays above that low, so it trades less often than **Higher prev close**. | none |
 | **Channel + higher high** | Built for Week. Buys a higher high while the close sits low in the current channel (position between BuyLow and BuyHigh); shorts / exits on a lower low high in the channel (position ≥ SellLow); exits below the channel (position ≤ StopPos) and when no channel exists. | `$BuyLow`, `$BuyHigh`, `$SellLow`, `$StopPos` (constants of channel position) |
 | **Level breakout (bricks)** | Buys a confirmed breakout of a support/resistance zone and exits on the setup stop and a sticky (never-falling) support line; optional take-profit and regime filter. | depends on options; Levels settings linked to axes such as `$MinStrength`, `$TakeProfitStrength`, `$RegimeLength` |
 
@@ -450,7 +451,7 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - **Confirm width or Min channel width?** **Confirm width** says when a channel is final. **Min channel width** says which channels are read at all: narrower ones are skipped and the wider channel around them is read. On short timeframes 5 % is many ATR, so **Min channel width** decides and **Confirm width** changes little. To trade small intraday channels, lower **Min channel width** too.
 - **Older strategies and filters.** New ones start with 7 bars and 3 × ATR. Those saved before this setting existed use 10 bars and 5 × ATR and keep their results; opening and saving them does not change that. A strategy with 3 × ATR reads other channels than one with 5 × ATR, so compare them in Backtest before you switch.
 - **A linked filter** keeps its own numbers, also when the strategy uses others.
-- *Ready-made channel strategies* (**ChannelQuartileStrategy**, **CausalChannelBreakoutStrategy**) always use 10 bars and 5 × ATR.
+- The *ready-made channel strategy* **ChannelQuartileStrategy** always uses 10 bars and 5 × ATR.
 - **Do not tune them to one ticker.** These numbers define what a channel is. A search always finds a best pair for the history it was given, and the more pairs you try, the more of that is chance. Look for a wide area of pairs with similar results, and check the pair on another period and other tickers. If a small change turns a good result into a bad one, the result was luck.
 
 ---

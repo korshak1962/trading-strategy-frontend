@@ -8562,6 +8562,118 @@
     ]
    }
   },
+  "template:higher-close-below-prev-low": {
+   "constructedRequest": {
+    "name": "Higher close, below prev low",
+    "note": null,
+    "rules": [
+     {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": "Close above the previous close",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": -1
+         },
+         "tolerancePct": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "signalType": "ShortOpen",
+      "note": "Close below the previous low",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "LOW",
+          "tf": "RUN",
+          "offset": -1
+         },
+         "tolerancePct": 0
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "definitionRequest": {
+    "rules": [
+     {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": "Close above the previous close",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": -1
+         },
+         "tolerancePct": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "signalType": "ShortOpen",
+      "note": "Close below the previous low",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "LOW",
+          "tf": "RUN",
+          "offset": -1
+         },
+         "tolerancePct": 0
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
   "template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}": {
    "constructedRequest": {
     "name": "Level breakout (bricks)",

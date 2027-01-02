@@ -12,7 +12,7 @@ import './nextBarCard.css';
 import {
   actionLines, categoryBadge, distanceText, fmtTriggerPrice, fmtTriggerTs, infoLines, isIntrabarStop,
   kindText, lineText, nextBarLabel, nowVsLineText, partialText, statusText, OUTCOME_TEXT,
-  DEFAULT_EXECUTION_NOTE, isBenchmark, fmtBarKey, lineRuleText,
+  DEFAULT_EXECUTION_NOTE, fmtBarKey, lineRuleText,
   hasPartialLines,
 } from './nextTriggersFormat';
 import { isConstructedKey, strategyLabel } from '../strategyConstructor/constructedFormat';
@@ -71,7 +71,7 @@ const EstimateBody = ({ estimate, position, nowPrice, showInfo = true, showSourc
           {sentence}
         </div>
       )}
-      {estimate.kind !== 'POSSIBLE_OUTSIDE_BAND' && lines.map((line, i) => (
+      {lines.map((line, i) => (
         <LineRow key={`l${i}`} line={line} nowPrice={nowPrice} showSource={showSource} />
       ))}
       {infos.map((line, i) => <LineRow key={`i${i}`} line={line} />)}
@@ -86,14 +86,13 @@ const StrategyBreakdown = ({ nt }) => (
         <div className="text-sm font-medium text-gray-800">
           {s.displayName ?? strategyLabel(s.key)}
           {s.strategyClass && s.strategyClass !== s.key && !isConstructedKey(s.key) && <span className="font-normal text-gray-500"> ({s.strategyClass})</span>}
-          {s.kind !== 'LINES' && !isBenchmark(s) && (
+          {s.kind !== 'LINES' && (
             hasPartialLines(s)
               ? <span className="ml-2 nbt-badge nbt-badge--partial" title={s.reason || ''} data-testid="next-bar-strategy-partial">partly estimable</span>
               : <span className="ml-2 nbt-badge">{s.kind.toLowerCase().replace(/_/g, ' ')}</span>
           )}
         </div>
         <EstimateBody estimate={s} position={nt.position} nowPrice={nt.nextBar.inProgress ? nt.nextBar.nowPrice : null} />
-        {s.kind === 'POSSIBLE_OUTSIDE_BAND' && s.reason && <div className="text-xs text-gray-500">{s.reason}</div>}
       </div>
     ))}
   </div>

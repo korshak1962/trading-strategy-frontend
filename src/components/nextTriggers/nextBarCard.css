@@ -18,7 +18,6 @@
 .nbt-badge--derived { color: var(--fg-blue-800); background-color: var(--c-blue-50); border-color: var(--c-blue-200); }
 .nbt-badge--conditional { color: var(--fg-amber-800); background-color: var(--c-amber-50); border-color: var(--c-amber-200); }
 .nbt-badge--approx { color: var(--fg-orange-800); background-color: var(--c-orange-50); border-color: var(--c-orange-200); }
-.nbt-badge--necessary { color: var(--fg-gray-600); background-color: var(--c-gray-100); border-color: var(--c-gray-300); }
 .nbt-badge--partial { color: var(--fg-purple-800); background-color: var(--c-purple-50); border-color: var(--c-purple-200); }
 .nbt-badge--stop { color: var(--fg-red-800); background-color: var(--c-red-50); border-color: var(--c-red-200); }
 .nbt-badge--live { color: var(--fg-emerald-800); background-color: var(--c-emerald-50); border-color: var(--c-emerald-200); }

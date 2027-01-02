@@ -11,8 +11,7 @@ import {
   BAR_SET, channelFetchTimeFrame, channelSourceKey, detectParamsFromSource, isConstructedSource,
 } from '../utils/channelLayer';
 import {
-  channelBarBack, channelEndDate, countsChannelBars, parseConstructedKey, readChannels, readsAfterBar, readsFromDefinition,
-  readsFromDepths,
+  channelBarBack, channelEndDate, countsChannelBars, parseConstructedKey, readChannels, readsFromDefinition, readsFromDepths,
 } from '../utils/barChannels';
 import { createBarChannelQueue } from '../utils/barChannelQueue';
 
@@ -37,12 +36,12 @@ const loadReads = async (source, { barDate, endDate, runTimeFrame }, reads, sign
     CHANNEL_VIEW.INCREMENTAL, isConstructedSource(source) ? { barSet: BAR_SET.CONSTRUCTED, runTimeFrame, signal } : { signal });
   const info = normalizeViewInfo(data, tf);
   const asOf = info?.lastProcessedBarDate || null;
-  // Never show a channel that already knows the selected bar to a strategy that did not
-  if (asOf && !readsAfterBar(source) && asOf >= barDate) throw new Error('The channel of the bar before is not available');
+  // Never show a channel that already knows the selected bar: the strategy did not
+  if (asOf && asOf >= barDate) throw new Error('The channel of the bar before is not available');
   return {
     asOf,
     entries: readChannels({
-      source, reads, channels: data?.channelsByTimeframe?.[tf] || [], currentId: info?.currentChannelId || null, barDate,
+      reads, channels: data?.channelsByTimeframe?.[tf] || [], currentId: info?.currentChannelId || null, barDate,
     }),
   };
 };

@@ -641,7 +641,7 @@ const StrategyConfig = ({
                       // (see StrategyConfig's Optimize-mode Min/Max/Step fields below), not a
                       // domain constraint on a single Backtest-mode value. A strategy can
                       // legitimately pin min===max to opt a param out of grid-search sweeping
-                      // (e.g. CausalChannelBreakoutStrategy's WarmupBars) without that also
+                      // (e.g. ChannelQuartileStrategy's WarmupBars) without that also
                       // locking the value here to that one number.
                       step="any"
                       onChange={(e) => onUpdateParam(strategyName, paramName, 'value', e.target.value)}

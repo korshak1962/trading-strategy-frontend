@@ -14,7 +14,8 @@ These rules apply to every mode. They explain most "why did it trade there / why
 
 - A run trades **one share** of the ticker. There is no position sizing, no compounding, no commission and no slippage. P&L is in price units per share (dollars for US tickers, roubles for MOEX tickers).
 - A signal is decided on a bar's **close** and filled **at the close of that same bar** (the "signal bar"). The next trade can only happen on a later bar.
-- Exception: **stop exits** (for example **SimpleStoplossStrategy**, **DropFromPeakStrategy**, **StopLossLessThanPrevMinExtremumStrategy**, and stop rules of constructed strategies marked as intrabar stops) trigger when the bar's **low** goes below the stop line and are filled **at the stop line**, not at the close. In real trading a gap down through the stop fills worse than the backtest shows.
+- Exception: **stop exits** of the two stop strategies, **SimpleStoplossStrategy** and **DropFromPeakStrategy**, trigger when the bar's **low** goes below the stop line and are filled **at the stop line**, not at the close. In real trading a gap down through the stop fills worse than the backtest shows.
+- The rules of a constructed strategy, its stops included, are decided on the close and filled at the close, like any other signal. There is no stop inside the bar for them: if the price falls through the stop line during the bar and comes back above it by the close, a rule that compares the close does not sell.
 - Strategies see only data up to the current bar (no look-ahead). An indicator that needs N bars of history gives no signal until it has them.
 
 ### 1.2 Bars, time frames, sessions
@@ -130,15 +131,12 @@ The dropdown has two groups when constructed strategies exist: **Strategies** (b
 
 | Strategy | What it does | Parameters |
 |---|---|---|
-| **BuyAndHoldStrategy** | Buys on the first bar and holds to the end. Useful as a reference. | none |
-| **BuyCloseHigherPrevClose** | LongOpen when the close is above the previous close; ShortOpen when below. | none |
-| **BuyCloseHigherSellCloseLessMin** | LongOpen when the close is above the previous close; ShortOpen when the close is below the previous bar's low. | none |
-| **StopLossLessThanPrevMinExtremumStrategy** | Exit: closes the long when the low falls below the previous swing low (filled at that level). | none |
 | **SimpleStoplossStrategy** (stop) | Closes the long when the low falls below entry × (1 − StopLossPercent/100); filled at that line. | **StopLossPercent** (5; range 1..15 step 1) |
 | **DropFromPeakStrategy** (stop) | Closes an open long when price drops **DropPercent** % below the highest high of the last **LookbackPeriod** bars; filled at that line. | **LookbackPeriod** (10; 2..65), **DropPercent** (5; 1..20 step 0.5) |
 | **MeanReversionStrategy** | Long when price is stretched below its rolling mean (Z-score) with RSI and volume confirmation; exits on the opposite stretch. Position-dependent. | **lookback**, **zEntry**, **zExit**, **rsiBuy**, **rsiSell**, **volumeFactor**, **rsiLength** (see tooltips) |
 | **ChannelQuartileStrategy** | Long-only strategy that trades the price position inside a price channel, with a trailing stop. Position-dependent. | see [ChannelQuartileStrategy parameters](#channelquartilestrategy-parameters) |
-| **CausalChannelBreakoutStrategy** | Buys down-leg pullbacks inside an up-trending channel and exits when the following recovery leg rolls over. Channels are recognised as the backtest walks forward, using only data available at each bar. | **MinBars**, **CoveragePct**, **MinWidthPct**, **MinAnnualYieldPct**, **MaxAnnualYieldPct**, **WarmupBars**. In Optimize all six start fixed (Min = Max): to search one, type its **Min** and **Max**. With no range Optimize runs a single combination, and **Parameter screening** of this strategy alone says "Nothing to screen — every param is fixed (min = max)." |
+
+Simple rules such as "buy on a higher close" are not in this list: create them in the Strategy constructor from a [template](constructor.md#templates), for example **Higher prev close** or **Higher close, below prev low**, and pick them under **Constructed strategies**. Buy and hold is not a strategy to add: every result shows it next to the strategy (**Buy & Hold PnL**, see [4.2](#42-summary-tab)).
 
 Channel parameters (**MinBars**, **MinWidthPct**, **CoveragePct**, yield limits) change which channels are recognised: larger minimum length / width gives fewer, longer channels; the widest channel is always kept, even when it is narrower than **MinWidthPct**. **CoveragePct** is how much of the bars' highs and lows a channel must contain (0.95 = 95 %); the rest may stick out. See [indicators-chart.md](indicators-chart.md#51-what-a-channel-is) for what channels are. Fractions, not percents: **MinWidthPct** 0.05 = 5 %, **MinAnnualYieldPct** −2.0 = −200 % (any value ≤ −1.0 means "no floor").
 
@@ -460,14 +458,14 @@ How-to:
 - In **Signals** mode a click on a candle selects nothing; only a click on a signal of a merged trade does.
 
 Behavior:
-- No look-ahead: the channel is the one known at the close of the bar *before* the clicked one, its lines extended to the clicked bar; that is what a constructed strategy and ChannelQuartileStrategy decide on. CausalChannelBreakoutStrategy decides on the channels as they are *after* the clicked bar's own close, so its candles show those. The panel says "as known after the close of …".
+- No look-ahead: the channel is the one known at the close of the bar *before* the clicked one, its lines extended to the clicked bar; that is what a constructed strategy and ChannelQuartileStrategy decide on. The panel says "as known after the close of …".
 - A channel longer than the run is the channel as of the period before: a Week channel on a daily run as of the week before, a Day channel on an hourly run as of the day before ("Day channel as of the day before"). It is drawn thicker.
 - The panel says so when there is nothing to draw: "No current channel on this bar", "No parent channel on this bar", or, for a sell by a rule without channel conditions, "exit rule R2 has no channel condition".
-- ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel. CausalChannelBreakoutStrategy reads finished channels, which can end long before the signal: zoom out to see them.
+- ChannelQuartileStrategy reads only channels that are at least **MinFrontierBars** bars long, so the drawn channel can be a larger one than the current channel.
 - The price axis fits the candles, not the channel: a channel line outside the visible prices is cut off. Zoom the price axis out to see it.
 - After a Backtest of a strategy from the Strategy Constructor with channel conditions, the channels of its bars are remembered, and a click shows them within about a second. When they are not remembered any more (the server restarted, or many other runs came between), finding the channel of one bar takes a while on Hour and 5 Min runs: a few seconds on Hour, about one to one and a half minutes on a long 5 Min history, depending on the computer. The panel shows "loading…" with the time passed. Long ones are found one after another.
   - **Stop waiting** stops the calculation; a click on another bar does too. For a constructed strategy it stops on the server as well, so it does not hold up the next one.
-  - ChannelQuartileStrategy and CausalChannelBreakoutStrategy do not use the remembered channels: on Hour and 5 Min each new bar you click is calculated anew, even right after a run; this can take longer, on 5 Min minutes, and **Stop waiting** only stops the waiting.
+  - ChannelQuartileStrategy does not use the remembered channels: on Hour and 5 Min each new bar you click is calculated anew, even right after a run; this can take longer, on 5 Min minutes, and **Stop waiting** only stops the waiting.
   - After a slow answer the next bars you click do not load their channel by themselves. Press **Show the channel of this bar** for the one you need.
   - After an error press **Try again**.
 
@@ -662,7 +660,9 @@ Directly under **Ticker** and **Time Frame**: **Saved cases (n)**, collapsed by 
 **Warnings after Load** (amber box, dismiss with ✕): "The saved case was adjusted to the current strategies:" followed by lines such as:
 - "PARAM: parameter X no longer exists - removed";
 - "new parameter X - default used"; "parameter X had no stored value - default V used";
-- "Strategy … no longer exists - removed …; create it from the template '…'" (the strategy was replaced by a constructor template; the case cannot run until you add the replacement);
+- "Strategy … no longer exists - create it from the template '…'; the case cannot run": the strategy was replaced by a constructor template. Create a strategy from that template, add it to the form and remove the old one. When the old strategy had parameters, the line also says which parameter of the template takes the value of each;
+- "Strategy … no longer exists - removed without a replacement; the case cannot run", or a reason in place of "without a replacement", for example "removed: used look-ahead (a swing low is confirmed by the next bar)": there is no template for it. Remove the strategy from the form, or build your own rules in the constructor;
+- "BuyAndHoldStrategy: Buy and hold is shown with every result; it is no strategy; the case cannot run": remove it from the form, the figures of buy and hold are in every result anyway;
 - "NAME: newer version vN exists; the case keeps vM" (constructed strategies stay pinned);
 - "summary computed with the pre-2026-10 merge; re-run to refresh";
 - channel-related lines ("The saved case was computed with the old channel semantics:") meaning the stored figures came from an older channel logic; re-run to refresh.

@@ -308,7 +308,7 @@ Under **Price** the dialog shows "Close of <day>: <close> (low …, high …)". 
 **Behavior in trading terms**
 - **Mode C (wait for an entry).** The watch starts FLAT; its trading window starts on the day you create it. History before that day is warm-up: strategies build their state on it but no trade is taken there. You are told about the model's next entry and then its exit.
 - **Mode A (I already hold it).** The watch puts a LONG position into the model on the first trading bar on or after **Bought on** (the "seed bar") at your price. On Week and Month the seed bar is the week or month that contains that day. From then on the strategies manage it exactly as if the model had bought: exits, stops and trailing rules apply. The entry itself is marked **seeded** ("your entry") and is not a model signal.
-- Mode A needs a strategy that can exit a position it did not open itself. If none of the case's strategies can, creation is refused: "No strategy of the case can exit a position you already hold (CausalChannelBreakout does not exit an adopted position). Add an exit strategy or a stop to the case."
+- Mode A needs a strategy that can exit a position it did not open itself. If none of the case's strategies can, creation is refused: "No strategy of the case can exit a position you already hold. Add an exit strategy or a stop to the case."
 - If the model would already have sold since your entry, the watch says so and starts FLAT, waiting for a new entry.
 - A constructed strategy whose stop is a percent from the entry measures it from **the seed bar's close**, not from the price you typed. The dialog then shows an amber hint saying exactly that. Level-based stops (sticky support, open line / stop) do not depend on your price.
 - The dialog shows an amber hint before you submit when the case looks unsupported ("… The backend will most likely refuse it.").
@@ -448,7 +448,6 @@ Line kinds:
 | **stop: SELL if low < X (rises to high × f on a high above Y)** | A trailing stop that moves up when the bar makes a new high above Y |
 | **… and low ≤ Y** | Extra condition on the same bar (for example a retest touch) |
 | **vetoes buys if close < X** | A filter that would block any buy if the close is beyond X |
-| **BUY possible only if …** | Only a necessary condition: outside this range a signal is possible but not promised |
 | **info: …** | Informational, not a trigger |
 
 Quality badges:
@@ -459,7 +458,6 @@ Quality badges:
 | **≈ solved from SMA** | Exact inverse of an indicator rule that includes this bar's own close; as exact as a fixed level up to rounding |
 | **conditional** | Exact threshold, but it trades only if the extra intrabar condition shown also holds |
 | **approximate** | A numerical estimate; it depends on things the price alone does not decide (for example volume) |
-| **only possible outside** | No signal while the close stays inside the band; outside it a signal is possible, not certain. Shown as "no signal possible if close stays within [A, B]; possible only if close < A or > B" |
 
 Sentences when there is no price line:
 
@@ -469,9 +467,7 @@ Sentences when there is no price line:
 | **no buy possible** / **no sell possible** (with a reason) | Nothing can fire on the next bar (no armed setup, a veto, …) |
 | **not estimable** (with a reason) | This strategy's decision on the next bar cannot be computed in advance; you learn it only after the bar closes. Examples: a rule uses an indicator that has no next-bar estimate (such as the Kairi index), or the last bar is cut at the end date |
 | **partly estimable: the lines come from the rules that can be estimated; not estimable — …** | Some rules of a constructed strategy give lines, one does not: the shown lines are real, but the missing rule may also act |
-| **a signal is possible at any price** | A strategy may act on the next bar but no price can be given |
 | **unavailable** | No estimate for this strategy |
-| **N/A — benchmark** | Buy-and-hold benchmark: it gives no signal in a merged run |
 | **partial: …** | The merged result misses some strategies' contribution; the text names them and whether they could add a signal or block part of the shown range |
 | **No closed bar yet — nothing to estimate from.** | — |
 | **Trading window opens <day>** | The watch's trading window has not started on the next bar |
@@ -490,7 +486,6 @@ The same card appears under a Backtest result (see [backtest.md](backtest.md#42-
 |---|---|---|
 | The case was adjusted to the current strategies | Some saved parameters no longer exist or changed; the watch uses the current ones | Check the setup in Backtest |
 | Short warm-up before the trading window | Little history before the trade start; levels / channels / averages may be immature at first | Use a case with an earlier start date |
-| CausalChannelBreakout does not take part in exiting the seeded position | Mode A: that strategy will not sell your position | Make sure another strategy or a stop can exit |
 | The entry price is outside the bar's low..high — a typo? | Your mode-A price is outside that day's range | Check the price; delete and recreate if wrong |
 | The strategy would already have sold since your entry: the watch is FLAT and waits for a new entry | Mode A: the model exited after your purchase date | Decide yourself whether to sell |
 | The model entered on today's bar; you will be told about the exit | Mode C: the entry is on the link day | — |

@@ -11,14 +11,6 @@ import { indicatorParamTooltip } from '../components/strategyConstructor/indicat
 import { CONFIRM_SEARCH_TOOLTIP, confirmParamTooltip } from '../components/strategyConstructor/channelConfirm';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
-  CausalChannelBreakoutStrategy: {
-    MinBars: 'Minimum number of bars a channel segment must span. Splitting stops once a segment’s length drops to or below this.',
-    MinWidthPct: 'Narrowest channel in the picture, as a fraction of price (e.g. 0.05 = 5%). Narrower channels are not shown and are never the current channel; the widest (first) channel is always kept.',
-    MinAnnualYieldPct: 'Lower bound on a channel’s annualized slope, as a fraction (e.g. -2.0 = -200%), not a percent. Channels declining steeper than this are rejected. Any value ≤ -1.0 (-100%) is a sentinel meaning "no floor", since an annualized decline can’t mathematically reach -100%.',
-    MaxAnnualYieldPct: 'Upper bound on a channel’s annualized slope, as a fraction (e.g. 2.0 = 200%), not a percent. Channels rising steeper than this are rejected.',
-    CoveragePct: 'How much of the bars\' highs and lows the channel must contain; the rest may stick out. A fraction: 0.95 = 95%.',
-    WarmupBars: 'Bars skipped at the start of the walk-forward loop before entries/exits are evaluated, giving the detector enough history to build an initial channel tree.',
-  },
   // position in the channel: 0 = lower line, 1 = upper line; the offsets and the stop are fractions of its width
   ChannelQuartileStrategy: {
     BuyOffsetPct: 'How far below the middle of the channel the close must be to buy, as a fraction of the channel width: a buy needs a position below 0.5 − this value (0 = lower line, 1 = upper line). 0.10 = below 0.40. Larger = buys only closer to the lower line.',

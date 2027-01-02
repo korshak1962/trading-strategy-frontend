@@ -8,15 +8,15 @@ import { forwardRef } from 'react';
 import { ChecklistSections, TradeChannelSections } from './ChartTooltip';
 import WaitingTime from './WaitingTime';
 import { timeframeLabel } from '../../api/timeframes';
-import { channelFetchTimeFrame, isConstructedSource } from '../../utils/channelLayer';
-import { channelTfName, isLongerChannel, levelName, lineEnd, panelDate, readsAfterBar } from '../../utils/barChannels';
+import { channelFetchTimeFrame } from '../../utils/channelLayer';
+import { channelTfName, isLongerChannel, levelName, lineEnd, panelDate } from '../../utils/barChannels';
 
 const px = (v) => (v === null ? '–' : v.toFixed(2));
 
 /** "Day channel · current channel: 398.20 – 431.75 on this bar, started 2025-04-08". */
-const ChannelLine = ({ title, upper, lower, startDate, endDate, readDate, note, timeframe }) => (
+const ChannelLine = ({ title, upper, lower, startDate, readDate, note, timeframe }) => (
   <div>
-    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {endDate ? `at its end ${panelDate(endDate, timeframe)}` : readDate ? `on ${panelDate(readDate, timeframe)}` : 'on this bar'}
+    {title}: {px(lineEnd(lower))} – {px(lineEnd(upper))} {readDate ? `on ${panelDate(readDate, timeframe)}` : 'on this bar'}
     {startDate && <span className="chart-tooltip-muted">, started {panelDate(startDate, timeframe)}</span>}
     {note && <span className="chart-tooltip-muted"> ({note})</span>}
   </div>
@@ -69,7 +69,6 @@ const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
       {asOf && (
         <div className="chart-tooltip-muted">
           as known after the close of {isLongerChannel(source) ? `the ${timeframeLabel(timeframe).toLowerCase()} of ` : ''}{panelDate(asOf, timeframe)}
-          {readsAfterBar(source) && !isConstructedSource(source) ? ' (this strategy reads the channels after the bar itself)' : ''}
         </div>
       )}
     </div>
@@ -81,7 +80,7 @@ const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
  * @param {string} props.title the bar's date
  * @param {Array<{type, text}>} props.reasons the signals of the bar with their reason ([] = none)
  * @param {Array} props.tradeChannels the trade channels its rules read (notes without lines included)
- * @param {Array<{title, upper, lower, startDate, endDate}>} props.recorded channels a class strategy recorded
+ * @param {Array<{title, upper, lower, startDate}>} props.recorded channels a class strategy recorded
  * @param {Array} props.sources useBarChannels results
  * @param {(key) => void} props.onAskChannel loads a source that waits for a click
  * @param {(key) => void} props.onCancelChannel stops waiting for a source
