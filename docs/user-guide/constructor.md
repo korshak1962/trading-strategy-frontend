@@ -569,7 +569,7 @@ A run or a preview that needs too many zones is refused, and the message says wh
 |---|---|---|
 | **Timeframe** | Timeframe of the channel: **Run TF** or a fixed one, not shorter than the run. | Run TF |
 | **Channel** | Depth, as in a channel condition: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
-| **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis. Parameter `R1.C1.left.position` or `R1.C1.right.position`. | 1; −10..10 (step 0.1) |
+| **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis, also inside **Value X** of a value from your open long or from the last event; not inside the event itself. Parameter `R1.C1.left.position` or `R1.C1.right.position`, inside Value X `R1.C1.right.x.position`. | 1; −10..10 (step 0.1) |
 | **Bars back** | 0 = the line on the current bar. −1 = the line as it was one bar ago, with the channel known then. | 0 |
 | **Channel detector** (collapsed block) | The same settings as in a channel condition. A new Channel line starts with the settings of the strategy's last channel condition, Channel line or Channel width. **Apply to all channel conditions in this strategy** copies them into every channel condition, Channel line and Channel width, except those of a linked filter. | default settings |
 
@@ -773,6 +773,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - Below last week's low: close **is below** Value at entry(low, **Week**, **Bars back** −1) — sell when the daily close falls under the low of the week before you bought.
 - Below last month's low: close **is below** Value at entry(low, **Month**, **Bars back** −1) — sell when the close falls under the low of the month before you bought.
 - Below the lowest low of the weeks before the buy: close **is below** Value at entry(Lowest of N bars (low, **Week**, Length 3, **Bars back** −1)) — the lowest weekly low of the 3 weeks before the week you bought in. With Length 1 it is the same as Value at entry(low, **Week**, −1). A larger Length gives a wider stop; after a gap the lowest low can be far below your buy price.
+- A stop line of the channel that only moves up: two Sell rules. One says close **is below** Value at entry(Channel line, **Position** −0.1), the other close **is below** Highest since entry(Channel line, **Position** −0.1). To search this stop with *one* number in Optimize, press **link** next to both positions and pick the same constant axis.
 
 <a id="trailing-atr"></a>
 ### Trailing ATR stop

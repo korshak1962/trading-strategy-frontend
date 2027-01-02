@@ -87,7 +87,7 @@ const channelBoundDescription = (bound, metric) => {
 const thresholdDescription = (field, metric) => {
   if (BOUND_TEXT[field]) return channelBoundDescription(field, metric);
   const side = sideParamOf(field);
-  if (side) return numberParamByName(side.name)?.description || `The ${side.name} of the ${side.side} value.`;
+  if (side) return numberParamByName(side.name)?.description || `The ${side.name} of the ${side.side.split('.')[0]} value.`;
   return CONSTRUCTED_THRESHOLD_DESCRIPTIONS[field] || null;
 };
 

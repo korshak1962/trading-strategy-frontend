@@ -1428,7 +1428,7 @@ const linkProblems = (links, axes, condition = null, stagedOpts = {}) => {
     for (const pt of points) {
       const v = pt.reduce((s, x, i) => s + (terms[i].sign < 0 ? -x : x), 0);
       const side = sideParamOf(suffix);
-      const bad = side ? sideParamError(condition?.[side.side]?.kind, side.name, Number(v.toFixed(10)))
+      const bad = side ? sideParamError(getAtPath(condition, side.side)?.kind, side.name, Number(v.toFixed(10)))
         : suffix === 'margin.k' ? marginKProblem(Number(v.toFixed(10))) : isStagedPath(suffix)
         ? stagedPathError(suffix, Number(v.toFixed(10)), stagedOpts)
         : derivedError(kind, Number(v.toFixed(10)), opKindOf(suffix) || 'SMA');
