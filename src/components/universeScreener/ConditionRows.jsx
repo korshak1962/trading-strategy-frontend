@@ -20,7 +20,8 @@ import OperandPicker from './OperandPicker';
 import TimeframeSelect from '../common/TimeframeSelect';
 import { valueTimeframes } from '../../utils/whereCanRun';
 import MarginEditor, { MarginFields } from './MarginEditor';
-import { isMultiple, withRight } from '../../utils/margin';
+import { isMultiple, marginScaleOf, withRight } from '../../utils/margin';
+import { operandScaleOf } from '../../api/indicatorCatalog';
 import { conditionCaption, fmtNum, operandUnit, ownWidthNotice } from './conditionFormat';
 import { useChannelMinWidth } from '../strategyConstructor/ChannelMinWidthContext';
 import { screenerConditionText } from '../../utils/displayLabels';
@@ -151,7 +152,7 @@ function ValueGroup({ title, tooltip, children, testId }) {
  *   linkedValue(suffix) - the linked value of that threshold (a number) or null: the input is then
  *                         replaced by the value
  *   caption             - overrides the live caption (e.g. with "($Gap = 2)")
- *   renderOperand({side, value, onChange, picker, otherUnit}) - stage 4b: renders a side itself
+ *   renderOperand({side, value, onChange, picker, otherUnit, otherScale}) - stage 4b: renders a side itself
  *                         (a Levels value or a sequence brick); `picker` is the default OperandPicker
  *   marginCtx           - `{channelSpec, channelCtx}` of the margin's indicator when it reads a channel
  *   problemRest         - a screener filter: what the last server error names in this condition
@@ -170,9 +171,11 @@ export function CompareConditionRow({
   const editorHelp = useEditorHelp();
   const oh = editorHelp.operand;
   const set = (patch) => onChange({ ...condition, ...patch });
+  const otherOf = (side) => (side === 'right'
+    ? { otherUnit: operandUnit(condition.left), otherScale: operandScaleOf(condition.left) } : { otherUnit: null, otherScale: null });
   const sideProps = (side) => ({
     allowRun,
-    otherUnit: side === 'right' ? operandUnit(condition.left) : null,
+    ...otherOf(side),
     linkSlot: renderLink ? (field) => renderLink(`${side}.${field}`) : null,
     linkedValue: linkedValue ? (field) => linkedValue(`${side}.${field}`) : null,
   });
@@ -188,7 +191,7 @@ export function CompareConditionRow({
   const setSide = (side, v) => onChange(withRateRules(condition,
     side === 'right' ? withRight(condition, v, { allowRun }) : { ...condition, [side]: v }));
   const marginProps = {
-    evalTf, allowRun, renderLink, linkedValue, disabled: shell.disabled,
+    scale: marginScaleOf(condition), evalTf, allowRun, renderLink, linkedValue, disabled: shell.disabled,
     marginCtx: marginCtx || { channelCtx: filterChannelCtx('margin.of.') },
   };
   const sideEditor = (side) => {
@@ -202,7 +205,7 @@ export function CompareConditionRow({
     if (!renderOperand) return picker;
     return renderOperand({
       side, value: condition[side], onChange: (v) => setSide(side, v), picker,
-      otherUnit: side === 'right' ? operandUnit(condition.left) : null,
+      ...otherOf(side),
     });
   };
   // no margin = no key, so the condition (and its JSON) is the one it was before

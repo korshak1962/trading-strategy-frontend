@@ -65,7 +65,7 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 
 export default function OperandPicker({
   value, onChange, side, evalTf, disabled = false, testId,
-  allowRun = false, linkSlot = null, linkedValue = null, otherUnit = null, sourceCtx = null, inPosition = false,
+  allowRun = false, linkSlot = null, linkedValue = null, otherUnit = null, otherScale = null, sourceCtx = null, inPosition = false,
   channelCtx = null, multipleFields = null,
 }) {
   useIndicatorCatalog();
@@ -97,7 +97,7 @@ export default function OperandPicker({
     : undefined;
 
   const sourcePicker = (
-    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={side === 'right' ? otherUnit : null}
+    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={side === 'right' ? otherUnit : null} otherScale={otherScale}
       allowRun={allowRun} sourceCtx={sourceCtx} disabled={disabled} testId={tid('kind')} />
   );
 

@@ -9,9 +9,12 @@
 // margin is always shown.
 import { useEffect, useRef } from 'react';
 import { OFFSET_MIN, OFFSET_MAX } from '../../api/screenerApi';
-import { hasLength, kindName, lengthParamOf, readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
+import { descriptorOf, hasLength, kindName, lengthParamOf, modeParamOf, readsChannelKind, useIndicatorCatalog } from '../../api/indicatorCatalog';
 import { useEditorHelp } from '../../api/editorTexts';
-import { MARGIN_K, MARGIN_SIGNS, MARGIN_SIGN_SYMBOL, marginDisabledReason, marginKinds, marginOffsetOf, newMargin } from '../../utils/margin';
+import {
+  fitsScale, hasScaleForms, MARGIN_K, MARGIN_SIGNS, MARGIN_SIGN_SYMBOL, MARGIN_UNIT, marginDisabledReason, marginKinds, marginOffsetOf,
+  newMargin, withScaleForm,
+} from '../../utils/margin';
 import FieldLabel from '../common/FieldLabel';
 import InfoTooltip from '../common/InfoTooltip';
 import { fmtNum, isProvisionalOperand, provisionalText } from './conditionFormat';
@@ -26,10 +29,11 @@ const linkedBox = 'px-1.5 py-1 border rounded text-sm bg-indigo-50 border-indigo
 const textBtn = 'py-0.5 px-2 border rounded text-gray-700 hover:bg-gray-100 text-xs disabled:text-gray-400 disabled:hover:bg-white';
 
 /**
- * The multiple and its indicator: Multiple k × Indicator · Timeframe · Length or Channel · Bars back.
+ * The multiple and its indicator: Multiple k × Indicator · Timeframe · Length or Channel · what is averaged · Bars back.
  * @param {Object} props
  * @param {Object} props.margin
  * @param {(margin: Object) => void} props.onChange
+ * @param {string} props.scale the scale of the values offered (marginScaleOf)
  * @param {string} props.evalTf the filter's evaluation TF (the "provisional" badge)
  * @param {boolean} props.allowRun a constructed strategy: operands may read Run TF
  * @param {((suffix: string) => JSX.Element)|null} props.renderLink link control of `margin.k` / `margin.n`
@@ -40,23 +44,25 @@ const textBtn = 'py-0.5 px-2 border rounded text-gray-700 hover:bg-gray-100 text
  * @param {Object} [props.focusRef] ref of the multiple's input
  */
 export function MarginFields({
-  margin, onChange, evalTf, allowRun = false, renderLink = null, linkedValue = null, marginCtx = null, disabled = false,
+  margin, onChange, scale = MARGIN_UNIT, evalTf, allowRun = false, renderLink = null, linkedValue = null, marginCtx = null, disabled = false,
   focusRef = null,
 }) {
   useIndicatorCatalog();
   const texts = useEditorHelp().operand.marginHelp;
-  const kinds = marginKinds(allowRun);
+  const kinds = marginKinds(allowRun, scale);
   const of = margin.of || {};
   const set = (patch) => onChange({ ...margin, ...patch });
   const channelCtx = marginCtx?.channelCtx || null;
   const channelMeta = channelCtx?.channelMeta || DEFAULT_CHANNEL_META;
   const changeKind = (kind) => set({
-    of: { ...legacyChangeKind(of, kind, allowRun, null, marginCtx?.channelSpec), offset: marginOffsetOf(kind) },
+    of: withScaleForm({ ...legacyChangeKind(of, kind, allowRun, null, marginCtx?.channelSpec), offset: marginOffsetOf(kind) }, scale),
   });
   const setOf = (patch) => set({ of: { ...of, ...patch } });
   const kLinked = linkedValue ? linkedValue('margin.k') : null;
   const nLinked = linkedValue ? linkedValue('margin.n') : null;
   const p = lengthParamOf(of.kind);
+  const mp = hasScaleForms(of.kind) ? modeParamOf(of.kind) : null;
+  const modeValue = of.mode || mp?.defaultValue || '';
   const intOf = (v) => (v === '' ? '' : parseInt(v, 10));
 
   return (
@@ -78,7 +84,9 @@ export function MarginFields({
         <select className={sel} value={of.kind || ''} disabled={disabled} aria-label="margin indicator" data-testid="margin-kind"
           onChange={(e) => changeKind(e.target.value)}>
           {kinds.map((k) => <option key={k} value={k}>{kindName(k)}</option>)}
-          {!kinds.includes(of.kind) && <option value={of.kind || ''}>{of.kind || '?'} (unknown)</option>}
+          {!kinds.includes(of.kind) && (
+            <option value={of.kind || ''}>{descriptorOf(of.kind) ? `${kindName(of.kind)} (does not fit)` : `${of.kind || '?'} (unknown)`}</option>
+          )}
         </select>
       </FieldLabel>
       <TimeframeField value={of.tf} kind={of.kind} onChange={(tf) => setOf({ tf })}
@@ -95,6 +103,22 @@ export function MarginFields({
             )}
             {renderLink?.('margin.n')}
           </span>
+        </FieldLabel>
+      )}
+      {mp && (
+        <FieldLabel label={mp.label || 'Form'} tooltip={mp.description || mp.label}>
+          <select className={sel} value={modeValue} disabled={disabled} aria-label={`margin ${(mp.label || 'form').toLowerCase()}`}
+            data-testid="margin-mode" onChange={(e) => setOf({ mode: e.target.value })}>
+            {mp.choices.map((c) => {
+              const clash = c.value !== modeValue && !fitsScale(of.kind, c.value, scale);
+              return (
+                <option key={c.value} value={c.value} disabled={clash} title={clash ? 'The left value is of another kind' : undefined}>
+                  {c.label}
+                </option>
+              );
+            })}
+            {!mp.choices.some((c) => c.value === modeValue) && <option value={modeValue}>{modeValue} (unknown)</option>}
+          </select>
         </FieldLabel>
       )}
       {readsChannelKind(of.kind) && (

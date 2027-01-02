@@ -207,6 +207,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
  * @param {(o: Object) => void} props.onChange
  * @param {JSX.Element} props.picker the default OperandPicker of this side
  * @param {string|null} props.otherUnit the left side's unit (right side only)
+ * @param {string|null} [props.otherScale] its scale (operandScaleOf)
  * @param {string} props.prefix path prefix of the side (`left.`, `right.`, `of.left.`)
  * @param {boolean} props.allowBricks offer the bricks (false inside an anchor / WITHIN)
  * @param {boolean} [props.allowPosition] offer the position operands (stage 4c-1: a rule condition's side only)
@@ -214,7 +215,7 @@ function BrickXEditor({ x, onChange, prefix, linkable, ctx }) {
  * @param {Object} props.ctx editor context
  */
 export default function BrickOperandEditor({
-  side, value, onChange, picker, otherUnit = null, prefix, allowBricks = true, allowPosition = false, linkable = true, ctx,
+  side, value, onChange, picker, otherUnit = null, otherScale = null, prefix, allowBricks = true, allowPosition = false, linkable = true, ctx,
 }) {
   useEditorHelp();
   const bm = ctx.bricksMeta || DEFAULT_BRICKS_META;
@@ -242,7 +243,7 @@ export default function BrickOperandEditor({
   }
 
   const sourcePicker = (
-    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={otherUnit} allowRun
+    <SourcePicker value={value} onChange={onChange} side={side} otherUnit={otherUnit} otherScale={otherScale} allowRun
       sourceCtx={sourceCtx} disabled={ctx.disabled} testId={`${tid}-form`} ariaLabel={`${side} side form`} />
   );
 
