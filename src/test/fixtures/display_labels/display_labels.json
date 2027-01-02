@@ -15337,6 +15337,587 @@
    }
   },
   {
+   "id" : "rt:template:mean-reversion",
+   "definition" : {
+    "rules" : [
+     {
+      "conditions" : [
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "margin" : {
+          "k" : 2,
+          "of" : {
+           "kind" : "STDDEV",
+           "n" : 20,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          },
+          "sign" : "MINUS"
+         },
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "LT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 1,
+        "links" : {
+         "margin.k" : {
+          "terms" : [
+           {
+            "axis" : "$EntryK",
+            "sign" : 1
+           }
+          ]
+         },
+         "margin.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         },
+         "right.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       },
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "RSI",
+          "n" : 14,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "LT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 35
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 2,
+        "links" : {
+         "left.n" : {
+          "terms" : [
+           {
+            "axis" : "$RsiLength",
+            "sign" : 1
+           }
+          ]
+         },
+         "right.const" : {
+          "terms" : [
+           {
+            "axis" : "$RsiBuy",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       },
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "VOLUME",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "margin" : {
+          "k" : 0.7,
+          "of" : {
+           "kind" : "AVERAGE",
+           "n" : 20,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          },
+          "sign" : "PLUS"
+         },
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 3,
+        "links" : {
+         "margin.k" : {
+          "terms" : [
+           {
+            "axis" : "$VolumeK",
+            "sign" : 1
+           }
+          ]
+         },
+         "margin.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "id" : 1,
+      "note" : "Far below the average, RSI low, volume not thin",
+      "signalType" : "LongOpen"
+     },
+     {
+      "conditions" : [
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "AT_ENTRY",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "x" : {
+           "kind" : "CLOSE",
+           "n" : null,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          }
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 1
+       },
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "margin" : {
+          "k" : 2,
+          "of" : {
+           "kind" : "STDDEV",
+           "n" : 20,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          },
+          "sign" : "PLUS"
+         },
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 2,
+        "links" : {
+         "margin.k" : {
+          "terms" : [
+           {
+            "axis" : "$ExitK",
+            "sign" : 1
+           }
+          ]
+         },
+         "margin.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         },
+         "right.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "id" : 2,
+      "note" : "Far above the average",
+      "signalType" : "LongClose"
+     },
+     {
+      "conditions" : [
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "AT_ENTRY",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null,
+          "x" : {
+           "kind" : "CLOSE",
+           "n" : null,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          }
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 0
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 1
+       },
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "margin" : {
+          "k" : 0.5,
+          "of" : {
+           "kind" : "STDDEV",
+           "n" : 20,
+           "offset" : 0,
+           "tf" : "RUN",
+           "value" : null
+          },
+          "sign" : "PLUS"
+         },
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "SMA",
+          "n" : 20,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 2,
+        "links" : {
+         "margin.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         },
+         "right.n" : {
+          "terms" : [
+           {
+            "axis" : "$Length",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       },
+       {
+        "condition" : {
+         "left" : {
+          "kind" : "RSI",
+          "n" : 14,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "CONST",
+          "n" : null,
+          "offset" : null,
+          "tf" : null,
+          "value" : 65
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        },
+        "id" : 3,
+        "links" : {
+         "left.n" : {
+          "terms" : [
+           {
+            "axis" : "$RsiLength",
+            "sign" : 1
+           }
+          ]
+         },
+         "right.const" : {
+          "terms" : [
+           {
+            "axis" : "$RsiSell",
+            "sign" : 1
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "id" : 3,
+      "note" : "Above the average by 0.5 standard deviation and RSI high",
+      "signalType" : "LongClose"
+     }
+    ],
+    "axes" : [
+     {
+      "kind" : "LENGTH",
+      "max" : 20,
+      "min" : 20,
+      "name" : "$Length",
+      "note" : "Bars of the average, the standard deviation and the average volume. Fixed; to optimize try 10 to 50 (step 5: only stored SMA lengths work)",
+      "step" : 5,
+      "value" : 20
+     },
+     {
+      "kind" : "CONST",
+      "max" : 2,
+      "min" : 2,
+      "name" : "$EntryK",
+      "note" : "Buy below the average minus this many standard deviations. Fixed; to optimize try 1.5 to 3",
+      "step" : 0.25,
+      "value" : 2
+     },
+     {
+      "kind" : "CONST",
+      "max" : 2,
+      "min" : 2,
+      "name" : "$ExitK",
+      "note" : "Sell above the average plus this many standard deviations. Fixed; to optimize try 1 to 3",
+      "step" : 0.25,
+      "value" : 2
+     },
+     {
+      "kind" : "LENGTH",
+      "max" : 14,
+      "min" : 14,
+      "name" : "$RsiLength",
+      "note" : "RSI length. Fixed; to optimize try 7 to 21",
+      "step" : 1,
+      "value" : 14
+     },
+     {
+      "kind" : "CONST",
+      "max" : 35,
+      "min" : 35,
+      "name" : "$RsiBuy",
+      "note" : "Buy only when RSI is below this. Fixed; to optimize try 25 to 40",
+      "step" : 5,
+      "value" : 35
+     },
+     {
+      "kind" : "CONST",
+      "max" : 65,
+      "min" : 65,
+      "name" : "$RsiSell",
+      "note" : "The early sell needs RSI above this. Fixed; to optimize try 60 to 75",
+      "step" : 5,
+      "value" : 65
+     },
+     {
+      "kind" : "CONST",
+      "max" : 0.7,
+      "min" : 0.7,
+      "name" : "$VolumeK",
+      "note" : "Buy only when volume is above this share of its average. Fixed; to optimize try 0.5 to 1.5",
+      "step" : 0.1,
+      "value" : 0.7
+     }
+    ],
+    "constraints" : [ ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: close is below SMA 20 − 2 × standard deviation (20) (Length = 20, EntryK = 2) and RSI 14 is below 35 (RsiLength = 14, RsiBuy = 35) and volume is above 0.7 × average volume (20) (VolumeK = 0.7)",
+      "R2 Sell: a long is open and close is above SMA 20 + 2 × standard deviation (20) (Length = 20, ExitK = 2)",
+      "R3 Sell: a long is open and close is above SMA 20 + 0.5 × standard deviation (20) (Length = 20) and RSI 14 is above 65 (RsiLength = 14, RsiSell = 65)"
+     ],
+     "conditions" : [
+      [
+       "close is below SMA 20 − 2 × standard deviation (20)",
+       "RSI 14 is below 35",
+       "volume is above 0.7 × average volume (20)"
+      ],
+      [
+       "a long is open",
+       "close is above SMA 20 + 2 × standard deviation (20)"
+      ],
+      [
+       "a long is open",
+       "close is above SMA 20 + 0.5 × standard deviation (20)",
+       "RSI 14 is above 65"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: close is below SMA 20 − 2 × standard deviation (20) and RSI 14 is below 35 and volume is above 0.7 × average volume (20)",
+       "R2 Sell: a long is open and close is above SMA 20 + 2 × standard deviation (20)",
+       "R3 Sell: a long is open and close is above SMA 20 + 0.5 × standard deviation (20) and RSI 14 is above 65"
+      ],
+      "conditions" : [
+       [
+        "close is below SMA 20 − 2 × standard deviation (20)",
+        "RSI 14 is below 35",
+        "volume is above 0.7 × average volume (20)"
+       ],
+       [
+        "a long is open",
+        "close is above SMA 20 + 2 × standard deviation (20)"
+       ],
+       [
+        "a long is open",
+        "close is above SMA 20 + 0.5 × standard deviation (20)",
+        "RSI 14 is above 65"
+       ]
+      ],
+      "rulesTab" : [
+       "close is below SMA 20 − 2 × standard deviation (20) (Length = 20, EntryK = 2) and RSI 14 is below 35 (RsiLength = 14, RsiBuy = 35) and volume is above 0.7 × average volume (20) (VolumeK = 0.7)",
+       "a long is open and close is above SMA 20 + 2 × standard deviation (20) (Length = 20, ExitK = 2)",
+       "a long is open and close is above SMA 20 + 0.5 × standard deviation (20) (Length = 20) and RSI 14 is above 65 (RsiLength = 14, RsiSell = 65)"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: close is below SMA 20 − 2 × standard deviation (20) and RSI 14 is below 35 and volume is above 0.7 × average volume (20)",
+       "R2 Sell: a long is open and close is above SMA 20 + 2 × standard deviation (20)",
+       "R3 Sell: a long is open and close is above SMA 20 + 0.5 × standard deviation (20) and RSI 14 is above 65"
+      ],
+      "conditions" : [
+       [
+        "close is below SMA 20 − 2 × standard deviation (20)",
+        "RSI 14 is below 35",
+        "volume is above 0.7 × average volume (20)"
+       ],
+       [
+        "a long is open",
+        "close is above SMA 20 + 2 × standard deviation (20)"
+       ],
+       [
+        "a long is open",
+        "close is above SMA 20 + 0.5 × standard deviation (20)",
+        "RSI 14 is above 65"
+       ]
+      ],
+      "rulesTab" : [
+       "close is below SMA 20 − 2 × standard deviation (20) (Length = 20, EntryK = 2) and RSI 14 is below 35 (RsiLength = 14, RsiBuy = 35) and volume is above 0.7 × average volume (20) (VolumeK = 0.7)",
+       "a long is open and close is above SMA 20 + 2 × standard deviation (20) (Length = 20, ExitK = 2)",
+       "a long is open and close is above SMA 20 + 0.5 × standard deviation (20) (Length = 20) and RSI 14 is above 65 (RsiLength = 14, RsiSell = 65)"
+      ],
+      "legend" : [ ]
+     }
+    }
+   }
+  },
+  {
    "id" : "rt:template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}",
    "definition" : {
     "rules" : [
