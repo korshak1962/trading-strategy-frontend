@@ -357,7 +357,7 @@ An optimizer always finds a "best" combination, even on random data. The more co
 
 **Channels tab controls**: chain table (**Level**, **Start**, **Bars**, **Direction**, **Fit-best params**, Check metrics **PnL %**, **Annual %**, **Max DD %**, **Trades**, **B&H %**, **WFE**, **regret**, **Δ**, **Node-best params**, **Verdict**); **↑ wider** / **↓ deeper** to move between levels; three cards **Fit half (Fit-best)**, **Check half (Fit-best)**, **Whole channel (Fit-best)**; a chart of one Backtest with the level's Fit-best params (Fit shaded blue, Check amber, dashed midpoint); **Apply params** puts the level's Fit-best values into the form and switches to Backtest ("⚠ parameters not verified (INCONCLUSIVE level)" when applicable). A ✂ mark = clipped by the trade start; = = same start as the previous level; a draft channel is younger than 10 bars or narrower than 5 ATR and is redrawn every bar.
 
-Banners: **Stopped early — the chain is computed from N of M combinations tested.**; **Unverified causality:** a strategy is not proven to ignore later bars; **Computed with full-recompute channels.** (old saved result; re-run to refresh); parameter-profile check **clean** or "profile period overlaps check halves — check results are not out-of-sample".
+Banners: **Stopped early — the chain is computed from N of M combinations tested.**; **Unverified causality:** a strategy is not proven to ignore later bars; parameter-profile check **clean** or "profile period overlaps check halves — check results are not out-of-sample".
 
 A case saved from such a job keeps the snapshot (badge **channels** in Saved cases). Loading it in Optimize mode shows the stored result without re-detecting ("Stored snapshot of … — the detector was not called"); **Re-detect on current data** starts a new optimization. In Backtest mode the empty results area says "The loaded case has a stored channel-stability result — switch to Optimize to view it."
 
@@ -642,7 +642,6 @@ Directly under **Ticker** and **Time Frame**: **Saved cases (n)**, collapsed by 
 - "BuyAndHoldStrategy: Buy and hold is shown with every result; it is no strategy; the case cannot run": remove it from the form, the figures of buy and hold are in every result anyway;
 - "NAME: newer version vN exists; the case keeps vM" (constructed strategies stay pinned);
 - "summary computed with the pre-2026-10 merge; re-run to refresh";
-- channel-related lines ("The saved case was computed with the old channel semantics:") meaning the stored figures came from an older channel logic; re-run to refresh.
 
 A case whose strategy was deleted loads but cannot run: red box "This case cannot run: … Remove that strategy (or load another case) to run."; the run button is disabled while that strategy is in the form.
 
