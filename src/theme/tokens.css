@@ -156,7 +156,6 @@
   --chart-next-veto: #6b7280;
   --chart-next-info: rgba(107, 114, 128, 0.85);
   --chart-next-veto-fill: rgba(107, 114, 128, 0.16);
-  --chart-next-band-fill: rgba(107, 114, 128, 0.14);
   --chart-next-slot-fill: rgba(37, 99, 235, 0.04);
   --chart-next-actual: #111827;
   --chart-next-label-bg: rgba(255, 255, 255, 0.88);
@@ -370,7 +369,6 @@
   --chart-next-veto: #9aa3b0;
   --chart-next-info: rgba(154, 163, 176, 0.85);
   --chart-next-veto-fill: rgba(154, 163, 176, 0.16);
-  --chart-next-band-fill: rgba(154, 163, 176, 0.14);
   --chart-next-slot-fill: rgba(96, 165, 250, 0.06);
   --chart-next-actual: #f3f4f6;
   --chart-next-label-bg: rgba(23, 29, 41, 0.88);

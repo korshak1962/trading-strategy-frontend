@@ -467,9 +467,7 @@ Sentences when there is no price line:
 | **no buy possible** / **no sell possible** (with a reason) | Nothing can fire on the next bar (no armed setup, a veto, …) |
 | **not estimable** (with a reason) | This strategy's decision on the next bar cannot be computed in advance; you learn it only after the bar closes. Examples: a rule uses an indicator that has no next-bar estimate (such as the Kairi index), or the last bar is cut at the end date |
 | **partly estimable: the lines come from the rules that can be estimated; not estimable — …** | Some rules of a constructed strategy give lines, one does not: the shown lines are real, but the missing rule may also act |
-| **a signal is possible at any price** | A strategy may act on the next bar but no price can be given |
 | **unavailable** | No estimate for this strategy |
-| **N/A — benchmark** | Buy-and-hold benchmark: it gives no signal in a merged run |
 | **partial: …** | The merged result misses some strategies' contribution; the text names them and whether they could add a signal or block part of the shown range |
 | **No closed bar yet — nothing to estimate from.** | — |
 | **Trading window opens <day>** | The watch's trading window has not started on the next bar |

@@ -1644,11 +1644,9 @@ export const findMinMaxPriceRange = (prices) => {
     get SELL() { return chartColor('next-sell'); },
     get VETO() { return chartColor('next-veto'); },
     get INFO() { return chartColor('next-info'); },
-    get NECESSARY() { return chartColor('next-veto'); },
     closeDash: [5, 3],
     conditionalDash: [2, 2],
     get vetoFill() { return chartColor('next-veto-fill'); },
-    get bandFill() { return chartColor('next-band-fill'); },
     get slotFill() { return chartColor('next-slot-fill'); },
     get actual() { return chartColor('next-actual'); },
     get labelBacking() { return chartColor('next-label-bg'); },
@@ -1664,7 +1662,6 @@ export const findMinMaxPriceRange = (prices) => {
     const op = NEXT_BAR_OPS[line.direction] || '';
     if (line.informational) return price;
     if (line.side === 'VETO') return `veto ${op} ${price}`;
-    if (line.category === 'NECESSARY') return `${op} ${price} possible`;
     const on = line.on === 'LOW' ? 'low ' : line.on === 'HIGH' ? 'high ' : '';
     const stop = line.on === 'LOW' && line.side === 'SELL' ? 'stop ' : `${line.side} `;
     return `${stop}${on}${op} ${price}${line.and ? '*' : ''}`;
@@ -1696,15 +1693,6 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.fillStyle = NEXT_BAR_STYLE.slotFill;
     ctx.fillRect(x0, 0, x1 - x0, plotBottom);
 
-    // NECESSARY band: shaded between A and B - "no signal inside"
-    const necessary = lines.filter(l => l.category === 'NECESSARY');
-    if (necessary.length >= 2) {
-      const ys = necessary.map(l => clampY(map.yOf(l.price)));
-      const top = Math.min(...ys);
-      const bottom = Math.max(...ys);
-      ctx.fillStyle = NEXT_BAR_STYLE.bandFill;
-      ctx.fillRect(x0, top, x1 - x0, Math.max(1, bottom - top));
-    }
     // VETO regions: from the line to the bottom (BELOW) or to the top (ABOVE) of the pane
     lines.filter(l => l.side === 'VETO').forEach(l => {
       const y = clampY(map.yOf(l.price));
@@ -1720,8 +1708,7 @@ export const findMinMaxPriceRange = (prices) => {
       const rawY = map.yOf(l.price);
       const y = clampY(rawY);
       const color = l.informational ? NEXT_BAR_STYLE.INFO
-          : l.category === 'NECESSARY' ? NEXT_BAR_STYLE.NECESSARY
-            : NEXT_BAR_STYLE[l.side] || NEXT_BAR_STYLE.INFO;
+          : NEXT_BAR_STYLE[l.side] || NEXT_BAR_STYLE.INFO;
       ctx.strokeStyle = color;
       ctx.lineWidth = l.informational ? 1 : 2;
       ctx.setLineDash(l.category === 'CONDITIONAL' || l.and ? NEXT_BAR_STYLE.conditionalDash

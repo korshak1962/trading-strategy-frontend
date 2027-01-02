@@ -22,9 +22,9 @@
 //                      partialBecause: [string | {key, displayName?, kind, reason, lines}],
 //     displayName (editor UX Stage B, B3): `<name> v<version>` of a constructed strategy; absent otherwise / older backend
 //                      lines: [TriggerLine], regions: [PriceRegion], reason, detail }
-//     kind: LINES | UNCONDITIONAL | NONE | NOT_ESTIMABLE | UNAVAILABLE | POSSIBLE_OUTSIDE_BAND | POSSIBLE_ANY_PRICE
+//     kind: LINES | UNCONDITIONAL | NONE | NOT_ESTIMABLE | UNAVAILABLE
 //   TriggerLine: { side: BUY|SELL|VETO|INFO, on: CLOSE|LOW|HIGH, direction: ABOVE|BELOW|AT_OR_ABOVE|AT_OR_BELOW,
-//                  price, fill: CLOSE|LINE, reason, category: EXACT|DERIVED|CONDITIONAL|APPROX|NECESSARY,
+//                  price, fill: CLOSE|LINE, reason, category: EXACT|DERIVED|CONDITIONAL|APPROX,
 //                  and: {on, direction, price} | null, peakTrail: {floorMax, factor} | null,
 //                  informational, source, distance, distancePct, distanceAtr, meta }
 //   PriceRegion: { side, from, to, fromInclusive, toInclusive, and }
@@ -48,10 +48,8 @@ const ts = (v) => {
 const oneOf = (v, allowed, fallback = null) => (allowed.includes(v) ? v : fallback);
 
 export const SIDES = ['BUY', 'SELL', 'VETO', 'INFO'];
-export const KINDS = [
-  'LINES', 'UNCONDITIONAL', 'NONE', 'NOT_ESTIMABLE', 'UNAVAILABLE', 'POSSIBLE_OUTSIDE_BAND', 'POSSIBLE_ANY_PRICE',
-];
-export const CATEGORIES = ['EXACT', 'DERIVED', 'CONDITIONAL', 'APPROX', 'NECESSARY'];
+export const KINDS = ['LINES', 'UNCONDITIONAL', 'NONE', 'NOT_ESTIMABLE', 'UNAVAILABLE'];
+export const CATEGORIES = ['EXACT', 'DERIVED', 'CONDITIONAL', 'APPROX'];
 const DIRECTIONS = ['ABOVE', 'BELOW', 'AT_OR_ABOVE', 'AT_OR_BELOW'];
 const ONS = ['CLOSE', 'LOW', 'HIGH'];
 
