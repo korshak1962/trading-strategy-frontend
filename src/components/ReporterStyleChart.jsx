@@ -513,7 +513,7 @@ const ReporterStyleChart = ({
       .filter((tc) => selectedSignals.some((signal) => signal.type === tc.signalType))),
   [data, selectedMs, selectedSignals]);
   const selectedRecorded = useMemo(() => selectedSignals.flatMap((signal) => (
-    recordedChannels(data?.channels, signal).map((g) => recordedLines(g, signal.date, data?.prices)))), [data, selectedSignals]);
+    recordedChannels(data?.channels, signal).map((g) => recordedLines(g, signal.date)))), [data, selectedSignals]);
   // Everything else - a bar without a signal, a signal nothing was recorded for - asks the detection
   const everySignalRead = selectedSignals.length > 0 && selectedSignals.every((signal) => (
     selectedTradeChannels.some((tc) => tc.signalType === signal.type) || recordedChannels(data?.channels, signal).length > 0));
@@ -1119,40 +1119,6 @@ const ReporterStyleChart = ({
     return index >= 0 ? index : null;
   }, [signalAt, barIndexByMs, barsSelectable, getPlotRect, barIndexAtX]);
 
-  // The reason text shown under the price chart once a signal is clicked. The backend already writes a
-  // precise, factual explanation into every Signal's own comment (which channel/bars produced
-  // it - see Utils.createSignal call sites in CausalChannelBreakoutStrategy) - that IS the reason
-  // this signal was generated, so show it verbatim rather than re-deriving something looser.
-  // Appends a plain-language note when the channel that explains this signal ends well before the
-  // signal's own date - entryChild for an Open (the walk-forward "entry backlog":
-  // checkForNewEntry only runs once the previous position closes, so a confirmed-but-not-yet-
-  // recognized pattern can sit unclaimed a long time) or resumptionLeg for a Close (B.7: the exit
-  // only fires once that recovery leg is itself confirmed, which can lag well behind where it
-  // visibly completed) - since the channels drawn will sit correspondingly far from the signal
-  // marker on the timeline, which is otherwise easy to mistake for the channels being wrong or
-  // missing entirely.
-  const getSignalReasonText = useCallback((signal, tradeIndex) => {
-    if (!signal) return null;
-    // Stage B: the plain-English twin (displayComment) when the backend sends one, not cut
-    let text = signal.displayComment || signal.comment || `${signal.type} signal.`;
-
-    const isOpen = signal.type.endsWith('Open');
-    const relevantRole = isOpen ? 'entryChild' : 'resumptionLeg';
-    const relevantChannel = (data?.channels || [])
-      .find(g => g.tradeIndex === tradeIndex && g.role === relevantRole);
-    if (relevantChannel) {
-      const channelEnd = parseExchangeTs(relevantChannel.channel.endDate).getTime();
-      const gapDays = Math.round((parseExchangeTs(signal.date).getTime() - channelEnd) / (1000 * 60 * 60 * 24));
-      if (gapDays > 3) {
-        const why = isOpen
-          ? 'the strategy only looks for a new entry once the previous position closes, so an already-confirmed pattern can sit unclaimed for a while'
-          : 'the exit only fires once this recovery is itself confirmed, which can lag well behind where it visibly completed';
-        text += ` (The highlighted channels end ${gapDays} days before this signal - ${why}, so you may need to zoom out to see both together.)`;
-      }
-    }
-    return text;
-  }, [data]);
-
   // Focus (watch deep link): runs after the reset-on-new-result effect above, so it wins for the
   // same result. Zooms on the focus bar with context and selects its signal like a click would.
   useEffect(() => {
@@ -1171,7 +1137,8 @@ const ReporterStyleChart = ({
 
   const selectedReasons = selectedSignals.map(signal => ({
     type: signal.type,
-    text: getSignalReasonText(signal, signalTradeIndexMap.get(signalKey(signal))),
+    // the backend's own explanation as is, its plain-English twin (displayComment) when it sends one
+    text: signal.displayComment || signal.comment || `${signal.type} signal.`,
   }));
   const selectedChecklist = useMemo(
     () => (selectedMs === null ? NONE : checklistAt(checklistModel, selectedMs, selectedSignals)),

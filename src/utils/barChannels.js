@@ -4,9 +4,7 @@
 // which channel the strategy read on that bar, as known then. Pure functions; the fetch is in
 // hooks/useBarChannels.js, the drawing in ChartDrawingUtils.js drawBarChannels.
 //
-// Which tree a strategy reads on bar t:
-//   - constructed strategies and ChannelQuartile: the tree after bar t-1, its lines extended to t;
-//   - CausalChannelBreakout: the tree after bar t itself (it trades the confirmation at t's close).
+// On bar t a strategy reads the tree after bar t-1, its lines extended to t.
 // Every read is a level counted from the deepest confirmed channel that is at least `minAge` bars
 // old: 0 = that channel, 1 = its parent, 2 = its grandparent.
 
@@ -16,20 +14,15 @@ import { runFields } from '../components/strategyConstructor/strategyNumbers';
 import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle, withBestValues } from './channelLayer';
 import { isIntraday, isLongerTimeframe } from '../api/timeframes';
 
-const AFTER_BAR_STRATEGY = 'CausalChannelBreakoutStrategy';
 const QUARTILE_STRATEGY = 'ChannelQuartileStrategy';
 // The strategy's own default when the request leaves the parameter out
 const QUARTILE_MIN_SPAN = 30;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-/** True when the strategy of `source` decides on bar t with the channels after t (not after t-1). */
-export const readsAfterBar = (source) => source?.strategy === AFTER_BAR_STRATEGY;
-
 /**
  * The detection end date that gives the channels `source`'s strategy saw on bar `barIndex`.
- * Class strategies: the date of the bar before (or of the bar itself, see readsAfterBar); bars are
- * filtered by date <= end. Constructed strategies: the bar's own opening time stamp - their bars
+ * Class strategies: the date of the bar before; bars are filtered by date <= end. Constructed strategies: the bar's own opening time stamp - their bars
  * count only once closed at that moment, so the selected bar (and the period it is in, for a channel
  * longer than the run) is left out, and an evening session that settles after midnight is not.
  * @param {Object} source
@@ -40,7 +33,7 @@ export const readsAfterBar = (source) => source?.strategy === AFTER_BAR_STRATEGY
 export const channelEndDate = (source, prices, barIndex) => {
   const bar = prices?.[barIndex];
   if (!source || !bar) return null;
-  if (isConstructedSource(source) || readsAfterBar(source)) return bar.date;
+  if (isConstructedSource(source)) return bar.date;
   return prices[barIndex - 1]?.date ?? null;
 };
 
@@ -190,10 +183,10 @@ export const extendLine = (points, bars, logPrice, date) => {
 /**
  * What the strategy read: per read the channel with its lines up to the selected bar, or `missing`
  * (the words to show). Several reads that meet on one channel give one entry.
- * @param {{source: Object, reads: Array, channels: Array, currentId: string|null, barDate: string}} p
+ * @param {{reads: Array, channels: Array, currentId: string|null, barDate: string}} p
  * @returns {Array<{level, channel?, upper?, lower?, deeperTooYoung?, missing?}>}
  */
-export const readChannels = ({ source, reads, channels, currentId, barDate }) => {
+export const readChannels = ({ reads, channels, currentId, barDate }) => {
   const chain = currentChain(channels, currentId);
   const out = [];
   const add = (entry) => {
@@ -209,7 +202,7 @@ export const readChannels = ({ source, reads, channels, currentId, barDate }) =>
     const channel = chain[base + level];
     if (!channel) { add({ level, missing: `No ${levelName(level)} on this bar` }); return; }
     const bars = channel.endBarIndex - channel.startBarIndex;
-    const line = (points) => (readsAfterBar(source) ? points || [] : extendLine(points, bars, channel.logPrice !== false, barDate));
+    const line = (points) => extendLine(points, bars, channel.logPrice !== false, barDate);
     add({
       level, channel, deeperTooYoung: base > 0, upper: line(channel.upperPoints), lower: line(channel.lowerPoints),
     });
@@ -217,42 +210,26 @@ export const readChannels = ({ source, reads, channels, currentId, barDate }) =>
   return out;
 };
 
-const minute = (d) => String(d || '').slice(0, 16);
-
-const BREAKOUT_ROLES = { LongOpen: ['parent', 'entryChild'], LongClose: ['resumptionLeg'] };
 const QUARTILE_ROLES = { LongOpen: ['refAtEntry', 'parent', 'grandparent'], LongClose: ['refAtExit'] };
 
 /**
  * The channels a class strategy recorded for `signal` (data.channels {tradeIndex, role, channel}):
  * a buy's entry channels or a sell's exit channel, never those of the trade's other end. The signal's
- * own text names its channel (by dates or by bar numbers), so the match holds in a merged run too,
+ * own text names its channel by bar numbers, so the match holds in a merged run too,
  * where the chart's trade numbers are not the strategy's.
- * @returns {Array<{role: string, channel: Object, extend: boolean}>} [] = none recorded
+ * @returns {Array<{role: string, channel: Object}>} [] = none recorded
  */
 export const recordedChannels = (groups, signal) => {
   const text = signal?.comment || '';
   const list = (groups || []).filter((g) => g?.channel);
-  const breakout = text.startsWith('CausalChannelBreakout');
-  const roles = (breakout ? BREAKOUT_ROLES : text.startsWith('ChannelQuartile') ? QUARTILE_ROLES : {})[signal?.type];
-  if (!roles) return [];
-  let named;
-  if (breakout) {
-    named = (g) => text.includes(`[${minute(g.channel.startDate)} to ${minute(g.channel.endDate)}]`);
-  } else {
-    const ref = /ref=\[(\d+),(\d+)\]/.exec(text);
-    if (!ref) return [];
-    named = (g) => g.channel.startBarIndex === Number(ref[1]) && g.channel.endBarIndex === Number(ref[2]);
-  }
-  // Trades can share a channel (the same falling leg under two parents): a breakout buy names both
-  const keys = breakout ? roles : roles.slice(0, 1);
-  const of = (tradeIndex, role) => list.find((g) => g.tradeIndex === tradeIndex && g.role === role);
-  const hit = list.find((g) => keys.every((role) => {
-    const x = of(g.tradeIndex, role);
-    return x && named(x);
-  }));
+  const roles = text.startsWith('ChannelQuartile') ? QUARTILE_ROLES[signal?.type] : null;
+  const ref = /ref=\[(\d+),(\d+)\]/.exec(text);
+  if (!roles || !ref) return [];
+  const hit = list.find((g) => g.role === roles[0]
+    && g.channel.startBarIndex === Number(ref[1]) && g.channel.endBarIndex === Number(ref[2]));
   if (!hit) return [];
-  return roles.map((role) => of(hit.tradeIndex, role))
-    .filter(Boolean).map(({ role, channel }) => ({ role, channel, extend: !breakout }));
+  return roles.map((role) => list.find((g) => g.tradeIndex === hit.tradeIndex && g.role === role))
+    .filter(Boolean).map(({ role, channel }) => ({ role, channel }));
 };
 
 /** Price of a line at its last point, or null. */
@@ -270,45 +247,20 @@ export const channelTfName = (source, runTimeFrame) => {
 const ROLE = {
   refAtEntry: { level: 0, title: 'Reference channel at the entry' },
   refAtExit: { level: 0, title: 'Reference channel at the exit' },
-  entryChild: { level: 0, title: 'Falling channel the entry waited for' },
-  resumptionLeg: { level: 0, title: 'Recovery channel the exit waited for' },
   parent: { level: 1, title: 'Parent channel' },
   grandparent: { level: 2, title: 'Grandparent channel' },
 };
 
-// A line from its anchor and slope, one point per bar of the channel: CausalChannelBreakout records
-// its channels without ready points. The bar numbers count from the run's first bar.
-const linePoints = (channel, line, prices) => {
-  if (!line || !isNum(line.anchorPrice) || !isNum(line.slope)) return [];
-  const shift = (prices || []).findIndex((p) => p.date === channel.startDate) - channel.startBarIndex;
-  const out = [];
-  for (let bar = channel.startBarIndex; bar <= channel.endBarIndex; bar += 1) {
-    const date = prices?.[bar + shift]?.date;
-    const step = line.slope * (bar - line.anchorBarIndex);
-    if (date) out.push({ date, price: channel.logPrice !== false ? line.anchorPrice * Math.exp(step) : line.anchorPrice + step });
-  }
-  return out;
-};
-
-/**
- * A recorded channel ready to draw and to list. ChannelQuartile records its channel as of the bar
- * before and reads it extended to the signal bar (`extend`); CausalChannelBreakout reads finished
- * channels, drawn where they were.
- */
-export const recordedLines = ({ role, channel, extend }, barDate, prices) => {
-  const bars = channel.endBarIndex - channel.startBarIndex;
-  const line = (points, trend) => {
-    const pts = points?.length > 1 ? points : linePoints(channel, trend, prices);
-    return extend ? extendLine(pts, bars, channel.logPrice !== false, barDate) : pts;
-  };
+/** A recorded channel ready to draw and to list: recorded as of the bar before, its lines extended to the signal bar. */
+export const recordedLines = ({ role, channel }, barDate) => {
+  const line = (points) => extendLine(points, channel.endBarIndex - channel.startBarIndex, channel.logPrice !== false, barDate);
   return {
     title: ROLE[role]?.title || 'Channel',
     level: ROLE[role]?.level ?? 0,
     direction: channel.direction,
     startDate: channel.startDate,
-    endDate: extend || channel.endDate === barDate ? null : channel.endDate,
-    upper: line(channel.upperPoints, channel.upper),
-    lower: line(channel.lowerPoints, channel.lower),
+    upper: line(channel.upperPoints),
+    lower: line(channel.lowerPoints),
   };
 };
 

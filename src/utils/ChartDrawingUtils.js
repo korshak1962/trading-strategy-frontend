@@ -777,12 +777,8 @@ export const findMinMaxPriceRange = (prices) => {
   /**
    * Pairs LongOpen/LongClose and ShortOpen/ShortClose signals chronologically into trades and
    * assigns each a 0-based tradeIndex - closed trades first, in the order they closed, then any
-   * still-open trade last. Mirrors the backend's own tradeIndex assignment (see
-   * CausalChannelBreakoutStrategy.buildInvolvedChannels: closedTradeRefs appended in chronological
-   * close order, then openTradeRefs), which is safe to rely on exactly because both sides share
-   * the same "one open position at a time" invariant that strategy is built on - relevant since
-   * this mapping is what lets a clicked signal find its own channels even when they're dated far
-   * from the signal itself (see the walk-forward "entry backlog" behavior).
+   * still-open trade last. Mirrors the backend's own tradeIndex assignment, which is safe to rely
+   * on because both sides hold one open position at a time.
    * Returns a Map from {@link signalKey} to tradeIndex.
    */
   export const deriveSignalTradeIndex = (signals) => {
@@ -951,7 +947,7 @@ export const findMinMaxPriceRange = (prices) => {
   };
   
   // Validated categorical palette, fixed order - see the dataviz skill's references/palette.md;
-  // tokens --chart-channel-1..8 (hex; the dark set brightens the darkest hues). Colors a trade's parent/entryChild/resumptionLeg trio together so
+  // tokens --chart-channel-1..8 (hex; the dark set brightens the darkest hues). Colors a trade's channels together so
   // adjacent/overlapping trades' channels are visually distinguishable, instead of every channel
   // drawing in one indistinguishable blue. Cycles past 8 trades (acceptable here since trades are
   // temporally ordered and rarely visually adjacent that many apart, unlike a fixed-category
@@ -1019,7 +1015,7 @@ export const findMinMaxPriceRange = (prices) => {
   // visibleTradeChannels picks the ones of the visible window, at most 60): on each trade bar the
   // channel its channel condition read - the node as known at the previous bar, lines from the
   // node's start to the signal bar - ending in a tick across the channel on the signal bar. Colour
-  // per trade (as the per-trade channels of CausalChannelBreakout); a channel longer than the run
+  // per trade (colorForTradeIndex); a channel longer than the run
   // is thicker (as "Also detect on" in the Indicators Chart). With a clicked trade, its channels
   // are emphasized and the others dimmed. Lines before the first drawn bar run off the plot's left
   // edge (clipped by the canvas).
@@ -1700,7 +1696,7 @@ export const findMinMaxPriceRange = (prices) => {
     ctx.fillStyle = NEXT_BAR_STYLE.slotFill;
     ctx.fillRect(x0, 0, x1 - x0, plotBottom);
 
-    // NECESSARY band (CausalChannelBreakout): shaded between A and B - "no signal inside"
+    // NECESSARY band: shaded between A and B - "no signal inside"
     const necessary = lines.filter(l => l.category === 'NECESSARY');
     if (necessary.length >= 2) {
       const ys = necessary.map(l => clampY(map.yOf(l.price)));

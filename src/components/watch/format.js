@@ -125,8 +125,8 @@ export const CODE_TEXT = {
   MODE_INVALID: 'Choose a mode.',
   ENTRY_DATE_OUT_OF_RANGE: 'The entry date must be on or before the exchange\'s today and inside the case\'s data range.',
   ENTRY_PRICE_INVALID: 'The entry price must be a positive number.',
-  NO_EXIT_SOURCE_FOR_SEEDED_POSITION: 'No strategy of the case can exit a position you already hold '
-    + '(CausalChannelBreakout does not exit an adopted position). Add an exit strategy or a stop to the case.',
+  NO_EXIT_SOURCE_FOR_SEEDED_POSITION: 'No strategy of the case can exit a position you already hold. '
+    + 'Add an exit strategy or a stop to the case.',
   NAME_TOO_LONG: 'The name is too long (at most 128 characters).',
   WATCH_NOT_FOUND: 'The watch no longer exists.',
   STATUS_INVALID: 'Invalid status.',
@@ -139,7 +139,6 @@ export const CODE_TEXT = {
   // create warnings
   RECONCILE: 'The case was adjusted to the current strategies.',
   SHORT_WARMUP: 'Short warm-up before the trading window.',
-  CCB_NOT_EXIT_SOURCE: 'CausalChannelBreakout does not take part in exiting the seeded position.',
   ENTRY_PRICE_OUTSIDE_BAR: 'The entry price is outside the bar\'s low..high — a typo?',
   EXITED_BEFORE_LINK: 'The strategy would already have sold since your entry: the watch is FLAT and waits for a new entry.',
   ENTERED_ON_LINK_DAY: 'The model entered on today\'s bar; you will be told about the exit.',

@@ -17,7 +17,7 @@ import { timeframeLabel } from '../api/timeframes';
 import { confirmPairOfParams, confirmParams } from '../components/strategyConstructor/channelConfirmUnits';
 
 /** Strategy classes that read channels (ChannelSemanticsSupport.dependsOnChannels on the backend). */
-export const CHANNEL_STRATEGIES = Object.freeze(['ChannelQuartileStrategy', 'CausalChannelBreakoutStrategy']);
+export const CHANNEL_STRATEGIES = Object.freeze(['ChannelQuartileStrategy']);
 
 export const isChannelStrategy = (name) => CHANNEL_STRATEGIES.includes(name);
 
@@ -137,9 +137,7 @@ export const isConstructedKey = (name) => typeof name === 'string' && name.start
 /** Bar set of POST /api/channels/detect: the strategies' stored bars, or the conditions' own bars. */
 export const BAR_SET = Object.freeze({ STRATEGY: 'STRATEGY', CONSTRUCTED: 'CONSTRUCTED' });
 
-const STRATEGY_SHORT = Object.freeze({
-  ChannelQuartileStrategy: 'ChannelQuartile', CausalChannelBreakoutStrategy: 'CausalChannelBreakout',
-});
+const STRATEGY_SHORT = Object.freeze({ ChannelQuartileStrategy: 'ChannelQuartile' });
 
 /** "Week channel"; with `before` "Week channel as of the week before" (a channel longer than the run). */
 export const channelTimeframeTitle = (tf, before) => {

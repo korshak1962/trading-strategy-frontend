@@ -41,6 +41,11 @@ describe('resolveChannelSources', () => {
     expect(list[0]).toMatchObject({ barSet: 'STRATEGY', strategy: 'ChannelQuartileStrategy', label: 'ChannelQuartile' });
   });
 
+  it('a class the page has no name for (an older server) keeps the label of the server', () => {
+    const other = { ...classSource, strategyKey: 'RemovedStrategy', label: 'RemovedStrategy · Day' };
+    expect(resolveChannelSources({ chartDataDTO: { channelSources: [other] } }, null)[0].label).toBe('RemovedStrategy · Day');
+  });
+
   it('no channel strategy: no source', () => {
     expect(resolveChannelSources({ chartDataDTO: {} }, { strategyNameToParams: { 'Constructed:1@1': {} } })).toEqual([]);
   });

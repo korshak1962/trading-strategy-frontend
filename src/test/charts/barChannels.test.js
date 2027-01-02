@@ -13,7 +13,6 @@ vi.mock('../../api/channelApi', async (original) => ({ ...(await original()), de
 
 const structure = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, logPrice: true };
 const quartile = { strategy: 'ChannelQuartileStrategy', strategyKey: 'ChannelQuartileStrategy', barSet: 'STRATEGY', timeFrame: 'DAY', structure };
-const breakout = { ...quartile, strategy: 'CausalChannelBreakoutStrategy', strategyKey: 'CausalChannelBreakoutStrategy' };
 const day = { strategy: 'Mine', strategyKey: 'Constructed:63@4', barSet: 'CONSTRUCTED', timeFrame: 'DAY', channelTimeFrame: 'DAY', structure, depths: [0, 1] };
 const week = { ...day, channelTimeFrame: 'WEEK', depths: [0] };
 const prices = ['2024-01-04T09:00:00', '2024-01-05T09:00:00', '2024-01-08T09:00:00'].map((date) => ({ date }));
@@ -25,9 +24,8 @@ const channel = (id, parentId, start, end, extra = {}) => ({
 });
 
 describe('which channels a strategy saw on a bar (no look-ahead)', () => {
-  it('a class strategy reads the bar before, the breakout strategy the bar itself', () => {
+  it('a class strategy reads the bar before', () => {
     expect(channelEndDate(quartile, prices, 2)).toBe('2024-01-05T09:00:00');
-    expect(channelEndDate(breakout, prices, 2)).toBe('2024-01-08T09:00:00');
   });
 
   it('a constructed source is asked at the opening of the bar: the bar and its week are still open', () => {
@@ -132,7 +130,7 @@ describe('a channel line in a comparison', () => {
 
 describe('reading the channel', () => {
   const channels = [channel('r', null, 0, 100), channel('p', 'r', 40, 100), channel('c', 'p', 90, 100), channel('old', 'r', 0, 39)];
-  const read = (reads, source = day, list = channels, currentId = 'c') => readChannels({ source, reads, channels: list, currentId, barDate: 'x' });
+  const read = (reads, list = channels, currentId = 'c') => readChannels({ reads, channels: list, currentId, barDate: 'x' });
 
   it('walks from the current channel to its parents', () => {
     expect(currentChain(channels, 'c').map((c) => c.id)).toEqual(['c', 'p', 'r']);
@@ -146,17 +144,16 @@ describe('reading the channel', () => {
   });
 
   it('says so when there is nothing to draw', () => {
-    expect(read([{ level: 0, minAge: 0 }], day, [], null)).toEqual([{ level: 0, missing: 'No current channel on this bar' }]);
+    expect(read([{ level: 0, minAge: 0 }], [], null)).toEqual([{ level: 0, missing: 'No current channel on this bar' }]);
     expect(read([{ level: 0, minAge: 200 }])[0].missing).toContain('at least 200 bars old');
     expect(read([{ level: 2, minAge: 60 }])[0].missing).toBe('No grandparent channel on this bar');
   });
 
-  it('extends the lines by one bar, except for a strategy that reads the bar itself', () => {
+  it('extends the lines by one bar', () => {
     const one = channel('c', null, 98, 100);
-    const [before] = read([{ level: 0, minAge: 0 }], day, [one]);
+    const [before] = read([{ level: 0, minAge: 0 }], [one]);
     expect(before.upper).toHaveLength(3);
     expect(before.upper[2]).toEqual({ date: 'x', price: expect.closeTo(133.1, 9) });
-    expect(read([{ level: 0, minAge: 0 }], breakout, [one])[0].upper).toBe(one.upperPoints);
     expect(extendLine([{ price: 10 }, { price: 14 }], 2, false, 'x')[2].price).toBe(16);
   });
 
@@ -186,33 +183,11 @@ describe('channels recorded for a class strategy signal', () => {
     expect(roles('LongOpen', 'R1 LongOpen: close > SMA')).toEqual([]);
   });
 
-  it('CausalChannelBreakout: two trades on one falling leg are told apart by the parent', () => {
-    const leg = ['2023-07-27T12:00:00', '2023-10-27T14:00:00'];
-    const groups = [
-      g(0, 'parent', 5, 60, ['2023-01-05T10:00:00', '2023-12-08T10:00:00']), g(0, 'entryChild', 20, 40, leg),
-      g(1, 'parent', 0, 40, ['2023-01-03T10:00:00', '2023-10-27T14:00:00']), g(1, 'entryChild', 20, 40, leg),
-      g(1, 'resumptionLeg', 40, 80, ['2023-10-27T14:00:00', '2024-03-01T10:00:00']),
-    ];
-    const open = { type: 'LongOpen', comment: 'CausalChannelBreakout entry: down-child [2023-07-27T12:00 to 2023-10-27T14:00] confirmed by x under up-parent [2023-01-03T10:00 to 2023-10-27T14:00]' };
-    expect(recordedChannels(groups, open).map((r) => r.channel)).toEqual([groups[2].channel, groups[3].channel]);
-    const close = { type: 'LongClose', comment: 'CausalChannelBreakout exit: resumption leg [2023-10-27T14:00 to 2024-03-01T10:00] confirmed' };
-    expect(recordedChannels(groups, close).map((r) => r.role)).toEqual(['resumptionLeg']);
-  });
-
-  it('a Quartile channel is extended to the signal bar, a finished breakout leg is not', () => {
+  it('the recorded channel is extended to the signal bar', () => {
     const c = channel('x', null, 0, 2, { endDate: '2024-01-05T09:00:00' });
-    expect(recordedLines({ role: 'refAtExit', channel: c, extend: true }, '2024-01-08T09:00:00')).toMatchObject({ endDate: null });
-    expect(recordedLines({ role: 'refAtExit', channel: c, extend: true }, '2024-01-08T09:00:00').upper).toHaveLength(3);
-    expect(recordedLines({ role: 'entryChild', channel: c }, '2024-01-08T09:00:00')).toMatchObject({ endDate: '2024-01-05T09:00:00' });
-    expect(recordedLines({ role: 'entryChild', channel: c }, '2024-01-08T09:00:00').upper).toHaveLength(2);
-  });
-
-  it('a channel recorded without points is drawn from its line', () => {
-    const line = { anchorBarIndex: 0, anchorPrice: 100, slope: Math.log(1.1) };
-    const c = { ...channel('x', null, 0, 1, { startDate: prices[0].date, endDate: prices[1].date, upperPoints: [], lowerPoints: [] }), upper: line, lower: line };
-    const { upper } = recordedLines({ role: 'entryChild', channel: c }, prices[2].date, prices);
-    expect(upper.map((p) => p.date)).toEqual([prices[0].date, prices[1].date]);
-    expect(upper[1].price).toBeCloseTo(110, 9);
+    const out = recordedLines({ role: 'refAtExit', channel: c }, '2024-01-08T09:00:00');
+    expect(out).toMatchObject({ title: 'Reference channel at the exit', level: 0 });
+    expect(out.upper).toHaveLength(3);
   });
 });
 
