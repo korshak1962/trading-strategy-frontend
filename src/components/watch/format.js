@@ -91,8 +91,8 @@ export const MODE_LABELS = {
 };
 export const modeLabel = (m) => MODE_LABELS[m] || m || '—';
 
-// WatchNotificationKind. INFO: an informational notice without a new signal - e.g. "Channel
-// semantics changed: signals were re-baselined" after the switch to incremental channels.
+// WatchNotificationKind. INFO: an informational notice without a new signal - e.g. "Conditions
+// not evaluated: interest rate missing".
 export const NOTIFICATION_KIND_LABEL = {
   SIGNALS: 'New signal',
   RETRACTED: 'Signal withdrawn',

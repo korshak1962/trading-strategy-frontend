@@ -11,18 +11,14 @@
 import { channelReadsOf } from './channelOperand';
 import { confirmPairOfParams, effectiveConfirm, runConfirmOf, sameConfirm } from '../components/strategyConstructor/channelConfirmUnits';
 import { runFields } from '../components/strategyConstructor/strategyNumbers';
-import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle, withBestValues } from './channelLayer';
+import { isConstructedSource, channelFetchTimeFrame, channelTimeframeTitle } from './channelLayer';
 import { isIntraday, isLongerTimeframe } from '../api/timeframes';
-
-const QUARTILE_STRATEGY = 'ChannelQuartileStrategy';
-// The strategy's own default when the request leaves the parameter out
-const QUARTILE_MIN_SPAN = 30;
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /**
  * The detection end date that gives the channels `source`'s strategy saw on bar `barIndex`.
- * Class strategies: the date of the bar before; bars are filtered by date <= end. Constructed strategies: the bar's own opening time stamp - their bars
+ * A source on the stored bars: the date of the bar before; bars are filtered by date <= end. Constructed strategies: the bar's own opening time stamp - their bars
  * count only once closed at that moment, so the selected bar (and the period it is in, for a channel
  * longer than the run) is left out, and an evening session that settles after midnight is not.
  * @param {Object} source
@@ -57,7 +53,7 @@ export const channelBarBack = (bars, barDate, offset) => {
   return own[own.length - 1 + offset]?.date ?? null;
 };
 
-/** `Constructed:63@4` -> {id: 63, version: 4}; null for anything else (a draft, a class strategy). */
+/** `Constructed:63@4` -> {id: 63, version: 4}; null for anything else (a draft). */
 export const parseConstructedKey = (key) => {
   const m = /^Constructed:(\d+)@(\d+)$/.exec(key || '');
   return m ? { id: Number(m[1]), version: Number(m[2]) } : null;
@@ -75,7 +71,7 @@ const uniqueReads = (reads) => {
   }).sort((a, b) => (b.offset || 0) - (a.offset || 0) || a.level - b.level || a.minAge - b.minAge);
 };
 
-/** The reads of a constructed source without its definition: its depths, no minimum age. */
+/** The reads of a source without a definition: its depths, no minimum age. */
 export const readsFromDepths = (source) => uniqueReads(
   (Array.isArray(source?.depths) && source.depths.length > 0 ? source.depths : [0]).map((level) => ({ level, minAge: 0 })));
 
@@ -109,19 +105,15 @@ export const readsFromDefinition = (definition, source) => {
   return reads.length > 0 ? uniqueReads(reads) : readsFromDepths(source);
 };
 
-/** The reads of a class channel strategy, from the run's parameters. */
-export const readsFromParams = (source, params) => {
-  if (source?.strategy !== QUARTILE_STRATEGY) return [{ level: 0, minAge: 0 }, { level: 1, minAge: 0 }];
-  const value = (name) => {
-    const p = params?.[name];
-    const v = p !== null && typeof p === 'object' ? p.value : p;
-    return v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v);
-  };
-  const minAge = value('MinFrontierBars') ?? QUARTILE_MIN_SPAN;
-  const reads = [{ level: 0, minAge }];
-  if (value('ParentDirectionReq')) reads.push({ level: 1, minAge });
-  if (value('GrandparentDirectionReq')) reads.push({ level: 2, minAge });
-  return reads;
+// The run's parameter map with the best values of an Optimize result (paramsDTO [{strategy|strategyClass, paramName, value}])
+const withBestValues = (strategyNameToParams, paramsDTO) => {
+  const map = { ...(strategyNameToParams || {}) };
+  (Array.isArray(paramsDTO) ? paramsDTO : []).forEach((p) => {
+    const name = p?.strategyClass || p?.strategy;
+    if (!name || !map[name] || !p.paramName || !isNum(p.value)) return;
+    map[name] = { ...map[name], [p.paramName]: { ...(map[name][p.paramName] || {}), value: p.value } };
+  });
+  return map;
 };
 
 /** `{name: number}` of a strategy's run parameters (`{value, min, max, step}` or plain numbers). */
@@ -131,8 +123,7 @@ export const runParamValues = (params) => Object.fromEntries(Object.entries(para
 
 /**
  * The channel sources a candle click reads: every source of the strategy picked in the source list
- * (one per channel time frame and detector settings), class ones with their `reads`, constructed ones with the
- * numbers of the run (`runParams`).
+ * (one per channel time frame and detector settings), with the numbers of the run (`runParams`).
  * @param {Object|null} [definition] the constructed strategy the result was computed from, when the result is not of a
  *   saved version (a preview): its reads are then taken from it, not from the version the key names
  */
@@ -140,7 +131,7 @@ export const barChannelSources = (sources, selectedIndex, config, paramsDTO = nu
   const picked = sources?.[selectedIndex];
   if (!picked) return [];
   const keyOf = (s) => s.strategyKey || s.strategy;
-  const params = withBestValues(config, paramsDTO)?.strategyNameToParams || {};
+  const params = withBestValues(config?.strategyNameToParams, paramsDTO);
   const withRunParams = (s) => {
     const own = params[s.strategyKey];
     return own ? { ...s, runParams: runParamValues(own) } : s;
@@ -150,7 +141,7 @@ export const barChannelSources = (sources, selectedIndex, config, paramsDTO = nu
     return definition ? { ...own, reads: readsFromDefinition(definition, own) } : own;
   };
   return sources.filter((s) => keyOf(s) === keyOf(picked))
-    .map((s) => (isConstructedSource(s) ? constructed(s) : { ...s, reads: readsFromParams(s, params[s.strategy]) }));
+    .map((s) => (isConstructedSource(s) ? constructed(s) : s));
 };
 
 /** The current channel and its ancestors, deepest first ([] = no current channel). */
@@ -210,28 +201,6 @@ export const readChannels = ({ reads, channels, currentId, barDate }) => {
   return out;
 };
 
-const QUARTILE_ROLES = { LongOpen: ['refAtEntry', 'parent', 'grandparent'], LongClose: ['refAtExit'] };
-
-/**
- * The channels a class strategy recorded for `signal` (data.channels {tradeIndex, role, channel}):
- * a buy's entry channels or a sell's exit channel, never those of the trade's other end. The signal's
- * own text names its channel by bar numbers, so the match holds in a merged run too,
- * where the chart's trade numbers are not the strategy's.
- * @returns {Array<{role: string, channel: Object}>} [] = none recorded
- */
-export const recordedChannels = (groups, signal) => {
-  const text = signal?.comment || '';
-  const list = (groups || []).filter((g) => g?.channel);
-  const roles = text.startsWith('ChannelQuartile') ? QUARTILE_ROLES[signal?.type] : null;
-  const ref = /ref=\[(\d+),(\d+)\]/.exec(text);
-  if (!roles || !ref) return [];
-  const hit = list.find((g) => g.role === roles[0]
-    && g.channel.startBarIndex === Number(ref[1]) && g.channel.endBarIndex === Number(ref[2]));
-  if (!hit) return [];
-  return roles.map((role) => list.find((g) => g.tradeIndex === hit.tradeIndex && g.role === role))
-    .filter(Boolean).map(({ role, channel }) => ({ role, channel }));
-};
-
 /** Price of a line at its last point, or null. */
 export const lineEnd = (points) => {
   const p = Array.isArray(points) && points.length > 0 ? points[points.length - 1].price : null;
@@ -242,26 +211,6 @@ export const lineEnd = (points) => {
 export const channelTfName = (source, runTimeFrame) => {
   const tf = channelFetchTimeFrame(source);
   return channelTimeframeTitle(tf, isLongerTimeframe(tf, runTimeFrame));
-};
-
-const ROLE = {
-  refAtEntry: { level: 0, title: 'Reference channel at the entry' },
-  refAtExit: { level: 0, title: 'Reference channel at the exit' },
-  parent: { level: 1, title: 'Parent channel' },
-  grandparent: { level: 2, title: 'Grandparent channel' },
-};
-
-/** A recorded channel ready to draw and to list: recorded as of the bar before, its lines extended to the signal bar. */
-export const recordedLines = ({ role, channel }, barDate) => {
-  const line = (points) => extendLine(points, channel.endBarIndex - channel.startBarIndex, channel.logPrice !== false, barDate);
-  return {
-    title: ROLE[role]?.title || 'Channel',
-    level: ROLE[role]?.level ?? 0,
-    direction: channel.direction,
-    startDate: channel.startDate,
-    upper: line(channel.upperPoints),
-    lower: line(channel.lowerPoints),
-  };
 };
 
 /** The lines to draw of useBarChannels results: {upper, lower, direction, level, longer}. */

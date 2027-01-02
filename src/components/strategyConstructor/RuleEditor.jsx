@@ -273,7 +273,7 @@ export default function RuleEditor({
             ),
             codeCaption: ruleConditionCaption(c, evalTf, axes, capOpts),
             linkedValue: (suffix) => linkedThresholdValue(c, suffix, axes),
-            // a number that cannot be linked where it stands (the position of a Channel line inside a value X) has no button
+            // a number that cannot be linked where it stands (the position of a Channel line inside an event) has no button
             renderLink: (suffix) => linkSuffixKind(suffix) && (
               <LinkPicker
                 suffix={suffix}

@@ -37,7 +37,7 @@ import {
 import InfoTooltip from './common/InfoTooltip';
 import { intervalAtBar, toneColor, toneFill } from '../utils/intervals';
 import { visibleTradeChannels, tradeChannelsAt, TRADE_CHANNELS_MAX_DRAWN } from '../utils/channelLayer';
-import { recordedChannels, recordedLines, fetchedLines, channelStatusText } from '../utils/barChannels';
+import { fetchedLines, channelStatusText } from '../utils/barChannels';
 import { isClick, signalHitRadius, toggleBar, stepBar, viewWithBar, keyIsForeign, clickHelpText } from '../utils/barSelection';
 import { useBarChannels } from '../hooks/useBarChannels';
 import { useEscapeLayer } from '../hooks/useEscapeLayer';
@@ -507,23 +507,21 @@ const ReporterStyleChart = ({
   const selectedTradeIndex = selectedSignals.length > 0
     ? signalTradeIndexMap.get(signalKey(selectedSignals[selectedSignals.length - 1])) : null;
   // What the bar's signals read: the trade channels of their rules (matched by date and signal type,
-  // never the trade's other end), or the channels a class strategy recorded for them
+  // never the trade's other end)
   const selectedTradeChannels = useMemo(() => (selectedSignals.length === 0 ? NONE
     : tradeChannelsAt(data?.tradeChannels, selectedMs, parseExchangeTs)
       .filter((tc) => selectedSignals.some((signal) => signal.type === tc.signalType))),
   [data, selectedMs, selectedSignals]);
-  const selectedRecorded = useMemo(() => selectedSignals.flatMap((signal) => (
-    recordedChannels(data?.channels, signal).map((g) => recordedLines(g, signal.date)))), [data, selectedSignals]);
-  // Everything else - a bar without a signal, a signal nothing was recorded for - asks the detection
+  // Everything else - a bar without a signal, a signal without trade channels - asks the detection
   const everySignalRead = selectedSignals.length > 0 && selectedSignals.every((signal) => (
-    selectedTradeChannels.some((tc) => tc.signalType === signal.type) || recordedChannels(data?.channels, signal).length > 0));
+    selectedTradeChannels.some((tc) => tc.signalType === signal.type)));
   const { results: barResults, ask: askChannel, cancel: cancelChannel } = useBarChannels(everySignalRead ? null : barChannelSources, data?.prices, selectedIndex, Boolean(selection?.viaKey));
   const panelOpen = selectedIndex !== null && !priceOnly;
   const runTimeFrame = timeFrame ?? barChannelSources?.[0]?.timeFrame ?? null;
   const barLines = useMemo(() => {
-    const lines = [...selectedRecorded, ...fetchedLines(barResults, runTimeFrame)];
+    const lines = fetchedLines(barResults, runTimeFrame);
     return lines.length > 0 ? lines : null;
-  }, [selectedRecorded, barResults, runTimeFrame]);
+  }, [barResults, runTimeFrame]);
   // Trade channels in the visible window (capped: only the clicked trade's, plus a zoom hint)
   const tradeChannelView = useMemo(
     () => visibleTradeChannels(tradeChannels, dateRange, selectedTradeIndex, parseExchangeTs),
@@ -1637,7 +1635,7 @@ const ReporterStyleChart = ({
           {clickHelpText({
             barsSelectable,
             channelOnBar: (barChannelSources || NONE).length > 0,
-            signalChannels: (data?.tradeChannels || NONE).length > 0 || (data?.channels || NONE).length > 0,
+            signalChannels: (data?.tradeChannels || NONE).length > 0,
           })}
         </div>
       )}
@@ -1836,7 +1834,6 @@ const ReporterStyleChart = ({
           title={panelDate(selectedDate, runTimeFrame)}
           reasons={selectedReasons}
           tradeChannels={selectedTradeChannels}
-          recorded={selectedRecorded}
           sources={barResults}
           checklist={selectedChecklist}
           runTimeFrame={runTimeFrame}

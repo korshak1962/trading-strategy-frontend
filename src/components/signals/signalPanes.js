@@ -105,14 +105,12 @@ const adaptStrategy = (raw, index, longOnly, displayNameOf = null) => {
     params: adaptParams(raw?.params),
     hasSignals: typeof raw?.hasSignals === 'boolean' ? raw.hasSignals : signals.length > 0,
     signals,
-    // null for position-dependent strategies (event signals) - except ChannelQuartile, whose flat
-    // veto bars come as votes (§2.3): a strip is drawn whenever the array is there
+    // null for position-dependent strategies (event signals): a strip is drawn whenever the array is there
     votes: adaptVotes(raw?.votes),
     priceIndicators: asMap(raw?.priceIndicators),
     // Stage B (B1 twin): {key → plain label} of the price lines (`R2 AT_ENTRY(OPEN_STOP)` → `R2 entry's stop`)
     priceIndicatorLabels: labelMap(raw?.priceIndicatorLabels),
     indicators: asMap(raw?.indicators),
-    channels: asArray(raw?.channels),
     levelZones: asArray(raw?.levelZones),
   };
 };
@@ -163,7 +161,6 @@ export const toPaneData = (charts, strategy) => ({
   priceIndicators: strategy.priceIndicators,
   priceIndicatorLabels: strategy.priceIndicatorLabels || {},
   indicators: strategy.indicators,
-  channels: strategy.channels,
   levelZones: strategy.levelZones,
   includesShortSignals: !charts.longOnly,
 });

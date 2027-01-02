@@ -66,7 +66,6 @@ import { ruleChecklistMissing } from './utils/ruleChecklist';
 import { useResultChannels } from './hooks/useResultChannels';
 import { useOptimizeRerun } from './hooks/useOptimizeRerun';
 import { useYieldIntervals } from './hooks/useYieldIntervals';
-import { isChannelSemanticsWarning } from './utils/channelLayer';
 import StabilitySettings from './components/stability/StabilitySettings';
 import ChannelStabilityView from './components/stability/ChannelStabilityView';
 import {
@@ -1817,11 +1816,7 @@ const App = () => {
               <div className="mb-6 p-3 rounded bg-amber-50 border border-amber-300 text-amber-800 text-sm" role="status">
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-medium">
-                    {caseWarnings.every(isChannelSemanticsWarning)
-                      ? 'The saved case was computed with the old channel semantics:'
-                      : caseWarnings.some(isChannelSemanticsWarning)
-                        ? 'The saved case was adjusted to the current strategies and channel semantics:'
-                        : 'The saved case was adjusted to the current strategies:'}
+                    The saved case was adjusted to the current strategies:
                   </span>
                   <button
                     type="button"

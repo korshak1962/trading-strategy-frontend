@@ -61,6 +61,7 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Higher prev close** | Long when the close is above the previous close, short / exit when it is below. | none |
 | **Higher close, below prev low** | Long when the close is above the previous close, short / exit when the close is below the previous bar's low. It holds through a lower close that stays above that low, so it trades less often than **Higher prev close**. | none |
 | **Channel + higher high** | Built for Week. Buys a higher high while the close sits low in the current channel (position between BuyLow and BuyHigh); shorts / exits on a lower low high in the channel (position ≥ SellLow); exits below the channel (position ≤ StopPos) and when no channel exists. | `$BuyLow`, `$BuyHigh`, `$SellLow`, `$StopPos` (constants of channel position) |
+| **Channel quartile** | Buys in the lower part of a rising channel when the price turns up, sells in the upper part when it turns down; a stop under the lower line that only moves up. Long only, position-dependent. See [Channel quartile](#channel-quartile). | `$BuyPos` 0.4, `$SellPos` 0.6, `$StopPos` −0.1 (constants of channel position); `$SmaLength` 5, `$N` 5 (lengths); all fixed |
 | **Level breakout (bricks)** | Buys a confirmed breakout of a support/resistance zone and exits on the setup stop and a sticky (never-falling) support line; optional take-profit and regime filter. | depends on options; Levels settings linked to axes such as `$MinStrength`, `$TakeProfitStrength`, `$RegimeLength` |
 
 **Options of "Level breakout (bricks)"**
@@ -72,6 +73,46 @@ While the editor is open the list is hidden; closing the editor brings it back w
 | **Regime filter** | off | The buy rule also needs close > SMA(`$RegimeLength`) of the run timeframe. |
 | **Stop and sticky support from the trade's entry (default)** | on | The stop and the sticky-support line are measured from your trade's entry (also for an entry made by another strategy or a seeded watch position). Makes the strategy position-dependent (LONG only). Off: they follow the last level confirmation instead (stateless form). |
 | **Separate sticky-support upgrade strength ($UpgradeStrength)** | off | The zone strength the sticky support may move up to gets its own axis instead of following `$MinStrength`. |
+
+<a id="channel-quartile"></a>
+### Channel quartile
+
+**Purpose.** Trade the swings inside a rising price channel: buy near its lower line, sell near its upper line. All numbers of position count in the channel's width: 0 = the lower line, 0.5 = the middle, 1 = the upper line.
+
+**Rules**
+
+| Signal | When |
+|---|---|
+| **Buy** (two rules, one is enough) | The close is below the `$BuyPos` line and above the `$StopPos` line, *and* the price turns up: the SMA rises (first rule), or the close is above the highest close of the previous `$N` bars (second rule). |
+| **Sell**: stop (two rules) | The close is below the stop line: the `$StopPos` line as it was on the entry bar, or its highest value since then, whichever is higher. So the stop follows the channel up and never moves down. |
+| **Sell**: the channel no longer rises | The slope of the channel is at most 0.126 % per year, which is a flat or falling channel. |
+| **Sell**: profit (two rules, one is enough) | You are in a long, the close is above the `$SellPos` line, *and* the price turns down: the SMA falls, or the close is below the lowest close of the previous `$N` bars. |
+
+**The five numbers**
+
+| Axis | Meaning | Default | Suggested range in Optimize |
+|---|---|---|---|
+| `$BuyPos` | Buy only below this position. Lower = only closer to the lower line, fewer trades. | 0.4 | 0.2 to 0.5, step 0.05 |
+| `$SellPos` | Take the profit only above this position. Higher = closer to the upper line. | 0.6 | 0.55 to 0.8, step 0.05 |
+| `$StopPos` | The stop line. −0.1 = 10 % of the channel's *width* below the lower line, not 10 % of the price; 0 = on the line. | −0.1 | −0.3 to 0, step 0.05 |
+| `$SmaLength` | Length of the SMA whose direction confirms the turn. | 5 | 5 to 9, step 4 |
+| `$N` | Number of previous closes for the new high or new low that confirms the turn. | 5 | 5 to 9, step 4 |
+
+The order `$StopPos` < `$BuyPos` < `$SellPos` must hold for every combination. So do not let the ranges meet: a grid with `$BuyPos` 0.5 and `$SellPos` 0.5 in it is refused before the run. All five are fixed (Min = Max) until you give them a range, in the [Axes](#axes) table or in the Optimize form. Do not search all five at once: start with the three positions.
+
+**Behavior**
+- *The stop sells at the close.* It is checked once per bar, by the close, and the sale is at that close. A dip below the line within the bar does not sell, and after a sharp fall the price can be far below the line.
+- *While the channel does not rise, nothing is bought.* The sell rule for a flat or falling channel works without a position too. On these bars no other strategy of the run can open a long either (see [signals and how they are merged](backtest.md#13-signals-and-how-several-strategies-are-merged)).
+- *Which channel.* The template starts with **Min channel width** 5 %, **Confirm bars** 10, **Confirm width** 5 × ATR, **Coverage, %** 95, **Min channel length, bars** 5 and **Min age, bars** 30. A channel younger than 30 bars is skipped and the larger one around it is used. When there is none, no rule that reads the channel gives a signal, the stop included.
+- *Warm-up.* Channels need history. Set **Trade start** some months after **Start Date** to leave it out of the trades.
+- *Other timeframes.* The limit 0.126 % per year is the edge of a flat channel on Day bars. On another timeframe choose your own **Max** in the slope condition.
+
+**How to require a rising parent channel**
+1. Open the strategy in the editor. In the first **Buy** rule click **+ Channel**.
+2. Set **Channel** to **Parent (1)** and **Metric** to **Slope, % per year**, and type 0.126 in **Min**.
+3. Do the same in the second **Buy** rule. With only one of them changed, the other one still buys without the parent.
+
+Use **Grandparent (2)** for the channel one size larger. For a falling parent leave **Min** empty and type −0.126 in **Max**. With such a condition the larger channel must exist: without it the rule does not buy. The sell rules stay as they are.
 
 **Errors**
 - **A strategy named "…" already exists — choose another name.** — rename and press **Create** again.
@@ -451,7 +492,6 @@ In a Sell rule the line says "does not sell", in a Cover short rule "does not co
 - **Confirm width or Min channel width?** **Confirm width** says when a channel is final. **Min channel width** says which channels are read at all: narrower ones are skipped and the wider channel around them is read. On short timeframes 5 % is many ATR, so **Min channel width** decides and **Confirm width** changes little. To trade small intraday channels, lower **Min channel width** too.
 - **Older strategies and filters.** New ones start with 7 bars and 3 × ATR. Those saved before this setting existed use 10 bars and 5 × ATR and keep their results; opening and saving them does not change that. A strategy with 3 × ATR reads other channels than one with 5 × ATR, so compare them in Backtest before you switch.
 - **A linked filter** keeps its own numbers, also when the strategy uses others.
-- The *ready-made channel strategy* **ChannelQuartileStrategy** always uses 10 bars and 5 × ATR.
 - **Do not tune them to one ticker.** These numbers define what a channel is. A search always finds a best pair for the history it was given, and the more pairs you try, the more of that is chance. Look for a wide area of pairs with similar results, and check the pair on another period and other tickers. If a small change turns a good result into a bad one, the result was luck.
 
 ---
@@ -569,7 +609,7 @@ A run or a preview that needs too many zones is refused, and the message says wh
 |---|---|---|
 | **Timeframe** | Timeframe of the channel: **Run TF** or a fixed one, not shorter than the run. | Run TF |
 | **Channel** | Depth, as in a channel condition: **Current (0)**, **Parent (1)**, **Grandparent (2)**. | Current (0) |
-| **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis. Parameter `R1.C1.left.position` or `R1.C1.right.position`. | 1; −10..10 (step 0.1) |
+| **Position** | Which line: 1 = the upper line, 0 = the lower line, 0.5 = the middle, 1.2 = 20 % of the channel's width above the upper line. The same scale as **Position in channel**. The words beside the field say what it means ("upper line", "20 % above the upper line"). Linkable to a constant axis, also inside **Value X** of a value from your open long or from the last event; not inside the event itself. Parameter `R1.C1.left.position` or `R1.C1.right.position`, inside Value X `R1.C1.right.x.position`. | 1; −10..10 (step 0.1) |
 | **Bars back** | 0 = the line on the current bar. −1 = the line as it was one bar ago, with the channel known then. | 0 |
 | **Channel detector** (collapsed block) | The same settings as in a channel condition. A new Channel line starts with the settings of the strategy's last channel condition, Channel line or Channel width. **Apply to all channel conditions in this strategy** copies them into every channel condition, Channel line and Channel width, except those of a linked filter. | default settings |
 
@@ -773,6 +813,7 @@ Typical use (the bricks form of Level breakout): "close is below **Value at last
 - Below last week's low: close **is below** Value at entry(low, **Week**, **Bars back** −1) — sell when the daily close falls under the low of the week before you bought.
 - Below last month's low: close **is below** Value at entry(low, **Month**, **Bars back** −1) — sell when the close falls under the low of the month before you bought.
 - Below the lowest low of the weeks before the buy: close **is below** Value at entry(Lowest of N bars (low, **Week**, Length 3, **Bars back** −1)) — the lowest weekly low of the 3 weeks before the week you bought in. With Length 1 it is the same as Value at entry(low, **Week**, −1). A larger Length gives a wider stop; after a gap the lowest low can be far below your buy price.
+- A stop line of the channel that only moves up: two Sell rules. One says close **is below** Value at entry(Channel line, **Position** −0.1), the other close **is below** Highest since entry(Channel line, **Position** −0.1). To search this stop with *one* number in Optimize, press **link** next to both positions and pick the same constant axis.
 
 <a id="trailing-atr"></a>
 ### Trailing ATR stop

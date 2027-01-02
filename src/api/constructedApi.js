@@ -645,10 +645,11 @@ export const TRAIL_K_PATHS = Object.freeze(['left.k', 'right.k']);
 // The other fields of an operand: `left.<field>` of one of these is no decimal parameter
 const OPERAND_FIELDS = Object.freeze(['kind', 'n', 'k', 'tf', 'offset', 'value', 'const', 'benchmark', 'mode', 'params',
   'level', 'channel', 'levels', 'output', 'lag', 'x', 'a', 'atrTf']);
-const SIDE_PARAM_RE = /^(left|right)\.([A-Za-z][A-Za-z0-9]*)$/;
+const SIDE_PARAM_RE = /^((?:left|right)(?:\.x){0,2})\.([A-Za-z][A-Za-z0-9]*)$/;
 /**
  * `left.position` → `{side: 'left', name: 'position'}`: a decimal parameter of a side (the descriptor's
- * `numberParams`, kept in the operand's `params`); null for any other suffix. By form only, so a link is read
+ * `numberParams`, kept in the operand's `params`), or of a value X inside it (`right.x.position` → side `right.x`,
+ * a brick X of a position operand `right.x.x.position`); null for any other suffix. By form only, so a link is read
  * before the metadata is there; pruneLinks then checks it against the operand.
  */
 export const sideParamOf = (suffix) => {
@@ -782,7 +783,7 @@ export const linkValue = (terms, axes) => {
 /**
  * A copy of the condition with the threshold `suffix` set to `v` (the literal a link writes, or the
  * value an unlinked threshold keeps). COMPARE: `tolerancePct`, `left.n`, `right.n`, `right.const`,
- * `margin.k`, `margin.n`, a side's decimal parameter (`left.position`);
+ * `margin.k`, `margin.n`, a side's or a value X's decimal parameter (`left.position`, `right.x.position`);
  * CHANNEL_METRIC (stage 4a): `min`, `max`. Any other suffix → the condition unchanged.
  */
 export const setThreshold = (condition, suffix, v) => {
@@ -854,7 +855,7 @@ export const linkableSuffixes = (condition) => {
   // "k × indicator": its 0 and its tolerance are not shown, so they carry no link
   const multiple = isMultiple(condition);
   if (condition.right?.kind === 'CONST' && !multiple) out.push('right.const');
-  // Channel line: the position. Only of a side itself, not of a value X or inside an event
+  // Channel line: the position of a side itself (that of a value X below); never inside an event
   ['left', 'right'].forEach((s) => { if (!isStagedOperand(condition[s])) numberParamNames(condition[s]).forEach((name) => out.push(`${s}.${name}`)); });
   if (!multiple) out.push('tolerancePct');
   if (condition.margin) {
@@ -864,12 +865,14 @@ export const linkableSuffixes = (condition) => {
   ['left', 'right'].forEach((s) => {
     const side = condition[s];
     const x = side?.x;
-    if ((ANCHORED_KINDS.includes(side?.kind) || POSITION_KINDS.includes(side?.kind)) && x && x.kind !== LEVEL_KIND
-      && hasLength(x.kind, x.n)) out.push(`${s}.x.n`);
-    // stage 4c-1: a brick X of a position operand - its own X length
-    const xx = x?.x;
-    if (POSITION_KINDS.includes(side?.kind) && ANCHORED_KINDS.includes(x?.kind) && xx && xx.kind !== LEVEL_KIND
-      && hasLength(xx.kind, xx.n)) out.push(`${s}.x.x.n`);
+    const xPaths = (o, p) => {
+      if (!o || o.kind === LEVEL_KIND) return;
+      if (hasLength(o.kind, o.n)) out.push(`${p}.n`);
+      numberParamNames(o).forEach((name) => out.push(`${p}.${name}`)); // the position of a Channel line
+    };
+    if (ANCHORED_KINDS.includes(side?.kind) || POSITION_KINDS.includes(side?.kind)) xPaths(x, `${s}.x`);
+    // stage 4c-1: a brick X of a position operand - its own X
+    if (POSITION_KINDS.includes(side?.kind) && ANCHORED_KINDS.includes(x?.kind)) xPaths(x.x, `${s}.x.x`);
   });
   out.push(...levelPaths());
   return out;

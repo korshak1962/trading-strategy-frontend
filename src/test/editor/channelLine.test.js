@@ -132,12 +132,18 @@ describe('source menu', () => {
 describe('links, axes, parameters', () => {
   const axes = [axis('$Pos', 'CONST', 0.8, { min: 0.5, max: 1.5 })];
 
-  it('the position is a constant of a side, of no other place', () => {
+  it('the position is a constant of a side or of a value X, of no other place', () => {
     expect(sideParamOf('left.position')).toEqual({ side: 'left', name: 'position' });
     for (const s of ['left.n', 'right.const', 'left.x.n', 'left.channel', 'margin.k']) expect(sideParamOf(s), s).toBeNull();
     expect(linkSuffixKind('right.position')).toBe('CONST');
     expect(linkableSuffixes(cmp({ left: line() }))).toEqual(['left.position', 'right.position', 'tolerancePct']);
-    expect(linkableSuffixes(cmp({ right: op('AT_LAST', { x: line(), a: cmp() }) })).join()).not.toContain('position');
+    expect(sideParamOf('right.x.position')).toEqual({ side: 'right.x', name: 'position' });
+    for (const s of ['right.x.x.n', 'right.x.levels', 'right.a.left.position', 'right.x.x.x.position', 'x.position']) expect(sideParamOf(s), s).toBeNull();
+    const event = op('AT_LAST', { x: line(), a: cmp() });
+    expect(linkableSuffixes(cmp({ right: event }))).toEqual(['tolerancePct', 'right.x.position']);
+    expect(linkableSuffixes(cmp({ right: op('MAX_SINCE_ENTRY', { x: line(), lag: 0 }) }))).toEqual(['tolerancePct', 'right.x.position']);
+    expect(linkableSuffixes(cmp({ right: op('AT_ENTRY', { x: event }) }))).toEqual(['tolerancePct', 'right.x.x.position']);
+    expect(linkableSuffixes(cmp({ right: op('AT_ENTRY', { x: op('SMA', { n: 5 }) }) }))).toEqual(['tolerancePct', 'right.x.n']);
     expect(pruneLinks(cmp({ right: op('SMA', { n: 5 }) }), POS)).toEqual({});
   });
 
@@ -151,10 +157,27 @@ describe('links, axes, parameters', () => {
     expect(fromRuleDTO(req).conditions[0].links).toEqual(POS);
   });
 
+  it('one axis moves a line read now, at the entry and since the entry', () => {
+    const stop = [axis('$StopPos', 'CONST', -0.1)];
+    const t = [{ sign: 1, axis: '$StopPos' }];
+    const d = draft([rc(cmp(), { 'right.position': t }), rc(cmp({ right: op('AT_ENTRY', { x: line() }) }), { 'right.x.position': t }),
+      rc(cmp({ right: op('MAX_SINCE_ENTRY', { x: line(), lag: 0 }) }), { 'right.x.position': t })], stop);
+    const req = toConstructedRequest(d);
+    const [now, entry, since] = req.rules[0].conditions.map((c) => c.condition.right);
+    expect([now, entry.x, since.x].map((o) => o.params)).toEqual(Array(3).fill({ position: -0.1 }));
+    expect(req.rules[0].conditions[1].links).toHaveProperty(['right.x.position']);
+    expect(toConstructedRequest(fromConstructedDTO({ ...req, id: 7 })).rules).toEqual(req.rules);
+    expect(thresholdLiteral(d.rules[0].conditions[1].condition, 'right.x.position')).toBe(1);
+    expect(pruneLinks(cmp({ right: op('AT_ENTRY', { x: close }) }), { 'right.x.position': t })).toEqual({});
+    expect(axisHintFor('right.x.position')).toEqual({ base: 'Position', step: 0.1 });
+  });
+
   it('every grid point is checked', () => {
     expect(validateDraft(draft([rc(cmp(), POS)], axes)).ok).toBe(true);
     const wide = [axis('$Pos', 'CONST', 9, { min: 9, max: 11, step: 1 })];
     expect(errorsOf(draft([rc(cmp(), POS)], wide)).join()).toMatch(/Right value, Position: .*11.*from −10 to 10/);
+    const atEntry = rc(cmp({ right: op('AT_ENTRY', { x: line() }) }), { 'right.x.position': POS['right.position'] });
+    expect(errorsOf(draft([atEntry], wide)).join()).toMatch(/Right value, Value X, Position: .*11.*from −10 to 10/);
   });
 
   it('has a name, an order, a step and a description', () => {
@@ -259,8 +282,8 @@ describe('the editor', () => {
     expect(out.match(/data-testid="[^"]*-channel-detector"/g).length).toBeGreaterThanOrEqual(4);
     const links = (c) => (editor([rc(c)]).match(/data-testid="link-[^"]*position"/g) || []).length;
     expect(links(cmp())).toBe(1);
-    expect(links(cmp({ right: op('AT_LAST', { x: line(), a: cmp() }) }))).toBe(0);
-    expect(links(cmp({ right: op('AT_ENTRY', { x: line() }) }))).toBe(0);
+    expect(links(cmp({ right: op('AT_LAST', { x: line(), a: cmp({ left: line() }) }) }))).toBe(1); // X, not the event
+    expect(links(cmp({ right: op('AT_ENTRY', { x: line() }) }))).toBe(1);
     expect(out.match(/Apply to all channel conditions/g)).toBeNull(); // collapsed and at the defaults
     const changed = exists({ channel: { ...SPEC, minBars: 20 } });
     const problem = { condIndex: 0, rest: 'channel.minBars' };

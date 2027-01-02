@@ -2,9 +2,9 @@
 //
 // Toolbar control of the channel tree layer on the strategy result chart (utils/channelLayer.js):
 // on / off, the A / B view, the load state and a small legend. Shown only for a result whose
-// config contains a channel strategy. Light theme, like the rest of the strategy screen.
+// run reads channels. Light theme, like the rest of the strategy screen.
 // Constructed chart layers (Part 1): a source list when the run has several channel sources
-// (class strategies and every channel TF + detector of a constructed strategy), the
+// (every channel TF + detector of a constructed strategy), the
 // **Trade channels** checkbox when the result carries trade channels, and the note "Re-run to see
 // the channels the trades used" on a stored result without them.
 
@@ -86,7 +86,7 @@ const ChannelLayerControl = ({
           className="inline-flex items-center gap-1 font-medium"
           title={constructed
             ? `Whole channel picture of ${source.label}: the channel history its channel conditions read. Off: click a candle to see only the channel of that bar.`
-            : `Channel tree of ${source.label || source.strategy || 'the first channel strategy'} (its structural params and yield filter). Off: click a candle to see only the channel of that bar.`}
+            : `Channel tree of ${source.label} (its structural params and yield filter). Off: click a candle to see only the channel of that bar.`}
         >
           <input
             type="checkbox"
@@ -102,7 +102,7 @@ const ChannelLayerControl = ({
             value={selectedIndex}
             onChange={(e) => onSelectSource(Number(e.target.value))}
             aria-label="Channel source"
-            title="Which channel picture to draw: one per channel strategy, and one per channel timeframe and detector settings of a constructed strategy. A click on a candle reads the channels of the picked strategy."
+            title="Which channel picture to draw: one per channel timeframe and detector settings of a strategy. A click on a candle reads the channels of the picked strategy."
             data-testid="channel-layer-source"
           >
             {sources.map((s, i) => <option key={i} value={i}>{s.label}</option>)}
