@@ -19,7 +19,7 @@ const IDLE = { channels: [], viewInfo: null, loading: false, error: null };
 const STOPPED = { ...IDLE, stopped: true };
 
 /**
- * @param {Object|null} source resolveChannelSource(...) result; null = no layer
+ * @param {Object|null} source an entry of resolveChannelSources(...); null = no layer
  * @param {{enabled: boolean, view: 'FULL'|'INCREMENTAL', owner?: string}} options `owner` names the result: channels
  *   loaded for another one are never given back, also not while the new ones load
  * @returns {{channels: Array, viewInfo: Object|null, loading: boolean, startedAt?: number,

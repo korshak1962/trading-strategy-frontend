@@ -1,88 +1,15 @@
 // src/utils/channelLayer.js
 //
-// Channel tree layer of the strategy result chart (screener TASK_incremental_channels rev 2,
-// architect.md §6.2). Only results whose config contains a channel strategy get it; the layer is
-// built from the FIRST channel strategy of the config (owner decision Q2): its structural
-// detector params (CoveragePct / MinBars / MinWidthPct) and its yield gate, over the strategy's
-// data window. A (FULL, "as seen today") by default, B (INCREMENTAL, "as the strategy saw them")
-// by a toggle - the B replay is the one the strategy traded on.
-//
-// Source of the parameters, in order:
-//   1. results.channelSource / results.chartDataDTO.channelSource (the backend's record of the
-//      replay the strategy decided on: {ticker, timeFrame, startDate, endDate, structure, gate});
-//   2. otherwise the request config of the result (strategyNameToParams values) - an older
-//      backend, or a payload without channelSource.
+// The channels of a strategy result's chart: the channel tree layer and the channels the trades read.
+// The result lists every channel source of the run (chartDataDTO.channelSources), each with the
+// replay's {ticker, timeFrame, startDate, endDate, structure, gate}; a run that reads no channel has none.
+// View B (INCREMENTAL, "as the strategy saw them") is the replay the strategy traded on, A (FULL, "as
+// seen today") the full detection.
 
 import { timeframeLabel } from '../api/timeframes';
 import { confirmPairOfParams, confirmParams } from '../components/strategyConstructor/channelConfirmUnits';
 
-/** Strategy classes that read channels (ChannelSemanticsSupport.dependsOnChannels on the backend). */
-export const CHANNEL_STRATEGIES = Object.freeze(['ChannelQuartileStrategy']);
-
-export const isChannelStrategy = (name) => CHANNEL_STRATEGIES.includes(name);
-
-/** The first channel strategy of a strategyNameToParams map (insertion order = config order), or null. */
-export const firstChannelStrategy = (strategyNameToParams) =>
-  Object.keys(strategyNameToParams || {}).find(isChannelStrategy) || null;
-
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
-
-const paramValue = (params, name) => {
-  const p = params?.[name];
-  if (p === null || p === undefined) return null;
-  const v = typeof p === 'object' ? p.value : p;
-  const n = typeof v === 'string' ? Number(v) : v;
-  return isNum(n) ? n : null;
-};
-
-/** channelSource derived from a StrategiesConfigDTO-shaped request, or null without a channel strategy. */
-export const channelSourceFromConfig = (config) => {
-  const name = firstChannelStrategy(config?.strategyNameToParams);
-  if (!name || !config?.ticker || !config?.startDate || !config?.endDate) return null;
-  const params = config.strategyNameToParams[name];
-  return {
-    strategy: name,
-    ticker: config.ticker,
-    timeFrame: config.timeFrame,
-    startDate: config.startDate,
-    endDate: config.endDate,
-    structure: {
-      coveragePct: paramValue(params, 'CoveragePct'),
-      minBars: paramValue(params, 'MinBars'),
-      minWidthPct: paramValue(params, 'MinWidthPct'),
-      logPrice: true,
-    },
-    gate: {
-      minAnnualYieldPct: paramValue(params, 'MinAnnualYieldPct'),
-      maxAnnualYieldPct: paramValue(params, 'MaxAnnualYieldPct'),
-    },
-  };
-};
-
-// An Optimize result's best values (results.paramsDTO [{strategy|strategyClass, paramName, value}])
-// over the request's param map, so the fallback layer uses the structure of the best combination.
-export const withBestValues = (config, paramsDTO) => {
-  if (!config || !Array.isArray(paramsDTO) || paramsDTO.length === 0) return config;
-  const map = { ...(config.strategyNameToParams || {}) };
-  paramsDTO.forEach((p) => {
-    const name = p?.strategyClass || p?.strategy;
-    if (!name || !map[name] || !p.paramName || !isNum(p.value)) return;
-    map[name] = { ...map[name], [p.paramName]: { ...(map[name][p.paramName] || {}), value: p.value } };
-  });
-  return { ...config, strategyNameToParams: map };
-};
-
-/**
- * The channel source of a result: the backend's record first, else the request config (with the
- * Optimize best values when the result carries them); null = no layer.
- */
-export const resolveChannelSource = (results, config) => {
-  const fromBackend = results?.channelSource || results?.chartDataDTO?.channelSource || null;
-  if (fromBackend?.ticker && fromBackend?.startDate && fromBackend?.endDate) {
-    return { ...fromBackend, strategy: fromBackend.strategy || fromBackend.strategyClass || firstChannelStrategy(config?.strategyNameToParams) };
-  }
-  return channelSourceFromConfig(withBestValues(config, results?.paramsDTO));
-};
 
 /**
  * RecursiveChannelParams for POST /api/channels/detect from a channel source. Fields the source
@@ -106,12 +33,6 @@ export const detectParamsFromSource = (src) => {
   return out;
 };
 
-/**
- * A saved-case warning about the channel semantics (backend StrategyCaseServiceImpl: "results
- * computed with full-recompute channels; re-run to refresh") rather than a param reconcile.
- */
-export const isChannelSemanticsWarning = (w) => typeof w === 'string' && /full-recompute channels/i.test(w);
-
 /** Stable identity of a channel source (re-fetch only when it changes). */
 export const channelSourceKey = (src) => (src ? JSON.stringify([
   src.ticker, src.timeFrame, src.startDate, src.endDate,
@@ -124,9 +45,8 @@ export const channelSourceKey = (src) => (src ? JSON.stringify([
 
 // ---------------------------------------------------------------------------------------------
 // Constructed chart layers, Part 1 (screener constructed_channel_layer, architect P1.4): a result
-// lists every channel source of the run (chartDataDTO.channelSources: class strategies with
-// barSet STRATEGY, constructed strategies one per channel TF + detector with barSet CONSTRUCTED),
-// and the per-trade channels a constructed strategy's channel conditions read
+// lists every channel source of the run (chartDataDTO.channelSources: one per channel TF + detector
+// of a constructed strategy, barSet CONSTRUCTED), and the per-trade channels a constructed strategy's channel conditions read
 // (chartDataDTO.tradeChannels).
 
 /** Key prefix of a constructed strategy ("Constructed:63@1"). */
@@ -137,48 +57,29 @@ export const isConstructedKey = (name) => typeof name === 'string' && name.start
 /** Bar set of POST /api/channels/detect: the strategies' stored bars, or the conditions' own bars. */
 export const BAR_SET = Object.freeze({ STRATEGY: 'STRATEGY', CONSTRUCTED: 'CONSTRUCTED' });
 
-const STRATEGY_SHORT = Object.freeze({ ChannelQuartileStrategy: 'ChannelQuartile' });
-
 /** "Week channel"; with `before` "Week channel as of the week before" (a channel longer than the run). */
 export const channelTimeframeTitle = (tf, before) => {
   const label = timeframeLabel(tf);
   return `${label} channel${before ? ` as of the ${label.toLowerCase()} before` : ''}`;
 };
 
-/** Short display name of a class channel strategy (ChannelQuartile), else the name as is. */
-export const channelStrategyShort = (name) => STRATEGY_SHORT[name] || name || '';
-
 const validSource = (s) => !!(s?.ticker && s?.startDate && s?.endDate);
 
-const normalizeSource = (s, config) => {
-  const strategy = s.strategy || s.strategyClass
-    || (isConstructedKey(s.strategyKey) ? null : s.strategyKey)
-    || (s.barSet === BAR_SET.CONSTRUCTED ? null : firstChannelStrategy(config?.strategyNameToParams));
-  const barSet = s.barSet || BAR_SET.STRATEGY;
-  // A class strategy keeps its short name ("ChannelQuartile"), as before the list existed
-  const label = (barSet === BAR_SET.STRATEGY && STRATEGY_SHORT[strategy]) || s.label || channelStrategyShort(strategy) || 'Channels';
-  return { ...s, strategy, barSet, label };
+const normalizeSource = (s) => {
+  const strategy = isConstructedKey(s.strategyKey) ? null : s.strategyKey || null;
+  return { ...s, strategy, barSet: s.barSet || BAR_SET.STRATEGY, label: s.label || strategy || 'Channels' };
 };
 
-/**
- * Every channel source of a result, in config order: the backend's channelSources list when it
- * sends one, else today's single source (backend channelSource, else the request config) - an
- * older result. [] = no channel layer.
- */
-export const resolveChannelSources = (results, config) => {
+/** Every channel source of a result, in config order; [] = no channel layer. */
+export const resolveChannelSources = (results) => {
   const list = results?.chartDataDTO?.channelSources || results?.channelSources;
-  if (Array.isArray(list) && list.length > 0) {
-    const sources = list.filter(validSource).map((s) => normalizeSource(s, config));
-    if (sources.length > 0) return sources;
-  }
-  const single = resolveChannelSource(results, config);
-  return single ? [normalizeSource(single, config)] : [];
+  return Array.isArray(list) ? list.filter(validSource).map(normalizeSource) : [];
 };
 
 /** True for a source read on a constructed strategy's own bars (view B only). */
 export const isConstructedSource = (src) => src?.barSet === BAR_SET.CONSTRUCTED;
 
-/** The view a source opens in: B for a constructed source (owner Q2), A for a class strategy. */
+/** The view a source opens in: B for a constructed source (owner Q2), A for any other. */
 export const defaultChannelView = (src) => (isConstructedSource(src) ? 'INCREMENTAL' : 'FULL');
 
 /** The time frame the channel tree is detected on: the source's channel TF, else the run TF. */

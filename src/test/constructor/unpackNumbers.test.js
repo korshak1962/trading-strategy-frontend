@@ -104,8 +104,7 @@ describe('the channels of a strategy on a chart', () => {
   });
 
   it('the button opens the picked source of the result: the run\'s number, not the strategy\'s', () => {
-    const [, picked] = resolveChannelSources({ chartDataDTO: { channelSources: [source, { ...source, structure: { ...source.structure, coveragePct: 0.85 } }] } },
-      { strategyNameToParams: { 'Constructed:63@4': { [COVERAGE]: { value: 85 } } } });
+    const [, picked] = resolveChannelSources({ chartDataDTO: { channelSources: [source, { ...source, structure: { ...source.structure, coveragePct: 0.85 } }] } });
     const opened = [];
     // no hooks inside, so the element tree is at hand without a DOM
     const tree = ChannelLayerControl({ source: picked, enabled: false, onToggle: () => {}, view: 'FULL', onViewChange: () => {}, layer: null,

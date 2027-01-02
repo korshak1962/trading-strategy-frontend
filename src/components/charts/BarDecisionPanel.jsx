@@ -80,7 +80,6 @@ const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
  * @param {string} props.title the bar's date
  * @param {Array<{type, text}>} props.reasons the signals of the bar with their reason ([] = none)
  * @param {Array} props.tradeChannels the trade channels its rules read (notes without lines included)
- * @param {Array<{title, upper, lower, startDate}>} props.recorded channels a class strategy recorded
  * @param {Array} props.sources useBarChannels results
  * @param {(key) => void} props.onAskChannel loads a source that waits for a click
  * @param {(key) => void} props.onCancelChannel stops waiting for a source
@@ -89,9 +88,9 @@ const SourceLines = ({ result, runTimeFrame, named, onAsk, onCancel }) => {
  * @param {() => void} props.onClear
  */
 const BarDecisionPanel = forwardRef(function BarDecisionPanel({
-  title, reasons, tradeChannels, recorded, sources, checklist, runTimeFrame, onClear, onAskChannel, onCancelChannel,
+  title, reasons, tradeChannels, sources, checklist, runTimeFrame, onClear, onAskChannel, onCancelChannel,
 }, ref) {
-  const hasChannels = tradeChannels.length > 0 || recorded.length > 0 || sources.length > 0;
+  const hasChannels = tradeChannels.length > 0 || sources.length > 0;
   return (
     <div className="bar-decision-panel" ref={ref} data-testid="bar-decision-panel">
       <div className="bar-decision-panel__head">
@@ -116,8 +115,7 @@ const BarDecisionPanel = forwardRef(function BarDecisionPanel({
           <div data-testid="bar-channels">
             {tradeChannels.length > 0
               ? <TradeChannelSections tradeChannels={tradeChannels} withStrategy />
-              : <strong>{reasons.length > 0 && recorded.length > 0 ? 'Channel the signal read:' : 'Channel on this bar:'}</strong>}
-            {recorded.map((r, i) => <ChannelLine key={i} {...r} timeframe={runTimeFrame} />)}
+              : <strong>Channel on this bar:</strong>}
             {sources.map((r, i) => (
               <SourceLines
                 key={i}

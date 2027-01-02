@@ -3,7 +3,7 @@
 // The channels of a strategy result's chart, for the Backtest / Optimize result (App.jsx) and the constructor's
 // Preview: the source list, the picked source and view, the channel tree layer, the Trade channels switch and what a
 // click on a candle reads. Every channel source of the run is listed (utils/channelLayer.js resolveChannelSources); the
-// picked one is drawn. A constructed source opens in B, a class strategy in A; a picked view or source holds for that
+// picked one is drawn. A constructed source opens in B, any other in A; a picked view or source holds for that
 // result only. Both layers start off: a click on a signal or a candle draws only the channels of that bar.
 
 import { useCallback, useMemo, useState } from 'react';
@@ -30,7 +30,7 @@ export function useResultChannels(results, { config = null, definition = null, r
   const [sourcePick, setSourcePick] = useState({ run: null, index: 0 });
   const [tradeChannelsOn, setTradeChannelsOn] = useState(false);
 
-  const sources = useMemo(() => (results ? resolveChannelSources(results, config) : []), [results, config]);
+  const sources = useMemo(() => (results ? resolveChannelSources(results) : []), [results]);
   // A new result starts from its first source (the first channel condition in rule order)
   const index = sourcePick.run === run && sourcePick.index < sources.length ? sourcePick.index : 0;
   const source = sources[index] || null;

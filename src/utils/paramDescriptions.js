@@ -11,24 +11,6 @@ import { indicatorParamTooltip } from '../components/strategyConstructor/indicat
 import { CONFIRM_SEARCH_TOOLTIP, confirmParamTooltip } from '../components/strategyConstructor/channelConfirm';
 
 const STRATEGY_PARAM_DESCRIPTIONS = {
-  // position in the channel: 0 = lower line, 1 = upper line; the offsets and the stop are fractions of its width
-  ChannelQuartileStrategy: {
-    BuyOffsetPct: 'How far below the middle of the channel the close must be to buy, as a fraction of the channel width: a buy needs a position below 0.5 − this value (0 = lower line, 1 = upper line). 0.10 = below 0.40. Larger = buys only closer to the lower line.',
-    SellOffsetPct: 'How far above the middle of the channel the close must be for the profit exit, as a fraction of the channel width: the exit needs a position above 0.5 + this value (0 = lower line, 1 = upper line), and also a falling SMA or a new N-bar low. 0.10 = above 0.60. Larger = sells closer to the upper line.',
-    StopPct: 'Distance of the stop below the channel\'s lower line, as a fraction of the channel width, not of the price: 0.10 = 10% of the width below the line, 0 = on the line. The long is closed when a bar closes below the stop; a buy also needs a close above it.',
-    MinFrontierBars: 'Minimum age, in bars, of the channel the strategy trades. When the current channel is younger, the larger channel around it is used; when none is old enough, the strategy gives no signal on that bar, the stop included. Larger = longer channels that change direction less often.',
-    SmaLength: 'Length, in bars, of the SMA whose direction confirms the timing: a rising SMA allows a buy, a falling one allows the profit exit. A new N-bar high / low does the same (see N): either one is enough.',
-    N: 'Number of previous bars for the breakout confirmation: a close above the highest close of the last N bars allows a buy, a close below their lowest close allows the profit exit. A rising / falling SMA does the same (see SmaLength): either one is enough.',
-    ParentDirectionReq: 'Required direction of the parent channel (the next larger one) for a buy: 1 = it must exist and rise, −1 = it must exist and fall, 0 = not checked. Exits do not use it.',
-    GrandparentDirectionReq: 'Required direction of the grandparent channel (two sizes larger) for a buy: 1 = it must exist and rise, −1 = it must exist and fall, 0 = not checked. Exits do not use it.',
-    StopRatchet: 'How the stop follows the channel while the long is open: 1 = it only moves up, 0 = it follows the channel\'s lower line and can also move down.',
-    CoveragePct: 'How much of the bars\' highs and lows the channel must contain; the rest may stick out. A fraction: 0.95 = 95%.',
-    MinBars: 'How short channels may get, in bars. Larger = fewer, longer channels.',
-    MinWidthPct: 'Narrowest channel the strategy may trade, as a fraction of the price: 0.05 = 5%. Larger = fewer, wider channels. The widest channel is always kept, even when it is narrower.',
-    MinAnnualYieldPct: 'Lowest slope per year of a channel the strategy may use, as a fraction, not a percent: −0.5 = −50% per year. Steeper falling channels are skipped. Any value of −1.0 or below means no lower limit.',
-    MaxAnnualYieldPct: 'Highest slope per year of a channel the strategy may use, as a fraction, not a percent: 2.0 = 200% per year. Steeper rising channels are skipped. 100 or more means no upper limit.',
-    WarmupBars: 'Number of bars at the start of the run without any signal: they only give the channels enough history.',
-  },
   DropFromPeakStrategy: {
     LookbackPeriod: 'Number of bars used for the rolling peak (highest high). E.g. 10 DAY bars ≈ 2 trading weeks, 65 ≈ 3 calendar months.',
     DropPercent: 'Percent drop from the rolling peak that triggers an exit (LongClose). Only applies after a long position is already open.',

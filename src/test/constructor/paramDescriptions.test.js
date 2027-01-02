@@ -17,8 +17,6 @@ const FIXED = /Fixed at the rule's value unless you set a range\.$/;
 
 // The parameters the backend lists for its class strategies (GET /api/strategy/available-strategies)
 const CLASS_PARAMS = {
-  ChannelQuartileStrategy: ['BuyOffsetPct', 'SellOffsetPct', 'StopPct', 'MinFrontierBars', 'SmaLength', 'N', 'ParentDirectionReq',
-    'GrandparentDirectionReq', 'StopRatchet', 'CoveragePct', 'MinBars', 'MinWidthPct', 'MinAnnualYieldPct', 'MaxAnnualYieldPct', 'WarmupBars'],
   DropFromPeakStrategy: ['LookbackPeriod', 'DropPercent'],
   MeanReversionStrategy: ['rsiBuy', 'lookback', 'zEntry', 'zExit', 'rsiLength', 'rsiSell', 'volumeFactor'],
   SimpleStoplossStrategy: ['StopLossPercent'],
@@ -59,16 +57,16 @@ describe('parameter tooltips', () => {
   });
 
   it('an unknown parameter has no text, and then no info icon', () => {
-    expect(getParamDescription('ChannelQuartileStrategy', 'Nope')).toBeNull();
+    expect(getParamDescription('SimpleStoplossStrategy', 'Nope')).toBeNull();
     expect(getParamDescription(KEY, 'R1.C1.nope')).toBeNull();
     expect(renderToStaticMarkup(createElement(InfoTooltip, { text: null }))).toBe('');
     const html = (params) => renderToStaticMarkup(createElement(StrategyConfig, {
-      selectedStrategies: { ChannelQuartileStrategy: params }, availableStrategies: [], mode: 'backtest',
+      selectedStrategies: { SimpleStoplossStrategy: params }, availableStrategies: [], mode: 'backtest',
       onUpdateParam: () => {}, onRemoveStrategy: () => {},
     }));
     expect(html({ Nope: { value: 1 } })).toContain('Nope');
     expect(html({ Nope: { value: 1 } })).not.toContain('param-info-icon');
-    expect(html({ StopPct: { value: 0.1 } })).toContain('param-info-icon');
+    expect(html({ StopLossPercent: { value: 0.1 } })).toContain('param-info-icon');
   });
 
   it.each(['left.n', 'right.n'])('%s: the length of any indicator, no range of one of them', (field) => {

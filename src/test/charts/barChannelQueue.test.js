@@ -83,7 +83,7 @@ describe('texts', () => {
 
   const source = { barSet: 'CONSTRUCTED', timeFrame: 'HOUR', channelTimeFrame: 'DAY', label: 'S' };
   const panel = (result) => renderToStaticMarkup(createElement(BarDecisionPanel, {
-    title: 't', reasons: [], tradeChannels: [], recorded: [], sources: [{ source, key: 'k', ...result }], checklist: null, runTimeFrame: 'HOUR',
+    title: 't', reasons: [], tradeChannels: [], sources: [{ source, key: 'k', ...result }], checklist: null, runTimeFrame: 'HOUR',
     onClear: () => {}, onAskChannel: () => {}, onCancelChannel: () => {},
   }));
 

@@ -1,10 +1,9 @@
 // The channel of a clicked bar (utils/barChannels.js): which tree a strategy reads, which channel of
-// it, the lines extended to the bar, and the channels recorded for a class strategy's signal.
+// it, and the lines extended to the bar.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   barChannelSources, channelEndDate, channelStatusText, channelTfName, currentChain, extendLine, fetchedLines,
-  channelBarBack, countsChannelBars, parseConstructedKey, readChannels, readsFromDefinition, readsFromDepths, readsFromParams,
-  panelDate, recordedChannels, recordedLines,
+  channelBarBack, countsChannelBars, parseConstructedKey, readChannels, readsFromDefinition, readsFromDepths, panelDate,
 } from '../../utils/barChannels';
 import { detectChannels, fetchPrices } from '../../api/channelApi';
 import { loadBarChannels } from '../../hooks/useBarChannels';
@@ -12,7 +11,7 @@ import { loadBarChannels } from '../../hooks/useBarChannels';
 vi.mock('../../api/channelApi', async (original) => ({ ...(await original()), detectChannels: vi.fn(), fetchPrices: vi.fn() }));
 
 const structure = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, logPrice: true };
-const quartile = { strategy: 'ChannelQuartileStrategy', strategyKey: 'ChannelQuartileStrategy', barSet: 'STRATEGY', timeFrame: 'DAY', structure };
+const plain = { strategy: 'Other', strategyKey: 'Other', barSet: 'STRATEGY', timeFrame: 'DAY', structure };
 const day = { strategy: 'Mine', strategyKey: 'Constructed:63@4', barSet: 'CONSTRUCTED', timeFrame: 'DAY', channelTimeFrame: 'DAY', structure, depths: [0, 1] };
 const week = { ...day, channelTimeFrame: 'WEEK', depths: [0] };
 const prices = ['2024-01-04T09:00:00', '2024-01-05T09:00:00', '2024-01-08T09:00:00'].map((date) => ({ date }));
@@ -24,8 +23,8 @@ const channel = (id, parentId, start, end, extra = {}) => ({
 });
 
 describe('which channels a strategy saw on a bar (no look-ahead)', () => {
-  it('a class strategy reads the bar before', () => {
-    expect(channelEndDate(quartile, prices, 2)).toBe('2024-01-05T09:00:00');
+  it('a source on the stored bars reads the bar before', () => {
+    expect(channelEndDate(plain, prices, 2)).toBe('2024-01-05T09:00:00');
   });
 
   it('a constructed source is asked at the opening of the bar: the bar and its week are still open', () => {
@@ -34,8 +33,8 @@ describe('which channels a strategy saw on a bar (no look-ahead)', () => {
   });
 
   it('the first bar has no bar before', () => {
-    expect(channelEndDate(quartile, prices, 0)).toBeNull();
-    expect(channelEndDate(quartile, prices, 9)).toBeNull();
+    expect(channelEndDate(plain, prices, 0)).toBeNull();
+    expect(channelEndDate(plain, prices, 9)).toBeNull();
   });
 });
 
@@ -53,23 +52,16 @@ describe('what a strategy reads', () => {
     expect(readsFromDefinition(null, day)).toEqual(readsFromDepths(day));
   });
 
-  it('ChannelQuartile: at least Min Frontier Bars long, the parents only when they are required', () => {
-    expect(readsFromParams(quartile, {})).toEqual([{ level: 0, minAge: 30 }]);
-    expect(readsFromParams(quartile, { MinFrontierBars: { value: 60 }, ParentDirectionReq: { value: 1 }, GrandparentDirectionReq: { value: 0 } }))
-      .toEqual([{ level: 0, minAge: 60 }, { level: 1, minAge: 60 }]);
-  });
-
   it('a candle reads every source of the picked strategy, not the other strategies', () => {
-    const list = barChannelSources([quartile, day, week], 2, { strategyNameToParams: {} });
+    const list = barChannelSources([plain, day, week], 2, { strategyNameToParams: {} });
     expect(list).toEqual([day, week]);
-    expect(barChannelSources([quartile, day], 0, { strategyNameToParams: { ChannelQuartileStrategy: { MinFrontierBars: { value: 45 } } } })[0].reads)
-      .toEqual([{ level: 0, minAge: 45 }]);
+    expect(barChannelSources([plain, day], 0, null)).toEqual([plain]);
     expect(barChannelSources([], 0, null)).toEqual([]);
   });
 
   it('parses a saved strategy key only', () => {
     expect(parseConstructedKey('Constructed:63@4')).toEqual({ id: 63, version: 4 });
-    expect(parseConstructedKey('ChannelQuartileStrategy')).toBeNull();
+    expect(parseConstructedKey('Other')).toBeNull();
   });
 });
 
@@ -166,28 +158,6 @@ describe('reading the channel', () => {
       .toBe('exit rule R2 has no channel condition · loading the channel…');
     expect(channelTfName(week, 'DAY')).toBe('Week channel as of the week before');
     expect(channelTfName(week, 'WEEK')).toBe('Week channel');
-  });
-});
-
-describe('channels recorded for a class strategy signal', () => {
-  const g = (tradeIndex, role, start, end, dates = []) => ({
-    tradeIndex, role, channel: channel(role, null, start, end, { startDate: dates[0], endDate: dates[1] }),
-  });
-
-  it('ChannelQuartile: a buy its entry channels, a sell its exit channel - never the other end', () => {
-    const groups = [g(0, 'refAtEntry', 10, 50), g(0, 'parent', 0, 50), g(0, 'refAtExit', 10, 70), g(1, 'refAtEntry', 10, 90)];
-    const roles = (type, comment) => recordedChannels(groups, { type, comment }).map((r) => r.role);
-    expect(roles('LongOpen', 'ChannelQuartile entry: q=0.1 ref=[10,50] span=40')).toEqual(['refAtEntry', 'parent']);
-    expect(roles('LongClose', 'ChannelQuartile exit (STOP): q=0.1 ref=[10,70] span=60')).toEqual(['refAtExit']);
-    expect(roles('LongClose', 'ChannelQuartile veto: ref=[10,60]')).toEqual([]);
-    expect(roles('LongOpen', 'R1 LongOpen: close > SMA')).toEqual([]);
-  });
-
-  it('the recorded channel is extended to the signal bar', () => {
-    const c = channel('x', null, 0, 2, { endDate: '2024-01-05T09:00:00' });
-    const out = recordedLines({ role: 'refAtExit', channel: c }, '2024-01-08T09:00:00');
-    expect(out).toMatchObject({ title: 'Reference channel at the exit', level: 0 });
-    expect(out.upper).toHaveLength(3);
   });
 });
 

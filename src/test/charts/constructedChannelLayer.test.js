@@ -11,7 +11,7 @@ import { parseExchangeTs } from '../../utils/dates';
 const structure = { coveragePct: 0.95, minBars: 5, minWidthPct: 0.05, logPrice: true };
 const classSource = {
   ticker: 'SPY', timeFrame: 'DAY', startDate: '2023-01-01T00:00:00', endDate: '2024-01-01T23:59:59',
-  structure, gate: {}, barSet: 'STRATEGY', strategyKey: 'ChannelQuartileStrategy', label: 'ChannelQuartileStrategy · Day',
+  structure, gate: {}, barSet: 'STRATEGY', strategyKey: 'Other', label: 'Other · Day',
 };
 const constructedSource = {
   ticker: 'SPY', timeFrame: 'DAY', channelTimeFrame: 'WEEK', startDate: '1993-01-29T00:00:00',
@@ -27,32 +27,21 @@ const tc = (date, tradeIndex, extra = {}) => ({
 });
 
 describe('resolveChannelSources', () => {
-  it('lists the backend sources in order, a class keeps its short name', () => {
-    const list = resolveChannelSources({ chartDataDTO: { channelSources: [classSource, constructedSource] } }, null);
-    expect(list.map((s) => s.label)).toEqual(['ChannelQuartile', 'ChannelDayBuyWeek · Week · default settings']);
+  it('lists the backend sources in order, with the labels of the server', () => {
+    const list = resolveChannelSources({ chartDataDTO: { channelSources: [classSource, constructedSource] } });
+    expect(list.map((s) => s.label)).toEqual(['Other · Day', 'ChannelDayBuyWeek · Week · default settings']);
     expect(list[1].barSet).toBe(BAR_SET.CONSTRUCTED);
     expect(list[1].strategy).toBeNull();
   });
 
-  it('falls back to the single source of an older result', () => {
-    const old = { ...classSource, barSet: undefined, strategyKey: undefined, label: undefined };
-    const list = resolveChannelSources({ channelSource: old }, { strategyNameToParams: { ChannelQuartileStrategy: {} } });
-    expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ barSet: 'STRATEGY', strategy: 'ChannelQuartileStrategy', label: 'ChannelQuartile' });
-  });
-
-  it('a class the page has no name for (an older server) keeps the label of the server', () => {
-    const other = { ...classSource, strategyKey: 'RemovedStrategy', label: 'RemovedStrategy · Day' };
-    expect(resolveChannelSources({ chartDataDTO: { channelSources: [other] } }, null)[0].label).toBe('RemovedStrategy · Day');
-  });
-
   it('no channel strategy: no source', () => {
-    expect(resolveChannelSources({ chartDataDTO: {} }, { strategyNameToParams: { 'Constructed:1@1': {} } })).toEqual([]);
+    expect(resolveChannelSources({ chartDataDTO: {} })).toEqual([]);
+    expect(resolveChannelSources({ chartDataDTO: { channelSource: classSource } })).toEqual([]); // the single source is not read
   });
 });
 
 describe('source view and fetch', () => {
-  it('B for a constructed source, A for a class strategy; the channel TF is fetched', () => {
+  it('B for a constructed source, A for any other; the channel TF is fetched', () => {
     expect(defaultChannelView(constructedSource)).toBe('INCREMENTAL');
     expect(defaultChannelView(classSource)).toBe('FULL');
     expect(channelFetchTimeFrame(constructedSource)).toBe('WEEK');
