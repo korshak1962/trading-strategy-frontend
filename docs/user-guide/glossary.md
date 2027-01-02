@@ -7,6 +7,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **Attempts (attempts counter)** — How many times a constructed strategy was backtested or optimized, counted per version, ticker and timeframe. Previews are not counted, except that the previews of a Helper draft count for the version you save it as; the Helper's backtests count too (shown "by Helper"). A high count on one ticker is a warning sign of overfitting. → [constructor.md](constructor.md#saving-versions-deleting), [backtest.md](backtest.md#25-constructed-strategies-in-the-backtest-form)
 - **ATR (average true range)** — Wilder-smoothed average of the true range (the largest of high − low, |high − previous close|, |low − previous close|) over n bars; a distance in price units. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **ATR %** — ATR as a percentage of the bar's close. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
+- **Average of N bars** — The average of Volume or ATR % over the last n bars of a timeframe; in a comparison it usually leaves out the current bar (**Bars back** −1). → [constructor.md](constructor.md#average-of-n-bars)
 - **Axis (linked parameter)** — A named parameter such as `$Gap`, shared by several thresholds of the same kind in a constructed strategy, with a value and a default sweep range for Optimize. Min = Max means it is fixed. → [constructor.md](constructor.md#axes)
 - **Axis constraint** — A required relation between two axes of one kind (for example `$TiltSell ≤ $TiltBuy`); every run and every optimizer grid point must satisfy it. → [constructor.md](constructor.md#constraints-between-axes)
 
@@ -104,7 +105,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 
 ## K
 
-- **k × indicator** — A right value of a comparison: a multiple of an indicator that measures a distance in price, such as ATR or Channel width. → [constructor.md](constructor.md#k-indicator)
+- **k × indicator** — A right value of a comparison: a multiple of an indicator of the same kind as the left value: of a distance in price such as ATR or Channel width, of an average volume, or of ATR %. → [constructor.md](constructor.md#k-indicator)
 - **Kairi** — Distance of the close from its SMA(n): in % of the SMA (default), as close / SMA, or in ATR(14) multiples. It has no next-bar estimate. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 
 ## L
@@ -221,6 +222,7 @@ Terms used in the app and in this guide, in alphabetical order. Each entry links
 - **SMA tilt (SMA slope)** — The slope of the last 5 SMA values (least squares), in % of their average per bar; positive means the SMA is rising. → [indicators-chart.md](indicators-chart.md#33-the-indicators-and-their-formulas)
 - **Source** — The data provider a download uses: Yahoo (yfinance), Twelve Data, Alpha Vantage or TradingView for US tickers, MOEX ISS for MOEX tickers. → [watchlist-and-data.md](watchlist-and-data.md#32-download-prices-manual-download)
 - **Stale SMA tail** — The stored SMA of a length ends before the stored prices; the SMA line stops early and strategies using it on that range are refused until the tail is calculated (**Calculate tail**). → [indicators-chart.md](indicators-chart.md#37-stale-sma-tail-calculate-tail)
+- **Standard deviation** — How widely the closes of the last n bars are spread around their average, in price units. SMA ± 2 standard deviations are the Bollinger bands. → [constructor.md](constructor.md#standard-deviation)
 - **Stance strategy** — A strategy that emits a signal on every bar (e.g. long above an average, out below it), acting as a permanent vote in the merge. → [backtest.md](backtest.md#13-signals-and-how-several-strategies-are-merged)
 - **State rule** — A rule true on many consecutive bars (the preview flags it above 20 % of the bars); combined with other strategies, a state Buy re-enters right after their exits. Compare *Event rule*. → [constructor.md](constructor.md#rules)
 - **Sticky support since entry** — The exit line of a long based on Levels support zones, starting at the entry; it never moves down. → [constructor.md](constructor.md#position)

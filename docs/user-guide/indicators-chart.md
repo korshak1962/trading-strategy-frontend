@@ -113,7 +113,7 @@ Each indicator goes to a pane that fits its scale:
 | 0 to 1 | IBS, Efficiency ratio (shared pane) |
 | 0 to 100 | RSI |
 | −1 to 1 | Corr |
-| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form) |
+| Own pane each, auto-scaled | SMA tilt, ATR, ATR %, Kairi (one pane per Kairi form), Standard deviation, Average (one pane for Volume, one for ATR %) |
 | US rates, % | US 2Y yield, US 2Y yield SMA, US Fed rate (shared pane) |
 | Russia rates, % | Russia 2Y yield, Bank of Russia key rate (shared pane) |
 | US 2Y yield slope, pp per day | US 2Y yield slope |
@@ -169,6 +169,8 @@ All indicators are computed on the bars of the chart's timeframe, the same way a
 | **Kairi** | Kairi relative index: the distance of the close from SMA(n) of its timeframe, in one of three forms: **% of SMA** (default): (close − SMA) / SMA × 100; **close / SMA**; **ATR(14) multiples**: (close − SMA) / ATR(14). | SMA length in bars (20; 5–250, step 5) and the form | 5 Min, Hour, Day, Week, Month | n − 1 bars (ATR form: at least 13) |
 | **Lowest** | The lowest low (or close / high, **Price**) of the last n bars, the window ending at the drawn bar and including it. Drawn on the price pane. With **Highest** it forms the Donchian channel. | Number of bars in the window (10; 1–250) and the price: **Low** (default), **High**, **Close** | 5 Min, Hour, Day, Week, Month | n − 1 bars |
 | **Highest** | The highest high (or close / low) of the last n bars, as **Lowest**. | Number of bars in the window (10; 1–250) and the price: **High** (default), **Low**, **Close** | 5 Min, Hour, Day, Week, Month | n − 1 bars |
+| **Standard deviation** | How widely the closes of the last n bars are spread around their average, in price units. 0 when the price did not change. | Length in bars (20; 2–250) | 5 Min, Hour, Day, Week, Month | n − 1 bars |
+| **Average** | The average of the volume or of ATR % (length 14) over the last n bars, the drawn bar included. | Length in bars (20; 2–250) and **Source of the average**: **Volume** (default) or **ATR %** | 5 Min, Hour, Day, Week, Month | n − 1 bars (ATR %: 13 more) |
 
 Notes:
 - **Corr** runs on **Day**, **Week** and **Month** only; on Hour and 5 Min it is greyed out ("not supported on Hour yet"). Every other indicator runs on all timeframes.
@@ -239,6 +241,7 @@ Chip states:
 | **warm-up, needs …** | Not enough earlier bars yet (section 3.4). |
 | **flat returns (no variance in the window)** | Corr: the ticker's or the benchmark's returns were all equal over the window. |
 | **SMA or ATR is zero** | Kairi: cannot divide by zero. |
+| **the average is zero (no volume)** | Average: the ticker has no volume, for example an index. |
 | **zero range (high = low)** | IBS on a bar with high = low. |
 | **benchmark has no bar on this date** | Corr: the benchmark has no bar on that date. |
 | **not computed** | The value is missing in the stored data. |
