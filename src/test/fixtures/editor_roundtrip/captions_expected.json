@@ -1932,6 +1932,66 @@
    "levelsSpecs": [],
    "levelsLegend": []
   },
+  "template:higher-close-below-prev-low": {
+   "byTf": {
+    "MIN5": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] > RUN close[−1]",
+      "R2 ShortOpen: RUN close[0] < RUN low[−1]"
+     ],
+     "conditions": [
+      "RUN close[0] > RUN close[−1]",
+      "RUN close[0] < RUN low[−1]"
+     ]
+    },
+    "HOUR": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] > RUN close[−1]",
+      "R2 ShortOpen: RUN close[0] < RUN low[−1]"
+     ],
+     "conditions": [
+      "RUN close[0] > RUN close[−1]",
+      "RUN close[0] < RUN low[−1]"
+     ]
+    },
+    "DAY": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] > RUN close[−1]",
+      "R2 ShortOpen: RUN close[0] < RUN low[−1]"
+     ],
+     "conditions": [
+      "RUN close[0] > RUN close[−1]",
+      "RUN close[0] < RUN low[−1]"
+     ]
+    },
+    "WEEK": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] > RUN close[−1]",
+      "R2 ShortOpen: RUN close[0] < RUN low[−1]"
+     ],
+     "conditions": [
+      "RUN close[0] > RUN close[−1]",
+      "RUN close[0] < RUN low[−1]"
+     ]
+    },
+    "MONTH": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] > RUN close[−1]",
+      "R2 ShortOpen: RUN close[0] < RUN low[−1]"
+     ],
+     "conditions": [
+      "RUN close[0] > RUN close[−1]",
+      "RUN close[0] < RUN low[−1]"
+     ]
+    }
+   },
+   "linkNotes": [
+    "",
+    ""
+   ],
+   "levelsSpecs": [],
+   "levelsLegend": []
+  },
   "template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}": {
    "byTf": {
     "MIN5": {

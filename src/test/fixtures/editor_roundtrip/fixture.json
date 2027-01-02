@@ -2,9 +2,9 @@
  "description": "Editor UX Stage A round-trip fixture (gates G2a / G2b / G3). dto = the input the editor loads; stored = the stored definition. Built at F0 from alpha (read-only), backend templates (master) and pins/stage4c/constructed_handmade_json.txt.",
  "builtAt": "2026-11-15",
  "counts": {
-  "constructed": 57,
+  "constructed": 58,
   "alpha": 25,
-  "templates": 22,
+  "templates": 23,
   "handmade": 10,
   "filters": 4
  },
@@ -10057,6 +10057,165 @@
       "nextConditionId": 2,
       "note": "No current channel: exit (owner 2026-11-12)",
       "signalType": "LongClose"
+     }
+    ]
+   }
+  },
+  {
+   "id": "template:higher-close-below-prev-low",
+   "origin": "template",
+   "templateOptions": {},
+   "dto": {
+    "id": null,
+    "name": "Higher close, below prev low",
+    "note": null,
+    "version": null,
+    "templateId": "higher-close-below-prev-low",
+    "rules": [
+     {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": "Close above the previous close",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "left": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": 0,
+          "tf": "RUN",
+          "value": null
+         },
+         "level": null,
+         "max": null,
+         "metric": null,
+         "min": null,
+         "op": "GT",
+         "right": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": -1,
+          "tf": "RUN",
+          "value": null
+         },
+         "tf": null,
+         "tolerancePct": 0,
+         "type": "COMPARE"
+        }
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "signalType": "ShortOpen",
+      "note": "Close below the previous low",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "left": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": 0,
+          "tf": "RUN",
+          "value": null
+         },
+         "level": null,
+         "max": null,
+         "metric": null,
+         "min": null,
+         "op": "LT",
+         "right": {
+          "kind": "LOW",
+          "n": null,
+          "offset": -1,
+          "tf": "RUN",
+          "value": null
+         },
+         "tf": null,
+         "tolerancePct": 0,
+         "type": "COMPARE"
+        }
+       }
+      ]
+     }
+    ],
+    "axes": [],
+    "constraints": []
+   },
+   "stored": {
+    "nextRuleId": 3,
+    "rules": [
+     {
+      "conditions": [
+       {
+        "condition": {
+         "left": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": 0,
+          "tf": "RUN",
+          "value": null
+         },
+         "level": null,
+         "max": null,
+         "metric": null,
+         "min": null,
+         "op": "GT",
+         "right": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": -1,
+          "tf": "RUN",
+          "value": null
+         },
+         "tf": null,
+         "tolerancePct": 0,
+         "type": "COMPARE"
+        },
+        "id": 1
+       }
+      ],
+      "id": 1,
+      "nextConditionId": 2,
+      "note": "Close above the previous close",
+      "signalType": "LongOpen"
+     },
+     {
+      "conditions": [
+       {
+        "condition": {
+         "left": {
+          "kind": "CLOSE",
+          "n": null,
+          "offset": 0,
+          "tf": "RUN",
+          "value": null
+         },
+         "level": null,
+         "max": null,
+         "metric": null,
+         "min": null,
+         "op": "LT",
+         "right": {
+          "kind": "LOW",
+          "n": null,
+          "offset": -1,
+          "tf": "RUN",
+          "value": null
+         },
+         "tf": null,
+         "tolerancePct": 0,
+         "type": "COMPARE"
+        },
+        "id": 1
+       }
+      ],
+      "id": 2,
+      "nextConditionId": 2,
+      "note": "Close below the previous low",
+      "signalType": "ShortOpen"
      }
     ]
    }

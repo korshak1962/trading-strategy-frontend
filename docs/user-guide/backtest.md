@@ -660,9 +660,9 @@ Directly under **Ticker** and **Time Frame**: **Saved cases (n)**, collapsed by 
 **Warnings after Load** (amber box, dismiss with ✕): "The saved case was adjusted to the current strategies:" followed by lines such as:
 - "PARAM: parameter X no longer exists - removed";
 - "new parameter X - default used"; "parameter X had no stored value - default V used";
-- "Strategy … no longer exists - removed …; create it from the template '…'" (the strategy was replaced by a constructor template; the case cannot run until you add the replacement);
-- "Strategy … no longer exists - removed …; removed …" followed by a reason instead of a template: there is no replacement. Remove the strategy from the form, or build your own rules in the constructor;
-- "BuyAndHoldStrategy: Buy and hold is shown with every result; it is no strategy": remove it from the form, the figures of buy and hold are in every result anyway;
+- "Strategy … no longer exists - removed …; create it from the template '…'; the case cannot run": the strategy was replaced by a constructor template. Create a strategy from that template, add it to the form and remove the old one. When the old strategy had parameters, the line also says which parameter of the template takes the value of each;
+- "Strategy … no longer exists - removed …; removed without a replacement; the case cannot run", or a reason in place of "without a replacement", for example "removed: used look-ahead (a swing low is confirmed by the next bar)": there is no template for it. Remove the strategy from the form, or build your own rules in the constructor;
+- "BuyAndHoldStrategy: Buy and hold is shown with every result; it is no strategy; the case cannot run": remove it from the form, the figures of buy and hold are in every result anyway;
 - "NAME: newer version vN exists; the case keeps vM" (constructed strategies stay pinned);
 - "summary computed with the pre-2026-10 merge; re-run to refresh";
 - channel-related lines ("The saved case was computed with the old channel semantics:") meaning the stored figures came from an older channel logic; re-run to refresh.

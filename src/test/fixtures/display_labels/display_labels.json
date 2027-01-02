@@ -14254,6 +14254,142 @@
    }
   },
   {
+   "id" : "rt:template:higher-close-below-prev-low",
+   "definition" : {
+    "rules" : [
+     {
+      "id" : 1,
+      "signalType" : "LongOpen",
+      "note" : "Close above the previous close",
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "GT",
+         "right" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        }
+       }
+      ]
+     },
+     {
+      "id" : 2,
+      "signalType" : "ShortOpen",
+      "note" : "Close below the previous low",
+      "conditions" : [
+       {
+        "id" : 1,
+        "condition" : {
+         "left" : {
+          "kind" : "CLOSE",
+          "n" : null,
+          "offset" : 0,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "level" : null,
+         "max" : null,
+         "metric" : null,
+         "min" : null,
+         "op" : "LT",
+         "right" : {
+          "kind" : "LOW",
+          "n" : null,
+          "offset" : -1,
+          "tf" : "RUN",
+          "value" : null
+         },
+         "tf" : null,
+         "tolerancePct" : 0,
+         "type" : "COMPARE"
+        }
+       }
+      ]
+     }
+    ],
+    "axes" : [ ]
+   },
+   "runTfs" : [
+    "DAY",
+    "WEEK"
+   ],
+   "expect" : {
+    "editor" : {
+     "rules" : [
+      "R1 Buy: close is above the previous close",
+      "R2 Open short: close is below the previous low"
+     ],
+     "conditions" : [
+      [
+       "close is above the previous close"
+      ],
+      [
+       "close is below the previous low"
+      ]
+     ]
+    },
+    "run" : {
+     "DAY" : {
+      "rules" : [
+       "R1 Buy: close is above the previous close",
+       "R2 Open short: close is below the previous low"
+      ],
+      "conditions" : [
+       [
+        "close is above the previous close"
+       ],
+       [
+        "close is below the previous low"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the previous close",
+       "close is below the previous low"
+      ],
+      "legend" : [ ]
+     },
+     "WEEK" : {
+      "rules" : [
+       "R1 Buy: close is above the previous close",
+       "R2 Open short: close is below the previous low"
+      ],
+      "conditions" : [
+       [
+        "close is above the previous close"
+       ],
+       [
+        "close is below the previous low"
+       ]
+      ],
+      "rulesTab" : [
+       "close is above the previous close",
+       "close is below the previous low"
+      ],
+      "legend" : [ ]
+     }
+    }
+   }
+  },
+  {
    "id" : "rt:template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}",
    "definition" : {
     "rules" : [
