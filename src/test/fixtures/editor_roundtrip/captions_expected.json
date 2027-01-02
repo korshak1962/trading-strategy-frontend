@@ -1992,6 +1992,181 @@
    "levelsSpecs": [],
    "levelsLegend": []
   },
+  "template:channel-quartile": {
+   "byTf": {
+    "MIN5": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "R2 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "R3 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "R4 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "R5 LongClose: RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "R6 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "R7 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ],
+     "conditions": [
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ]
+    },
+    "HOUR": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "R2 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "R3 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "R4 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "R5 LongClose: RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "R6 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "R7 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ],
+     "conditions": [
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ]
+    },
+    "DAY": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "R2 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "R3 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "R4 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "R5 LongClose: RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "R6 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "R7 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ],
+     "conditions": [
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ]
+    },
+    "WEEK": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "R2 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "R3 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "R4 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "R5 LongClose: RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "R6 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "R7 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ],
+     "conditions": [
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ]
+    },
+    "MONTH": {
+     "rules": [
+      "R1 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "R2 LongOpen: RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4) AND RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1) AND RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "R3 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "R4 LongClose: RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30} AND RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "R5 LongClose: RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "R6 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "R7 LongClose: AT_ENTRY(RUN close[0]) > 0 AND RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6) AND RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ],
+     "conditions": [
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN SMA_TILT(5)[0] > 0 ($SmaLength = 5)",
+      "RUN close[0] < RUN CH_LINE(position=0.4, L0)[0] {0.95/5/0.05, age ≥ 30} ($BuyPos = 0.4)",
+      "RUN close[0] > RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30} ($StopPos = -0.1)",
+      "RUN close[0] > RUN HIGHEST(5, CLOSE)[−1] ($N = 5)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < AT_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}) ($StopPos = -0.1)",
+      "RUN L0 EXISTS ≥ 1 {0.95/5/0.05, age ≥ 30}",
+      "RUN close[0] < MAX_SINCE_ENTRY(RUN CH_LINE(position=−0.1, L0)[0] {0.95/5/0.05, age ≥ 30}, lag 0) ($StopPos = -0.1)",
+      "RUN L0 SLOPE_PCT_YEAR ≤ 0.126 {0.95/5/0.05, age ≥ 30}",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN SMA_TILT(5)[0] < 0 ($SmaLength = 5)",
+      "AT_ENTRY(RUN close[0]) > 0",
+      "RUN close[0] > RUN CH_LINE(position=0.6, L0)[0] {0.95/5/0.05, age ≥ 30} ($SellPos = 0.6)",
+      "RUN close[0] < RUN LOWEST(5, CLOSE)[−1] ($N = 5)"
+     ]
+    }
+   },
+   "linkNotes": [
+    "$BuyPos = 0.4",
+    "$StopPos = -0.1",
+    "$SmaLength = 5",
+    "$BuyPos = 0.4",
+    "$StopPos = -0.1",
+    "$N = 5",
+    "",
+    "$StopPos = -0.1",
+    "",
+    "$StopPos = -0.1",
+    "",
+    "",
+    "$SellPos = 0.6",
+    "$SmaLength = 5",
+    "",
+    "$SellPos = 0.6",
+    "$N = 5"
+   ],
+   "levelsSpecs": [],
+   "levelsLegend": []
+  },
   "template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}": {
    "byTf": {
     "MIN5": {

@@ -8674,6 +8674,1286 @@
     ]
    }
   },
+  "template:channel-quartile": {
+   "constructedRequest": {
+    "name": "Channel quartile",
+    "note": null,
+    "rules": [
+     {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": "Low in the rising channel, above the stop line, the SMA rises",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.4
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$BuyPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": -0.1
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "SMA_TILT",
+          "tf": "RUN",
+          "offset": 0,
+          "n": 5
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "left.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SmaLength"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "signalType": "LongOpen",
+      "note": "Low in the rising channel, above the stop line, a new closing high",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.4
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$BuyPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": -0.1
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "HIGHEST",
+          "tf": "RUN",
+          "offset": -1,
+          "n": 5,
+          "mode": "CLOSE"
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$N"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "signalType": "LongClose",
+      "note": "Stop: below the stop line of the entry",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "EXISTS",
+         "min": 1,
+         "max": null,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CH_LINE",
+           "tf": "RUN",
+           "offset": 0,
+           "params": {
+            "position": -0.1
+           },
+           "level": 0,
+           "channel": {
+            "coveragePct": 0.95,
+            "minAgeBars": 30,
+            "minBars": 5,
+            "minWidthPct": 0.05
+           }
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.x.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 4,
+      "signalType": "LongClose",
+      "note": "Stop: below the highest stop line since the entry",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "EXISTS",
+         "min": 1,
+         "max": null,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "MAX_SINCE_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CH_LINE",
+           "tf": "RUN",
+           "offset": 0,
+           "params": {
+            "position": -0.1
+           },
+           "level": 0,
+           "channel": {
+            "coveragePct": 0.95,
+            "minAgeBars": 30,
+            "minBars": 5,
+            "minWidthPct": 0.05
+           }
+          },
+          "lag": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.x.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 5,
+      "signalType": "LongClose",
+      "note": "The channel does not rise: exit, and nobody buys while it is so",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "SLOPE_PCT_YEAR",
+         "min": null,
+         "max": 0.126,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "signalType": "LongClose",
+      "note": "Take profit: high in the channel, the SMA falls",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CLOSE",
+           "tf": "RUN",
+           "offset": 0
+          }
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.6
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SellPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "SMA_TILT",
+          "tf": "RUN",
+          "offset": 0,
+          "n": 5
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "left.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SmaLength"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 7,
+      "signalType": "LongClose",
+      "note": "Take profit: high in the channel, a new closing low",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CLOSE",
+           "tf": "RUN",
+           "offset": 0
+          }
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.6
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SellPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "LOWEST",
+          "tf": "RUN",
+          "offset": -1,
+          "n": 5,
+          "mode": "CLOSE"
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$N"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "axes": [
+     {
+      "name": "$BuyPos",
+      "kind": "CONST",
+      "value": 0.4,
+      "min": 0.4,
+      "max": 0.4,
+      "step": 0.05,
+      "note": "Buy below this position in the channel (0 = lower line, 1 = upper line). Fixed; to optimize try 0.2 to 0.5"
+     },
+     {
+      "name": "$SellPos",
+      "kind": "CONST",
+      "value": 0.6,
+      "min": 0.6,
+      "max": 0.6,
+      "step": 0.05,
+      "note": "Take profit above this position. Fixed; to optimize try 0.55 to 0.8 (it must stay above BuyPos)"
+     },
+     {
+      "name": "$StopPos",
+      "kind": "CONST",
+      "value": -0.1,
+      "min": -0.1,
+      "max": -0.1,
+      "step": 0.05,
+      "note": "Stop line: below 0 is below the lower line. Fixed; to optimize try -0.3 to 0"
+     },
+     {
+      "name": "$SmaLength",
+      "kind": "LENGTH",
+      "value": 5,
+      "min": 5,
+      "max": 5,
+      "step": 4,
+      "note": "SMA whose direction confirms the timing. Fixed; to optimize try 5 to 9"
+     },
+     {
+      "name": "$N",
+      "kind": "LENGTH",
+      "value": 5,
+      "min": 5,
+      "max": 5,
+      "step": 4,
+      "note": "Bars of the closing high / low that confirms the timing. Fixed; to optimize try 5 to 9"
+     }
+    ],
+    "constraints": [
+     {
+      "left": "$StopPos",
+      "op": "LT",
+      "right": "$BuyPos"
+     },
+     {
+      "left": "$BuyPos",
+      "op": "LT",
+      "right": "$SellPos"
+     }
+    ]
+   },
+   "definitionRequest": {
+    "rules": [
+     {
+      "id": 1,
+      "signalType": "LongOpen",
+      "note": "Low in the rising channel, above the stop line, the SMA rises",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.4
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$BuyPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": -0.1
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "SMA_TILT",
+          "tf": "RUN",
+          "offset": 0,
+          "n": 5
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "left.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SmaLength"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "signalType": "LongOpen",
+      "note": "Low in the rising channel, above the stop line, a new closing high",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.4
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$BuyPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": -0.1
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "HIGHEST",
+          "tf": "RUN",
+          "offset": -1,
+          "n": 5,
+          "mode": "CLOSE"
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$N"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "signalType": "LongClose",
+      "note": "Stop: below the stop line of the entry",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "EXISTS",
+         "min": 1,
+         "max": null,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CH_LINE",
+           "tf": "RUN",
+           "offset": 0,
+           "params": {
+            "position": -0.1
+           },
+           "level": 0,
+           "channel": {
+            "coveragePct": 0.95,
+            "minAgeBars": 30,
+            "minBars": 5,
+            "minWidthPct": 0.05
+           }
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.x.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 4,
+      "signalType": "LongClose",
+      "note": "Stop: below the highest stop line since the entry",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "EXISTS",
+         "min": 1,
+         "max": null,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "MAX_SINCE_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CH_LINE",
+           "tf": "RUN",
+           "offset": 0,
+           "params": {
+            "position": -0.1
+           },
+           "level": 0,
+           "channel": {
+            "coveragePct": 0.95,
+            "minAgeBars": 30,
+            "minBars": 5,
+            "minWidthPct": 0.05
+           }
+          },
+          "lag": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.x.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$StopPos"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 5,
+      "signalType": "LongClose",
+      "note": "The channel does not rise: exit, and nobody buys while it is so",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "CHANNEL_METRIC",
+         "tf": "RUN",
+         "level": 0,
+         "metric": "SLOPE_PCT_YEAR",
+         "min": null,
+         "max": 0.126,
+         "channel": {
+          "coveragePct": 0.95,
+          "minBars": 5,
+          "minWidthPct": 0.05,
+          "minAgeBars": 30
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "signalType": "LongClose",
+      "note": "Take profit: high in the channel, the SMA falls",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CLOSE",
+           "tf": "RUN",
+           "offset": 0
+          }
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.6
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SellPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "SMA_TILT",
+          "tf": "RUN",
+          "offset": 0,
+          "n": 5
+         },
+         "op": "LT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "left.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SmaLength"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": 7,
+      "signalType": "LongClose",
+      "note": "Take profit: high in the channel, a new closing low",
+      "conditions": [
+       {
+        "id": 1,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "AT_ENTRY",
+          "tf": "RUN",
+          "offset": 0,
+          "x": {
+           "kind": "CLOSE",
+           "tf": "RUN",
+           "offset": 0
+          }
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CONST",
+          "value": 0
+         },
+         "tolerancePct": 0
+        }
+       },
+       {
+        "id": 2,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "GT",
+         "right": {
+          "kind": "CH_LINE",
+          "tf": "RUN",
+          "offset": 0,
+          "params": {
+           "position": 0.6
+          },
+          "level": 0,
+          "channel": {
+           "coveragePct": 0.95,
+           "minAgeBars": 30,
+           "minBars": 5,
+           "minWidthPct": 0.05
+          }
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.position": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$SellPos"
+           }
+          ]
+         }
+        }
+       },
+       {
+        "id": 3,
+        "condition": {
+         "type": "COMPARE",
+         "left": {
+          "kind": "CLOSE",
+          "tf": "RUN",
+          "offset": 0
+         },
+         "op": "LT",
+         "right": {
+          "kind": "LOWEST",
+          "tf": "RUN",
+          "offset": -1,
+          "n": 5,
+          "mode": "CLOSE"
+         },
+         "tolerancePct": 0
+        },
+        "links": {
+         "right.n": {
+          "terms": [
+           {
+            "sign": 1,
+            "axis": "$N"
+           }
+          ]
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "axes": [
+     {
+      "name": "$BuyPos",
+      "kind": "CONST",
+      "value": 0.4,
+      "min": 0.4,
+      "max": 0.4,
+      "step": 0.05,
+      "note": "Buy below this position in the channel (0 = lower line, 1 = upper line). Fixed; to optimize try 0.2 to 0.5"
+     },
+     {
+      "name": "$SellPos",
+      "kind": "CONST",
+      "value": 0.6,
+      "min": 0.6,
+      "max": 0.6,
+      "step": 0.05,
+      "note": "Take profit above this position. Fixed; to optimize try 0.55 to 0.8 (it must stay above BuyPos)"
+     },
+     {
+      "name": "$StopPos",
+      "kind": "CONST",
+      "value": -0.1,
+      "min": -0.1,
+      "max": -0.1,
+      "step": 0.05,
+      "note": "Stop line: below 0 is below the lower line. Fixed; to optimize try -0.3 to 0"
+     },
+     {
+      "name": "$SmaLength",
+      "kind": "LENGTH",
+      "value": 5,
+      "min": 5,
+      "max": 5,
+      "step": 4,
+      "note": "SMA whose direction confirms the timing. Fixed; to optimize try 5 to 9"
+     },
+     {
+      "name": "$N",
+      "kind": "LENGTH",
+      "value": 5,
+      "min": 5,
+      "max": 5,
+      "step": 4,
+      "note": "Bars of the closing high / low that confirms the timing. Fixed; to optimize try 5 to 9"
+     }
+    ],
+    "constraints": [
+     {
+      "left": "$StopPos",
+      "op": "LT",
+      "right": "$BuyPos"
+     },
+     {
+      "left": "$BuyPos",
+      "op": "LT",
+      "right": "$SellPos"
+     }
+    ]
+   }
+  },
   "template:level-breakout-bricks{entryAnchor=false,rearm=false,regime=false,takeProfit=false}": {
    "constructedRequest": {
     "name": "Level breakout (bricks)",
