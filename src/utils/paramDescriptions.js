@@ -15,15 +15,6 @@ const STRATEGY_PARAM_DESCRIPTIONS = {
     LookbackPeriod: 'Number of bars used for the rolling peak (highest high). E.g. 10 DAY bars ≈ 2 trading weeks, 65 ≈ 3 calendar months.',
     DropPercent: 'Percent drop from the rolling peak that triggers an exit (LongClose). Only applies after a long position is already open.',
   },
-  MeanReversionStrategy: {
-    lookback: 'Number of bars in the rolling window used to compute the mean, standard deviation, and Z-score.',
-    zEntry: 'Z-score entry threshold: opens a long once price falls this many standard deviations below the rolling mean (e.g. -2.0).',
-    zExit: 'Z-score exit threshold: closes the position once price rises this many standard deviations above the rolling mean (e.g. 2.0).',
-    rsiBuy: 'RSI must be below this value, alongside the Z-score condition, to confirm an oversold entry.',
-    rsiSell: 'RSI must be above this value (with Z-score > 0.5) to confirm a mean-reversion exit.',
-    volumeFactor: 'Entry requires the bar’s volume to exceed this fraction of the rolling average volume (e.g. 0.7 = 70% of the average).',
-    rsiLength: 'Period, in bars, of the RSI indicator used by the buy/sell filters.',
-  },
   SimpleStoplossStrategy: {
     StopLossPercent: 'Percent drop below the entry price that triggers a stop-loss exit.',
   },

@@ -15,13 +15,14 @@
 // Loading an operand only renders sourceOf(); no transition runs, nothing is written.
 import {
   FIELD_KINDS, CONST_KIND, LEVEL_KIND, BRICK_OPERAND_KINDS, POSITION_KINDS, descriptorOf, defaultLengthOf, defaultBenchmarkOf,
-  operandUnitOf, unitLabel, kindName, getIndicatorCatalog, unitsOfKind, modeForUnit, defaultParamsOf, offersKind, readsChannelKind, isChannelWidth, isDailyKind, rateClashText,
+  operandUnitOf, unitLabel, kindName, getIndicatorCatalog, unitsOfKind, modeForUnit, defaultParamsOf, offersKind, readsChannelKind, isDailyKind, rateClashText,
+  scaleOfUnit, startOffsetOf,
 } from '../../api/indicatorCatalog';
 import { valueTimeframeCodes } from '../../utils/whereCanRun';
 import { unitsClash } from '../universeScreener/conditionFormat';
 import { newLevelOperand, newPlainOperand, newBrickOperand, newPositionOperand } from './constructedFormat';
 import { eventNeedsStrength, CHANNEL_DEFAULTS } from '../../api/constructedApi';
-import { multipleDisabledReason, multipleRight, MULTIPLE_SOURCE } from '../../utils/margin';
+import { marginKinds, multipleDisabledReason, multipleRight, MULTIPLE_SOURCE } from '../../utils/margin';
 import { getEditorHelp, positionRefusedText, BRICK_TEXTS, POSITION_TEXTS, RULE_TEXTS, INDICATOR_GROUP_TEXTS, firstSentence } from '../../api/editorTexts';
 
 export const PRICE_BAR = 'PRICE_BAR';
@@ -61,10 +62,14 @@ export const isStagedSource = (source) => STAGED_SOURCES.includes(source);
  * Channel line: a kind that reads a channel starts at its default parameters, the current channel and the strategy's
  * last detector settings (`channelSpec`); any other kind has none of these fields.
  * An interest rate has one value a day and no timeframe (`tf` null).
+ * An average starts at Bars back −1 (`startOffsetOf`); leaving it at that number goes back to 0, so the next value does not
+ * silently read the bar before.
  * Applied to `value` as `{...value, ...patch}`.
  */
 export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channelSpec = null) => {
-  const { params: _params, level: _level, channel: _channel, ...plain } = value || {};
+  const { params: _params, level: _level, channel: _channel, ...kept } = value || {};
+  const started = startOffsetOf(kept.kind);
+  const plain = started != null && Number(kept.offset) === started ? { ...kept, offset: 0 } : kept;
   if (kind === CONST_KIND) return { ...plain, kind };
   const okTfs = valueTimeframeCodes(kind, { strategy: allowRun === true });
   const { benchmark: _dropped, mode: _droppedMode, ...rest } = plain;
@@ -74,6 +79,7 @@ export const legacyChangeKind = (value, kind, allowRun, otherUnit = null, channe
     n: defaultLengthOf(kind),
     tf: isDailyKind(kind) ? null : okTfs.includes(value.tf) ? value.tf : okTfs[0],
   };
+  if (startOffsetOf(kind) != null) out.offset = startOffsetOf(kind);
   // CORR: a new kind with a benchmark takes its default (SPY); any other kind carries none
   const benchmark = defaultBenchmarkOf(kind);
   if (benchmark) out.benchmark = benchmark;
@@ -149,8 +155,9 @@ export const plainDisabledReason = (kind, otherUnit, strategy = false) => {
 };
 
 const distanceFitsText = (strategy) => {
-  const width = getIndicatorCatalog().indicators.find((d) => isChannelWidth({ kind: d.name }) && offersKind(d.name, strategy));
-  return width ? `a distance in price compares only with ATR, ${width.displayName} or a number` : 'ATR compares only with ATR or a number';
+  const kinds = marginKinds(strategy);
+  return kinds.length > 1 ? `a distance in price compares only with ${kinds.map(kindName).join(', ')} or a number`
+    : 'ATR compares only with ATR or a number';
 };
 
 const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
@@ -160,6 +167,7 @@ const POSITION_REFUSED_DEFAULT = Object.freeze(['ShortClose']);
  * @param {Object} ctx
  * @param {'left'|'right'} ctx.side the right side also offers Number
  * @param {string|null} ctx.otherUnit the left side's unit (right side): disables kinds of another unit
+ * @param {string|null} [ctx.otherScale] the left side's scale (operandScaleOf), for "k × indicator"; default: its unit's
  * @param {boolean} [ctx.filter] a screener filter: an indicator that reads a channel is offered only when the screener's
  *   metadata lists it
  * @param {boolean} [ctx.multiple] offer "k × indicator" (right side)
@@ -206,7 +214,7 @@ export const sourceGroups = (ctx) => {
     if (ctx.multiple || current === MULTIPLE_SOURCE) {
       num.items.push({
         source: MULTIPLE_SOURCE, label: help.sources.MULTIPLE?.label || 'k × indicator', tooltip: help.sources.MULTIPLE?.tooltip || '',
-        disabledReason: multipleDisabledReason(otherUnit),
+        disabledReason: multipleDisabledReason(ctx.otherScale ?? scaleOfUnit(otherUnit), !ctx.filter),
       });
     }
     groups.push(num);

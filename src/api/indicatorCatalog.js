@@ -41,7 +41,7 @@ export const UNIT_LABEL = Object.freeze({
 /** What each unit is, for tooltips. */
 export const UNIT_HINT = Object.freeze({
   PRICE: 'a price: compared with a price (open / high / low / close / SMA) or a number',
-  PRICE_RANGE: 'a distance in price (ATR): compared only with ATR or a number; for a threshold in % use ATR %',
+  PRICE_RANGE: 'a distance in price (ATR, Standard deviation): compared only with another distance or a number; for a threshold in % use ATR %',
   VOLUME: 'a volume: compared with volume or a number',
   PERCENT: 'a percentage: compared with another % value or a number',
   RATIO: 'a ratio (0..1): compared with another ratio or a number',
@@ -89,6 +89,7 @@ export function normalizeChoiceParams(raw) {
         lo: isNum(c.lo) ? c.lo : null,
         hi: isNum(c.hi) ? c.hi : null,
         neutral: isNum(c.neutral) ? c.neutral : null,
+        ...(typeof c.scale === 'string' && c.scale ? { scale: c.scale } : {}),
       }));
     const dflt = typeof p.defaultValue === 'string' && choices.some((c) => c.value === p.defaultValue)
       ? p.defaultValue : (choices[0]?.value ?? null);
@@ -150,6 +151,8 @@ export function normalizeIndicator(d) {
     }),
     source: d.source ?? null,
     unit: d.unit ?? null,
+    // what a multiple of the value compares with, when the unit alone does not say it (operandScaleOf)
+    ...(typeof d.scale === 'string' && d.scale ? { scale: d.scale } : {}),
     lo: isNum(d.lo) ? d.lo : null,
     hi: isNum(d.hi) ? d.hi : null,
     warmup: typeof d.warmup === 'string' ? d.warmup : null,
@@ -439,8 +442,13 @@ export const effectiveDescriptor = (d, values) => {
     const value = choiceValueOfOperand(values, p);
     const c = p.choices.find((x) => x.value === value);
     if (!c || !c.unit) continue;
+    const { scale: _scale, ...rest } = out;
+    // a form that is the value of another indicator (Average of ATR %) has that one's scale
+    const from = descriptorOf(c.value);
+    const scale = c.scale || (from?.unit === c.unit ? from.scale : null);
     out = {
-      ...out,
+      ...rest,
+      ...(scale ? { scale } : {}),
       unit: c.unit,
       lo: c.lo,
       hi: c.hi,
@@ -563,6 +571,23 @@ export const operandUnitOf = (o) => {
   // KAIRI: the unit of the operand's form (`mode`; absent = the default form)
   return effectiveDescriptor(descriptorOf(o.kind), o)?.unit || null;
 };
+
+/** The units a multiple of a value keeps its meaning in; the other scales are named by the server (`scale`). */
+const SCALE_UNITS = Object.freeze(['PRICE_RANGE', 'VOLUME']);
+
+/** The scale of a unit alone: a distance in price or a volume, else null. */
+export const scaleOfUnit = (unit) => (SCALE_UNITS.includes(unit) ? unit : null);
+
+/**
+ * The scale of an operand (backend ValueIndicator.scaleOf): "k × indicator" compares two values of one scale. A
+ * distance in price and a volume follow from the unit; ATR % and its average have the scale the server sends, because
+ * their unit (%) is also the one of RSI. null = a multiple of the value means nothing (a price, RSI, a ratio, ...).
+ */
+export const operandScaleOf = (o) => scaleOfUnit(operandUnitOf(o)) || valueDescriptorOf(o)?.scale || null;
+
+/** The Bars back the editor sets when a kind is picked: an average starts without the current bar. null = keep it. */
+const START_OFFSET = Object.freeze({ AVERAGE: -1 });
+export const startOffsetOf = (kind) => START_OFFSET[kind] ?? null;
 
 export const unitLabel = (u) => (u ? UNIT_LABEL[u] || String(u).toLowerCase() : '');
 

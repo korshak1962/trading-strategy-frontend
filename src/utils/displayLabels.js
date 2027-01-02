@@ -53,7 +53,11 @@ const INDICATOR_WORDS = Object.freeze({
   ER: 'efficiency ratio {n}',
   IBS: 'IBS',
   CORR: 'correlation {n} with {b}',
+  STDDEV: 'standard deviation ({n})',
 });
+
+// Average of N bars by what is averaged; absent = volume
+const AVERAGE_WORDS = Object.freeze({ VOLUME: 'average volume ({n})', ATR_PCT: 'average ATR % ({n})' });
 
 const KAIRI_WORDS = Object.freeze({
   PCT: 'distance from SMA {n} (%)',
@@ -297,6 +301,9 @@ const indicatorWords = (o) => {
     const mode = typeof o.mode === 'string' && o.mode ? o.mode : 'PCT';
     pattern = KAIRI_WORDS[mode];
     if (!pattern) return null;
+  } else if (o.kind === 'AVERAGE') {
+    pattern = AVERAGE_WORDS[typeof o.mode === 'string' && o.mode ? o.mode : 'VOLUME'];
+    if (!pattern) return null;
   } else {
     pattern = INDICATOR_WORDS[o.kind] || null;
   }
@@ -336,6 +343,23 @@ const rangeText = (o, mode) => {
 
 // Channel width by its form: in price, in % of price
 const CHANNEL_WIDTH_WORDS = Object.freeze({ PRICE: 'the width', PCT: 'the width (%)' });
+
+/** An indicator named with its window in brackets: its offset follows a comma (backend DisplayLabels.window). */
+const WINDOW_KINDS = Object.freeze(['STDDEV', 'AVERAGE']);
+const isWindow = (o) => WINDOW_KINDS.includes(o?.kind);
+
+/** `average volume (20)`, `average volume (20), previous bar`, `standard deviation (20), 3 weeks ago`, `…, current week (so far)`. */
+const windowText = (o, mode) => {
+  const phrase = indicatorWords(o);
+  if (phrase == null) return unknownOperand(o);
+  const w = wordedTf(o.tf, mode);
+  const unit = w == null ? 'bar' : tfWordOf(w);
+  const off = Math.abs(toNum(o.offset) || 0);
+  if (off > 1) return `${phrase}, ${off} ${unit}s ago`;
+  if (off === 1) return `${phrase}, previous ${unit}`;
+  if (w == null) return phrase;
+  return `${phrase}, current ${unit}${mode?.kind === 'run' && mode.runTf && isLongerTimeframe(w, mode.runTf) ? ' (so far)' : ''}`;
+};
 
 /** What of the channel an operand reads: `the upper line`, `the width (%)`; null for a form this version does not know. */
 const channelPartText = (o) => {
@@ -434,6 +458,7 @@ export const operandText = (o, opts, runPossessive = false) => {
     return `the trailing stop ${num(o.k)} × ATR(${o.n ?? '?'}, ${atrWord}) below the highest ${x} since entry`;
   }
   if (RANGE_WORDS[k]) return rangeText(o, mode) ?? unknownOperand(o);
+  if (isWindow(o)) return windowText(o, mode);
   if (readsChannel(o)) return channelValueText(o, mode);
   if (isDailyKind(k)) return dailyValueText(o);
   const ind = indicatorWords(o);
@@ -442,9 +467,11 @@ export const operandText = (o, opts, runPossessive = false) => {
 
 /**
  * The indicator of a margin: `ATR 14`, `ATR 14 of the previous bar`, `ATR 14 3 bars ago`; on a worded
- * timeframe `ATR 14 of the current week` / `of the previous week`. A channel width has its own phrase.
+ * timeframe `ATR 14 of the current week` / `of the previous week`. A channel width, a standard deviation and an average have
+ * their own phrase.
  */
 const marginOfText = (o, mode) => {
+  if (isWindow(o)) return windowText(o, mode);
   if (readsChannel(o)) return channelValueText(o, mode);
   const phrase = o ? indicatorWords(o) : null;
   if (phrase == null) return o ? unknownOperand(o) : '?';

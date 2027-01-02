@@ -34,7 +34,7 @@ export const SOURCE_TEXTS = Object.freeze({
   CONST: { label: 'Number', tooltip: 'A fixed number. Fits any unit. Linkable.' },
   LEVEL: { label: 'Levels', tooltip: 'Lines and distances from the levels of the run\'s own bars.' },
   // an editor choice, never an operand kind: the number 0 with a margin
-  MULTIPLE: { label: 'k × indicator', tooltip: 'A multiple of an indicator that is a distance in price: 7 × ATR 14.' },
+  MULTIPLE: { label: 'k × indicator', tooltip: 'A multiple of an indicator. Fits a distance in price (7 × ATR 14), a volume (1.5 × average volume) and ATR %.' },
 });
 
 /** Bar fields (the Field select of "Price bar"). */
@@ -61,6 +61,11 @@ export const INDICATOR_TEXTS = Object.freeze({
   CH_WIDTH: { menuLabel: 'Channel width', tooltip: 'The distance between the upper and lower line of the channel as known on the previous bar, extended to this bar.' },
   LOWEST: { menuLabel: 'Lowest of N bars', tooltip: 'The lowest low (or close / high) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' }, // architect lowest_highest_n v1 §2 item 6; re-sync with meta_help.txt
   HIGHEST: { menuLabel: 'Highest of N bars', tooltip: 'The highest high (or close / low) of the last N bars of its timeframe. Bars back 0 includes the current bar; −1 = the N bars before it. Donchian channel.' },
+  STDDEV: { menuLabel: 'Standard deviation', tooltip: 'How widely the closes of the last Length bars are spread around their average, in price. SMA 20 − 2 × standard deviation (20) is the lower Bollinger band. 0 when the price did not change.' },
+  AVERAGE: { menuLabel: 'Average of N bars', tooltip: 'The average of Volume or ATR % (14) over the last Length bars. Bars back 0 includes the current bar; −1 = the bars before it. No value when the average is 0 (a ticker without volume).' },
+  US2Y: { menuLabel: 'US 2Y yield', tooltip: 'Yield of 2-year US Treasury notes, in % a year. A bar sees the value of the day before.' },
+  US2Y_SMA: { menuLabel: 'US 2Y yield SMA', tooltip: 'Average of the last Length daily values of the US 2Y yield, in % a year.' },
+  US2Y_SLP: { menuLabel: 'US 2Y yield slope', tooltip: 'How fast the average of the US 2Y yield rises or falls, in percentage points per day, over its last 5 values. Above 0: yields are rising. Below 0: falling.' },
 });
 
 /** The tooltips of the menu groups the indicator descriptors name (`group`). */
@@ -128,10 +133,10 @@ export const MARGIN_HELP = Object.freeze({
   margin: 'Moves the right value by k times an indicator. "Is above SMA 50 + 2 × ATR 14" = at least two average ranges above the SMA. Linkable.',
   marginSign: '+ raises the right value, − lowers it. Changing the operator does not change the sign. Never optimized.',
   marginK: 'How many times the indicator is added or subtracted, 0 to 50. Linkable.',
-  marginSource: 'The indicator the distance is measured in: one whose value is a distance in price.',
+  marginSource: 'The indicator that is multiplied. For a price or a distance in price: one whose value is a distance in price, such as ATR. For a volume: an average volume. For ATR %: ATR % or its average.',
   marginTf: 'The timeframe the margin\'s indicator is read on. Run TF = the backtest\'s own timeframe.',
   marginLength: 'Bars the margin\'s indicator uses. Linkable.',
-  marginOffset: '−1 = the ATR before this bar, so a big bar does not raise its own hurdle. 0 = this bar.',
+  marginOffset: '−1 = the indicator\'s value on the bar before, so a big bar or a big volume does not raise its own hurdle. 0 = this bar.',
 });
 
 // ---- Levels (meta.levels) ----
@@ -321,10 +326,10 @@ export const CHANNEL_HELP = Object.freeze({
   min: 'Lower bound of the metric; empty = no bound. Linkable.',
   max: 'Upper bound of the metric; empty = no bound. Linkable.',
   detector: 'Settings of the channel detector for this condition. "Default settings" = the detector\'s defaults. Only changed fields are listed.',
-  coveragePct: 'Share of the bars that must lie inside the channel (as in the Channel Explorer and the screener detector).',
+  coveragePct: 'Share of the bars that must lie inside the channel. Lower = narrower channels, with more bars sticking out.',
   minBars: 'Minimum length of a channel, in bars.',
   minWidthPct: 'The narrowest channel in the picture, as a percentage of price: a narrower channel is not shown and no condition reads it.',
-  minAgeBars: 'Depth 0 = the deepest confirmed channel at least this many bars old (else its parent).',
+  minAgeBars: 'A channel younger than this is skipped: the wider channel around it is read instead. 0 = none is skipped.',
   applyToAll: 'Copy these detector settings into every channel condition of this strategy.',
   'field.coveragePct': 'Coverage, % of bars inside',
   'field.minBars': 'Min channel length, bars',

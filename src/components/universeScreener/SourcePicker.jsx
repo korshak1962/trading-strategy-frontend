@@ -36,18 +36,18 @@ export function SourceSelect({ groups, value, onChange, disabled, ariaLabel, tes
 
 /**
  * The Source heading + menu of one operand. `sourceCtx` (constructor): `{levels, bricks, positions,
- * signalType, refusedInRules, levelsSpec, channelSpec}`; `otherUnit` the left side's unit (right side).
+ * signalType, refusedInRules, levelsSpec, channelSpec}`; `otherUnit` / `otherScale` the left side's unit and scale (right side).
  * A pick goes through operandSource.transition, so the operand written equals master's two-select path.
  */
 export default function SourcePicker({
-  value, onChange, side, otherUnit = null, allowRun = false, sourceCtx = null, disabled = false, testId, ariaLabel,
+  value, onChange, side, otherUnit = null, otherScale = null, allowRun = false, sourceCtx = null, disabled = false, testId, ariaLabel,
 }) {
   useIndicatorCatalog(); // re-render when a meta registers indicators
   const help = useEditorHelp().operand;
   const current = sourceOf(value).source;
   const margins = side === 'right' && help.margins ? marginKinds(allowRun) : [];
   const groups = sourceGroups({
-    side, otherUnit, current, filter: !allowRun,
+    side, otherUnit, otherScale, current, filter: !allowRun,
     // a filter gets the form together with the channel values; an older backend has neither
     multiple: allowRun ? margins.length > 0 : margins.some(readsChannelKind),
     levels: !!sourceCtx?.levels,

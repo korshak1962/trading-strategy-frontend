@@ -18,7 +18,6 @@ const FIXED = /Fixed at the rule's value unless you set a range\.$/;
 // The parameters the backend lists for its class strategies (GET /api/strategy/available-strategies)
 const CLASS_PARAMS = {
   DropFromPeakStrategy: ['LookbackPeriod', 'DropPercent'],
-  MeanReversionStrategy: ['rsiBuy', 'lookback', 'zEntry', 'zExit', 'rsiLength', 'rsiSell', 'volumeFactor'],
   SimpleStoplossStrategy: ['StopLossPercent'],
 };
 

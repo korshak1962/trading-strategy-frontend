@@ -194,13 +194,14 @@ Examples: "near the lower line of a rising channel" = Day · Current · Slope �
 | **Benchmark** | For correlation: the ETF it is correlated with (US benchmarks: SPY, QQQ). | SPY |
 | **Form** | For Kairi: % of SMA, close / SMA, or ATR(14) multiples. | % of SMA |
 | **Price** | For Lowest / Highest of N bars: **Low**, **High** or **Close** of each bar. | Low / High |
+| **Source of the average** | For Average of N bars: **Volume** or **ATR %**. | Volume |
 | **Position**, **In**, **Channel**, **Channel detector** | For Channel line and Channel width: see [below](#channel-values). | 1, Price, Current (0), default settings |
-| **Bars back** | 0 = the basis bar, −1 = the bar before, ... on the value's own timeframe. | 0; −100 to 0 |
+| **Bars back** | 0 = the basis bar, −1 = the bar before, ... on the value's own timeframe. | 0, for Average of N bars −1; −100 to 0 |
 | **Value** | For Number: the constant. Fits any unit. | — |
 
 The unit of the value is shown next to it (price, price range, %, ratio, volume). Both sides must have the same unit; a number fits any side. The right-side menu disables sources of another unit.
 
-**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Channel line and Channel width](#channel-values), and in the group **Rates** the [US 2Y yield](#us-2y-yield), its SMA and its slope. In the screener SMA lengths are 5–200. Any length works at once: an average that is not stored for a ticker yet is calculated from its daily or weekly closes during the run. You do not have to prepare anything. (A [strategy condition](#strategy-conditions--strategy) is different: see [SMA preparation](#sma-preparation).)
+**Indicators available** (same as in the Constructor; see [constructor.md](constructor.md) / [glossary.md](glossary.md)): Moving average (SMA), SMA slope, RSI, ATR, ATR as % of price, Efficiency ratio, Close position in bar (IBS), Correlation with a benchmark, Kairi — distance from MA, Lowest of N bars, Highest of N bars, [Standard deviation](constructor.md#standard-deviation), [Average of N bars](constructor.md#average-of-n-bars) (of Volume or ATR %), [Channel line and Channel width](#channel-values), and in the group **Rates** the [US 2Y yield](#us-2y-yield), its SMA and its slope. In the screener SMA lengths are 5–200. Any length works at once: an average that is not stored for a ticker yet is calculated from its daily or weekly closes during the run. You do not have to prepare anything. (A [strategy condition](#strategy-conditions--strategy) is different: see [SMA preparation](#sma-preparation).)
 
 *Example — near a 52-week high:* close (Day) **is above** Highest of N bars (high, **Week**, Length 52, **Bars back** −1) finds tickers that closed above the highest weekly high of the 52 weeks before the current week. With **Bars back** 0 the window includes the basis bar and a close can never be above it; saving such a filter shows a warning.
 
@@ -208,9 +209,9 @@ The unit of the value is shown next to it (price, price range, %, ratio, volume)
 
 **Tolerance %.** The right side is multiplied by (1 + t/100). +1 with "is above" = at least 1 % above; −5 with "is below" = more than 5 % below. Must be between −50 and 50 (exclusive). Default 0.
 
-**Margin.** **+ Margin (ATR / Channel width)** moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14" finds tickers at least two average ranges above the average. Fields: **Sign**, **Multiple k** (0 to 50), **Indicator** (**ATR** or **Channel width** in price), **Timeframe** (**Day** or **Week**), **Length** and **Bars back** (−1 = the ATR before the basis bar, so a big bar does not raise its own hurdle); **Remove margin** takes it away. The tolerance is applied first, then the margin. It fits comparisons of prices only; for other units the button is disabled. It works as in a strategy: see [constructor.md](constructor.md#margin).
+**Margin.** **+ Margin (ATR / Standard deviation / Channel width)** moves the right value by a number of average ranges: "close is above SMA 50 + 2 × ATR 14" finds tickers at least two average ranges above the average. Fields: **Sign**, **Multiple k** (0 to 50), **Indicator** (**ATR**, **Standard deviation** or **Channel width** in price), **Timeframe** (**Day** or **Week**), **Length** and **Bars back** (−1 = the ATR before the basis bar, so a big bar does not raise its own hurdle); **Remove margin** takes it away. The tolerance is applied first, then the margin. It fits comparisons of prices only; for other units the button is disabled. It works as in a strategy: see [constructor.md](constructor.md#margin).
 
-**k × indicator.** When the left value is a distance in price (ATR, or Channel width in Price), the **Source** of the right value also offers **k × indicator**: a multiple of ATR or of a Channel width, "the width of the current channel is at or above 7 × ATR 14". **Tolerance %** and the margin are hidden then. See [constructor.md](constructor.md#k-indicator).
+**k × indicator.** When the left value is a distance in price (ATR, Standard deviation, or Channel width in Price), a volume or ATR %, the **Source** of the right value also offers **k × indicator**: "the width of the current channel is at or above 7 × ATR 14", or "volume is above 1.5 × the average volume of the 20 days before". For a weekly volume use **Bars back** −1 on both sides: the current week is not complete yet. **Tolerance %** and the margin are hidden then. See [constructor.md](constructor.md#k-indicator).
 
 <a id="channel-values"></a>
 **Channel line and Channel width.** Two sources that read the ticker's price channel as a value:
@@ -220,7 +221,7 @@ The unit of the value is shown next to it (price, price range, %, ratio, volume)
 How to find tickers that closed above their channel:
 1. Press **+ Comparison**. Left value: **Price bar**, Close. **Op**: **is above (>)**.
 2. Right value: **Source** **Channel line**, **Position** 1.
-3. Optionally press **+ Margin (ATR / Channel width)** and lower **Multiple k** to 0.5 or less, for example 0.3.
+3. Optionally press **+ Margin (ATR / Standard deviation / Channel width)** and lower **Multiple k** to 0.5 or less, for example 0.3.
 
 How to keep only wide channels: left value **Channel width**, **In** Price; **Op** **is at or above (≥)**; right value **k × indicator**, ATR 14, **Multiple k** 7. Start well above the filter's **Confirm width**: a channel is confirmed only when it is at least that wide, so a multiple up to that number passes almost always. How many bars pass at each multiple: [Channel width](constructor.md#channel-width).
 
@@ -552,7 +553,7 @@ Two conditions with the same strategy setup share one set of context columns, la
 | data gap (missing bar vs the SPY calendar) | not evaluated | A trading day (or a week) needed by the condition is missing for the ticker. |
 | indicator value missing (not computed yet or no stored row) | not evaluated | The indicator has no value on that bar. A simple SMA comparison does not need a stored SMA: the average is calculated during the run. |
 | stored WEEK differs from the DAY aggregate | not evaluated | Week data inconsistent with the days. |
-| zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes; the indicator is undefined. |
+| zero range (…): the formula divides by 0 | not evaluated | e.g. high = low, flat closes, or an average volume of 0 (a ticker without volume); the indicator is undefined. |
 | US 2Y yield not loaded for <date> | not evaluated | A daily value the condition needs is not stored; it is often the value of an earlier day. Older runs say "for a day it needs". Click **Load rates** above the table, or see [Rates](watchlist-and-data.md#36-rates). |
 | benchmark bar missing (the benchmark has no bar on that date) | not evaluated | Correlation needs a benchmark bar on the same date. |
 | not enough history | FAIL | Too few bars for the channel (fewer than Min Bars) or for the strategy to start trading. |

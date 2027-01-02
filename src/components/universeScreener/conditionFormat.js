@@ -282,6 +282,10 @@ export const validateOperand = (o, side, allowRun, inside = null) => {
   return errs;
 };
 
+/** What a distance in price compares with, in the words of the value that is one. */
+const distanceClashText = (o) => `${o.kind === 'STDDEV' ? 'a standard deviation compares only with ATR, another standard deviation'
+  : 'ATR compares only with ATR'} or a number (for a % threshold use ATR %)`;
+
 /**
  * Errors of one condition (array of strings, empty = valid). `allowRun`: the RUN operand TF is
  * accepted (constructed strategies only; a screener filter never passes it).
@@ -315,7 +319,7 @@ export const validateCondition = (c, { allowRun = false, today = null } = {}) =>
       // Stage B3: the plain sentence (utils/displayLabels.js, screener mode: every operand worded)
       errs.push(`${unitClashText(c.left, lu, c.right, ru, { mode: SCREENER_MODE })} — `
         + (rateClashText(lu, ru) || (isChannelWidth(c.left) || isChannelWidth(c.right) ? CHANNEL_WIDTH_UNIT_TEXT : lu === 'PRICE_RANGE' || ru === 'PRICE_RANGE'
-          ? 'ATR compares only with ATR or a number (for a % threshold use ATR %)'
+          ? distanceClashText(lu === 'PRICE_RANGE' ? c.left : c.right)
           : 'compare values of one unit (a constant fits any)')));
     }
     if (!OPERATORS.some((o) => o.value === c.op)) errs.push('unknown operator');
@@ -502,7 +506,7 @@ export const REASON_TEXT = Object.freeze({
   DATA_GAP: 'data gap (missing bar vs the SPY calendar)',
   INDICATOR_MISSING: 'indicator value missing (not computed yet or no stored row)',
   WEEK_INCONSISTENT: 'stored WEEK differs from the DAY aggregate',
-  ZERO_RANGE: 'zero range (high = low, flat closes, flat returns for a correlation, or SMA or ATR is zero for Kairi): the formula divides by 0',
+  ZERO_RANGE: 'zero range (high = low, flat closes, flat returns for a correlation, SMA or ATR is zero for Kairi, or an average volume of zero): the formula divides by 0',
   BENCHMARK_MISSING: 'benchmark bar missing (the benchmark has no bar on that date)',
   RATE_MISSING: RATE_TEXTS.missing(),
   INSUFFICIENT_HISTORY: 'not enough history',
